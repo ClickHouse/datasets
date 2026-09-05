@@ -48,6 +48,9 @@ load_config() {
     : "${CLICKHOUSE_DATABASE:=datasets}"
     : "${CLICKHOUSE_DISK:=datasets}"
     : "${R2_BUCKET:=clickhouse-datasets}"
+    # The bucket is also exposed as an anonymous (unsigned) S3 endpoint; readers use it, no credentials.
+    DATASETS_PUBLIC_URL_DEFAULT="https://data.clickhouse.com/public-datasets"
+    : "${R2_PUBLIC_URL:=$DATASETS_PUBLIC_URL_DEFAULT}"
     : "${AWS_REGION:=eu-west-1}"
     : "${DATASETS_MACHINE_NAME:=datasets-worker}"
     : "${DATASETS_MACHINE_USER:=ubuntu}"
@@ -60,7 +63,7 @@ load_config() {
         R2_ENDPOINT=""
         R2_BUCKET_URL=""
     fi
-    export R2_ENDPOINT R2_BUCKET_URL
+    export R2_ENDPOINT R2_BUCKET_URL DATASETS_PUBLIC_URL_DEFAULT R2_PUBLIC_URL
     DB="$CLICKHOUSE_DATABASE"
 }
 
@@ -359,15 +362,18 @@ r2_require() { require_config R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET
 # r2 <s3 subcommand and args>   e.g. r2 cp file s3://bucket/key
 r2() {
     r2_require
-    AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
-    AWS_SESSION_TOKEN= AWS_PROFILE= AWS_DEFAULT_REGION=auto AWS_REGION=auto \
+    # AWS_PROFILE/AWS_SESSION_TOKEN must be unset, not empty: an empty profile name is an error in AWS CLI v2.
+    env -u AWS_PROFILE -u AWS_SESSION_TOKEN \
+        AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+        AWS_DEFAULT_REGION=auto AWS_REGION=auto \
         aws --endpoint-url "$R2_ENDPOINT" s3 "$@"
 }
 
 r2api() {
     r2_require
-    AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
-    AWS_SESSION_TOKEN= AWS_PROFILE= AWS_DEFAULT_REGION=auto AWS_REGION=auto \
+    env -u AWS_PROFILE -u AWS_SESSION_TOKEN \
+        AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+        AWS_DEFAULT_REGION=auto AWS_REGION=auto \
         aws --endpoint-url "$R2_ENDPOINT" s3api "$@"
 }
 
@@ -399,6 +405,8 @@ r2_s3_args() {
     printf "'%s/%s', '%s', '%s'" "$R2_BUCKET_URL" "$1" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY"
 }
 r2_https_url() { printf '%s/%s' "$R2_BUCKET_URL" "$1"; }
+# Anonymous public URL of an object (no signature): usable in url()/s3(..., NOSIGN) and by anyone.
+r2_public_url() { printf '%s/%s' "$R2_PUBLIC_URL" "$1"; }
 
 # ch_insert_local <table> "<SELECT for clickhouse local>" [clickhouse local options...]
 # Transforms local files with clickhouse-local and streams the result (Native) into the writer.

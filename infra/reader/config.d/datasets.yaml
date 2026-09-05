@@ -4,7 +4,8 @@
 #
 #     ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
 #
-# The credentials below are a read-only token; the data is public.
+# The data is public: https://data.clickhouse.com/public-datasets is the bucket exposed as an
+# anonymous S3 endpoint, so no credentials are needed (`no_sign_request` also covers listing).
 # To see tables created after your server started, run  SYSTEM DROP DISK METADATA CACHE datasets
 # and re-attach the database. New parts of existing tables are picked up automatically
 # (refresh_parts_interval = 60 in every table definition).
@@ -14,9 +15,7 @@ storage_configuration:
       type: object_storage
       object_storage_type: s3
       metadata_type: plain_rewritable
-      endpoint: https://__R2_ACCOUNT_ID__.r2.cloudflarestorage.com/__R2_BUCKET__/db/
-      access_key_id: __R2_READONLY_ACCESS_KEY_ID__
-      secret_access_key: __R2_READONLY_SECRET_ACCESS_KEY__
-      region: auto
+      endpoint: https://data.clickhouse.com/public-datasets/db/
+      no_sign_request: true
       readonly: true
       skip_access_check: true

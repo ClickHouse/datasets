@@ -14,14 +14,14 @@ demand; some scripts may launch fleets of additional instances.
 
 ## Attaching the data
 
-You need ClickHouse 25.8 or newer and an S3-compatible client library, which every ClickHouse build has.
-The bucket is read with a public read-only token (listing objects requires signed requests, so the
-credentials cannot be omitted). See [`infra/reader/`](infra/reader/) for the current values.
+You need ClickHouse 25.8 or newer, and nothing else: the bucket is served at
+**https://data.clickhouse.com/public-datasets** as an anonymous S3 endpoint, so reading it — including
+listing objects — needs no credentials and no account.
 
 **The whole collection as a database.** Define the read-only disk once in the server configuration:
-put the following into `/etc/clickhouse-server/config.d/datasets.yaml` (`./attach.sh reader-config` prints it
-with the credentials filled in; the file is [`infra/reader/config.d/datasets.yaml`](infra/reader/config.d/datasets.yaml))
-and restart the server:
+put the following into `/etc/clickhouse-server/config.d/datasets.yaml` (this is
+[`infra/reader/config.d/datasets.yaml`](infra/reader/config.d/datasets.yaml) verbatim; `./attach.sh reader-config`
+prints it) and restart the server:
 
 ```yaml
 # /etc/clickhouse-server/config.d/datasets.yaml
@@ -31,10 +31,8 @@ storage_configuration:
       type: object_storage
       object_storage_type: s3
       metadata_type: plain_rewritable
-      endpoint: https://ACCOUNT.r2.cloudflarestorage.com/BUCKET/db/
-      access_key_id: READ_ONLY_KEY
-      secret_access_key: READ_ONLY_SECRET
-      region: auto
+      endpoint: https://data.clickhouse.com/public-datasets/db/
+      no_sign_request: true
       readonly: true
       skip_access_check: true
 ```
@@ -43,19 +41,23 @@ then attach the database ([`database/datasets.sql`](database/datasets.sql)):
 
 ```sql
 ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
-SELECT count() FROM datasets.github_events;
+SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
 
 **A single table**, without touching the configuration: every table definition in this repository is an
-`ATTACH TABLE` statement with the table's UUID and an inline disk definition can be substituted for the
-named disk. `./attach.sh table <dataset> [<table>]` prints it:
+`ATTACH TABLE` statement with the table's UUID, and an inline disk definition can be substituted for the
+named disk. `./attach.sh table <dataset> [<table>]` prints it, ready to paste into `clickhouse client` or
+`clickhouse local`:
 
 ```sql
-ATTACH TABLE default.uk_price_paid UUID '...' (...) ENGINE = MergeTree ...
-SETTINGS disk = disk(type = 's3_plain_rewritable', endpoint = 'https://ACCOUNT.r2.cloudflarestorage.com/BUCKET/db/',
-                     access_key_id = 'READ_ONLY_KEY', secret_access_key = 'READ_ONLY_SECRET', region = 'auto', readonly = true),
+ATTACH TABLE default.menus_menu UUID 'a4865f3b-c6b9-53e6-adbe-a0c4871cff1d' (...) ENGINE = MergeTree ORDER BY id
+SETTINGS disk = disk(type = 's3_plain_rewritable', endpoint = 'https://data.clickhouse.com/public-datasets/db/',
+                     no_sign_request = true, readonly = true),
          refresh_parts_interval = 60;
 ```
+
+The raw source files that some datasets mirror are under the same prefix and can be downloaded directly,
+for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
 
 Attached tables are read-only and follow the writer: `refresh_parts_interval = 60` makes the server pick up
 new parts within a minute. Tables *created* after your server started are found after
@@ -140,16 +142,17 @@ BUCKET/
 ```
 config.env.example         credentials and endpoints (copy to config.env; never committed)
 database/datasets.sql      ATTACH DATABASE statement (the database UUID)
-attach.sh                  prints attach statements / reader configuration with credentials filled in
+attach.sh                  prints the attach statements / reader configuration for the public endpoint
 lib/                       shared shell library and tooling
   common.sh                config, logging, locking, prerequisites, ClickHouse and R2 helpers, monitoring asserts
   run.sh                   runs <dataset> populate|update|monitor locally or on the shared machine
   cron.sh                  generates /etc/cron.d/datasets from the script headers
   ec2.sh                   the shared EC2 machine (create/resize/exec via SSM), IAM bootstrap, spot fleets
   monitor-all.sh           runs all monitors, records results into datasets.monitoring
+  verify.sh                attaches a dataset anonymously in a throwaway clickhouse-local and runs its queries
   table-uuid.sh            deterministic UUID for a table name
 infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database)
-infra/reader/              read-only disk configuration (config.d/datasets.yaml) for third parties
+infra/reader/              anonymous read-only disk configuration (config.d/datasets.yaml) for third parties
 infra/aws/                 IAM policy and cloud-init for the machine
 <dataset>/
   README.md                what the data is, where it comes from, license, update cadence, table sizes
@@ -171,6 +174,7 @@ lib/run.sh wikistat update            # one update step (cron does this on the m
 lib/run.sh hackernews update          # a daemon; cron restarts it if it dies
 lib/run.sh menus monitor              # quality checks; exit code != 0 means a problem
 lib/monitor-all.sh                    # all of them
+lib/verify.sh menus                   # what a third-party reader gets: attach anonymously, run every query
 ```
 
 Each script starts with a header that `lib/run.sh` and `lib/cron.sh` read:
