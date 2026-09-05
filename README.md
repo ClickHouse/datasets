@@ -209,6 +209,13 @@ SSM Parameter Store, from where the machine and fleet instances fetch it.
 All ClickHouse server configuration in this repository is YAML, installed as drop-in files under
 `/etc/clickhouse-server/config.d/` and `users.d/`.
 
+Two settings there are not optional on R2. `strict_upload_part_size` on the disk (and the matching
+`s3_strict_upload_part_size` in the profile, for the scripts that write objects with `s3()`) is required
+because R2 rejects a multipart upload whose parts are not all exactly the same size, with
+`400 InvalidPart` — without it every merge and every insert larger than 32 MiB fails. `async_insert: 0`
+keeps inserts synchronous: the scripts batch their own writes, and the async queue only turns them into
+small parts and adds a 120-second wait timeout.
+
 ## Adding a dataset
 
 1. Create `<dataset>/` with `README.md`, one `<table>.sql` per table (use `lib/table-uuid.sh <table>` for the

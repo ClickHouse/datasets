@@ -14,3 +14,9 @@ profiles:
     s3_max_connections: 4096
     max_download_threads: 16
     date_time_input_format: best_effort
+    # Same R2 constraint as the disk (see config.d/datasets.yaml.template): applies to the
+    # INSERT INTO FUNCTION s3(...) writes the ETL scripts make.
+    s3_strict_upload_part_size: 16777216
+    # Every script batches its inserts itself (staging tables, INSERT ... SELECT); the async
+    # insert queue only adds small parts and a 120 s wait timeout on top of that.
+    async_insert: 0

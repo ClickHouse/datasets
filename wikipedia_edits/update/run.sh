@@ -15,7 +15,9 @@ while :; do
         FORMAT TSVRaw SETTINGS output_format_json_quote_64bit_integers = 0, output_format_json_named_tuples_as_objects = 1, enable_named_columns_in_function_tuple = 1")"
     [ "$cursor" != "[]" ] || cursor=""
     log "connecting (cursor: ${cursor:0:120})"
-    curl -sS --no-buffer --globoff -H 'Accept: application/json' ${cursor:+-H "Last-Event-ID: $cursor"} "https://stream.wikimedia.org/v2/stream/recentchange" \
+    # No `Accept: application/json`: with it the endpoint drops the SSE framing (and the `id:` lines
+    # that Last-Event-ID resumes from) and streams bare JSON objects, so nothing matched `^data: `.
+    curl -sS --no-buffer --globoff ${cursor:+-H "Last-Event-ID: $cursor"} "https://stream.wikimedia.org/v2/stream/recentchange" \
         | grep --line-buffered '^data: ' | sed -u 's/^data: //' \
         | ch --max_insert_block_size 1000 --min_insert_block_size_rows 1000 --query "INSERT INTO \`$DB\`.wikipedia_edits (data) FORMAT JSONAsObject" \
         || warn "stream ended with an error"

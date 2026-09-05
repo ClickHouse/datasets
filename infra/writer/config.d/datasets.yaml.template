@@ -10,3 +10,7 @@ storage_configuration:
       access_key_id: ${R2_ACCESS_KEY_ID}
       secret_access_key: ${R2_SECRET_ACCESS_KEY}
       region: auto
+      # Cloudflare R2 rejects a multipart upload whose parts are not all the same size
+      # (CompleteMultipartUpload -> 400 InvalidPart). ClickHouse otherwise flushes parts of
+      # whatever size its buffer happens to hold, which breaks every merge and large insert.
+      strict_upload_part_size: 16777216

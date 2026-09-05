@@ -26,7 +26,8 @@ for ds in "${selected[@]}"; do
 done
 
 if [ "$record" = 1 ]; then
-    printf '%s\n' "${rows[@]}" | ch_query "INSERT INTO \`$DB\`.monitoring (dataset, ok, message) FORMAT TSV" || warn "could not record monitoring results"
+    # `ch`, not `ch_query`: the latter closes stdin, and the rows arrive on it.
+    printf '%s\n' "${rows[@]}" | ch --query "INSERT INTO \`$DB\`.monitoring (dataset, ok, message) FORMAT TSV" || warn "could not record monitoring results"
 fi
 
 echo "$failed of ${#selected[@]} monitors failed"

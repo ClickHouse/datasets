@@ -9,7 +9,7 @@ dataset_init
 ensure_prereqs clickhouse aws wget python3
 create_tables
 cd "$WORK_DIR"
-fetch "${JOB_IMDB_URL:-https://homepages.cwi.nl/~boncz/job/imdb.tgz}" imdb.tgz
+fetch "${JOB_IMDB_URL:-https://event.cwi.nl/da/job/imdb.tgz}" imdb.tgz
 r2_upload imdb.tgz "$(r2_raw_prefix imdb.tgz)"
 mkdir -p imdb && tar xzf imdb.tgz -C imdb
 for f in "$DATASET_DIR"/job_*.sql; do
