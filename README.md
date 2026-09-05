@@ -205,6 +205,13 @@ SSM Parameter Store, from where the machine and fleet instances fetch it.
 3. Mirror original files to `raw/<dataset>/` when the source is not durable.
 4. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
 
+## License
+
+The contents of this repository (scripts, table definitions, queries, documentation) are licensed under the
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE) license (CC BY-NC-SA 4.0),
+the same as [adsb.exposed](https://github.com/ClickHouse/adsb.exposed). The data itself belongs to its
+original publishers and is redistributed under each dataset's own license, stated in its README.
+
 ## Sources
 
 The initial collection comes from the ClickHouse [example datasets](https://clickhouse.com/docs/getting-started/example-datasets),
