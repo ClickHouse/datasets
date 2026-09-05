@@ -1,5 +1,8 @@
 -- Every Hacker News item (stories, comments, polls, jobs) in its latest observed version.
 -- ReplacingMergeTree: query with FINAL (or accept a few duplicates) to get one row per id.
+-- root_id is the story (or poll/job) at the top of the thread an item belongs to, resolved at insert time through
+-- the hierarchical dictionary hackernews_parents (parent -> ... -> root); a story is its own root. If the parent is not in
+-- the dictionary yet (it refreshes every minute), root_id falls back to the parent.
 ATTACH TABLE datasets.hackernews UUID '44869355-545b-5c8a-9720-e2c32476673b'
 (
     update_time DateTime DEFAULT now(),
@@ -17,9 +20,9 @@ ATTACH TABLE datasets.hackernews UUID '44869355-545b-5c8a-9720-e2c32476673b'
     score Int32,
     title String,
     parts Array(UInt32),
-    descendants Int32
+    descendants Int32,
+    root_id UInt32 DEFAULT if(parent = 0, id, arrayConcat([toUInt64(parent)], dictGetHierarchy('datasets.hackernews_parents', parent))[-1])
 )
 ENGINE = ReplacingMergeTree(update_time)
-PARTITION BY toYear(time)
 ORDER BY id
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

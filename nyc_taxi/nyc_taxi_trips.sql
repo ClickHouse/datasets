@@ -51,6 +51,5 @@ ATTACH TABLE datasets.nyc_taxi_trips UUID '4a501e56-4b87-5d6b-8da6-a3d4dd43f221'
     dropoff_puma UInt16
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(pickup_date)
 ORDER BY (pickup_date, pickup_datetime)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

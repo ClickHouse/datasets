@@ -17,6 +17,5 @@ ATTACH TABLE datasets.inaturalist_observations UUID '557a23ac-eaa3-5436-8f1d-9d3
     observer_id UInt32
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(mercator_x, 536870912)
 ORDER BY (mortonEncode(mercator_x, mercator_y), observed_on)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

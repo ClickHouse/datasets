@@ -10,6 +10,5 @@ ATTACH TABLE datasets.laion_400m UUID 'a5dbff66-c63c-5e68-9020-9dd218ca7d9a'
     text_embedding Array(Float32) CODEC(NONE)
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(id, 100000000)
 ORDER BY id
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

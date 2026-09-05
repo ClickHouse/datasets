@@ -6,7 +6,7 @@ pivoted into one row per station and day, quality-flagged values are dropped, an
 with the station coordinates, elevation and name.
 
 - Source: https://registry.opendata.aws/noaa-ghcn/ (`s3://noaa-ghcn-pds/csv.gz/<year>.csv.gz`, updated daily)
-- Updates: daily (the current year's partition is rebuilt)
+- Updates: daily (the current year is reloaded; ReplacingMergeTree keyed by station and date, use FINAL for exact results while merges catch up)
 - Blog: https://clickhouse.com/blog/real-world-data-noaa-climate-data
 - Citation: Menne, M.J., et al., 2012: Global Historical Climatology Network - Daily (GHCN-Daily), Version 3. NOAA NCEI. http://doi.org/10.7289/V5D21VHZ
 

@@ -24,7 +24,7 @@ Two generations of the famous NYC taxi data:
 | `nyc_taxi_fhvhv` | 1.4 B+ | Uber/Lyft/Via/Juno trips since 2019-02 with fares, driver pay and flags |
 | `nyc_taxi_zones` | 265 | Taxi zone lookup |
 
-A few rows per monthly file carry pickup times outside the file's month; they are dropped so that partitions can be rebuilt atomically.
+A few rows per monthly file carry pickup times outside the file's month; they are dropped so that loading can resume from the last loaded month.
 
 ## Example queries
 

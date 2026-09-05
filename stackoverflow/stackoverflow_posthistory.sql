@@ -12,6 +12,5 @@ ATTACH TABLE datasets.stackoverflow_posthistory UUID '43a48264-1647-5482-9025-b6
     UserDisplayName String
 )
 ENGINE = MergeTree
-PARTITION BY toYear(CreationDate)
 ORDER BY (CreationDate, PostId)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

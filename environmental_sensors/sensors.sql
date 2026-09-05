@@ -22,6 +22,5 @@ ATTACH TABLE datasets.sensors UUID '2fe9f5d0-bb18-52ce-80e4-10ce05ab0d10'
     date Date MATERIALIZED toDate(timestamp)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(timestamp)
 ORDER BY (timestamp, sensor_id)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -7,7 +7,6 @@ ATTACH TABLE datasets.minicrawl UUID '86d10f50-6c7f-5fea-a3f8-60610670df40'
     log String CODEC(ZSTD(6)),
     content String CODEC(ZSTD(6))
 )
-ENGINE = MergeTree
-PARTITION BY date
+ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -20,6 +20,5 @@ ATTACH TABLE datasets.ssb_lineorder UUID '33ad6f56-2cbd-5daf-8fc0-0e10f1fb5ea8'
     LO_SHIPMODE LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY toYear(LO_ORDERDATE)
 ORDER BY (LO_ORDERDATE, LO_ORDERKEY)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

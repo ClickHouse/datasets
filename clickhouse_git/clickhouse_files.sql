@@ -14,6 +14,5 @@ ATTACH TABLE datasets.clickhouse_files UUID '673d1667-efe1-5f62-ae44-309b014215b
     bytes UInt64
 )
 ENGINE = MergeTree
-PARTITION BY toYear(time)
 ORDER BY (time, path)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

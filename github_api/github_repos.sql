@@ -35,6 +35,5 @@ ATTACH TABLE datasets.github_repos UUID '294392eb-5dc1-5a99-b081-c4c169aaf720'
     parent_full_name String
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(time)
 ORDER BY (full_name, time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

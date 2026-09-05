@@ -34,6 +34,5 @@ ATTACH TABLE datasets.foursquare_places UUID 'd12176e0-edc9-5f0e-871a-a4bffa320f
     INDEX idx_y mercator_y TYPE minmax
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(mercator_x, 536870912)
 ORDER BY mortonEncode(mercator_x, mercator_y)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

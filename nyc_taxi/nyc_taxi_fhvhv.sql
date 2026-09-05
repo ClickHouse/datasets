@@ -24,9 +24,12 @@ ATTACH TABLE datasets.nyc_taxi_fhvhv UUID '51cb115a-baf8-5a12-adfe-f4a1a3374d4f'
     shared_match_flag Bool,
     access_a_ride_flag Bool,
     wav_request_flag Bool,
-    wav_match_flag Bool
+    wav_match_flag Bool,
+    PROJECTION max_pickup
+    (
+        SELECT max(pickup_datetime)
+    )
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(pickup_datetime)
 ORDER BY (pu_location_id, pickup_datetime)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

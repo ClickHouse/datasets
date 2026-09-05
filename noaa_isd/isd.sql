@@ -32,6 +32,5 @@ ATTACH TABLE datasets.isd UUID '332aa46a-404f-5e19-b1f6-90bc761b5232'
     pressure_tendency Nullable(Float32)
 )
 ENGINE = MergeTree
-PARTITION BY toYear(timestamp)
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

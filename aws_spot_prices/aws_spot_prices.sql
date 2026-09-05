@@ -10,6 +10,5 @@ ATTACH TABLE datasets.aws_spot_prices UUID '750cc774-0c23-52c5-9039-20183b1f8821
     date Date DEFAULT toDate(time)
 )
 ENGINE = ReplacingMergeTree
-PARTITION BY toYYYYMM(time)
 ORDER BY (region, type, product, date, az, time, price)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

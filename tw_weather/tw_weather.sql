@@ -33,6 +33,5 @@ ATTACH TABLE datasets.tw_weather UUID '11a3add0-8c23-5329-9fda-acc2c0d8c69c'
     Visb Nullable(Float32)
 )
 ENGINE = MergeTree
-PARTITION BY toYear(MeasuredDate)
 ORDER BY (StationId, MeasuredDate)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

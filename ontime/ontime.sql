@@ -22,6 +22,5 @@ ATTACH TABLE datasets.ontime UUID 'c217a2b2-092c-5e84-a40a-1cbef2931069'
     Div5Airport LowCardinality(String), Div5AirportID Int32, Div5AirportSeqID Int32, Div5WheelsOn Int16, Div5TotalGTime Int16, Div5LongestGTime Int16, Div5WheelsOff Int16, Div5TailNum LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY Year
 ORDER BY (Year, Quarter, Month, DayofMonth, FlightDate, IATA_CODE_Reporting_Airline)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

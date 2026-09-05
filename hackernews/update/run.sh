@@ -3,7 +3,7 @@
 # mode: daemon
 # Live updater: polls https://hacker-news.firebaseio.com/v0/updates.json every second; whenever it changes,
 # fetches the changed items and profiles and the six front-page lists, appending to hackernews_changes,
-# hackernews (latest versions), hackernews_users and hackernews_top.
+# hackernews_parent_links, hackernews (latest versions, root_id resolved through the dictionary), hackernews_users and hackernews_top.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 ensure_prereqs clickhouse curl jq
@@ -25,7 +25,8 @@ while :; do
             ch_query "INSERT INTO \`$DB\`.hackernews_changes
                 SELECT toDateTime('$ts') AS update_time, id, deleted, CAST(if(type = '', 'story', type), 'Enum8(''story'' = 1, ''comment'' = 2, ''poll'' = 3, ''pollopt'' = 4, ''job'' = 5)'), by, time, text, dead, parent, poll, kids, url, score, title, parts, descendants
                 FROM url('$API/item/{$items}.json', JSONEachRow, '$ITEM_STRUCT') WHERE id > 0 SETTINGS $API_SETTINGS" \
-            && ch_query "INSERT INTO \`$DB\`.hackernews SELECT * FROM \`$DB\`.hackernews_changes WHERE update_time = toDateTime('$ts')" \
+            && ch_query "INSERT INTO \`$DB\`.hackernews_parent_links (update_time, id, parent) SELECT update_time, id, parent FROM \`$DB\`.hackernews_changes WHERE update_time = toDateTime('$ts')" \
+            && ch_query "INSERT INTO \`$DB\`.hackernews (update_time, id, deleted, type, by, time, text, dead, parent, poll, kids, url, score, title, parts, descendants) SELECT * FROM \`$DB\`.hackernews_changes WHERE update_time = toDateTime('$ts')" \
             || warn "item batch failed"
         fi
         if [ -n "$profiles" ]; then

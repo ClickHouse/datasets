@@ -22,6 +22,5 @@ ATTACH TABLE datasets.github_users UUID '28a03fc7-1657-5f19-86fc-97845360b76f'
     updated_at DateTime
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(time)
 ORDER BY (login, time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

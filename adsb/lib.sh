@@ -25,7 +25,7 @@ FROM file('$1', JSONEachRow, '$TRACE_STRUCT', 'gz')
 SQL
 }
 
-# load_traces <glob> <data_source> <label>: staging -> samples -> MOVE PARTITION into planes
+# load_traces <glob> <data_source> <label>: staging -> samples -> atomic append into planes
 load_traces() {
     local glob="$1" src="$2" label="$3" s
     s="$(create_staging planes)"
@@ -35,10 +35,7 @@ load_traces() {
     [ "$n" -gt 0 ] || { warn "$label: no rows parsed"; ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; }
     ch_query "INSERT INTO \`$DB\`.planes_sample10 SELECT * FROM \`$DB\`.\`$s\` WHERE rand() % 10 = 0"
     ch_query "INSERT INTO \`$DB\`.planes_sample100 SELECT * FROM \`$DB\`.\`$s\` WHERE rand() % 100 = 0"
-    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active"); do
-        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.planes"
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    append_from_staging planes "$s"
     log "$label: $n rows loaded"
 }
 

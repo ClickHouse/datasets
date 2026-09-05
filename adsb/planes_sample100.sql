@@ -67,6 +67,5 @@ ATTACH TABLE datasets.planes_sample100 UUID 'd347dd02-fe64-57a8-8214-875085615ed
     data_source Enum8('', 'adsb.lol', 'adsbexchange', 'airplanes.live')
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(date)
 ORDER BY (mortonEncode(mercator_x, mercator_y), time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

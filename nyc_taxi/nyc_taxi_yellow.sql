@@ -19,9 +19,12 @@ ATTACH TABLE datasets.nyc_taxi_yellow UUID 'a22f1a34-b235-5b68-8444-86cd6e59d817
     improvement_surcharge Float32,
     total_amount Float32,
     congestion_surcharge Float32,
-    airport_fee Float32
+    airport_fee Float32,
+    PROJECTION max_pickup
+    (
+        SELECT max(pickup_datetime)
+    )
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(pickup_datetime)
 ORDER BY (pu_location_id, pickup_datetime)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

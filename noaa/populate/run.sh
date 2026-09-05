@@ -10,8 +10,9 @@ ensure_prereqs clickhouse
 create_tables
 load_stations
 this_year="$(date -u +%Y)"
+present="$(ch_query "SELECT DISTINCT toYear(date) FROM \`$DB\`.noaa")"
 for y in $(seq 1900 "$this_year"); do
-    if [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = 'noaa' AND active AND partition = '$y'")" != 0 ] && [ "$y" -lt "$this_year" ]; then continue; fi
+    if [ "$y" -lt "$this_year" ] && grep -qx "$y" <<<"$present"; then continue; fi
     log "loading year $y"
     load_year "$y"
 done

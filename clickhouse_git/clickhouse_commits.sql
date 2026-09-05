@@ -16,6 +16,5 @@ ATTACH TABLE datasets.clickhouse_commits UUID '8c27f7ec-bebb-5101-9e0c-17c68d1b4
     hunks_changed UInt32
 )
 ENGINE = MergeTree
-PARTITION BY toYear(time)
 ORDER BY time
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

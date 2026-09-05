@@ -26,7 +26,6 @@ ATTACH TABLE datasets.metrica_hits_100m UUID '9bc14060-06d2-56d9-b64c-b0aa9305fd
     UTMTerm String, FromTag String, HasGCLID UInt8, RefererHash UInt64, URLHash UInt64, CLID UInt32
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(EventDate)
 ORDER BY (CounterID, EventDate, intHash32(UserID))
 SAMPLE BY intHash32(UserID)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

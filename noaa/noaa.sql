@@ -1,5 +1,6 @@
 -- NOAA Global Historical Climatology Network Daily (GHCN-D): daily weather observations of
 -- 120 thousand stations since 1900, one row per station and day, enriched with the station location.
+-- ReplacingMergeTree: the current year is reloaded daily and superseded rows are removed on merge (use FINAL for exact results).
 ATTACH TABLE datasets.noaa UUID '9bdf6318-8e9d-54fc-8dd6-cd7b8a3a33e9'
 (
     station_id LowCardinality(String),
@@ -18,7 +19,6 @@ ATTACH TABLE datasets.noaa UUID '9bdf6318-8e9d-54fc-8dd6-cd7b8a3a33e9'
     elevation Float32,
     name LowCardinality(String)
 )
-ENGINE = MergeTree
-PARTITION BY toYear(date)
+ENGINE = ReplacingMergeTree
 ORDER BY (station_id, date)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

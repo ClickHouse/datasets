@@ -13,6 +13,5 @@ ATTACH TABLE datasets.rdns UUID '4da54d94-15bd-5c43-8fc9-9b1270887bf1'
     INDEX idx_y mortonDecode(2, toUInt32(ip)).2 TYPE minmax
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(toUInt32(ip), 268435456)
 ORDER BY (ip, time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -1,4 +1,5 @@
-# Shared by populate and update: (re)loads one year of GHCN-D from the NOAA bucket into the year's partition.
+# Shared by populate and update: (re)loads one year of GHCN-D from the NOAA bucket through a staging table.
+# The table is a ReplacingMergeTree keyed by (station_id, date): reloading a year supersedes its rows.
 NOAA_BUCKET="https://noaa-ghcn-pds.s3.amazonaws.com"
 
 load_stations() {
@@ -9,7 +10,7 @@ load_stations() {
         SETTINGS format_regexp = '^(.{11}) ?(.{8}) ?(.{9}) ?(.{6}) (.{2}) (.{30}) (.{3}) (.{3}) ?(.{0,5}).*\$', format_regexp_skip_unmatched = 1"
 }
 
-# load_year <year>: builds the year in a staging table and swaps the partition in.
+# load_year <year>: builds the year in a staging table and appends it atomically.
 load_year() {
     local y="$1" s
     s="$(create_staging noaa)"
@@ -37,6 +38,5 @@ load_year() {
         ) AS noaa
         LEFT JOIN stations ON noaa.station_id = stations.id
         SETTINGS max_insert_threads = 8, join_use_nulls = 0"
-    ch_query "ALTER TABLE \`$DB\`.noaa REPLACE PARTITION $y FROM \`$DB\`.\`$s\`"
-    ch_query "DROP TABLE \`$DB\`.\`$s\` SYNC"
+    append_from_staging noaa "$s"
 }

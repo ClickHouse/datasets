@@ -5,6 +5,5 @@ ATTACH TABLE datasets.bluesky UUID '480615cd-dd2e-5921-afed-f35c04e5556f'
     data JSON
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(time)
 ORDER BY time
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

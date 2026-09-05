@@ -230,10 +230,10 @@ ch() {
     clickhouse client "${args[@]}" "$@"
 }
 
-# ch_query "SQL" [client options]
+# ch_query "SQL" [client options]   (stdin closed: an inline INSERT ... VALUES must not wait for more data)
 ch_query() {
     local q="$1"; shift || true
-    ch "$@" --query "$q"
+    ch "$@" --query "$q" </dev/null
 }
 
 # ch_multi < file.sql   (multiple statements)
@@ -254,26 +254,46 @@ table_exists() { [ "$(ch_query "EXISTS TABLE \`$DB\`.\`$1\`")" = 1 ]; }
 table_rows()   { ch_query "SELECT count() FROM \`$DB\`.\`$1\`"; }
 
 # Runs the table definition file(s) of the current dataset on the writer.
-# The files are ATTACH TABLE statements (with UUIDs); they are turned into
-# CREATE TABLE IF NOT EXISTS so that the same file serves both sides.
+# The files are ATTACH TABLE statements (with UUIDs), executed as ATTACH TABLE IF NOT EXISTS: on the writer's
+# writable disk this creates the table (an empty data directory under its UUID), exactly like a reader attaches
+# it. ATTACH does not evaluate DEFAULT expressions, so a default may reference a dictionary that reads from the
+# table itself (hackernews.root_id). Dictionaries are created with CREATE DICTIONARY IF NOT EXISTS (lazy load).
 create_table() {
     local f="$1"
     [ -f "$f" ] || f="$DATASET_DIR/$1.sql"
     [ -f "$f" ] || die "table definition not found: $1"
     sed -E \
-        -e 's/^ATTACH TABLE /CREATE TABLE IF NOT EXISTS /' \
-        -e "s/(CREATE TABLE IF NOT EXISTS )datasets\./\1\`$DB\`./" \
+        -e 's/^ATTACH TABLE /ATTACH TABLE IF NOT EXISTS /' \
+        -e 's/^ATTACH DICTIONARY /CREATE DICTIONARY IF NOT EXISTS /' \
+        -e "s/^((ATTACH TABLE|CREATE DICTIONARY) IF NOT EXISTS )datasets\./\1\`$DB\`./" \
+        -e "s/'datasets\.([a-z0-9_]+)'/'$DB.\1'/g" \
+        -e "s/DB 'datasets'/DB '$DB'/" \
         -e "s/disk = 'datasets'/disk = '$CLICKHOUSE_DISK'/" \
         "$f" | ch_multi
 }
 
 create_tables() {
     local f
-    for f in "$DATASET_DIR"/*.sql; do
+    # Order: plain tables, then dictionaries (their sources exist now), then tables whose defaults use dictGet.
+    for f in $(grep -L -E '^ATTACH DICTIONARY|dictGet' "$DATASET_DIR"/*.sql 2>/dev/null) \
+             $(grep -l '^ATTACH DICTIONARY' "$DATASET_DIR"/*.sql 2>/dev/null) \
+             $(grep -L '^ATTACH DICTIONARY' "$DATASET_DIR"/*.sql 2>/dev/null | xargs grep -l 'dictGet' 2>/dev/null); do
         [ -e "$f" ] || continue
         log "creating $(basename "$f" .sql) if not exists"
         create_table "$f"
     done
+}
+
+# append_from_staging <table> [<staging>]
+# Atomically appends everything in the staging table to <table> (all parts move at once; on plain_rewritable
+# disks a move is a rename, no data is copied), then drops the staging table. This is how chunked loads
+# (a month of files, a day of traces) become all-or-nothing without partition keys.
+append_from_staging() {
+    local t="$1" s="${2:-$1_staging}"
+    if [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")" != 0 ]; then
+        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID 'all' TO TABLE \`$DB\`.\`$t\`"
+    fi
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
 
 # create_staging <table> -> creates <table>_staging with the same structure (empty), prints its name
@@ -285,8 +305,8 @@ create_staging() {
 }
 
 # replace_from_staging <table> [<staging>] [copy|move]
-# Replaces the contents of <table> with the contents of the staging table partition by
-# partition, keeping the UUID of <table> stable. Partitions absent in staging are dropped.
+# Atomically replaces the contents of <table> with the contents of the staging table (tables have no
+# partition key, so this is one REPLACE PARTITION ID 'all'), keeping the UUID of <table> stable.
 # Works on plain_rewritable disks (no mutations needed).
 #   copy (default): REPLACE PARTITION - atomic per partition, but copies the objects
 #   move:           DROP + MOVE PARTITION TO TABLE - no copying (a rename on plain_rewritable),

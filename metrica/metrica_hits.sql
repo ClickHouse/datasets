@@ -34,7 +34,6 @@ ATTACH TABLE datasets.metrica_hits UUID '3e17f638-aed4-5f08-8a77-fb94b4ababd0'
     IslandID FixedString(16), RequestNum UInt32, RequestTry UInt8
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(EventDate)
 ORDER BY (CounterID, EventDate, intHash32(UserID))
 SAMPLE BY intHash32(UserID)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

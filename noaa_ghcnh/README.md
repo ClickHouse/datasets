@@ -7,7 +7,7 @@ billions of observations, updated daily. GHCNh replaced the Integrated Surface D
 (see the `noaa_isd` dataset for the archived ISD).
 
 - Source: https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly (by-year PSV files per station); public domain
-- Updates: daily rebuild of the current year
+- Updates: daily reload of the current year (ReplacingMergeTree; superseded rows disappear on merge)
 - Visualization: the "Weather" layer of https://adsb.exposed/
 
 ## Tables

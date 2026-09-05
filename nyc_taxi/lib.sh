@@ -47,7 +47,7 @@ WHERE pickup_datetime IS NOT NULL AND toYYYYMM(toDateTime(pickup_datetime, 'Amer
 SQL
 }
 
-# tlc_load_month <yellow|green|fhvhv> <YYYY-MM-01>: download, mirror, load into the month partition. Returns 2 if not published.
+# tlc_load_month <yellow|green|fhvhv> <YYYY-MM-01>: download, mirror, append the month atomically through a staging table. Returns 2 if not published.
 tlc_load_month() {
     local kind="$1" m="$2" ym p f
     ym="$(sql_scalar "formatDateTime(toDate('$m'), '%Y-%m')")"; p="$(sql_scalar "toYYYYMM(toDate('$m'))")"
@@ -57,15 +57,14 @@ tlc_load_month() {
     r2_upload "$f" "$(r2_raw_prefix "tlc/$f")"
     local s; s="$(create_staging "nyc_taxi_$kind")"
     ch_insert_local "$s" "$("${kind}_select" "$f" "$p")" --input_format_parquet_allow_missing_columns 1 --input_format_parquet_case_insensitive_column_matching 1
-    ch_query "ALTER TABLE \`$DB\`.nyc_taxi_$kind REPLACE PARTITION $p FROM \`$DB\`.\`$s\`"
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    append_from_staging "nyc_taxi_$kind" "$s"
     rm -f "$f"
 }
 tlc_first_month() { case "$1" in yellow) echo 2011-01-01 ;; green) echo 2014-01-01 ;; fhvhv) echo 2019-02-01 ;; esac; }
-# Loads all months of a kind after the last loaded partition; stops at the first unpublished month.
+# Loads all months of a kind after the last loaded month (max(pickup_datetime) via the projection); stops at the first unpublished month.
 tlc_catch_up() {
     local kind="$1" m
-    m="$(ch_query "SELECT if(count() = 0, toDate('$(tlc_first_month "$kind")'), max(toDate(concat(partition, '01'), '%Y%m%d')) + INTERVAL 1 MONTH) FROM system.parts WHERE database = '$DB' AND table = 'nyc_taxi_$kind' AND active" 2>/dev/null || tlc_first_month "$kind")"
+    m="$(ch_query "SELECT if(count() = 0, toDate('$(tlc_first_month "$kind")'), toStartOfMonth(toDate(max(pickup_datetime))) + INTERVAL 1 MONTH) FROM \`$DB\`.nyc_taxi_$kind")"
     while [ "$m" \< "$(sql_scalar "toStartOfMonth(today())")" ]; do
         rc=0; tlc_load_month "$kind" "$m" || rc=$?
         if [ $rc = 2 ]; then log "$kind $m not published yet"; break; elif [ $rc != 0 ]; then die "failed to load $kind $m"; fi

@@ -16,6 +16,5 @@ ATTACH TABLE datasets.gtfs_vehicle_positions UUID '18332f41-a2fa-52eb-909d-1e937
     speed Float32
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(timestamp)
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

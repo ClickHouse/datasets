@@ -15,6 +15,5 @@ ATTACH TABLE datasets.overture_buildings_sample10 UUID '5483a200-ec1c-5671-a8e6-
     roof_shape LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(mercator_x, 536870912)
 ORDER BY mortonEncode(mercator_x, mercator_y)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -9,7 +9,8 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 create_tables
 this_year="$(date -u +%Y)"
+present="$(ch_query "SELECT DISTINCT toYear(acq_date) FROM \`$DB\`.firms")"
 for y in $(seq "${FIRMS_FROM_YEAR:-2012}" "$this_year"); do
-    if [ "$y" -lt "$this_year" ] && [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = 'firms' AND active AND partition = '$y'")" != 0 ]; then continue; fi
+    if [ "$y" -lt "$this_year" ] && grep -qx "$y" <<<"$present"; then continue; fi
     firms_load_year "$y"
 done

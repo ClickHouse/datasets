@@ -6,7 +6,7 @@
 # mode: cron
 # schedule: 0 1 * * *
 # timeout: 6h
-# Daily: pull, rebuild the git-import tables (atomically, per year partition) and add today's file statistics.
+# Daily: pull, rebuild the git-import tables (atomically, through staging tables) and add today's file statistics.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"

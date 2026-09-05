@@ -12,7 +12,7 @@ features and 26 categorical features (hashed). The days are labelled 2000-01-01 
 
 | Table | Rows | Description |
 |---|---|---|
-| `criteo` | 4.4 B | One row per ad impression; partitioned by day; categorical hex values stored as UInt32 |
+| `criteo` | 4.4 B | One row per ad impression; categorical hex values stored as UInt32 |
 
 ## Example queries
 

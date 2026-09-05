@@ -4,7 +4,8 @@ GHCNH_BATCH=400
 ghcnh_station_ids() {
     [ -s stations.txt ] && [ "$(find stations.txt -mtime -7)" ] || ch_query "SELECT GHCN_ID FROM url('$GHCNH/doc/ghcnh-station-list.csv', 'CSVWithNames') WHERE GHCN_ID != '' ORDER BY GHCN_ID FORMAT TSV" > stations.txt
 }
-# ghcnh_load_year <year>: builds the year in staging from per-station files (url() brace lists skip 404s) and swaps the partition.
+# ghcnh_load_year <year>: builds the year in staging from per-station files (url() brace lists skip 404s) and appends it.
+# ReplacingMergeTree keyed by (location, timestamp, station): reloading a year supersedes its rows.
 ghcnh_load_year() {
     local y="$1" s ids
     ghcnh_station_ids
@@ -25,7 +26,6 @@ ghcnh_load_year() {
                      http_make_head_request = 0, max_download_threads = 16, max_insert_threads = 4, max_http_get_redirects = 3" \
             || warn "batch at $i failed for $y"
     done
-    ch_query "ALTER TABLE \`$DB\`.ghcnh REPLACE PARTITION $y FROM \`$DB\`.\`$s\`"
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    append_from_staging ghcnh "$s"
     log "year $y: $(ch_query "SELECT count() FROM \`$DB\`.ghcnh WHERE toYear(timestamp) = $y") rows"
 }

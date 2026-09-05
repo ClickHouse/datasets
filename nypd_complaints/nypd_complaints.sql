@@ -35,6 +35,5 @@ ATTACH TABLE datasets.nypd_complaints UUID 'e5612cea-39e5-567a-b4c2-725a9e7db128
     Longitude Float64
 )
 ENGINE = MergeTree
-PARTITION BY toYear(date_reported)
 ORDER BY (borough, offense_description, date_reported)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

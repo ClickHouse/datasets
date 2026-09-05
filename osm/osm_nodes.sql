@@ -36,6 +36,5 @@ ATTACH TABLE datasets.osm_nodes UUID 'e4b14546-9021-5f2e-9674-c9a1b25bfd2d'
     office LowCardinality(String) MATERIALIZED tags['office']
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(mercator_x, 536870912)
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

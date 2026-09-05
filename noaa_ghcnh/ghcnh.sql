@@ -29,7 +29,6 @@ ATTACH TABLE datasets.ghcnh UUID '6954e8b8-1064-55c1-b5f3-268aac65db59'
     pressure_tendency Nullable(Float32) COMMENT 'hPa / 3h',
     present_weather String COMMENT 'ww code'
 )
-ENGINE = MergeTree
-PARTITION BY toYear(timestamp)
-ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
+ENGINE = ReplacingMergeTree
+ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp, station)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

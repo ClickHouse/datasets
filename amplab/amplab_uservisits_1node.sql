@@ -12,6 +12,5 @@ ATTACH TABLE datasets.amplab_uservisits_1node UUID '9d09ad53-1e14-5691-8651-9c3a
     duration UInt32
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(visitDate)
 ORDER BY (visitDate, sourceIP)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

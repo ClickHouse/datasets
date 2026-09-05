@@ -6,6 +6,5 @@ ATTACH TABLE datasets.cisco_umbrella UUID '5d057e27-ea4d-546f-a130-edfb48ceaa7f'
     domain LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(date)
 ORDER BY (domain, date)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

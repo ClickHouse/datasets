@@ -6,6 +6,5 @@ ATTACH TABLE datasets.hackernews_top UUID '7839ed07-f4e7-56a7-b4b0-43288acf8cce'
     ids Array(UInt32)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(update_time)
 ORDER BY (type, update_time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

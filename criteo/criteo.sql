@@ -12,6 +12,5 @@ ATTACH TABLE datasets.criteo UUID '040c0eab-5fff-5e42-b110-7cf6487a32fa'
     icat20 UInt32, icat21 UInt32, icat22 UInt32, icat23 UInt32, icat24 UInt32, icat25 UInt32, icat26 UInt32
 )
 ENGINE = MergeTree
-PARTITION BY date
 ORDER BY (date, icat1)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

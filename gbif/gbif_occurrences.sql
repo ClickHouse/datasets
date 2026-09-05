@@ -25,6 +25,5 @@ ATTACH TABLE datasets.gbif_occurrences UUID '338bd251-7754-5b74-9221-640fbaad5f2
     license LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY intDiv(mercator_x, 536870912)
 ORDER BY (mortonEncode(mercator_x, mercator_y), eventdate)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -24,6 +24,5 @@ ATTACH TABLE datasets.ais_positions UUID 'ea9e4d10-8648-5131-a90a-3ee4ac7456b3'
     transceiver_class FixedString(1)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(timestamp)
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -12,6 +12,5 @@ ATTACH TABLE datasets.glm_lightning UUID '9cc1c4aa-496d-510c-96fb-3ce389b44d60'
     area Float32 COMMENT 'flash footprint, m^2'
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(timestamp)
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

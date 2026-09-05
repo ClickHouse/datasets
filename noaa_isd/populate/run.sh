@@ -8,8 +8,9 @@ dataset_init
 ensure_prereqs clickhouse
 create_tables
 SCHEMA='STATION String, DATE String, SOURCE String, LATITUDE String, LONGITUDE String, ELEVATION String, NAME String, REPORT_TYPE String, CALL_SIGN String, QUALITY_CONTROL String, WND String, CIG String, VIS String, TMP String, DEW String, SLP String, AA1 String, AA2 String, AA3 String, AJ1 String, AY1 String, AY2 String, GA1 String, GA2 String, GA3 String, GE1 String, GF1 String, IA1 String, KA1 String, KA2 String, MA1 String, MD1 String, MW1 String, OC1 String, OD1 String, SA1 String, UA1 String, REM String, EQD String'
+present="$(ch_query "SELECT DISTINCT toYear(timestamp) FROM \`$DB\`.isd")"
 for y in $(seq "${ISD_FROM_YEAR:-1901}" 2025); do
-    [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = 'isd' AND active AND partition = '$y'")" = 0 ] || continue
+    grep -qx "$y" <<<"$present" && continue
     log "loading year $y"
     s="$(create_staging isd)"
     ch_query "INSERT INTO \`$DB\`.\`$s\` (timestamp, lat, lon, station, name, elevation, report_type, call_sign, quality_control, wind_direction, wind_speed, wind_gust, temperature, dew_point, pressure, station_pressure, visibility, ceiling, cloud_cover, cloud_base, precipitation, snow_depth, sea_surface_temp, present_weather, pressure_tendency)
@@ -32,7 +33,7 @@ for y in $(seq "${ISD_FROM_YEAR:-1901}" 2025); do
     FROM s3('https://noaa-global-hourly-pds.s3.amazonaws.com/$y/*.csv', NOSIGN, 'CSVWithNames', '$SCHEMA')
     WHERE toFloat64OrNull(LATITUDE) IS NOT NULL AND toFloat64OrNull(LONGITUDE) IS NOT NULL AND toFloat64OrNull(LATITUDE) BETWEEN -90 AND 90 AND toFloat64OrNull(LONGITUDE) BETWEEN -180 AND 180
     SETTINGS max_threads = 32, max_insert_threads = 16, input_format_allow_errors_ratio = 0.1, schema_inference_make_columns_nullable = 0, input_format_skip_unknown_fields = 1, max_insert_block_size = 4194304, min_insert_block_size_rows = 4194304, min_insert_block_size_bytes = 536870912"
-    ch_query "ALTER TABLE \`$DB\`.isd REPLACE PARTITION $y FROM \`$DB\`.\`$s\`"; ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    append_from_staging isd "$s"
 done
 log "computing station climatology"
 full_load isd_stations "SELECT station, lat, lon, name, t, ifNull(w, 0), ifNull(p, 0), obs FROM (

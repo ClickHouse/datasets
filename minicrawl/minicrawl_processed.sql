@@ -190,7 +190,6 @@ ATTACH TABLE datasets.minicrawl_processed UUID '64be3658-4afa-5581-af09-77fc3981
     nel_url String,
     nel_group LowCardinality(String)
 )
-ENGINE = MergeTree
-PARTITION BY date
+ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

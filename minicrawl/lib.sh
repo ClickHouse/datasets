@@ -26,6 +26,5 @@ crawl_day() {
     done
     rm -rf out chunk.* domains.tsv
     log "processing"
-    ch_query "ALTER TABLE \`$DB\`.minicrawl_processed DROP PARTITION '$d'"   # tables are partitioned by day
     sed -e "s/__DB__/\`$DB\`/g" -e "s/__DATE__/$d/g" "$DATASET_DIR/update/process.sql" | ch --max_execution_time 0 --multiquery
 }

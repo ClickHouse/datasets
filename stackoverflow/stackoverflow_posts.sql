@@ -25,6 +25,5 @@ ATTACH TABLE datasets.stackoverflow_posts UUID '671f0c9c-0ab4-5e27-b36f-4a23ad92
     ClosedDate DateTime64(3, 'UTC')
 )
 ENGINE = MergeTree
-PARTITION BY toYear(CreationDate)
 ORDER BY (PostTypeId, toDate(CreationDate), CreationDate)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

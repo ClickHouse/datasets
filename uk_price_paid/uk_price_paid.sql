@@ -22,6 +22,5 @@ ATTACH TABLE datasets.uk_price_paid UUID '8915ecb6-d203-5c55-a181-1f9d35182446'
     )
 )
 ENGINE = MergeTree
-PARTITION BY toYear(date)
 ORDER BY (postcode1, postcode2, addr1, addr2)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

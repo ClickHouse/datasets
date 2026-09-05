@@ -87,7 +87,7 @@ number of readers at the same time; only the writer machine of this project writ
 | [github_repositories](github_repositories/) | GitHub repository archives | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [goes_glm](goes_glm/) | GOES GLM lightning | `glm_lightning` | cron `10 * * * *` |
 | [gtfs](gtfs/) | GTFS-Realtime vehicle positions | `gtfs_vehicle_positions` | continuous |
-| [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_top`, `hackernews_users`, `hackernews_vectors` | continuous |
+| [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [job](job/) | Join Order Benchmark (JOB) | `job_aka_name`, `job_aka_title`, `job_cast_info`, `job_char_name`, `job_comp_cast_type`, `job_company_name`, `job_company_type`, `job_complete_cast`, `job_info_type`, `job_keyword`, `job_kind_type`, `job_link_type`, `job_movie_companies`, `job_movie_info`, `job_movie_info_idx`, `job_movie_keyword`, `job_movie_link`, `job_name`, `job_person_info`, `job_role_type`, `job_title` | static |
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
@@ -190,10 +190,12 @@ tables themselves (e.g. `max(time)`, existing partitions), so they can be restar
 
 Exactly one ClickHouse server, the writer, has the `datasets` database attached in read-write mode
 (`infra/writer/install.sh` sets it up from `config.env`). All populate/update scripts insert through it;
-`plain_rewritable` disks support inserts, merges, partition operations and renames but not mutations or
-replication, so tables are updated by appending, by rebuilding partitions in a staging table and swapping them
-in (`replace_from_staging` in `lib/common.sh`), or by truncating and reloading. Schema changes require
-recreating the table (its UUID is fixed in this repository, so readers keep working).
+`plain_rewritable` disks support inserts, merges, moving parts between tables and renames but not mutations or
+replication, so tables are updated by appending, or through a staging table: a chunk (a month of files, a day of
+traces) is loaded into a staging table and moved into the target atomically (`append_from_staging` in
+`lib/common.sh`), or the whole table is rebuilt in staging and swapped in (`replace_from_staging`). Tables that
+must be reloaded in place (e.g. the current year of a weather dataset) are ReplacingMergeTree. No table has a
+partition key. Schema changes require recreating the table (its UUID is fixed in this repository, so readers keep working).
 
 The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the Ubuntu AMI with the IAM role,
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems

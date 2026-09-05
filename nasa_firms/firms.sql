@@ -16,7 +16,6 @@ ATTACH TABLE datasets.firms UUID '8c4b42e7-831b-55ce-875f-4765c40ca377'
     satellite LowCardinality(String),
     country LowCardinality(String)
 )
-ENGINE = MergeTree
-PARTITION BY toYear(acq_date)
-ORDER BY (mortonEncode(mercator_x, mercator_y), acq_date)
+ENGINE = ReplacingMergeTree
+ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp, satellite)
 SETTINGS disk = 'datasets', refresh_parts_interval = 60;

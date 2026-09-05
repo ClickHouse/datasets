@@ -6,7 +6,7 @@ brightness temperature, fire radiative power and confidence, for a curated list 
 the most fire activity, since 2012.
 
 - Source: https://firms.modaps.eosdis.nasa.gov/ country yearly archives (`data/country/viirs-snpp/<year>/viirs-snpp_<year>_<Country>.csv`); attribution required
-- Updates: weekly reload of the current year
+- Updates: weekly reload of the current year (ReplacingMergeTree; superseded rows disappear on merge)
 
 ## Tables
 

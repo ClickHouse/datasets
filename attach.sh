@@ -40,7 +40,8 @@ case "$cmd" in
         if [ -n "$table" ]; then files=("$REPO_ROOT/$ds/$table.sql"); [ -f "${files[0]}" ] || die "no table $table in $ds"
         else for f in "$REPO_ROOT/$ds"/*.sql; do files+=("$f"); done; fi
         for f in "${files[@]}"; do
-            sed -E -e "s/^ATTACH TABLE datasets\./ATTACH TABLE \`$database\`./" \
+            sed -E -e "s/^ATTACH (TABLE|DICTIONARY) datasets\./ATTACH \1 \`$database\`./" \
+                   -e "s/'datasets\.([a-z0-9_]+)'/'$database.\1'/g" -e "s/DB 'datasets'/DB '$database'/" \
                    -e "$([ "$named" = 1 ] && echo 's/x/x/' || echo "s|disk = 'datasets'|disk = $inline_disk|")" "$f"
             echo
         done ;;
