@@ -1,0 +1,461 @@
+#!/usr/bin/env bash
+# Shared library for all dataset scripts.
+#
+# Usage at the top of <dataset>/<populate|update|monitor>/run.sh:
+#
+#     source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+#     dataset_init            # sets DATASET, ACTION, DATASET_DIR, STATE_DIR; loads config; takes the lock
+#
+# Every script also carries a metadata header parsed by lib/run.sh and lib/cron.sh:
+#
+#     # runner: inline | machine        where to run (any machine / the shared EC2 machine)
+#     # cpu: 16                         minimum vCPUs      (machine runner only)
+#     # memory: 64G                     minimum RAM        (machine runner only)
+#     # disk: 500G                      minimum local disk (machine runner only)
+#     # mode: once | cron | daemon      how the script runs (update scripts)
+#     # schedule: 0 * * * *             cron schedule (mode: cron); daemons are checked every minute
+#     # aws-role: worker | fleet        needs AWS permissions (fleet = may launch more EC2 instances)
+#     # timeout: 6h                     kill the run after this time (optional)
+
+set -euo pipefail
+
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$LIB_DIR/.." && pwd)"
+
+################################################################################
+# Logging
+################################################################################
+
+log()  { printf '%s [%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${DATASET:-datasets}" "$*" >&2; }
+warn() { log "WARNING: $*"; }
+die()  { log "ERROR: $*"; exit 1; }
+
+################################################################################
+# Configuration
+################################################################################
+
+load_config() {
+    local f="${DATASETS_CONFIG:-$REPO_ROOT/config.env}"
+    if [ -f "$f" ]; then
+        # shellcheck disable=SC1090
+        set -a; source "$f"; set +a
+    fi
+    : "${CLICKHOUSE_HOST:=localhost}"
+    : "${CLICKHOUSE_PORT:=9000}"
+    : "${CLICKHOUSE_USER:=default}"
+    : "${CLICKHOUSE_PASSWORD:=}"
+    : "${CLICKHOUSE_SECURE:=0}"
+    : "${CLICKHOUSE_DATABASE:=datasets}"
+    : "${CLICKHOUSE_DISK:=datasets}"
+    : "${R2_BUCKET:=clickhouse-datasets}"
+    : "${AWS_REGION:=eu-west-1}"
+    : "${DATASETS_MACHINE_NAME:=datasets-worker}"
+    : "${DATASETS_MACHINE_USER:=ubuntu}"
+    : "${DATASETS_STATE_DIR:=$REPO_ROOT/.state}"
+    : "${DATASETS_LOG_DIR:=$REPO_ROOT/logs}"
+    if [ -n "${R2_ACCOUNT_ID:-}" ]; then
+        R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+        R2_BUCKET_URL="${R2_ENDPOINT}/${R2_BUCKET}"
+    else
+        R2_ENDPOINT=""
+        R2_BUCKET_URL=""
+    fi
+    export R2_ENDPOINT R2_BUCKET_URL
+    DB="$CLICKHOUSE_DATABASE"
+}
+
+require_config() {
+    local missing=()
+    for v in "$@"; do
+        [ -n "${!v:-}" ] || missing+=("$v")
+    done
+    [ ${#missing[@]} -eq 0 ] || die "Missing configuration: ${missing[*]} (see config.env.example)"
+}
+
+# Returns the value of a "# key: value" header line of a script.
+script_meta() {
+    local file="$1" key="$2"
+    sed -n -E "s/^# *${key}: *(.*)$/\1/p" "$file" | head -n1 | sed -E 's/[[:space:]]+$//'
+}
+
+on_machine() { [ -f /etc/datasets/machine ]; }
+
+################################################################################
+# Dataset context, state and locking
+################################################################################
+
+# Derives DATASET/ACTION from the calling script path <dataset>/<action>/run.sh
+dataset_init() {
+    local script="${BASH_SOURCE[1]}"
+    SCRIPT_PATH="$(cd "$(dirname "$script")" && pwd)/$(basename "$script")"
+    ACTION="$(basename "$(dirname "$SCRIPT_PATH")")"
+    DATASET_DIR="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
+    DATASET="$(basename "$DATASET_DIR")"
+    load_config
+    STATE_DIR="$DATASETS_STATE_DIR/$DATASET"
+    WORK_DIR="$STATE_DIR/$ACTION"
+    mkdir -p "$WORK_DIR" "$DATASETS_LOG_DIR"
+    export DATASET ACTION DATASET_DIR STATE_DIR WORK_DIR SCRIPT_PATH
+    if [ "${DATASETS_NO_LOCK:-0}" != 1 ]; then
+        acquire_lock "$ACTION"
+    fi
+    trap 'rc=$?; [ $rc -eq 0 ] || log "exited with code $rc"' EXIT
+}
+
+# Exclusive non-blocking lock; exits 0 quietly if another instance is running
+# (cron may start the same script again while the previous run is still going).
+acquire_lock() {
+    local name="$1"
+    mkdir -p "$STATE_DIR"
+    exec 9>"$STATE_DIR/$name.lock"
+    if ! flock -n 9; then
+        log "another instance of $DATASET/$name is running; exiting"
+        exit 0
+    fi
+}
+
+state_get() { local f="$STATE_DIR/$1"; [ -f "$f" ] && cat "$f" || echo "${2:-}"; }
+state_set() { mkdir -p "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/$1.tmp" && mv "$STATE_DIR/$1.tmp" "$STATE_DIR/$1"; }
+
+################################################################################
+# Prerequisites (assume a fresh Ubuntu machine)
+################################################################################
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo -n"; fi
+
+apt_install() {
+    local pkgs=("$@")
+    log "installing apt packages: ${pkgs[*]}"
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}" >/dev/null
+}
+
+install_clickhouse() {
+    if command -v clickhouse >/dev/null 2>&1; then return; fi
+    log "installing clickhouse binary"
+    local tmp; tmp="$(mktemp -d)"
+    (cd "$tmp" && curl -fsSL https://clickhouse.com/ | sh >/dev/null)
+    $SUDO install -m 0755 "$tmp/clickhouse" /usr/local/bin/clickhouse
+    for alias in clickhouse-client clickhouse-local clickhouse-server clickhouse-git-import; do
+        [ -e "/usr/local/bin/$alias" ] || $SUDO ln -s clickhouse "/usr/local/bin/$alias"
+    done
+    rm -rf "$tmp"
+}
+
+install_awscli() {
+    if command -v aws >/dev/null 2>&1; then return; fi
+    log "installing AWS CLI v2"
+    apt_install unzip curl
+    local tmp; tmp="$(mktemp -d)"
+    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$tmp/awscliv2.zip"
+    (cd "$tmp" && unzip -q awscliv2.zip && $SUDO ./aws/install >/dev/null)
+    rm -rf "$tmp"
+}
+
+install_github_release_binary() {
+    # install_github_release_binary <command> <url>
+    local cmd="$1" url="$2"
+    if command -v "$cmd" >/dev/null 2>&1; then return; fi
+    log "installing $cmd from $url"
+    local tmp; tmp="$(mktemp -d)"
+    curl -fsSL "$url" -o "$tmp/download"
+    case "$url" in
+        *.tar.gz|*.tgz) tar -xzf "$tmp/download" -C "$tmp"; local bin; bin="$(find "$tmp" -type f -name "$cmd" | head -n1)"; $SUDO install -m 0755 "$bin" "/usr/local/bin/$cmd" ;;
+        *.zip) (cd "$tmp" && unzip -q download); local bin; bin="$(find "$tmp" -type f -name "$cmd" | head -n1)"; $SUDO install -m 0755 "$bin" "/usr/local/bin/$cmd" ;;
+        *) $SUDO install -m 0755 "$tmp/download" "/usr/local/bin/$cmd" ;;
+    esac
+    rm -rf "$tmp"
+}
+
+# ensure_prereqs <tool>...  Installs what is missing. Known tools:
+#   clickhouse aws jq curl wget unzip xz zstd parallel git python3 pip websocat scc p7zip pigz s5cmd rclone
+ensure_prereqs() {
+    local apt_pkgs=()
+    for tool in "$@"; do
+        case "$tool" in
+            clickhouse) install_clickhouse ;;
+            aws) install_awscli ;;
+            jq)       command -v jq       >/dev/null || apt_pkgs+=(jq) ;;
+            curl)     command -v curl     >/dev/null || apt_pkgs+=(curl) ;;
+            wget)     command -v wget     >/dev/null || apt_pkgs+=(wget) ;;
+            unzip)    command -v unzip    >/dev/null || apt_pkgs+=(unzip) ;;
+            xz)       command -v xz       >/dev/null || apt_pkgs+=(xz-utils) ;;
+            zstd)     command -v zstd     >/dev/null || apt_pkgs+=(zstd) ;;
+            parallel) command -v parallel >/dev/null || apt_pkgs+=(parallel) ;;
+            git)      command -v git      >/dev/null || apt_pkgs+=(git) ;;
+            python3)  command -v python3  >/dev/null || apt_pkgs+=(python3) ;;
+            pip)      command -v pip3     >/dev/null || apt_pkgs+=(python3-pip) ;;
+            p7zip)    command -v 7z       >/dev/null || apt_pkgs+=(p7zip-full) ;;
+            pigz)     command -v pigz     >/dev/null || apt_pkgs+=(pigz) ;;
+            gzip)     command -v gzip     >/dev/null || apt_pkgs+=(gzip) ;;
+            bzip2)    command -v bzip2    >/dev/null || apt_pkgs+=(bzip2) ;;
+            make)     command -v make     >/dev/null || apt_pkgs+=(build-essential) ;;
+            gcc)      command -v gcc      >/dev/null || apt_pkgs+=(build-essential) ;;
+            rclone)   command -v rclone   >/dev/null || apt_pkgs+=(rclone) ;;
+            websocat) install_github_release_binary websocat "https://github.com/vi/websocat/releases/download/v1.14.0/websocat.$(uname -m)-unknown-linux-musl" ;;
+            scc)      install_github_release_binary scc "https://github.com/boyter/scc/releases/download/v3.5.0/scc_Linux_$(uname -m | sed 's/aarch64/arm64/').tar.gz" ;;
+            s5cmd)    install_github_release_binary s5cmd "https://github.com/peak/s5cmd/releases/download/v2.3.0/s5cmd_2.3.0_Linux-$(uname -m | sed 's/x86_64/64bit/; s/aarch64/arm64/').tar.gz" ;;
+            *) die "ensure_prereqs: unknown tool '$tool'" ;;
+        esac
+    done
+    if [ ${#apt_pkgs[@]} -gt 0 ]; then apt_install "${apt_pkgs[@]}"; fi
+}
+
+# pip_install <package>...   (system-wide, tolerant of PEP 668)
+pip_install() {
+    ensure_prereqs python3 pip
+    for p in "$@"; do
+        python3 -c "import $(echo "$p" | sed 's/[-=<>].*//; s/-/_/g')" 2>/dev/null && continue
+        log "pip installing $p"
+        pip3 install -q --break-system-packages "$p" 2>/dev/null || pip3 install -q "$p"
+    done
+}
+
+################################################################################
+# ClickHouse client wrappers (talk to the writer server)
+################################################################################
+
+ch_client_args() {
+    # Long timeouts: DDL on object storage (REPLACE/DROP of big tables) can take many minutes.
+    local args=(--host "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT" --user "$CLICKHOUSE_USER" --receive_timeout 86400 --send_timeout 86400)
+    [ -z "$CLICKHOUSE_PASSWORD" ] || args+=(--password "$CLICKHOUSE_PASSWORD")
+    [ "$CLICKHOUSE_SECURE" = 1 ] && args+=(--secure)
+    printf '%s\n' "${args[@]}"
+}
+
+# ch [client options] --query "..."    (all output to stdout)
+ch() {
+    local args; mapfile -t args < <(ch_client_args)
+    clickhouse client "${args[@]}" "$@"
+}
+
+# ch_query "SQL" [client options]
+ch_query() {
+    local q="$1"; shift || true
+    ch "$@" --query "$q"
+}
+
+# ch_multi < file.sql   (multiple statements)
+ch_multi() { ch --multiquery "$@"; }
+
+# Connection string for remoteSecure()/remote() usage inside clickhouse-local queries.
+ch_remote_function() {
+    # ch_remote_function <table>  ->  remote('host:port', 'db.table', 'user', 'password')
+    local table="$1"
+    if [ "$CLICKHOUSE_SECURE" = 1 ]; then
+        printf "remoteSecure('%s:%s', '%s.%s', '%s', '%s')" "$CLICKHOUSE_HOST" "$CLICKHOUSE_PORT" "$DB" "$table" "$CLICKHOUSE_USER" "$CLICKHOUSE_PASSWORD"
+    else
+        printf "remote('%s:%s', '%s.%s', '%s', '%s')" "$CLICKHOUSE_HOST" "$CLICKHOUSE_PORT" "$DB" "$table" "$CLICKHOUSE_USER" "$CLICKHOUSE_PASSWORD"
+    fi
+}
+
+table_exists() { [ "$(ch_query "EXISTS TABLE \`$DB\`.\`$1\`")" = 1 ]; }
+table_rows()   { ch_query "SELECT count() FROM \`$DB\`.\`$1\`"; }
+
+# Runs the table definition file(s) of the current dataset on the writer.
+# The files are ATTACH TABLE statements (with UUIDs); they are turned into
+# CREATE TABLE IF NOT EXISTS so that the same file serves both sides.
+create_table() {
+    local f="$1"
+    [ -f "$f" ] || f="$DATASET_DIR/$1.sql"
+    [ -f "$f" ] || die "table definition not found: $1"
+    sed -E \
+        -e 's/^ATTACH TABLE /CREATE TABLE IF NOT EXISTS /' \
+        -e "s/(CREATE TABLE IF NOT EXISTS )datasets\./\1\`$DB\`./" \
+        -e "s/disk = 'datasets'/disk = '$CLICKHOUSE_DISK'/" \
+        "$f" | ch_multi
+}
+
+create_tables() {
+    local f
+    for f in "$DATASET_DIR"/*.sql; do
+        [ -e "$f" ] || continue
+        log "creating $(basename "$f" .sql) if not exists"
+        create_table "$f"
+    done
+}
+
+# create_staging <table> -> creates <table>_staging with the same structure (empty), prints its name
+create_staging() {
+    local t="$1" s="$1_staging"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+    ch_query "CREATE TABLE \`$DB\`.\`$s\` AS \`$DB\`.\`$t\`"
+    echo "$s"
+}
+
+# replace_from_staging <table> [<staging>] [copy|move]
+# Replaces the contents of <table> with the contents of the staging table partition by
+# partition, keeping the UUID of <table> stable. Partitions absent in staging are dropped.
+# Works on plain_rewritable disks (no mutations needed).
+#   copy (default): REPLACE PARTITION - atomic per partition, but copies the objects
+#   move:           DROP + MOVE PARTITION TO TABLE - no copying (a rename on plain_rewritable),
+#                   with a short window in which the partition is missing; use for very large tables.
+replace_from_staging() {
+    local t="$1" s="${2:-$1_staging}" mode="${3:-${REPLACE_MODE:-copy}}" p
+    local new old
+    new="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
+    old="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$t' AND active ORDER BY 1")"
+    for p in $new; do
+        if [ "$mode" = move ]; then
+            grep -qx "$p" <<<"$old" && ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        else
+            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
+        fi
+    done
+    for p in $old; do
+        grep -qx "$p" <<<"$new" || ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
+    done
+    # Asynchronous drop: removing the objects of a big table can take a long time.
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+}
+
+# full_load <table> "<SELECT ...>" [client options]
+# Loads a complete new version of <table> through a staging table and swaps it in
+# partition by partition, so readers never see an empty or half-loaded table.
+full_load() {
+    local t="$1" q="$2"; shift 2
+    local s; s="$(create_staging "$t")"
+    ch_query "INSERT INTO \`$DB\`.\`$s\` $q" "$@"
+    replace_from_staging "$t" "$s"
+}
+
+# full_load_file <table> <file> <format> [client options]   same, streaming a local file
+full_load_file() {
+    local t="$1" f="$2" fmt="$3"; shift 3
+    local s; s="$(create_staging "$t")"
+    ch_insert_file "$s" "$f" "$fmt" "$@"
+    replace_from_staging "$t" "$s"
+}
+
+################################################################################
+# Cloudflare R2 (S3 API) helpers. Raw/original data goes under raw/<dataset>/.
+################################################################################
+
+r2_configured() { [ -n "${R2_ACCOUNT_ID:-}" ] && [ -n "${R2_ACCESS_KEY_ID:-}" ] && [ -n "${R2_SECRET_ACCESS_KEY:-}" ]; }
+r2_require() { require_config R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; }
+
+# r2 <s3 subcommand and args>   e.g. r2 cp file s3://bucket/key
+r2() {
+    r2_require
+    AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+    AWS_SESSION_TOKEN= AWS_PROFILE= AWS_DEFAULT_REGION=auto AWS_REGION=auto \
+        aws --endpoint-url "$R2_ENDPOINT" s3 "$@"
+}
+
+r2api() {
+    r2_require
+    AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
+    AWS_SESSION_TOKEN= AWS_PROFILE= AWS_DEFAULT_REGION=auto AWS_REGION=auto \
+        aws --endpoint-url "$R2_ENDPOINT" s3api "$@"
+}
+
+r2_exists() { r2api head-object --bucket "$R2_BUCKET" --key "$1" >/dev/null 2>&1; }
+r2_ls()     { r2 ls "s3://$R2_BUCKET/$1" "${@:2}"; }
+r2_ls_keys(){ r2api list-objects-v2 --bucket "$R2_BUCKET" --prefix "$1" --query 'Contents[].Key' --output text 2>/dev/null | tr '\t' '\n' | grep -v '^None$' || true; }
+# r2_upload <local file> <key>   (skips if the object exists with the same size)
+# Raw mirroring is best-effort: without R2 configuration it only warns, so that
+# datasets can still be populated on a machine without credentials (local testing).
+r2_upload() {
+    local f="$1" key="$2"
+    if ! r2_configured; then warn "R2 not configured; not mirroring $key"; return 0; fi
+    local remote_size
+    remote_size="$(r2api head-object --bucket "$R2_BUCKET" --key "$key" --query ContentLength --output text 2>/dev/null || true)"
+    if [ -n "$remote_size" ] && [ "$remote_size" = "$(stat -c %s "$f")" ]; then
+        log "r2: $key already uploaded"; return 0
+    fi
+    r2 cp --no-progress "$f" "s3://$R2_BUCKET/$key" >/dev/null
+}
+# r2_upload_dir <local dir> <key prefix>
+r2_upload_dir() { r2_configured || { warn "R2 not configured; not mirroring $2"; return 0; }; r2 sync --no-progress "$1" "s3://$R2_BUCKET/$2" >/dev/null; }
+r2_download()   { r2 cp --no-progress "s3://$R2_BUCKET/$1" "$2" >/dev/null; }
+r2_raw_prefix() { echo "raw/$DATASET/$1"; }
+
+# SQL fragment to read objects from R2 inside ClickHouse: s3(<url>, <key>, <secret>[, <format>...])
+# usage: ch_query "INSERT INTO t SELECT * FROM s3($(r2_s3_args 'raw/x/*.parquet'), 'Parquet')"
+r2_s3_args() {
+    r2_require
+    printf "'%s/%s', '%s', '%s'" "$R2_BUCKET_URL" "$1" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY"
+}
+r2_https_url() { printf '%s/%s' "$R2_BUCKET_URL" "$1"; }
+
+# ch_insert_local <table> "<SELECT for clickhouse local>" [clickhouse local options...]
+# Transforms local files with clickhouse-local and streams the result (Native) into the writer.
+ch_insert_local() {
+    local table="$1" query="$2"; shift 2
+    clickhouse local "$@" --query "$query FORMAT Native" | ch --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
+}
+
+# ch_insert_file <table> <file> <format> [client options...]   streams a file as-is into the writer
+ch_insert_file() {
+    local table="$1" file="$2" format="$3"; shift 3
+    ch "$@" --query "INSERT INTO \`$DB\`.\`$table\` FORMAT $format" < "$file"
+}
+
+################################################################################
+# Downloading helpers
+################################################################################
+
+# fetch <url> <dest>   (resumable, retrying)
+fetch() {
+    local url="$1" dest="$2"
+    mkdir -p "$(dirname "$dest")"
+    wget -q --continue --tries=20 --waitretry=5 --timeout=60 -O "$dest" "$url" || curl -fsSL --retry 10 --retry-delay 5 -C - -o "$dest" "$url"
+}
+# url_exists <url>
+url_exists() { curl -fsSIL --max-time 60 "$1" >/dev/null 2>&1; }
+
+################################################################################
+# Date helpers (via clickhouse-local, so they work identically everywhere)
+################################################################################
+
+chl() { clickhouse local "$@"; }
+sql_scalar() { clickhouse local --query "SELECT $1" --output-format TSVRaw; }
+# date_add <YYYY-MM-DD> <interval, e.g. '1 DAY'>
+date_add() { sql_scalar "toDate('$1') + INTERVAL $2"; }
+today_utc() { date -u +%F; }
+
+################################################################################
+# Monitoring helpers: accumulate failures, exit non-zero at the end.
+################################################################################
+
+MONITOR_FAILURES=()
+monitor_fail() { MONITOR_FAILURES+=("$*"); log "CHECK FAILED: $*"; }
+monitor_ok()   { log "ok: $*"; }
+
+# assert_query "<description>" "<SQL returning a single 1/0>"
+assert_query() {
+    local desc="$1" q="$2" r
+    r="$(ch_query "$q" 2>&1)" || { monitor_fail "$desc: query error: $r"; return; }
+    if [ "$r" = 1 ]; then monitor_ok "$desc"; else monitor_fail "$desc (result: $r)"; fi
+}
+# assert_min_rows <table> <min rows>
+assert_min_rows() {
+    local t="$1" n="$2"
+    table_exists "$t" || { monitor_fail "table $t does not exist"; return; }
+    assert_query "$t has at least $n rows" "SELECT count() >= $n FROM \`$DB\`.\`$t\`"
+}
+# assert_fresh <table> <time column> <max age, e.g. '3 HOUR'>
+assert_fresh() {
+    local t="$1" col="$2" age="$3"
+    table_exists "$t" || { monitor_fail "table $t does not exist"; return; }
+    assert_query "$t is fresh ($col within $age)" "SELECT max($col) >= now() - INTERVAL $age FROM \`$DB\`.\`$t\`"
+}
+# assert_no_gaps <table> <date/time column> <granularity: DAY|HOUR> <since>
+assert_no_gaps() {
+    local t="$1" col="$2" gran="$3" since="$4"
+    assert_query "$t has no missing ${gran}s since $since" "
+        WITH (SELECT groupUniqArray(toStartOfInterval($col, INTERVAL 1 $gran)) FROM \`$DB\`.\`$t\` WHERE $col >= toDateTime('$since')) AS present
+        SELECT length(arrayFilter(x -> NOT has(present, x),
+            arrayMap(i -> toStartOfInterval(toDateTime('$since') + INTERVAL i $gran, INTERVAL 1 $gran),
+                     range(toUInt32(dateDiff('$(echo "$gran" | tr 'A-Z' 'a-z')', toDateTime('$since'), now() - INTERVAL 1 $gran)))))) = 0"
+}
+monitor_finish() {
+    if [ ${#MONITOR_FAILURES[@]} -gt 0 ]; then
+        printf '%s: %d check(s) failed:\n' "$DATASET" "${#MONITOR_FAILURES[@]}"
+        printf '  - %s\n' "${MONITOR_FAILURES[@]}"
+        exit 1
+    fi
+    printf '%s: all checks passed\n' "$DATASET"
+}

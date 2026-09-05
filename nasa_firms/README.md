@@ -1,0 +1,19 @@
+# NASA FIRMS active fires
+
+Active fire and thermal anomaly detections from the VIIRS instrument on the Suomi NPP satellite (375 m
+resolution), as distributed by NASA's Fire Information for Resource Management System: location, time,
+brightness temperature, fire radiative power and confidence, for a curated list of about 95 countries with
+the most fire activity, since 2012.
+
+- Source: https://firms.modaps.eosdis.nasa.gov/ country yearly archives (`data/country/viirs-snpp/<year>/viirs-snpp_<year>_<Country>.csv`); attribution required
+- Updates: weekly reload of the current year
+
+## Tables
+
+| Table | Rows | Description |
+|---|---|---|
+| `firms` | 100 M+ | One row per detection |
+
+## Example queries
+
+See [`queries/`](queries/).

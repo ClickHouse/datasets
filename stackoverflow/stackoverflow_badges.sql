@@ -1,0 +1,12 @@
+ATTACH TABLE datasets.stackoverflow_badges UUID '6f745d12-13a4-5c90-8998-6d72c72af066'
+(
+    Id UInt32,
+    UserId Int32,
+    Name LowCardinality(String),
+    Date DateTime64(3, 'UTC'),
+    Class Enum8('Gold' = 1, 'Silver' = 2, 'Bronze' = 3),
+    TagBased Bool
+)
+ENGINE = MergeTree
+ORDER BY UserId
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

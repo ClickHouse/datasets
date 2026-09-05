@@ -1,0 +1,3 @@
+-- Videos uploaded per month and unique uploaders (note the spike during the pandemic).
+SELECT toStartOfMonth(upload_date) AS month, uniq(uploader_id) AS uploaders, count() AS videos, sum(view_count) AS views
+FROM youtube WHERE upload_date >= '2005-01-01' GROUP BY month ORDER BY month;

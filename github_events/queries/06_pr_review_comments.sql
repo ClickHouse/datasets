@@ -1,0 +1,2 @@
+-- Who leaves the most pull request review comments in a repository, and how many lines of diff do they touch.
+SELECT actor_login, count() AS review_comments, uniq(number) AS pull_requests FROM github_events WHERE repo_name = 'ClickHouse/ClickHouse' AND event_type = 'PullRequestReviewCommentEvent' AND created_at >= now() - INTERVAL 1 YEAR GROUP BY actor_login ORDER BY review_comments DESC LIMIT 20;

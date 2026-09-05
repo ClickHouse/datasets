@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# runner: inline
+# mode: daemon
+# Consumes the Server-Sent Events stream of recent changes. On reconnect, resumes from the last Kafka
+# offsets stored in the table itself (data.meta.topic / partition / offset), so no events are lost.
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+dataset_init
+ensure_prereqs clickhouse curl
+create_tables
+while :; do
+    cursor="$(ch_query "
+        SELECT toJSONString(groupArray(tuple(topic, partition, offset)))
+        FROM (SELECT data.meta.topic.:String AS topic, data.meta.partition.:Int64 AS partition, max(data.meta.offset.:Int64) AS offset
+              FROM \`$DB\`.wikipedia_edits WHERE time >= now() - INTERVAL 1 DAY AND topic != '' GROUP BY topic, partition ORDER BY topic, partition)
+        FORMAT TSVRaw SETTINGS output_format_json_quote_64bit_integers = 0, output_format_json_named_tuples_as_objects = 1, enable_named_columns_in_function_tuple = 1")"
+    [ "$cursor" != "[]" ] || cursor=""
+    log "connecting (cursor: ${cursor:0:120})"
+    curl -sS --no-buffer --globoff -H 'Accept: application/json' ${cursor:+-H "Last-Event-ID: $cursor"} "https://stream.wikimedia.org/v2/stream/recentchange" \
+        | grep --line-buffered '^data: ' | sed -u 's/^data: //' \
+        | ch --max_insert_block_size 1000 --min_insert_block_size_rows 1000 --query "INSERT INTO \`$DB\`.wikipedia_edits (data) FORMAT JSONAsObject" \
+        || warn "stream ended with an error"
+    sleep 2
+done

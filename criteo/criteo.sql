@@ -1,0 +1,17 @@
+-- Criteo 1 TB click logs: 24 days of display advertising traffic, 4.4 billion rows.
+-- Categorical features are hashed 32-bit values (converted from hex to integers).
+ATTACH TABLE datasets.criteo UUID '040c0eab-5fff-5e42-b110-7cf6487a32fa'
+(
+    date Date,
+    clicked UInt8,
+    int1 Int32, int2 Int32, int3 Int32, int4 Int32, int5 Int32, int6 Int32, int7 Int32,
+    int8 Int32, int9 Int32, int10 Int32, int11 Int32, int12 Int32, int13 Int32,
+    icat1 UInt32, icat2 UInt32, icat3 UInt32, icat4 UInt32, icat5 UInt32, icat6 UInt32, icat7 UInt32,
+    icat8 UInt32, icat9 UInt32, icat10 UInt32, icat11 UInt32, icat12 UInt32, icat13 UInt32,
+    icat14 UInt32, icat15 UInt32, icat16 UInt32, icat17 UInt32, icat18 UInt32, icat19 UInt32,
+    icat20 UInt32, icat21 UInt32, icat22 UInt32, icat23 UInt32, icat24 UInt32, icat25 UInt32, icat26 UInt32
+)
+ENGINE = MergeTree
+PARTITION BY date
+ORDER BY (date, icat1)
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

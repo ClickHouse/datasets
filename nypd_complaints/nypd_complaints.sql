@@ -1,0 +1,40 @@
+-- NYPD complaint data: all valid felony, misdemeanor and violation crimes reported to the NYPD since 2006.
+ATTACH TABLE datasets.nypd_complaints UUID 'e5612cea-39e5-567a-b4c2-725a9e7db128'
+(
+    complaint_number String,
+    precinct UInt8,
+    borough LowCardinality(String),
+    complaint_begin DateTime64(0, 'America/New_York'),
+    complaint_end DateTime64(0, 'America/New_York'),
+    was_crime_completed LowCardinality(String),
+    housing_authority String,
+    housing_level_code UInt32,
+    jurisdiction_code UInt8,
+    jurisdiction LowCardinality(String),
+    offense_code UInt16,
+    offense_level LowCardinality(String),
+    location_descriptor LowCardinality(String),
+    offense_description LowCardinality(String),
+    park_name LowCardinality(String),
+    patrol_borough LowCardinality(String),
+    PD_CD UInt16,
+    PD_DESC LowCardinality(String),
+    location_type LowCardinality(String),
+    date_reported Date,
+    transit_station LowCardinality(String),
+    suspect_age_group LowCardinality(String),
+    suspect_race LowCardinality(String),
+    suspect_sex LowCardinality(String),
+    transit_district UInt8,
+    victim_age_group LowCardinality(String),
+    victim_race LowCardinality(String),
+    victim_sex LowCardinality(String),
+    NY_x_coordinate UInt32,
+    NY_y_coordinate UInt32,
+    Latitude Float64,
+    Longitude Float64
+)
+ENGINE = MergeTree
+PARTITION BY toYear(date_reported)
+ORDER BY (borough, offense_description, date_reported)
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

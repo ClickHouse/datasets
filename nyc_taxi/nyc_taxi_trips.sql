@@ -1,0 +1,56 @@
+-- NYC taxi trips 2009-2016 with pickup/dropoff coordinates and enriched with census tracts and neighborhoods
+-- (the classic 1.3 billion row "trips" dataset prepared by Todd W. Schneider and Mark Litwintschik).
+ATTACH TABLE datasets.nyc_taxi_trips UUID '4a501e56-4b87-5d6b-8da6-a3d4dd43f221'
+(
+    trip_id UInt32,
+    vendor_id Enum8('1' = 1, '2' = 2, 'CMT' = 3, 'VTS' = 4, 'DDS' = 5, 'B02512' = 10, 'B02598' = 11, 'B02617' = 12, 'B02682' = 13, 'B02764' = 14),
+    pickup_date Date,
+    pickup_datetime DateTime('America/New_York'),
+    dropoff_date Date,
+    dropoff_datetime DateTime('America/New_York'),
+    store_and_fwd_flag UInt8,
+    rate_code_id UInt8,
+    pickup_longitude Float64,
+    pickup_latitude Float64,
+    dropoff_longitude Float64,
+    dropoff_latitude Float64,
+    passenger_count UInt8,
+    trip_distance Float64,
+    fare_amount Float32,
+    extra Float32,
+    mta_tax Float32,
+    tip_amount Float32,
+    tolls_amount Float32,
+    ehail_fee Float32,
+    improvement_surcharge Float32,
+    total_amount Float32,
+    payment_type Enum8('UNK' = 0, 'CSH' = 1, 'CRE' = 2, 'NOC' = 3, 'DIS' = 4),
+    trip_type UInt8,
+    pickup FixedString(25),
+    dropoff FixedString(25),
+    cab_type Enum8('yellow' = 1, 'green' = 2, 'uber' = 3),
+    pickup_nyct2010_gid UInt8,
+    pickup_ctlabel Float32,
+    pickup_borocode UInt8,
+    pickup_boroname Enum8('' = 0, 'Manhattan' = 1, 'Bronx' = 2, 'Brooklyn' = 3, 'Queens' = 4, 'Staten Island' = 5),
+    pickup_ct2010 FixedString(6),
+    pickup_boroct2010 FixedString(7),
+    pickup_cdeligibil Enum8(' ' = 0, 'E' = 1, 'I' = 2),
+    pickup_ntacode FixedString(4),
+    pickup_ntaname LowCardinality(String),
+    pickup_puma UInt16,
+    dropoff_nyct2010_gid UInt8,
+    dropoff_ctlabel Float32,
+    dropoff_borocode UInt8,
+    dropoff_boroname Enum8('' = 0, 'Manhattan' = 1, 'Bronx' = 2, 'Brooklyn' = 3, 'Queens' = 4, 'Staten Island' = 5),
+    dropoff_ct2010 FixedString(6),
+    dropoff_boroct2010 FixedString(7),
+    dropoff_cdeligibil Enum8(' ' = 0, 'E' = 1, 'I' = 2),
+    dropoff_ntacode FixedString(4),
+    dropoff_ntaname LowCardinality(String),
+    dropoff_puma UInt16
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(pickup_date)
+ORDER BY (pickup_date, pickup_datetime)
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

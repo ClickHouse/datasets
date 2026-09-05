@@ -1,0 +1,10 @@
+# Local credentials and state
+config.env
+*.env
+!config.env.example
+.state/
+logs/
+*.log
+# Scratch
+tmp/
+__pycache__/

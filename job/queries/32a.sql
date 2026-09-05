@@ -1,0 +1,17 @@
+-- Join Order Benchmark query 32a
+SELECT MIN(lt.link) AS link_type,
+       MIN(t1.title) AS first_movie,
+       MIN(t2.title) AS second_movie
+FROM job_keyword AS k,
+     job_link_type AS lt,
+     job_movie_keyword AS mk,
+     job_movie_link AS ml,
+     job_title AS t1,
+     job_title AS t2
+WHERE k.keyword ='10,000-mile-club'
+  AND mk.keyword_id = k.id
+  AND t1.id = mk.movie_id
+  AND ml.movie_id = t1.id
+  AND ml.linked_movie_id = t2.id
+  AND lt.id = ml.link_type_id
+  AND mk.movie_id = t1.id;
