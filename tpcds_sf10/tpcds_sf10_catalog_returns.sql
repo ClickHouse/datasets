@@ -1,0 +1,34 @@
+-- TPC-DS table catalog_returns (scale factor 10). Columns not marked NOT NULL in the specification are Nullable.
+ATTACH TABLE datasets.tpcds_sf10_catalog_returns UUID '53e1f33b-7aeb-53a1-bfa1-cb2dc724aaa4'
+(
+    cr_returned_date_sk Nullable(UInt32),
+    cr_returned_time_sk Nullable(UInt32),
+    cr_item_sk Int64,
+    cr_refunded_customer_sk Nullable(Int64),
+    cr_refunded_cdemo_sk Nullable(Int64),
+    cr_refunded_hdemo_sk Nullable(Int64),
+    cr_refunded_addr_sk Nullable(Int64),
+    cr_returning_customer_sk Nullable(Int64),
+    cr_returning_cdemo_sk Nullable(Int64),
+    cr_returning_hdemo_sk Nullable(Int64),
+    cr_returning_addr_sk Nullable(Int64),
+    cr_call_center_sk Nullable(Int64),
+    cr_catalog_page_sk Nullable(Int64),
+    cr_ship_mode_sk Nullable(Int64),
+    cr_warehouse_sk Nullable(Int64),
+    cr_reason_sk Nullable(Int64),
+    cr_order_number Int64,
+    cr_return_quantity Nullable(Int64),
+    cr_return_amount Nullable(Decimal(7,2)),
+    cr_return_tax Nullable(Decimal(7,2)),
+    cr_return_amt_inc_tax Nullable(Decimal(7,2)),
+    cr_fee Nullable(Decimal(7,2)),
+    cr_return_ship_cost Nullable(Decimal(7,2)),
+    cr_refunded_cash Nullable(Decimal(7,2)),
+    cr_reversed_charge Nullable(Decimal(7,2)),
+    cr_store_credit Nullable(Decimal(7,2)),
+    cr_net_loss Nullable(Decimal(7,2))
+)
+ENGINE = MergeTree
+PRIMARY KEY (cr_item_sk, cr_order_number)
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

@@ -1,0 +1,33 @@
+-- TPC-DS table web_site (scale factor 100). Columns not marked NOT NULL in the specification are Nullable.
+ATTACH TABLE datasets.tpcds_sf100_web_site UUID '190e2554-d71a-58f0-ba93-be9fbf37c106'
+(
+    web_site_sk Int64,
+    web_site_id FixedString(16),
+    web_rec_start_date Nullable(Date),
+    web_rec_end_date Nullable(Date),
+    web_name Nullable(String),
+    web_open_date_sk Nullable(UInt32),
+    web_close_date_sk Nullable(UInt32),
+    web_class Nullable(String),
+    web_manager Nullable(String),
+    web_mkt_id Nullable(Int64),
+    web_mkt_class Nullable(String),
+    web_mkt_desc Nullable(String),
+    web_market_manager Nullable(String),
+    web_company_id Nullable(Int64),
+    web_company_name Nullable(FixedString(50)),
+    web_street_number Nullable(FixedString(10)),
+    web_street_name Nullable(String),
+    web_street_type Nullable(FixedString(15)),
+    web_suite_number Nullable(FixedString(10)),
+    web_city Nullable(String),
+    web_county Nullable(String),
+    web_state Nullable(FixedString(2)),
+    web_zip Nullable(FixedString(10)),
+    web_country Nullable(String),
+    web_gmt_offset Nullable(Decimal(5,2)),
+    web_tax_percentage Nullable(Decimal(5,2))
+)
+ENGINE = MergeTree
+PRIMARY KEY (web_site_sk)
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;
