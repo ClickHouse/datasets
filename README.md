@@ -201,6 +201,13 @@ traces) is loaded into a staging table and moved into the target atomically (`ap
 must be reloaded in place (e.g. the current year of a weather dataset) are ReplacingMergeTree. No table has a
 partition key. Schema changes require recreating the table (its UUID is fixed in this repository, so readers keep working).
 
+Moving or replacing a partition is not a rename here: on `plain_rewritable` the object key encodes the
+directory, so both `MOVE PARTITION` and `REPLACE PARTITION` copy every file of every part, one CopyObject
+at a time. The cost is therefore (number of parts x files per part) x roughly 0.3 s and does not depend on
+how much data there is - 22 M rows of a 22-column table in 21 parts took 11 minutes to swap, the same data
+in a single part takes seconds. Both helpers call `compact_staging` first, which merges the staging table
+into one part; keep that in mind when writing a loader that produces many small parts.
+
 The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the Ubuntu AMI with the IAM role,
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems
 Manager (no SSH). It hosts the writer and the cron schedule. `lib/ec2.sh push-config` stores `config.env` in

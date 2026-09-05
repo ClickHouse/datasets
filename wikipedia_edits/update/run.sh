@@ -3,6 +3,9 @@
 # mode: daemon
 # Consumes the Server-Sent Events stream of recent changes. On reconnect, resumes from the last Kafka
 # offsets stored in the table itself (data.meta.topic / partition / offset), so no events are lost.
+# One part per 5000 events, about two minutes at the usual ~40 events/s: every part is a directory of
+# objects on R2, so smaller blocks multiply the write operations, and larger ones would push the lag
+# past the 10 minutes the monitor allows.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 ensure_prereqs clickhouse curl
@@ -19,7 +22,7 @@ while :; do
     # that Last-Event-ID resumes from) and streams bare JSON objects, so nothing matched `^data: `.
     curl -sS --no-buffer --globoff ${cursor:+-H "Last-Event-ID: $cursor"} "https://stream.wikimedia.org/v2/stream/recentchange" \
         | grep --line-buffered '^data: ' | sed -u 's/^data: //' \
-        | ch --max_insert_block_size 1000 --min_insert_block_size_rows 1000 --query "INSERT INTO \`$DB\`.wikipedia_edits (data) FORMAT JSONAsObject" \
+        | ch --max_insert_block_size 5000 --min_insert_block_size_rows 5000 --query "INSERT INTO \`$DB\`.wikipedia_edits (data) FORMAT JSONAsObject" \
         || warn "stream ended with an error"
     sleep 2
 done

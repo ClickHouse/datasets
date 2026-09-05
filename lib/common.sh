@@ -287,12 +287,27 @@ create_tables() {
     done
 }
 
+# compact_staging <staging>
+# Merges the staging table into as few parts as possible before a swap. Moving or replacing a
+# partition on this disk copies every file of every part with one CopyObject each (~0.3 s against
+# R2), so a swap costs roughly (parts x files per part) x 0.3 s no matter how much data there is:
+# 22 M rows in 21 parts of a 22-column table took 11 minutes, the same data in one part takes well
+# under one. A merge reads and writes the data once but does it in parallel, so it is far cheaper.
+compact_staging() {
+    local s="$1" parts
+    parts="$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")"
+    [ "${parts:-0}" -gt 1 ] || return 0
+    log "compacting $s ($parts parts) before the swap"
+    ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL"
+}
+
 # append_from_staging <table> [<staging>]
 # Atomically appends everything in the staging table to <table> (all parts move at once; on plain_rewritable
 # disks a move is a rename, no data is copied), then drops the staging table. This is how chunked loads
 # (a month of files, a day of traces) become all-or-nothing without partition keys.
 append_from_staging() {
     local t="$1" s="${2:-$1_staging}"
+    compact_staging "$s"
     if [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")" != 0 ]; then
         ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID 'all' TO TABLE \`$DB\`.\`$t\`"
     fi
@@ -311,20 +326,28 @@ create_staging() {
 # Atomically replaces the contents of <table> with the contents of the staging table (tables have no
 # partition key, so this is one REPLACE PARTITION ID 'all'), keeping the UUID of <table> stable.
 # Works on plain_rewritable disks (no mutations needed).
-#   copy (default): REPLACE PARTITION - atomic per partition, but copies the objects
+#   copy (default): REPLACE PARTITION - atomic per partition, but it clones every object of every
+#                   source part, one CopyObject at a time (a few per second against R2), so a table
+#                   of a few hundred parts takes hours. A partition the target does not have yet is
+#                   always moved instead: that is both atomic and free, so first loads never copy.
 #   move:           DROP + MOVE PARTITION TO TABLE - no copying (a rename on plain_rewritable),
 #                   with a short window in which the partition is missing; use for very large tables.
 replace_from_staging() {
     local t="$1" s="${2:-$1_staging}" mode="${3:-${REPLACE_MODE:-copy}}" p
     local new old
+    compact_staging "$s"
     new="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
     old="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$t' AND active ORDER BY 1")"
     for p in $new; do
-        if [ "$mode" = move ]; then
-            grep -qx "$p" <<<"$old" && ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        if grep -qx "$p" <<<"$old"; then
+            if [ "$mode" = move ]; then
+                ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
+                ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+            else
+                ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
+            fi
         else
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
         fi
     done
     for p in $old; do
