@@ -18,24 +18,25 @@ You need ClickHouse 25.8 or newer and an S3-compatible client library, which eve
 The bucket is read with a public read-only token (listing objects requires signed requests, so the
 credentials cannot be omitted). See [`infra/reader/`](infra/reader/) for the current values.
 
-**The whole collection as a database.** Define the read-only disk once in the server configuration
-(`./attach.sh reader-config` prints the file with the credentials filled in):
+**The whole collection as a database.** Define the read-only disk once in the server configuration:
+put the following into `/etc/clickhouse-server/config.d/datasets.yaml` (`./attach.sh reader-config` prints it
+with the credentials filled in; the file is [`infra/reader/config.d/datasets.yaml`](infra/reader/config.d/datasets.yaml))
+and restart the server:
 
-```xml
-<!-- /etc/clickhouse-server/config.d/datasets.xml -->
-<clickhouse><storage_configuration><disks>
-    <datasets>
-        <type>object_storage</type>
-        <object_storage_type>s3</object_storage_type>
-        <metadata_type>plain_rewritable</metadata_type>
-        <endpoint>https://ACCOUNT.r2.cloudflarestorage.com/BUCKET/db/</endpoint>
-        <access_key_id>READ_ONLY_KEY</access_key_id>
-        <secret_access_key>READ_ONLY_SECRET</secret_access_key>
-        <region>auto</region>
-        <readonly>true</readonly>
-        <skip_access_check>true</skip_access_check>
-    </datasets>
-</disks></storage_configuration></clickhouse>
+```yaml
+# /etc/clickhouse-server/config.d/datasets.yaml
+storage_configuration:
+  disks:
+    datasets:
+      type: object_storage
+      object_storage_type: s3
+      metadata_type: plain_rewritable
+      endpoint: https://ACCOUNT.r2.cloudflarestorage.com/BUCKET/db/
+      access_key_id: READ_ONLY_KEY
+      secret_access_key: READ_ONLY_SECRET
+      region: auto
+      readonly: true
+      skip_access_check: true
 ```
 
 then attach the database ([`database/datasets.sql`](database/datasets.sql)):
@@ -143,8 +144,8 @@ lib/                       shared shell library and tooling
   ec2.sh                   the shared EC2 machine (create/resize/exec via SSM), IAM bootstrap, spot fleets
   monitor-all.sh           runs all monitors, records results into datasets.monitoring
   table-uuid.sh            deterministic UUID for a table name
-infra/writer/              installation of the single writer ClickHouse server (disk, database, users)
-infra/reader/              read-only disk configuration for third parties
+infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database)
+infra/reader/              read-only disk configuration (config.d/datasets.yaml) for third parties
 infra/aws/                 IAM policy and cloud-init for the machine
 <dataset>/
   README.md                what the data is, where it comes from, license, update cadence, table sizes
@@ -194,6 +195,9 @@ The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the 
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems
 Manager (no SSH). It hosts the writer and the cron schedule. `lib/ec2.sh push-config` stores `config.env` in
 SSM Parameter Store, from where the machine and fleet instances fetch it.
+
+All ClickHouse server configuration in this repository is YAML, installed as drop-in files under
+`/etc/clickhouse-server/config.d/` and `users.d/`.
 
 ## Adding a dataset
 

@@ -2,7 +2,7 @@
 # Prints the SQL (or config) a third-party user needs to attach the datasets.
 #
 #   ./attach.sh database                          ATTACH DATABASE statement (needs the `datasets` disk in config, see below)
-#   ./attach.sh reader-config                     ClickHouse config.d XML defining the read-only `datasets` disk
+#   ./attach.sh reader-config                     /etc/clickhouse-server/config.d/datasets.yaml defining the read-only `datasets` disk
 #   ./attach.sh table <dataset> [<table>] [--database <db>] [--named-disk]
 #                                                 ATTACH TABLE statements for one dataset (or one table of it).
 #                                                 By default the disk is defined inline (no config changes needed);
@@ -28,7 +28,7 @@ case "$cmd" in
     reader-config)
         sed -e "s|__R2_ACCOUNT_ID__|$acct|g" -e "s|__R2_BUCKET__|$bucket|g" \
             -e "s|__R2_READONLY_ACCESS_KEY_ID__|$ro_key|g" -e "s|__R2_READONLY_SECRET_ACCESS_KEY__|$ro_secret|g" \
-            "$REPO_ROOT/infra/reader/config.d/datasets.xml" ;;
+            "$REPO_ROOT/infra/reader/config.d/datasets.yaml" ;;
     table)
         ds="${1:-}"; shift || true
         [ -n "$ds" ] && [ -d "$REPO_ROOT/$ds" ] || die "usage: attach.sh table <dataset> [<table>] [--database <db>] [--named-disk]"
