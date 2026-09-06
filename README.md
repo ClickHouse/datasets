@@ -165,6 +165,8 @@ lib/                       shared shell library and tooling
   table-uuid.sh            deterministic UUID for a table name
   writer-disks.sh          generates the writer's config.d: one writable disk per dataset
   publish.sh               writes the reader-facing database metadata into the bucket
+docs/                      notes worth keeping; see plain-rewritable-commit-lock.md for why writes to one
+                           disk serialise, which is the biggest constraint on how fast this can be loaded
 infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database)
 infra/reader/              attach-database.sql: the statement a third-party reader runs
 infra/aws/                 IAM policy and cloud-init for the machine
