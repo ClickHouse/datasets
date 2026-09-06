@@ -89,6 +89,19 @@ SETTINGS disk = disk(type = 's3_plain_rewritable', endpoint = 'https://data.clic
 The raw source files that some datasets mirror are under the same prefix and can be downloaded directly,
 for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
 
+**The disk costs something to open.** A `plain_rewritable` disk builds its path map when it is created,
+with about two S3 requests per directory — one `ListObjects` and one `GetObject` for the `prefix.path`
+that holds the logical name. A directory here is every table and every part of the *whole* collection,
+not of the tables you query: 765 directories is 1,514 requests and 2.3 seconds. Configuring the disk in
+`config.d` therefore costs that at server start, and costs it on every `clickhouse local` invocation.
+`skip_access_check` and `lazy_load_tables` do not change it, and neither does reusing `--path` (the map
+is rebuilt per process) or raising `max_io_thread_pool_size`.
+
+Two things do. Attaching a single table with the inline disk that `./attach.sh table` prints leaves
+`clickhouse local` interactive in 0.03 s and moves the cost to the first statement that touches the
+table, so you never pay it for a session that does not read anything. And a long-running
+`clickhouse-server` pays it once at startup rather than once per process.
+
 Attached tables are read-only and follow the writer: `refresh_parts_interval = 60` makes the server pick up
 new parts within a minute. Tables *created* after your server started are found after
 `SYSTEM DROP DISK METADATA CACHE datasets` and re-attaching the database. The same data can be attached by any
