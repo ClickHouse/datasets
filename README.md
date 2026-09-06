@@ -141,6 +141,7 @@ number of readers at the same time; only the writer machine of this project writ
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
 | [osm](osm/) | OpenStreetMap nodes | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
 | [overture](overture/) | Overture Maps buildings | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
+| [photos](photos/) | Photos | `photos` | static |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
