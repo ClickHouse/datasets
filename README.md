@@ -37,12 +37,17 @@ storage_configuration:
       skip_access_check: true
 ```
 
-then attach the database ([`database/datasets.sql`](database/datasets.sql)):
+then attach the database ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql), which `./attach.sh database` prints):
 
 ```sql
-ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
+ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
+SETTINGS disk = 'datasets', lazy_load_tables = true;
+
 SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
+
+`lazy_load_tables` defers each table until it is first queried, so attaching does not read the part
+metadata of every table in the collection out of object storage to answer a question about one of them.
 
 **The whole collection without touching any configuration file.** The disk has to be *named* `datasets`,
 because that is what the table metadata in the bucket refers to, and ClickHouse refuses to resolve an
@@ -52,7 +57,8 @@ installed server untouched:
 
 ```bash
 clickhouse local \
-  --query "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
+  --query "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
+                  SETTINGS disk = 'datasets', lazy_load_tables = true;
            SELECT count() FROM datasets.menus_menu_item_denorm" \
   -- --storage_configuration.disks.datasets.type=object_storage \
      --storage_configuration.disks.datasets.object_storage_type=s3 \

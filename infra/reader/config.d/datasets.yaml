@@ -2,7 +2,10 @@
 #
 # Copy this file to /etc/clickhouse-server/config.d/datasets.yaml, restart the server, then run:
 #
-#     ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
+#     ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
+#     SETTINGS disk = 'datasets', lazy_load_tables = true;
+#
+# lazy_load_tables leaves each table unopened until it is first queried.
 #
 # The data is public: https://data.clickhouse.com/public-datasets is the bucket exposed as an
 # anonymous S3 endpoint, so no credentials are needed (`no_sign_request` also covers listing).

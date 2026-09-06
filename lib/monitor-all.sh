@@ -20,7 +20,8 @@ failed=0
 rows=()
 for ds in "${selected[@]}"; do
     out="$("$LIB_DIR/run.sh" "$ds" monitor --local 2>&1)"; rc=$?
-    msg="$(printf '%s\n' "$out" | grep -E 'CHECK FAILED|all checks passed|check\(s\) failed|ERROR' | tail -n 5 | tr '\n' ' ' | cut -c1-2000)"
+    # tr leaves the final newline as a trailing space; the message is stored as-is, so trim it.
+    msg="$(printf '%s\n' "$out" | grep -E 'CHECK FAILED|all checks passed|check\(s\) failed|ERROR' | tail -n 5 | tr '\n' ' ' | cut -c1-2000 | sed -E 's/[[:space:]]+$//')"
     if [ $rc -eq 0 ]; then printf 'OK    %s\n' "$ds"; else printf 'FAIL  %s: %s\n' "$ds" "$msg"; failed=$((failed+1)); fi
     rows+=("$(printf '%s\t%s\t%s' "$ds" "$([ $rc -eq 0 ] && echo 1 || echo 0)" "$(printf '%s' "$msg" | sed 's/\t/ /g; s/\\/\\\\/g')")")
 done

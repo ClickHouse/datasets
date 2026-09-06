@@ -20,7 +20,7 @@ inline_disk="disk(type = 's3_plain_rewritable', endpoint = '${public_url}/db/', 
 cmd="${1:-}"; shift || true
 case "$cmd" in
     database)
-        cat "$REPO_ROOT/database/datasets.sql" ;;
+        cat "$REPO_ROOT/infra/reader/attach-database.sql" ;;
     reader-config)
         sed -e "s|$DATASETS_PUBLIC_URL_DEFAULT|$public_url|g" "$REPO_ROOT/infra/reader/config.d/datasets.yaml" ;;
     table)
