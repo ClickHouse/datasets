@@ -15,14 +15,15 @@ window functions over date ranges — a different shape from the single flat tab
 |---|---|---|
 | `coffeeshop_dim_locations` | 1 k | shop locations: city, state, country, region |
 | `coffeeshop_dim_products` | 26 | product catalogue with cost and price, valid between `from_date` and `to_date` |
-| `coffeeshop_fact_sales_500m` | 721 M | one row per order line: date, time of day, season, location, product, quantity, amount, discount |
+| `coffeeshop_fact_sales_500m` | 721 M | one row per order line: date, time of day, season, location, product, quantity, amount, discount (77 GiB) |
 | `coffeeshop_fact_sales_1b` | 1.44 G | the same at twice the scale |
 | `coffeeshop_fact_sales_5b` | 7.21 G | and at ten times |
 
 The three fact tables are independent scales of the same schema, so a query written against one runs
 against the others by changing the table name. The names count *orders*, not rows: an order has about
-1.44 lines on average, so the `500m` table holds 721 M rows. `populate` loads the 500 M and 1 G tables by default;
-`COFFEESHOP_SCALES=500m,1b,5b lib/run.sh coffeeshop populate` adds the largest.
+1.44 lines on average, so the `500m` table holds 721 M rows — 77 GiB, most of it the four identifier
+columns. `populate` loads only that one by default;
+`COFFEESHOP_SCALES=500m,1b,5b lib/run.sh coffeeshop populate` adds the other two.
 
 The dimensions carry a `synth_date` column upstream, which only exists so that the benchmark can create
 the tables on ClickHouse releases from 2013 that required a Date column in the engine definition. It
