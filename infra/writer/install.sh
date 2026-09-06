@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs and configures the writer ClickHouse server on this (Ubuntu) machine:
 #   - clickhouse-server from the official apt repository (systemd service)
-#   - the `datasets` plain_rewritable disk on R2 (config.d/datasets.yaml)
-#   - the `datasets` database attached on that disk (database/datasets.sql)
+#   - one writable plain_rewritable disk per dataset (config.d/datasets.yaml, from lib/writer-disks.sh)
+#   - a local `datasets` database holding the writer's own table metadata
 # Idempotent: safe to re-run after changing config.env.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 load_config
@@ -19,8 +19,10 @@ fi
 command -v envsubst >/dev/null || apt_install gettext-base
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLICKHOUSE_PASSWORD
-envsubst '$R2_ACCOUNT_ID $R2_BUCKET $R2_ACCESS_KEY_ID $R2_SECRET_ACCESS_KEY' < "$here/config.d/datasets.yaml.template" | $SUDO tee /etc/clickhouse-server/config.d/datasets.yaml >/dev/null
+export CLICKHOUSE_PASSWORD
+# One writable disk per dataset, generated from the repository: a disk loads the whole path map of its
+# prefix when it is created, so a dataset per disk keeps that cost proportional to the dataset.
+"$LIB_DIR/writer-disks.sh" | $SUDO tee /etc/clickhouse-server/config.d/datasets.yaml >/dev/null
 $SUDO install -m 0644 "$here/config.d/writer.yaml" /etc/clickhouse-server/config.d/writer.yaml
 envsubst '$CLICKHOUSE_PASSWORD' < "$here/users.d/default.yaml.template" | $SUDO tee /etc/clickhouse-server/users.d/default.yaml >/dev/null
 $SUDO chmod 0600 /etc/clickhouse-server/config.d/datasets.yaml /etc/clickhouse-server/users.d/default.yaml
@@ -31,7 +33,10 @@ $SUDO systemctl restart clickhouse-server
 for i in $(seq 1 120); do ch_query "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
 ch_query "SELECT 1" >/dev/null || die "clickhouse-server did not start; see /var/log/clickhouse-server/clickhouse-server.err.log"
 
-log "attaching the datasets database"
-ch_multi < "$REPO_ROOT/database/datasets.sql"
-create_table "$here/monitoring.sql"
-log "writer ready: $(ch_query "SELECT count() FROM system.tables WHERE database = '$DB'") tables in $DB"
+# The writer's own metadata stays local. What readers attach is a different rendering of the same
+# tables - inline, anonymous, read-only disks instead of named credentialed ones - and a table can hold
+# only one of the two, so the published database is written separately by lib/publish.sh.
+log "creating the local $DB database"
+ch_query "CREATE DATABASE IF NOT EXISTS \`$DB\` ENGINE = Atomic"
+DATASET=monitoring create_table "$here/monitoring.sql"
+log "writer ready: $(ch_query "SELECT count() FROM system.tables WHERE database = '$DB'") tables in $DB, $(ch_query "SELECT count() FROM system.disks") disks"

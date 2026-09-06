@@ -14,98 +14,61 @@ demand; some scripts may launch fleets of additional instances.
 
 ## Attaching the data
 
-You need ClickHouse 25.8 or newer, and nothing else: the bucket is served at
-**https://data.clickhouse.com/public-datasets** as an anonymous S3 endpoint, so reading it — including
-listing objects — needs no credentials and no account.
+You need ClickHouse 25.8 or newer and nothing else — no credentials, no account, and no configuration
+file. The bucket is served at **https://data.clickhouse.com/public-datasets** as an anonymous S3
+endpoint, and every statement below carries its storage inline.
 
-**The whole collection as a database.** Define the read-only disk once in the server configuration:
-put the following into `/etc/clickhouse-server/config.d/datasets.yaml` (this is
-[`infra/reader/config.d/datasets.yaml`](infra/reader/config.d/datasets.yaml) verbatim; `./attach.sh reader-config`
-prints it) and restart the server:
-
-```yaml
-# /etc/clickhouse-server/config.d/datasets.yaml
-storage_configuration:
-  disks:
-    datasets:
-      type: object_storage
-      object_storage_type: s3
-      metadata_type: plain_rewritable
-      endpoint: https://data.clickhouse.com/public-datasets/db/
-      no_sign_request: true
-      readonly: true
-      skip_access_check: true
-```
-
-then attach the database ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql), which `./attach.sh database` prints):
+**The whole collection as a database** ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql),
+which `./attach.sh database` prints):
 
 ```sql
 ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
-SETTINGS disk = 'datasets', lazy_load_tables = true;
+SETTINGS disk = disk(type = 's3_plain_rewritable',
+                     endpoint = 'https://data.clickhouse.com/public-datasets/db/',
+                     no_sign_request = true, readonly = true),
+         lazy_load_tables = true;
 
 SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
 
-`lazy_load_tables` defers each table until it is first queried, so attaching does not read the part
-metadata of every table in the collection out of object storage to answer a question about one of them.
+That disk holds only the database's metadata — the table definitions, a few dozen small objects. Each
+table inside it carries its own disk, pointing at that dataset's own prefix, so `lazy_load_tables` means
+attaching the database opens nothing else: a dataset's storage is read when one of its tables is first
+queried, and never for the datasets you do not touch. Attaching and listing the collection takes about
+half a second no matter how large it grows.
 
-**The whole collection without touching any configuration file.** The disk has to be *named* `datasets`,
-because that is what the table metadata in the bucket refers to, and ClickHouse refuses to resolve an
-inline `disk(...)` by name from another table (`Disk name 'datasets' is a custom disk that is used in
-other table`). But the name can be given on the command line instead of in `config.d`, which leaves an
-installed server untouched:
-
-```bash
-clickhouse local \
-  --query "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
-                  SETTINGS disk = 'datasets', lazy_load_tables = true;
-           SELECT count() FROM datasets.menus_menu_item_denorm" \
-  -- --storage_configuration.disks.datasets.type=object_storage \
-     --storage_configuration.disks.datasets.object_storage_type=s3 \
-     --storage_configuration.disks.datasets.metadata_type=plain_rewritable \
-     --storage_configuration.disks.datasets.endpoint=https://data.clickhouse.com/public-datasets/db/ \
-     --storage_configuration.disks.datasets.no_sign_request=true \
-     --storage_configuration.disks.datasets.readonly=true \
-     --storage_configuration.disks.datasets.skip_access_check=true
-```
-
-The same works with a throwaway config file, which is easier to keep around and is what
-`./attach.sh reader-config > datasets.yaml` gives you:
-`clickhouse local --config-file datasets.yaml --path ./ch --query "ATTACH DATABASE ..."`.
-Use `--path` if you want the attached database to survive between runs.
-
-**A single table**, without touching the configuration: every table definition in this repository is an
-`ATTACH TABLE` statement with the table's UUID, and an inline disk definition can be substituted for the
-named disk. `./attach.sh table <dataset> [<table>]` prints it, ready to paste into `clickhouse client` or
-`clickhouse local`:
+**A single table**, without attaching anything else. `./attach.sh table <dataset> [<table>]` prints it:
 
 ```sql
 ATTACH TABLE default.menus_menu UUID 'a4865f3b-c6b9-53e6-adbe-a0c4871cff1d' (...) ENGINE = MergeTree ORDER BY id
-SETTINGS disk = disk(type = 's3_plain_rewritable', endpoint = 'https://data.clickhouse.com/public-datasets/db/',
+SETTINGS disk = disk(type = 's3_plain_rewritable',
+                     endpoint = 'https://data.clickhouse.com/public-datasets/data/menus/',
                      no_sign_request = true, readonly = true),
          refresh_parts_interval = 60;
 ```
 
-The raw source files that some datasets mirror are under the same prefix and can be downloaded directly,
+The raw source files that some datasets mirror are under the same bucket and can be downloaded directly,
 for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
 
-**The disk costs something to open.** A `plain_rewritable` disk builds its path map when it is created,
-with about two S3 requests per directory — one `ListObjects` and one `GetObject` for the `prefix.path`
-that holds the logical name. A directory here is every table and every part of the *whole* collection,
-not of the tables you query: 765 directories is 1,514 requests and 2.3 seconds. Configuring the disk in
-`config.d` therefore costs that at server start, and costs it on every `clickhouse local` invocation.
-`skip_access_check` and `lazy_load_tables` do not change it, and neither does reusing `--path` (the map
-is rebuilt per process) or raising `max_io_thread_pool_size`.
+**Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
+with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
+whose body holds the logical name. A directory is every table and every part under the disk's prefix.
+With the collection on one disk that was 1,514 requests and 2.3 seconds before you could type anything,
+and it grew with every dataset added. Per dataset, attaching the database and querying one table is
+about 30 requests and 1.4 seconds, and it stays that way.
 
-Two things do. Attaching a single table with the inline disk that `./attach.sh table` prints leaves
-`clickhouse local` interactive in 0.03 s and moves the cost to the first statement that touches the
-table, so you never pay it for a session that does not read anything. And a long-running
-`clickhouse-server` pays it once at startup rather than once per process.
+If a long-running server attaches the same datasets over and over, `./attach.sh reader-config <dataset>...`
+prints a `config.d` file declaring them as *named* disks instead. That is worth doing for a dataset with
+many tables: an inline disk is built per table, so twenty-four tables of one dataset read that dataset's
+path map twenty-four times, while a named disk reads it once.
 
-Attached tables are read-only and follow the writer: `refresh_parts_interval = 60` makes the server pick up
-new parts within a minute. Tables *created* after your server started are found after
-`SYSTEM DROP DISK METADATA CACHE datasets` and re-attaching the database. The same data can be attached by any
-number of readers at the same time; only the writer machine of this project writes to the bucket.
+Attached tables are read-only and follow the writer: `refresh_parts_interval` makes the server pick up
+new parts without re-attaching — 60 seconds on the tables that are updated continuously, longer on the
+static ones, since each refresh is a listing. Tables *added* to the collection after your server started
+are found after `SYSTEM DROP DISK METADATA CACHE` and re-attaching the database, which is now cheap
+because that disk holds nothing but metadata. The same data can be attached by any number of readers at
+the same time; only the writer machine of this project writes to the bucket.
+
 
 ## Datasets
 
@@ -178,8 +141,11 @@ so freshness and health can be checked from any attached server.
 
 ```
 BUCKET/
-  db/                      the plain_rewritable disk: the `datasets` database (metadata) and all tables (data);
-                           object keys are opaque (ClickHouse keeps the path mapping under db/__meta/)
+  db/                      one plain_rewritable disk holding the published `datasets` database: the table
+                           definitions readers attach, and nothing else. Written by lib/publish.sh.
+  data/<dataset>/          one plain_rewritable disk per dataset, holding that dataset's tables. Object keys
+                           are opaque; ClickHouse keeps the path mapping under <prefix>/__meta/
+  data/monitoring/         the datasets.monitoring health table
   raw/<dataset>/...        original source files where they are worth keeping (gharchive hours, pageview dumps,
                            TLC parquet, repository archives, ...), as plain files readable with s3()
 ```
@@ -188,8 +154,7 @@ BUCKET/
 
 ```
 config.env.example         credentials and endpoints (copy to config.env; never committed)
-database/datasets.sql      ATTACH DATABASE statement (the database UUID)
-attach.sh                  prints the attach statements / reader configuration for the public endpoint
+attach.sh                  prints the attach statements a third-party reader needs (no configuration required)
 lib/                       shared shell library and tooling
   common.sh                config, logging, locking, prerequisites, ClickHouse and R2 helpers, monitoring asserts
   run.sh                   runs <dataset> populate|update|monitor locally or on the shared machine
@@ -198,8 +163,10 @@ lib/                       shared shell library and tooling
   monitor-all.sh           runs all monitors, records results into datasets.monitoring
   verify.sh                attaches a dataset anonymously in a throwaway clickhouse-local and runs its queries
   table-uuid.sh            deterministic UUID for a table name
+  writer-disks.sh          generates the writer's config.d: one writable disk per dataset
+  publish.sh               writes the reader-facing database metadata into the bucket
 infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database)
-infra/reader/              anonymous read-only disk configuration (config.d/datasets.yaml) for third parties
+infra/reader/              attach-database.sql: the statement a third-party reader runs
 infra/aws/                 IAM policy and cloud-init for the machine
 <dataset>/
   README.md                what the data is, where it comes from, license, update cadence, table sizes
@@ -239,8 +206,16 @@ tables themselves (e.g. `max(time)`, existing partitions), so they can be restar
 
 ### The writer and the machine
 
-Exactly one ClickHouse server, the writer, has the `datasets` database attached in read-write mode
-(`infra/writer/install.sh` sets it up from `config.env`). All populate/update scripts insert through it;
+Exactly one ClickHouse server, the writer, holds the collection in read-write mode
+(`infra/writer/install.sh` sets it up from `config.env`), with one writable disk per dataset generated by
+`lib/writer-disks.sh`. Its own table metadata is local, not in the bucket: a table definition can name
+only one disk, and the writer's is credentialed and writable while a reader's must be anonymous and
+read-only, so the two renderings cannot be the same file. `lib/publish.sh` writes the reader's one — the
+same tables with inline public disks — into the bucket prefix `db/`, from a throwaway `clickhouse-local`
+that has that prefix writable. It rebuilds that metadata from scratch each time, so what readers attach
+always matches this repository, and it never touches any table's data.
+
+All populate/update scripts insert through the writer;
 `plain_rewritable` disks support inserts, merges, moving parts between tables and renames but not mutations or
 replication, so tables are updated by appending, or through a staging table: a chunk (a month of files, a day of
 traces) is loaded into a staging table and moved into the target atomically (`append_from_staging` in

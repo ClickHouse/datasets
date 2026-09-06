@@ -46,7 +46,8 @@ load_config() {
     : "${CLICKHOUSE_PASSWORD:=}"
     : "${CLICKHOUSE_SECURE:=0}"
     : "${CLICKHOUSE_DATABASE:=datasets}"
-    : "${CLICKHOUSE_DISK:=datasets}"
+    : "${DATASETS_DB_DISK:=datasets_db}"
+    : "${DATASETS_DB_PREFIX:=db/}"
     : "${R2_BUCKET:=clickhouse-datasets}"
     # The bucket is also exposed as an anonymous (unsigned) S3 endpoint; readers use it, no credentials.
     DATASETS_PUBLIC_URL_DEFAULT="https://data.clickhouse.com/public-datasets"
@@ -66,6 +67,33 @@ load_config() {
     export R2_ENDPOINT R2_BUCKET_URL DATASETS_PUBLIC_URL_DEFAULT R2_PUBLIC_URL
     DB="$CLICKHOUSE_DATABASE"
 }
+
+################################################################################
+# Disks
+#
+# One plain_rewritable disk per dataset (bucket prefix `data/<dataset>/`) plus one for the published
+# database metadata (`db/`). A disk builds its whole path map when it is created - two S3 requests per
+# directory, for every table and every part under its prefix - so a reader that attaches one dataset
+# must not pay for the rest of the collection, which is what a single shared disk made it do.
+#
+# The writer addresses each disk by name, from credentials in its configuration. Readers never do: the
+# statements in this repository carry the disk inline, anonymous and read-only, so attaching a table or
+# the whole database needs no configuration file at all.
+################################################################################
+
+# dataset_disk <dataset>            name of the writer's disk for a dataset (its own name)
+dataset_disk() { echo "${1:-$DATASET}"; }
+# dataset_prefix <dataset>          bucket prefix holding that dataset's tables
+dataset_prefix() { echo "data/${1:-$DATASET}/"; }
+# public_disk <prefix>              inline, anonymous, read-only disk function for a bucket prefix
+public_disk() {
+    printf "disk(type = 's3_plain_rewritable', endpoint = '%s/%s', no_sign_request = true, readonly = true)" \
+        "$R2_PUBLIC_URL" "$1"
+}
+# dataset_public_disk <dataset>     the same for a dataset's tables
+dataset_public_disk() { public_disk "$(dataset_prefix "${1:-$DATASET}")"; }
+# database_public_disk              the same for the published database metadata
+database_public_disk() { public_disk "${DATASETS_DB_PREFIX:-db/}"; }
 
 require_config() {
     local missing=()
@@ -271,7 +299,7 @@ create_table() {
         -e "s/^((ATTACH TABLE|CREATE DICTIONARY) IF NOT EXISTS )datasets\./\1\`$DB\`./" \
         -e "s/'datasets\.([a-z0-9_]+)'/'$DB.\1'/g" \
         -e "s/DB 'datasets'/DB '$DB'/" \
-        -e "s/disk = 'datasets'/disk = '$CLICKHOUSE_DISK'/" \
+        -e "s/disk = 'datasets'/disk = '$(dataset_disk)'/" \
         "$f" | ch_multi
 }
 

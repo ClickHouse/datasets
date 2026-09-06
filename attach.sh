@@ -1,34 +1,45 @@
 #!/usr/bin/env bash
-# Prints the SQL (or config) a third-party user needs to attach the datasets.
+# Prints the SQL a third-party user needs to attach the datasets. None of it needs a configuration
+# file: every statement carries its disk inline, anonymous and read-only.
 #
-#   ./attach.sh database                          ATTACH DATABASE statement (needs the `datasets` disk in config, see below)
-#   ./attach.sh reader-config                     /etc/clickhouse-server/config.d/datasets.yaml defining the anonymous read-only `datasets` disk
-#   ./attach.sh table <dataset> [<table>] [--database <db>] [--named-disk]
-#                                                 ATTACH TABLE statements for one dataset (or one table of it).
-#                                                 By default the disk is defined inline (no config changes needed);
-#                                                 --named-disk keeps `disk = 'datasets'` from the config.d file.
+#   ./attach.sh database                          ATTACH DATABASE for the whole collection
+#   ./attach.sh table <dataset> [<table>] [--database <db>]
+#                                                 ATTACH TABLE statements for one dataset (or one table)
+#   ./attach.sh reader-config [<dataset>...]      optional config.d file with the disks as *named* disks,
+#                                                 for a long-running server that attaches the same
+#                                                 datasets repeatedly (one path map instead of one per table)
 #
-# The data is public and read anonymously from $R2_PUBLIC_URL (data.clickhouse.com), so the
-# printed statements carry no credentials. Pipe the output into `clickhouse client --multiquery`.
+# The data is public and read anonymously from $R2_PUBLIC_URL (data.clickhouse.com).
+# Pipe the output into `clickhouse client --multiquery` or `clickhouse local --multiquery`.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 load_config
 
-public_url="${R2_PUBLIC_URL:-$DATASETS_PUBLIC_URL_DEFAULT}"
-inline_disk="disk(type = 's3_plain_rewritable', endpoint = '${public_url}/db/', no_sign_request = true, readonly = true)"
-
 cmd="${1:-}"; shift || true
 case "$cmd" in
     database)
-        cat "$REPO_ROOT/infra/reader/attach-database.sql" ;;
+        sed -e "s|__DATABASE_DISK__|$(database_public_disk)|" "$REPO_ROOT/infra/reader/attach-database.sql" ;;
+
     reader-config)
-        sed -e "s|$DATASETS_PUBLIC_URL_DEFAULT|$public_url|g" "$REPO_ROOT/infra/reader/config.d/datasets.yaml" ;;
+        printf 'storage_configuration:\n  disks:\n'
+        printf '    %s:\n' "${DATASETS_DB_DISK:-datasets_db}"
+        printf '      type: object_storage\n      object_storage_type: s3\n      metadata_type: plain_rewritable\n'
+        printf '      endpoint: %s/%s\n' "$R2_PUBLIC_URL" "${DATASETS_DB_PREFIX:-db/}"
+        printf '      no_sign_request: true\n      readonly: true\n      skip_access_check: true\n'
+        for ds in "$@"; do
+            [ -d "$REPO_ROOT/$ds" ] || die "no such dataset: $ds"
+            printf '    %s:\n' "$ds"
+            printf '      type: object_storage\n      object_storage_type: s3\n      metadata_type: plain_rewritable\n'
+            printf '      endpoint: %s/%s\n' "$R2_PUBLIC_URL" "$(dataset_prefix "$ds")"
+            printf '      no_sign_request: true\n      readonly: true\n      skip_access_check: true\n'
+        done ;;
+
     table)
         ds="${1:-}"; shift || true
-        [ -n "$ds" ] && [ -d "$REPO_ROOT/$ds" ] || die "usage: attach.sh table <dataset> [<table>] [--database <db>] [--named-disk]"
-        table=""; database="default"; named=0
+        [ -n "$ds" ] && [ -d "$REPO_ROOT/$ds" ] || die "usage: attach.sh table <dataset> [<table>] [--database <db>]"
+        table=""; database="default"
         while [ $# -gt 0 ]; do
-            case "$1" in --database) database="$2"; shift ;; --named-disk) named=1 ;; *) table="$1" ;; esac; shift
+            case "$1" in --database) database="$2"; shift ;; *) table="$1" ;; esac; shift
         done
         files=()
         if [ -n "$table" ]; then files=("$REPO_ROOT/$ds/$table.sql"); [ -f "${files[0]}" ] || die "no table $table in $ds"
@@ -36,8 +47,9 @@ case "$cmd" in
         for f in "${files[@]}"; do
             sed -E -e "s/^ATTACH (TABLE|DICTIONARY) datasets\./ATTACH \1 \`$database\`./" \
                    -e "s/'datasets\.([a-z0-9_]+)'/'$database.\1'/g" -e "s/DB 'datasets'/DB '$database'/" \
-                   -e "$([ "$named" = 1 ] && echo 's/x/x/' || echo "s|disk = 'datasets'|disk = $inline_disk|")" "$f"
+                   -e "s|disk = 'datasets'|disk = $(dataset_public_disk "$ds")|" "$f"
             echo
         done ;;
-    *) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
+
+    *) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
