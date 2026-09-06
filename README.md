@@ -216,6 +216,13 @@ staging table into a single part, and `replace_from_staging` moves rather than c
 target does not have yet. A loader that produces many small parts pays for it, and so does everything
 else running at the time.
 
+The same lock bounds deletion. Every file removal is one metadata transaction, so removals are neither
+batched nor parallel: the writer sustains roughly five to ten object deletions per second, while the same
+bucket deletes a hundred objects in 1.3 seconds through one `DeleteObjects` call. Merging away 50 parts of
+a large table therefore leaves an hour of background cleanup behind it, during which everything else on
+the writer is slow. **The currency of this disk is object operations, not bytes**: a load is fast when it
+produces few, large parts, and slow when it produces many small ones, whatever its size.
+
 The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the Ubuntu AMI with the IAM role,
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems
 Manager (no SSH). It hosts the writer and the cron schedule. `lib/ec2.sh push-config` stores `config.env` in

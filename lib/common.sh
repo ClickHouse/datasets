@@ -448,10 +448,26 @@ ch_insert_file() {
 # Downloading helpers
 ################################################################################
 
-# fetch <url> <dest>   (resumable, retrying)
+# fetch <url> <dest>   (resumable, retrying, skips a file we already have)
+# A populate script is re-run often, and `wget --continue` still has to reach the server to learn that
+# there is nothing to continue - on an endpoint that generates the file on request (Socrata, for one)
+# that alone takes tens of minutes. So ask once with HEAD first: the same size, or a Last-Modified no
+# newer than the local file (wget stamps it), means we already have it. FETCH_FORCE=1 downloads anyway.
 fetch() {
     local url="$1" dest="$2"
     mkdir -p "$(dirname "$dest")"
+    if [ -s "$dest" ] && [ "${FETCH_FORCE:-0}" != 1 ]; then
+        local head len lm
+        head="$(curl -fsSIL --max-time 120 "$url" 2>/dev/null || true)"
+        len="$(sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+).*/\1/p' <<<"$head" | tail -n1)"
+        lm="$(sed -n -E 's/^[Ll]ast-[Mm]odified: *(.*)/\1/p' <<<"$head" | tr -d '\r' | tail -n1)"
+        if [ -n "$len" ] && [ "$len" = "$(stat -c %s "$dest")" ]; then
+            log "already downloaded: $(basename "$dest")"; return 0
+        fi
+        if [ -n "$lm" ] && [ "$(date -u -d "$lm" +%s 2>/dev/null || echo 0)" -le "$(stat -c %Y "$dest")" ]; then
+            log "up to date: $(basename "$dest")"; return 0
+        fi
+    fi
     wget -q --continue --tries=20 --waitretry=5 --timeout=60 -O "$dest" "$url" || curl -fsSL --retry 10 --retry-delay 5 -C - -o "$dest" "$url"
 }
 # url_exists <url>
