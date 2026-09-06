@@ -50,6 +50,17 @@ SETTINGS disk = disk(type = 's3_plain_rewritable',
 The raw source files that some datasets mirror are under the same bucket and can be downloaded directly,
 for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
 
+**Why the disks turn off adaptive timeouts.** With `s3_use_adaptive_timeouts` on — the default — the
+first two attempts of every request get a 200 ms budget for the first byte. That number is a
+compile-time constant (`ConnectionTimeouts::getAdaptiveTimeouts`), and the configured timeout can only
+lower it, never raise it. The bucket is in ENAM and these objects are not cached at the Cloudflare edge,
+so every read reaches North America: measured from the bucket's own region, the first byte takes 83 ms
+at the median, 170 ms at the 90th percentile and 345 ms at the 99th, and 6% of requests already miss the
+budget. A reader in Europe or Asia adds a transcontinental round trip to all of that and would miss it
+most of the time, spending 2 x 200 ms of dead time and three requests to R2 on every read. The disk
+definitions therefore carry `use_adaptive_timeouts = false` with `request_timeout_ms = 10000`, which
+keeps a genuinely stuck request bounded — the job the adaptive timeout was doing.
+
 **Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
 with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
 whose body holds the logical name. A directory is every table and every part under the disk's prefix.

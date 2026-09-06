@@ -86,8 +86,18 @@ dataset_disk() { echo "${1:-$DATASET}"; }
 # dataset_prefix <dataset>          bucket prefix holding that dataset's tables
 dataset_prefix() { echo "data/${1:-$DATASET}/"; }
 # public_disk <prefix>              inline, anonymous, read-only disk function for a bucket prefix
+#
+# use_adaptive_timeouts = false, because it cannot be tuned, only turned off. With it on, the first two
+# attempts of every request get a 200 ms first-byte budget, a compile-time constant in
+# ConnectionTimeouts::getAdaptiveTimeouts that the configured timeout can only lower, never raise. The
+# bucket is in ENAM and Cloudflare does not cache these objects, so every request reaches North America:
+# measured from the bucket's own region the first byte takes 83 ms at the median and 345 ms at the 99th,
+# and 6% of requests already miss that budget. A reader in Europe or Asia adds a transcontinental round
+# trip to all of those numbers and would miss it most of the time, paying 2 x 200 ms of dead time and
+# three requests to R2 for every read. request_timeout_ms keeps a genuinely stuck request bounded, which
+# is what the adaptive timeout was doing.
 public_disk() {
-    printf "disk(type = 's3_plain_rewritable', endpoint = '%s/%s', no_sign_request = true, readonly = true)" \
+    printf "disk(type = 's3_plain_rewritable', endpoint = '%s/%s', no_sign_request = true, readonly = true, use_adaptive_timeouts = false, request_timeout_ms = 10000)" \
         "$R2_PUBLIC_URL" "$1"
 }
 # dataset_public_disk <dataset>     the same for a dataset's tables
