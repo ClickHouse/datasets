@@ -15,11 +15,22 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 r2_require
 
-dry=0; datasets=()
-for a in "$@"; do case "$a" in --dry-run) dry=1 ;; *) datasets+=("$a") ;; esac; done
+dry=0; all=0; datasets=()
+for a in "$@"; do case "$a" in --dry-run) dry=1 ;; --all) all=1 ;; *) datasets+=("$a") ;; esac; done
 if [ ${#datasets[@]} -eq 0 ]; then
-    mapfile -t datasets < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
+    mapfile -t candidates < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
+    if [ "$all" = 1 ]; then
+        datasets=("${candidates[@]}")
+    else
+        # Publish what has data. A dataset with none attaches fine and reads as empty, but a reader
+        # should not have to guess which of two hundred tables are real; --all publishes the lot.
+        for d in "${candidates[@]}"; do
+            [ -z "$(r2_ls_keys "$(dataset_prefix "$d")__meta/" | head -n1)" ] || datasets+=("$d")
+        done
+        log "${#datasets[@]} of ${#candidates[@]} datasets have data in the bucket"
+    fi
 fi
+[ ${#datasets[@]} -gt 0 ] || die "nothing to publish"
 
 db_uuid="$(sed -n -E "s/^UUID '([0-9a-f-]+)'.*/\1/p" "$REPO_ROOT/infra/reader/attach-database.sql")"
 [ -n "$db_uuid" ] || die "could not read the database UUID from infra/reader/attach-database.sql"
