@@ -44,6 +44,30 @@ ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = At
 SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
 
+**The whole collection without touching any configuration file.** The disk has to be *named* `datasets`,
+because that is what the table metadata in the bucket refers to, and ClickHouse refuses to resolve an
+inline `disk(...)` by name from another table (`Disk name 'datasets' is a custom disk that is used in
+other table`). But the name can be given on the command line instead of in `config.d`, which leaves an
+installed server untouched:
+
+```bash
+clickhouse local \
+  --query "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic SETTINGS disk = 'datasets';
+           SELECT count() FROM datasets.menus_menu_item_denorm" \
+  -- --storage_configuration.disks.datasets.type=object_storage \
+     --storage_configuration.disks.datasets.object_storage_type=s3 \
+     --storage_configuration.disks.datasets.metadata_type=plain_rewritable \
+     --storage_configuration.disks.datasets.endpoint=https://data.clickhouse.com/public-datasets/db/ \
+     --storage_configuration.disks.datasets.no_sign_request=true \
+     --storage_configuration.disks.datasets.readonly=true \
+     --storage_configuration.disks.datasets.skip_access_check=true
+```
+
+The same works with a throwaway config file, which is easier to keep around and is what
+`./attach.sh reader-config > datasets.yaml` gives you:
+`clickhouse local --config-file datasets.yaml --path ./ch --query "ATTACH DATABASE ..."`.
+Use `--path` if you want the attached database to survive between runs.
+
 **A single table**, without touching the configuration: every table definition in this repository is an
 `ATTACH TABLE` statement with the table's UUID, and an inline disk definition can be substituted for the
 named disk. `./attach.sh table <dataset> [<table>]` prints it, ready to paste into `clickhouse client` or
