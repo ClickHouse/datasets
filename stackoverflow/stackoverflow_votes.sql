@@ -9,4 +9,4 @@ ATTACH TABLE datasets.stackoverflow_votes UUID '0175b1d0-9929-581b-8c3e-cc3d68ee
 )
 ENGINE = MergeTree
 ORDER BY (VoteTypeId, CreationDate, PostId, UserId)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

@@ -23,4 +23,4 @@ ATTACH TABLE datasets.sensors UUID '2fe9f5d0-bb18-52ce-80e4-10ce05ab0d10'
 )
 ENGINE = MergeTree
 ORDER BY (timestamp, sensor_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

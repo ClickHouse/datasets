@@ -11,4 +11,4 @@ ATTACH TABLE datasets.laion_400m UUID 'a5dbff66-c63c-5e68-9020-9dd218ca7d9a'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

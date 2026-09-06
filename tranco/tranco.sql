@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tranco UUID '66ba8a64-ea36-5c46-884e-57f58b978128'
 )
 ENGINE = MergeTree
 ORDER BY (domain, date)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

@@ -28,4 +28,4 @@ ATTACH TABLE datasets.birds UUID 'e1b65e5c-de4a-5a65-9abd-85ad0ceb1020'
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), date)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

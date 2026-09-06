@@ -8,4 +8,4 @@ ATTACH TABLE datasets.nyc_taxi_zones UUID 'd0bac362-b5ce-55b5-a718-a4ac00818538'
 )
 ENGINE = MergeTree
 ORDER BY location_id
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

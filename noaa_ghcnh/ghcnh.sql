@@ -31,4 +31,4 @@ ATTACH TABLE datasets.ghcnh UUID '6954e8b8-1064-55c1-b5f3-268aac65db59'
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp, station)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

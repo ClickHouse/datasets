@@ -18,4 +18,4 @@ ATTACH TABLE datasets.inaturalist_observations UUID '557a23ac-eaa3-5436-8f1d-9d3
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), observed_on)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

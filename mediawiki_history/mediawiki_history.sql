@@ -84,4 +84,4 @@ ATTACH TABLE datasets.mediawiki_history UUID '88907b63-f813-5948-ace1-884b7f4215
 )
 ENGINE = MergeTree
 ORDER BY (wiki_db, event_entity, event_timestamp)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

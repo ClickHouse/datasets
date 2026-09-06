@@ -21,4 +21,4 @@ ATTACH TABLE datasets.ssb_date UUID '97d82b3e-8420-5769-b7e5-f52d7efd6f4c'
 )
 ENGINE = MergeTree
 ORDER BY D_DATEKEY
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

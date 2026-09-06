@@ -16,4 +16,4 @@ ATTACH TABLE datasets.isd_stations UUID 'a4f0b33d-0512-5463-8ce8-d15379e8d5f7'
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

@@ -13,4 +13,4 @@ ATTACH TABLE datasets.ssb_part UUID '4d852096-861c-5e7f-a8cd-a1295dec26ed'
 )
 ENGINE = MergeTree
 ORDER BY P_PARTKEY
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

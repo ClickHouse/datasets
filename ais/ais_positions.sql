@@ -25,4 +25,4 @@ ATTACH TABLE datasets.ais_positions UUID 'ea9e4d10-8648-5131-a90a-3ee4ac7456b3'
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;

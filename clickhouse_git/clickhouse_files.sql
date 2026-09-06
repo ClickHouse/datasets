@@ -15,4 +15,4 @@ ATTACH TABLE datasets.clickhouse_files UUID '673d1667-efe1-5f62-ae44-309b014215b
 )
 ENGINE = MergeTree
 ORDER BY (time, path)
-SETTINGS disk = 'datasets', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
