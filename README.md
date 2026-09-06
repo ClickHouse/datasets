@@ -125,6 +125,7 @@ number of readers at the same time; only the writer machine of this project writ
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M | `laion_400m` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) | `laion_5b_100m` | static |
+| [mediawiki_history](mediawiki_history/) | MediaWiki history | `mediawiki_history`, `mediawiki_history_files` | cron `0 3 10 * *` |
 | [menus](menus/) | New York Public Library "What's on the Menu?" | `menus_dish`, `menus_menu`, `menus_menu_item`, `menus_menu_item_denorm`, `menus_menu_page` | static |
 | [metrica](metrica/) | Anonymized web analytics (Yandex.Metrica) | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench (Brown University Benchmark) | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |

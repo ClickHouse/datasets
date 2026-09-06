@@ -6,6 +6,8 @@ MWH_BASE="https://dumps.wikimedia.org/other/mediawiki_history"
 # The 78 tab-separated fields of a dump file, read as String and cast in mwh_select: the files have no
 # header, an absent value is an empty field rather than \N, and the array fields are bare comma
 # separated lists (the upstream documentation describes an array(...) wrapper that the data does not use).
+# The format is TSVRaw, not TSV: the dump does not escape anything, so an edit comment ending in a
+# backslash would otherwise escape the tab after it and swallow the next field.
 MWH_STRUCT="c1 String, c2 String, c3 String, c4 String, c5 String, c6 String, c7 String, c8 String, c9 String, c10 String, c11 String, c12 String, c13 String, c14 String, c15 String, c16 String, c17 String, c18 String, c19 String, c20 String, c21 String, c22 String, c23 String, c24 String, c25 String, c26 String, c27 String, c28 String, c29 String, c30 String, c31 String, c32 String, c33 String, c34 String, c35 String, c36 String, c37 String, c38 String, c39 String, c40 String, c41 String, c42 String, c43 String, c44 String, c45 String, c46 String, c47 String, c48 String, c49 String, c50 String, c51 String, c52 String, c53 String, c54 String, c55 String, c56 String, c57 String, c58 String, c59 String, c60 String, c61 String, c62 String, c63 String, c64 String, c65 String, c66 String, c67 String, c68 String, c69 String, c70 String, c71 String, c72 String, c73 String, c74 String, c75 String, c76 String, c77 String, c78 String"
 
 # mwh_select <table function>   -> the SELECT that turns one dump file into mediawiki_history rows
@@ -101,10 +103,11 @@ mwh_latest_snapshot() {
 }
 
 # mwh_list_wiki <snapshot> <wiki>  -> TSV: wiki, time_range, file, bytes
+# The index pages use CRLF, so the carriage return has to go before the size is a number.
 mwh_list_wiki() {
     local snap="$1" wiki="$2"
-    curl -fsS --max-time 180 --retry 5 --retry-delay 3 "$MWH_BASE/$snap/$wiki/" \
-        | sed -E 's/<[^>]*>//g' \
+    curl -fsS --max-time 180 --retry 10 --retry-delay 5 --retry-all-errors "$MWH_BASE/$snap/$wiki/" \
+        | tr -d '\r' | sed -E 's/<[^>]*>//g' \
         | awk -v w="$wiki" -v s="$snap" '/\.tsv\.bz2/ {
               name = $1; size = $NF;
               tr = name; sub("^" s "\\." w "\\.", "", tr); sub("\\.tsv\\.bz2$", "", tr);
@@ -116,16 +119,25 @@ export MWH_BASE
 # mwh_file_list <snapshot> -> TSV of every file of the snapshot, cached in the work directory.
 # There are about a thousand wikis, so the per-wiki listings are fetched in parallel.
 mwh_file_list() {
-    local snap="$1" out="$WORK_DIR/files-$snap.tsv"
+    local snap="$1" out="$WORK_DIR/files-$snap.tsv" wikis="$WORK_DIR/wikis-$snap.txt" missing pass
     if [ ! -s "$out" ]; then
         log "listing the $snap snapshot"
-        curl -fsS --max-time 300 "$MWH_BASE/$snap/" | grep -oE 'href="[a-z0-9_-]+/"' \
-            | sed -E 's|href="([^"]+)/"|\1|' | sort -u > "$WORK_DIR/wikis-$snap.txt"
-        [ -s "$WORK_DIR/wikis-$snap.txt" ] || die "no wikis found in the $snap snapshot"
-        xargs -a "$WORK_DIR/wikis-$snap.txt" -P 16 -I{} bash -c 'mwh_list_wiki "$0" "$1"' "$snap" {} \
-            | sort > "$out.tmp"
-        mv "$out.tmp" "$out"
-        log "$snap: $(wc -l < "$out") files across $(wc -l < "$WORK_DIR/wikis-$snap.txt") wikis"
+        curl -fsS --max-time 300 --retry 10 --retry-delay 5 --retry-all-errors "$MWH_BASE/$snap/" \
+            | tr -d '\r' | grep -oE 'href="[a-z0-9_-]+/"' | sed -E 's|href="([^"]+)/"|\1|' | sort -u > "$wikis"
+        [ -s "$wikis" ] || die "no wikis found in the $snap snapshot"
+        # Four at a time: the server answers 429 when a thousand listings arrive at once, and a wiki
+        # whose listing was refused would silently contribute no files. Every wiki must yield at least
+        # one file, so re-list the ones that did not until they all do.
+        xargs -a "$wikis" -P 4 -I{} bash -c 'mwh_list_wiki "$0" "$1"' "$snap" {} > "$out.tmp"
+        for pass in 1 2 3 4 5; do
+            missing="$(comm -23 "$wikis" <(cut -f1 "$out.tmp" | sort -u))"
+            [ -n "$missing" ] || break
+            log "re-listing $(printf '%s\n' "$missing" | wc -l) wikis that did not answer (pass $pass)"
+            printf '%s\n' "$missing" | xargs -P 2 -I{} bash -c 'mwh_list_wiki "$0" "$1"' "$snap" {} >> "$out.tmp"
+        done
+        [ -z "$missing" ] || die "could not list: $(printf '%s\n' "$missing" | head -5 | tr '\n' ' ')"
+        sort -u "$out.tmp" > "$out" && rm -f "$out.tmp"
+        log "$snap: $(wc -l < "$out") files across $(wc -l < "$wikis") wikis"
     fi
     cat "$out"
 }
@@ -152,7 +164,7 @@ mwh_build() {
     while IFS=$'\t' read -r wiki range file bytes; do
         [ -n "$file" ] || continue
         if [ -n "${have["$wiki/$range"]:-}" ]; then skipped=$((skipped + 1)); continue; fi
-        ch_query "INSERT INTO \`$DB\`.\`$s\` $(mwh_select "url('$MWH_BASE/$snap/$wiki/$file', TSV, '$MWH_STRUCT')") \
+        ch_query "INSERT INTO \`$DB\`.\`$s\` $(mwh_select "url('$MWH_BASE/$snap/$wiki/$file', TSVRaw, '$MWH_STRUCT')") \
                   SETTINGS max_insert_threads = 8, max_download_threads = 4"
         total="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$snap" "$wiki" "$range" "$file" "$bytes" "$((total - prev))" \
