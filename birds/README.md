@@ -1,0 +1,50 @@
+# Birds
+
+1.5 billion bird observations from [eBird](https://ebird.org/), the Cornell Lab of Ornithology's
+citizen-science project: where and when someone saw a bird, which species it was, and who reported it.
+This is the dataset behind the *Birds* layer of [adsb.exposed](https://adsb.exposed/?dataset=Birds), with
+the same Web Mercator columns and Morton-ordered key, so a map tile is a short range scan.
+
+- Source: the eBird Observation Dataset (EOD), GBIF dataset key `4fa7b334-ce0d-4e88-aaae-2e0c138d049e`,
+  [doi:10.15468/aomfnb](https://doi.org/10.15468/aomfnb). Read from the GBIF Open Data snapshot on AWS
+  (`s3://gbif-open-data-us-east-1/occurrence/<snapshot>/occurrence.parquet/`), filtered to that key.
+  The Darwin Core archive eBird used to be distributed as, `hosted-datasets.gbif.org/eBird/…-dwca-1.0.zip`,
+  is a 404 today even though GBIF's registry still advertises it; the AWS snapshot has the same records,
+  needs no account, and is refreshed monthly.
+- Common names come from the GBIF backbone taxonomy
+  (`hosted-datasets.gbif.org/datasets/backbone/current/backbone.zip`, `VernacularName.tsv`).
+- Updates: monthly rebuild when a new GBIF snapshot appears
+- License: CC BY 4.0, © Cornell Lab of Ornithology
+
+## Tables
+
+| Table | Rows | Description |
+|---|---|---|
+| `birds` | 1.5 G | one observation: position, date, taxonomy, common name, observer, locality |
+| `birds_sample10` | 150 M | random 10% sample, for interactive maps |
+| `birds_vernacular_names` | 1.4 M | common names of every taxon in the GBIF backbone, in every language it has one |
+
+`mercator_x` and `mercator_y` are materialized from `lat`/`lon`, and both tables are ordered by
+`mortonEncode(mercator_x, mercator_y), date` with minmax indices on the two coordinates.
+`vernacularname` is the English name resolved from `birds_vernacular_names` at load time; the other
+languages stay in that table.
+
+## How this relates to `gbif`
+
+[`gbif`](../gbif/) is all of GBIF — 2.8 billion records of every kingdom of life — and eBird is the
+largest dataset inside it, so these observations are a subset of `gbif_occurrences`. They are worth their
+own table anyway: bird-specific, with common names attached, and small enough to query interactively.
+
+## Attach
+
+```sql
+-- the whole collection (see the top-level README for the disk configuration)
+ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
+SETTINGS disk = 'datasets', lazy_load_tables = true;
+```
+
+or a single table with `./attach.sh table birds birds_sample10`.
+
+## Example queries
+
+See [`queries/`](queries/).

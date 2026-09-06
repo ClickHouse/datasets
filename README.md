@@ -104,10 +104,12 @@ number of readers at the same time; only the writer machine of this project writ
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
+| [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
 | [cell_towers](cell_towers/) | Cell towers (OpenCelliD) | `cell_towers` | static |
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List | `cisco_umbrella` | cron `0 * * * *` |
 | [clickhouse_git](clickhouse_git/) | ClickHouse git history | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
+| [coffeeshop](coffeeshop/) | Coffee shop benchmark | `coffeeshop_dim_locations`, `coffeeshop_dim_products`, `coffeeshop_fact_sales_1b`, `coffeeshop_fact_sales_500m`, `coffeeshop_fact_sales_5b` | static |
 | [covid19](covid19/) | COVID-19 Open Data | `covid19` | static |
 | [criteo](criteo/) | Criteo 1 TB click logs | `criteo` | static |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
