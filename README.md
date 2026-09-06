@@ -203,10 +203,18 @@ partition key. Schema changes require recreating the table (its UUID is fixed in
 
 Moving or replacing a partition is not a rename here: on `plain_rewritable` the object key encodes the
 directory, so both `MOVE PARTITION` and `REPLACE PARTITION` copy every file of every part, one CopyObject
-at a time. The cost is therefore (number of parts x files per part) x roughly 0.3 s and does not depend on
-how much data there is - 22 M rows of a 22-column table in 21 parts took 11 minutes to swap, the same data
-in a single part takes seconds. Both helpers call `compact_staging` first, which merges the staging table
-into one part; keep that in mind when writing a loader that produces many small parts.
+at a time. The cost is therefore (number of parts x files per part) and hardly depends on how much data
+there is: 22 M rows of a 22-column table in 21 parts took 11 minutes to swap, the same data in a single
+part takes well under one. Raw throughput is not the limit - the same bucket takes 300 MB in under two
+seconds from this machine.
+
+It is worse than slow, it is exclusive: the metadata layer of the disk takes one lock per server, and a
+swap holds it for its whole duration, so while it runs every merge on every other table waits to commit
+(visible as a merge stuck at `progress = 1` in `system.merges`). Keep the number of parts in a swap small.
+`append_from_staging` and `replace_from_staging` therefore call `compact_staging` first, which merges the
+staging table into a single part, and `replace_from_staging` moves rather than copies a partition the
+target does not have yet. A loader that produces many small parts pays for it, and so does everything
+else running at the time.
 
 The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the Ubuntu AMI with the IAM role,
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems
