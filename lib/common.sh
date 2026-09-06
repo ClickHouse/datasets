@@ -501,6 +501,22 @@ fetch() {
 # url_exists <url>
 url_exists() { curl -fsSIL --max-time 60 "$1" >/dev/null 2>&1; }
 
+# fetch_raw <url> <dest> <raw key>
+# Downloads a source file and mirrors it to raw/ in the bucket, but takes it *from* that mirror when it
+# is already there: some origins are slow to the point of absurdity (NYC Open Data generates its CSV on
+# request and took 27 minutes for a 2.8 GB file we already had a copy of), and the mirror is a public,
+# anonymous, fast endpoint. FETCH_FROM_ORIGIN=1 forces the origin.
+fetch_raw() {
+    local url="$1" dest="$2" key="$3"
+    if [ "${FETCH_FROM_ORIGIN:-0}" != 1 ] && r2_configured && r2_exists "$key"; then
+        log "fetching $(basename "$dest") from the raw mirror"
+        fetch "$(r2_public_url "$key")" "$dest" && return 0
+        warn "the mirror copy of $key could not be used; falling back to the origin"
+    fi
+    fetch "$url" "$dest"
+    r2_upload "$dest" "$key"
+}
+
 ################################################################################
 # Date helpers (via clickhouse-local, so they work identically everywhere)
 ################################################################################

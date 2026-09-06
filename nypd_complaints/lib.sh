@@ -4,11 +4,11 @@ CURRENT="https://data.cityofnewyork.us/api/views/5uac-w243/rows.csv?accessType=D
 
 nypd_load() {
     cd "$WORK_DIR"
-    fetch "$HISTORIC" historic.csv
-    fetch "$CURRENT" current.csv
+    # The files are removed after loading and NYC Open Data renders them on request, so a re-run would
+    # wait tens of minutes for bytes we already mirrored; fetch_raw takes them from the mirror instead.
     local d; d="$(date -u +%F)"
-    r2_upload historic.csv "$(r2_raw_prefix "$d/historic.csv")"
-    r2_upload current.csv "$(r2_raw_prefix "$d/current.csv")"
+    fetch_raw "$HISTORIC" historic.csv "$(r2_raw_prefix "$d/historic.csv")"
+    fetch_raw "$CURRENT" current.csv "$(r2_raw_prefix "$d/current.csv")"
     local s; s="$(create_staging nypd_complaints)"
     ch_insert_local "$s" "
         WITH (CMPLNT_FR_DT || ' ' || CMPLNT_FR_TM) AS CMPLNT_START, (CMPLNT_TO_DT || ' ' || CMPLNT_TO_TM) AS CMPLNT_END
