@@ -61,6 +61,15 @@ most of the time, spending 2 x 200 ms of dead time and three requests to R2 on e
 definitions therefore carry `use_adaptive_timeouts = false` with `request_timeout_ms = 10000`, which
 keeps a genuinely stuck request bounded — the job the adaptive timeout was doing.
 
+**Why the tables are mostly Compact parts.** Every table sets
+`min_bytes_for_wide_part = 1073741824`. A Wide part keeps one object per column stream, a Compact part
+one for the whole part, and everything about this storage is priced in objects rather than bytes — the
+path map costs two requests per directory, a swap copies every file, a drop deletes them one at a time.
+Raising the threshold to a gigabyte makes the many small parts Compact while parts that merge past that
+size, where reading one column out of many actually pays for itself, stay Wide. Reloading `menus` with
+it took its prefix from 369 objects to 99 for the same 1.3 M rows; the whole collection is 350 M rows in
+40 parts and 758 objects.
+
 **Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
 with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
 whose body holds the logical name. A directory is every table and every part under the disk's prefix.
