@@ -6,6 +6,14 @@
 DISCOGS_INDEX="https://data.discogs.com/?prefix=data%2F"
 DISCOGS_PARTS=(artists labels masters releases)
 
+# DISCOGS_PARTS_WANTED restricts a run to the parts named, for reloading one on its own.
+# 'releases' always brings the tracklists with it - they come out of the same pass.
+discogs_wanted() {
+    local p="$1"
+    [ -z "${DISCOGS_PARTS_WANTED:-}" ] && return 0
+    [[ " $DISCOGS_PARTS_WANTED " == *" $p "* ]]
+}
+
 discogs_url() {   # discogs_url <YYYYMMDD> <part>
     printf 'https://data.discogs.com/?download=data%%2F%s%%2Fdiscogs_%s_%s.xml.gz' \
         "${1:0:4}" "$1" "$2"
@@ -52,9 +60,10 @@ discogs_load_part() {
 discogs_load() {
     local date="$1"
     cd "$WORK_DIR"
-    discogs_load_part "$date" artists discogs_artists
-    discogs_load_part "$date" labels  discogs_labels
-    discogs_load_part "$date" masters discogs_masters
+    if discogs_wanted artists; then discogs_load_part "$date" artists discogs_artists; fi
+    if discogs_wanted labels;  then discogs_load_part "$date" labels  discogs_labels;  fi
+    if discogs_wanted masters; then discogs_load_part "$date" masters discogs_masters; fi
+    discogs_wanted releases || return 0
 
     local tracks="$WORK_DIR/tracks.jsonl"
     rm -f "$tracks"

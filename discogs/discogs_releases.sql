@@ -9,9 +9,11 @@ ATTACH TABLE datasets.discogs_releases UUID 'ed79b8d8-3e60-597d-b69c-5e2bb6e54b8
     released String,                          -- as entered: '1985', '1985-06' or '1985-06-17'
     -- `released` is entered by hand and comes in every partial form, including '1999-03-00' for a
     -- month with no day. Take the components that are there and default the rest to 1.
+    -- OrZero throughout: ClickHouse evaluates both sides of an AND, so a guard in front of a plain
+    -- toInt32 does not stop it seeing the releases whose date is '', '?' or 'Unknown'.
     released_date Nullable(Date32) MATERIALIZED if(
-        match(released, '^[12][0-9]{3}') AND toInt32(substring(released, 1, 4)) >= 1900,
-        makeDate32(toInt32(substring(released, 1, 4)),
+        toInt32OrZero(substring(released, 1, 4)) BETWEEN 1900 AND 2200,
+        makeDate32(toInt32OrZero(substring(released, 1, 4)),
                    greatest(toInt32OrZero(substring(released, 6, 2)), 1),
                    greatest(toInt32OrZero(substring(released, 9, 2)), 1)),
         NULL),

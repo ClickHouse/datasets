@@ -2,7 +2,8 @@
 # runner: inline
 # mode: once
 # timeout: 24h
-# The newest monthly dump. DISCOGS_DUMP=20260901 pins a particular one.
+# The newest monthly dump. DISCOGS_DUMP=20260901 pins a particular one, and
+# DISCOGS_PARTS_WANTED='releases' restricts the run to the parts named.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
