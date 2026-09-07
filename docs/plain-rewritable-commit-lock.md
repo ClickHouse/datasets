@@ -22,6 +22,11 @@ objects). Under load, the writer behaves as if it were single-threaded:
 - `ALTER TABLE ... MOVE PARTITION TO TABLE` between two tables **on the same disk** copies every object
   and then deletes the source: 22 M rows in 21 parts took 11 minutes, and a single 77 GiB part took over
   an hour. Wall-clock cost tracks (number of parts x files per part), not bytes.
+- Plain `SELECT count()` against a table with an `INSERT` in flight waits **five to twelve minutes**
+  and reads zero rows in the meantime, while the insert itself keeps making progress. So does
+  `SELECT ... FROM system.parts`, which then delays every query issued after it. Splitting the
+  collection into one disk per dataset scoped this to the dataset being written, but did not remove it:
+  with four datasets loading at once, reading any one of the four is impractical.
 
 ## Where it comes from
 

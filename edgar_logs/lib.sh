@@ -62,8 +62,7 @@ edgar_load_range() {
             3) skipped=$((skipped + 1)) ;;
             *) loaded=$((loaded + 1)) ;;
         esac
-        [ "$(sql_scalar "toDayOfMonth(toDate32('$d'))")" != 1 ] ||
-            log "$d: $loaded days loaded, $skipped already present, $missing not published"
+        log "$d: $loaded days loaded, $skipped already present, $missing not published"
         d="$(date_add "$d" '1 DAY')"
     done
     log "$loaded days loaded, $skipped already present, $missing not published"
