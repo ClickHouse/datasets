@@ -3,6 +3,17 @@
 SFPD_CURRENT="https://data.sfgov.org/api/views/wg3w-h783/rows.csv?accessType=DOWNLOAD"    # 2018-05 onwards
 SFPD_HISTORICAL="https://data.sfgov.org/api/views/tmnf-yvry/rows.csv?accessType=DOWNLOAD" # 2003 to 2018-05
 
+# Socrata's CSV export is not typed, so ClickHouse infers - and infers differently as the data changes:
+# an id column of digits becomes Float64, a date column becomes Date, and then the casts below fail.
+# Every column this loader touches is pinned to String and cast explicitly.
+SFPD_CURRENT_HINTS="\`Row ID\` String, \`Incident Date\` String, \`Incident Time\` String,
+    \`Incident Number\` String, \`Incident Code\` String, Latitude String, Longitude String"
+SFPD_HISTORICAL_HINTS="PdId String, IncidntNum String, \`Incident Code\` String,
+    Date String, Time String, X String, Y String"
+
+# The two halves also write dates differently: the current one is 2025/10/31 with a separate 24-hour
+# time, the historical one 03/03/2016 - month first, which is why it needs the US parser.
+
 # sfpd_load <staging table>: both halves, normalised onto one schema.
 sfpd_load() {
     local t="$1" d; d="$(today_utc)"
@@ -12,7 +23,7 @@ sfpd_load() {
 
     ch_insert_local "$t" "
         SELECT
-            parseDateTimeBestEffortOrZero(\`Incident Datetime\`) AS time,
+            parseDateTimeBestEffortOrZero(\`Incident Date\` || ' ' || \`Incident Time\`) AS time,
             \`Row ID\` AS incident_id,
             \`Incident Number\` AS incident_number,
             \`Incident Code\` AS incident_code,
@@ -27,12 +38,13 @@ sfpd_load() {
             toFloat64OrZero(Longitude) AS lon,
             'current' AS era
         FROM file('current.csv', CSVWithNames)
-        WHERE time != 0" --input_format_csv_empty_as_default 1 --schema_inference_make_columns_nullable 0
+        WHERE time != 0" --input_format_csv_empty_as_default 1 --schema_inference_make_columns_nullable 0 \
+            --schema_inference_hints "$SFPD_CURRENT_HINTS"
 
     # The historical half keeps date and time in separate columns and calls everything something else.
     ch_insert_local "$t" "
         SELECT
-            parseDateTimeBestEffortOrZero(concat(Date, ' ', Time)) AS time,
+            parseDateTimeBestEffortUSOrZero(Date || ' ' || Time) AS time,
             PdId AS incident_id,
             IncidntNum AS incident_number,
             \`Incident Code\` AS incident_code,
@@ -47,7 +59,8 @@ sfpd_load() {
             toFloat64OrZero(X) AS lon,
             'historical' AS era
         FROM file('historical.csv', CSVWithNames)
-        WHERE time != 0" --input_format_csv_empty_as_default 1 --schema_inference_make_columns_nullable 0
+        WHERE time != 0" --input_format_csv_empty_as_default 1 --schema_inference_make_columns_nullable 0 \
+            --schema_inference_hints "$SFPD_HISTORICAL_HINTS"
 
     rm -f historical.csv current.csv
 }

@@ -111,9 +111,12 @@ the same time; only the writer machine of this project writes to the bucket.
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List | `cisco_umbrella` | cron `0 * * * *` |
 | [clickhouse_git](clickhouse_git/) | ClickHouse git history | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
 | [coffeeshop](coffeeshop/) | Coffee shop benchmark | `coffeeshop_dim_locations`, `coffeeshop_dim_products`, `coffeeshop_fact_sales_1b`, `coffeeshop_fact_sales_500m`, `coffeeshop_fact_sales_5b` | static |
+| [companies](companies/) | Companies | `companies` | static |
 | [covid19](covid19/) | COVID-19 Open Data | `covid19` | static |
 | [criteo](criteo/) | Criteo 1 TB click logs | `criteo` | static |
+| [crossref](crossref/) | Crossref | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
+| [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
@@ -133,6 +136,7 @@ the same time; only the writer machine of this project writes to the bucket.
 | [metrica](metrica/) | Anonymized web analytics (Yandex.Metrica) | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench (Brown University Benchmark) | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
 | [minicrawl](minicrawl/) | Mini-crawl of the top million websites | `minicrawl`, `minicrawl_processed` | cron `30 0 * * *` |
+| [mongodb_samples](mongodb_samples/) | MongoDB sample databases | `mongodb_samples` | static |
 | [movebank](movebank/) | Movebank animal tracking | `movebank_events`, `movebank_studies` | cron `0 4 20 * *` |
 | [nasa_firms](nasa_firms/) | NASA FIRMS active fires | `firms` | cron `0 11 * * 0` |
 | [ndbc_buoys](ndbc_buoys/) | NOAA buoys | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
@@ -145,7 +149,9 @@ the same time; only the writer machine of this project writes to the bucket.
 | [osm](osm/) | OpenStreetMap nodes | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
 | [overture](overture/) | Overture Maps buildings | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [photos](photos/) | Photos | `photos` | static |
+| [pwned_passwords](pwned_passwords/) | Pwned passwords | `pwned_passwords` | cron `0 2 5 * *` |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
+| [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
 | [tpcds_sf1](tpcds_sf1/) | TPC-DS, scale factor 1 | `tpcds_sf1_call_center`, `tpcds_sf1_catalog_page`, `tpcds_sf1_catalog_returns`, `tpcds_sf1_catalog_sales`, `tpcds_sf1_customer`, `tpcds_sf1_customer_address`, `tpcds_sf1_customer_demographics`, `tpcds_sf1_date_dim`, `tpcds_sf1_household_demographics`, `tpcds_sf1_income_band`, `tpcds_sf1_inventory`, `tpcds_sf1_item`, `tpcds_sf1_promotion`, `tpcds_sf1_reason`, `tpcds_sf1_ship_mode`, `tpcds_sf1_store`, `tpcds_sf1_store_returns`, `tpcds_sf1_store_sales`, `tpcds_sf1_time_dim`, `tpcds_sf1_warehouse`, `tpcds_sf1_web_page`, `tpcds_sf1_web_returns`, `tpcds_sf1_web_sales`, `tpcds_sf1_web_site` | static |
