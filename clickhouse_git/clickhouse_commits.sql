@@ -17,4 +17,4 @@ ATTACH TABLE datasets.clickhouse_commits UUID '8c27f7ec-bebb-5101-9e0c-17c68d1b4
 )
 ENGINE = MergeTree
 ORDER BY time
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 3600;

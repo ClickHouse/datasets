@@ -192,4 +192,4 @@ ATTACH TABLE datasets.minicrawl_processed UUID '64be3658-4afa-5581-af09-77fc3981
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 3600;

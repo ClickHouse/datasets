@@ -14,4 +14,4 @@ ATTACH TABLE datasets.rdns UUID '4da54d94-15bd-5c43-8fc9-9b1270887bf1'
 )
 ENGINE = MergeTree
 ORDER BY (ip, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 86400;

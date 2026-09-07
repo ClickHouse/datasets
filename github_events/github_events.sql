@@ -62,4 +62,4 @@ ATTACH TABLE datasets.github_events UUID '15db59ac-8101-50a0-9a8a-bf4109823e7b'
 )
 ENGINE = MergeTree
 ORDER BY (event_type, repo_name, created_at)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 300;
