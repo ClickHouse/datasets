@@ -4,7 +4,7 @@ SELECT
     founded AS year,
     count() AS companies,
     bar(count(), 0, max(count()) OVER (), 60) AS chart
-FROM datasets.companies
+FROM companies
 WHERE founded BETWEEN 1900 AND 2023
 GROUP BY year
 ORDER BY year DESC

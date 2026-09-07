@@ -6,8 +6,8 @@ SELECT
     count() AS cited_by_loaded_works,
     any(w.title) AS title,
     any(w.container_title) AS venue
-FROM datasets.crossref_references AS r
-LEFT JOIN datasets.crossref_works AS w ON w.doi = r.ref_doi
+FROM crossref_references AS r
+LEFT JOIN crossref_works AS w ON w.doi = r.ref_doi
 WHERE notEmpty(r.ref_doi)
 GROUP BY doi
 ORDER BY cited_by_loaded_works DESC

@@ -4,7 +4,7 @@ SELECT
     any(country_code) AS country,
     count() AS companies,
     topK(3)(industry) AS top_industries
-FROM datasets.companies
+FROM companies
 WHERE notEmpty(city)
 GROUP BY city
 ORDER BY companies DESC

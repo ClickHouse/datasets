@@ -5,7 +5,7 @@ SELECT
     count() AS works,
     round(countIf(reference_count > 0) / count(), 3) AS deposits_references,
     round(avg(reference_count), 1) AS avg_declared
-FROM datasets.crossref_works
+FROM crossref_works
 WHERE type = 'journal-article'
 GROUP BY publisher
 HAVING works > 10000

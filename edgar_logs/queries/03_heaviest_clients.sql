@@ -7,7 +7,7 @@ SELECT
     uniqExact(toDate(time)) AS active_days,
     formatReadableSize(sum(size)) AS downloaded,
     round(countIf(crawler) / count(), 3) AS declared_crawler
-FROM datasets.edgar_logs
+FROM edgar_logs
 GROUP BY ip
 ORDER BY requests DESC
 LIMIT 30;

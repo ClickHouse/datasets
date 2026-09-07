@@ -4,7 +4,7 @@ SELECT
     website,
     count() AS companies,
     groupArray(3)(name) AS examples
-FROM datasets.companies
+FROM companies
 WHERE notEmpty(website)
 GROUP BY website
 ORDER BY companies DESC

@@ -8,7 +8,7 @@ SELECT
     round(avg(uniq_ciks), 1) AS avg_filers_per_client
 FROM (
     SELECT ip, crawler, count() AS c, uniqExact(cik) AS uniq_ciks
-    FROM datasets.edgar_logs
+    FROM edgar_logs
     GROUP BY ip, crawler
 )
 GROUP BY crawler

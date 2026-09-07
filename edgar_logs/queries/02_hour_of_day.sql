@@ -5,6 +5,6 @@ SELECT
     count() AS requests,
     round(countIf(crawler) / count(), 4) AS crawler_share,
     bar(count(), 0, max(count()) OVER (), 60) AS chart
-FROM datasets.edgar_logs
+FROM edgar_logs
 GROUP BY hour
 ORDER BY hour;

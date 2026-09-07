@@ -3,9 +3,9 @@
 SELECT
     country_code,
     count() AS companies,
-    round(100 * count() / (SELECT count() FROM datasets.companies), 2) AS pct,
+    round(100 * count() / (SELECT count() FROM companies), 2) AS pct,
     countIf(size IN ('1001-5000', '5001-10000', '10001+')) AS large
-FROM datasets.companies
+FROM companies
 WHERE notEmpty(country_code)
 GROUP BY country_code
 ORDER BY companies DESC

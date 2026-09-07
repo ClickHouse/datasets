@@ -5,7 +5,7 @@ SELECT
     count() AS requests,
     uniqExact(ip) AS clients,
     round(count() / uniqExact(ip), 1) AS requests_per_client
-FROM datasets.edgar_logs
+FROM edgar_logs
 WHERE NOT idx AND code = 200
 GROUP BY accession
 ORDER BY requests DESC

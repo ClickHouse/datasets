@@ -6,7 +6,7 @@ SELECT
     toYear(time) - filed_year AS age_years,
     count() AS requests,
     bar(count(), 0, max(count()) OVER (), 60) AS chart
-FROM datasets.edgar_logs
+FROM edgar_logs
 WHERE length(splitByChar('-', accession)) = 3 AND age_years BETWEEN 0 AND 30
 GROUP BY age_years
 ORDER BY age_years;
