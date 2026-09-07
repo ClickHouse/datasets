@@ -19,7 +19,10 @@ fi
 failed=0
 rows=()
 for ds in "${selected[@]}"; do
-    out="$("$LIB_DIR/run.sh" "$ds" monitor --local 2>&1)"; rc=$?
+    # `|| rc=$?`, not `; rc=$?`: under errexit a plain assignment from a failing command substitution
+    # exits the script, so the first failing monitor used to end the run before anything was recorded -
+    # which is exactly the run whose results matter most.
+    out="$("$LIB_DIR/run.sh" "$ds" monitor --local 2>&1)" && rc=0 || rc=$?
     # tr leaves the final newline as a trailing space; the message is stored as-is, so trim it.
     msg="$(printf '%s\n' "$out" | grep -E 'CHECK FAILED|all checks passed|check\(s\) failed|ERROR' | tail -n 5 | tr '\n' ' ' | cut -c1-2000 | sed -E 's/[[:space:]]+$//')"
     if [ $rc -eq 0 ]; then printf 'OK    %s\n' "$ds"; else printf 'FAIL  %s: %s\n' "$ds" "$msg"; failed=$((failed+1)); fi
