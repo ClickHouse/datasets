@@ -28,7 +28,14 @@ scc_snapshot() {
     commit="$(git rev-list -n 1 --before "$d 23:59:59" master)"
     [ -n "$commit" ] || return 0
     git checkout -q "$commit"
+    # scc's columns are matched by the header rather than by position, and unknown ones are skipped:
+    # 3.5.0 added a tenth column (Uloc) after this was written, and a positional read simply broke.
+    # Its second column is called Provider but holds the path.
     scc --format csv-stream 2>/dev/null | grep '.' \
-        | ch --input_format_with_names_use_header 0 --format_csv_allow_single_quotes 0 --format_csv_allow_double_quotes 1 \
-             --query "INSERT INTO \`$DB\`.clickhouse_files SELECT toDateTime('$d 00:00:00'), * FROM input('language String, path String, filename String, lines UInt32, code UInt32, comments UInt32, blanks UInt32, complexity UInt32, bytes UInt64') FORMAT CSVWithNames"
+        | ch --input_format_with_names_use_header 1 --input_format_skip_unknown_fields 1 \
+             --format_csv_allow_single_quotes 0 --format_csv_allow_double_quotes 1 \
+             --query "INSERT INTO \`$DB\`.clickhouse_files
+                      SELECT toDateTime('$d 00:00:00'), Language, Provider, Filename, Lines, Code, Comments, Blanks, Complexity, Bytes
+                      FROM input('Language String, Provider String, Filename String, Lines UInt32, Code UInt32, Comments UInt32, Blanks UInt32, Complexity UInt32, Bytes UInt64')
+                      FORMAT CSVWithNames"
 }

@@ -82,9 +82,10 @@ prints a `config.d` file declaring them as *named* disks instead. That is worth 
 many tables: an inline disk is built per table, so twenty-four tables of one dataset read that dataset's
 path map twenty-four times, while a named disk reads it once.
 
-Attached tables are read-only and follow the writer: `refresh_parts_interval` makes the server pick up
-new parts without re-attaching — 60 seconds on the tables that are updated continuously, longer on the
-static ones, since each refresh is a listing. Tables *added* to the collection after your server started
+Attached tables are read-only and follow the writer: `refresh_parts_interval = 60` makes the server pick
+up new parts within a minute without re-attaching. Only the tables of datasets that are actually updated
+carry it — a refresh is a listing against the bucket, and a static dataset would be paying for one every
+minute forever to discover that nothing has changed. Tables *added* to the collection after your server started
 are found after `SYSTEM DROP DISK METADATA CACHE` and re-attaching the database, which is now cheap
 because that disk holds nothing but metadata. The same data can be attached by any number of readers at
 the same time; only the writer machine of this project writes to the bucket.
@@ -285,7 +286,8 @@ small parts and adds a 120-second wait timeout.
 ## Adding a dataset
 
 1. Create `<dataset>/` with `README.md`, one `<table>.sql` per table (use `lib/table-uuid.sh <table>` for the
-   UUID; keep `SETTINGS disk = 'datasets', refresh_parts_interval = 60`), `queries/`, `populate/run.sh`,
+   UUID; keep `SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824`, and
+   `refresh_parts_interval = 60` only if the dataset has an `update/run.sh`), `queries/`, `populate/run.sh`,
    `monitor/run.sh`, and `update/run.sh` if the source changes.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,
    dictionaries, queues and refreshable views would run on every reader.

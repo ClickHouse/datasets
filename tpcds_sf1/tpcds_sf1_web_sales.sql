@@ -38,4 +38,4 @@ ATTACH TABLE datasets.tpcds_sf1_web_sales UUID '0d40f4d5-67ea-521c-bca4-ef3d3da3
 )
 ENGINE = MergeTree
 PRIMARY KEY (ws_item_sk, ws_order_number)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;

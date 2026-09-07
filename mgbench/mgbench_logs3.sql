@@ -12,4 +12,4 @@ ATTACH TABLE datasets.mgbench_logs3 UUID 'bc6e61ff-509f-56c6-9b56-ba47f64d6485'
 )
 ENGINE = MergeTree
 ORDER BY (event_type, log_time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;

@@ -26,4 +26,4 @@ ATTACH TABLE datasets.youtube UUID 'a4578008-f8b8-553c-8ad1-e399f490d1ec'
 )
 ENGINE = MergeTree
 ORDER BY (uploader, upload_date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
