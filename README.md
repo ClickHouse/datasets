@@ -268,7 +268,10 @@ replication, so tables are updated by appending, or through a staging table: a c
 traces) is loaded into a staging table and moved into the target atomically (`append_from_staging` in
 `lib/common.sh`), or the whole table is rebuilt in staging and swapped in (`replace_from_staging`). Tables that
 must be reloaded in place (e.g. the current year of a weather dataset) are ReplacingMergeTree. No table has a
-partition key. Schema changes require recreating the table (its UUID is fixed in this repository, so readers keep working).
+partition key. Schema changes require recreating the table (its UUID is fixed in this repository, so readers keep
+working) — and because the UUID is fixed, `DROP TABLE` must be `DROP TABLE ... SYNC`: an Atomic database
+holds a dropped table's UUID for `database_atomic_delay_before_drop_table_sec` (eight minutes by
+default), and recreating it before then fails with "Mapping for table with UUID=... already exists".
 
 Moving or replacing a partition is not a rename here: on `plain_rewritable` the object key encodes the
 directory, so both `MOVE PARTITION` and `REPLACE PARTITION` copy every file of every part, one CopyObject
