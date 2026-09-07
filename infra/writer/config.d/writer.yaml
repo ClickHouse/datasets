@@ -10,3 +10,8 @@ background_merges_mutations_concurrency_ratio: 2
 merge_tree:
   # Fewer, bigger parts: every part is a directory of objects on R2.
   max_bytes_to_merge_at_max_space_in_pool: 536870912000
+  # Readers attach these tables from R2 and refresh their part list on a timer, so a part that has just
+  # been merged away is still in some reader's snapshot - and a reader that started a long query is
+  # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
+  # a day, which costs storage for that day and nothing else.
+  old_parts_lifetime: 86400
