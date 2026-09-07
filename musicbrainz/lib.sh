@@ -25,7 +25,9 @@ mb_latest() { curl -fsSL --max-time 120 "$MB_BASE/LATEST" | tr -d '[:space:]'; }
 # want. bzip2 at 7.5 GB is the slowest part of the load, so it runs through lbzip2 across all cores.
 mb_fetch_and_extract() {
     local export="$1" archive="$2"; shift 2
-    local url="$MB_BASE/$export/$archive"
+    local url="$MB_BASE/$export/$archive" t missing=0
+    for t in "$@"; do [ -s "mbdump/$t" ] || missing=1; done
+    if [ "$missing" = 0 ]; then log "already extracted: $archive"; return 0; fi
     log "extracting ${#@} tables from $archive"
     # Not mirrored to raw/. MusicBrainz publishes a new export twice a week, so a mirror of each one
     # would add 8 GB to the bucket every few days to preserve something that was already superseded.
@@ -43,7 +45,9 @@ mb_load() {
     local t="$1" target="musicbrainz_$1" f="mbdump/$1" want have
     [ -s "$f" ] || die "$f is missing from the export"
     want="$(ch_query "SELECT count() FROM system.columns WHERE database = '$DB' AND table = '$target'")"
-    have="$(head -c 1000000 "$f" | head -1 | awk -F'\t' '{print NF}')"
+    # Straight from the file, not `head | head`: the reader exiting after one line sends SIGPIPE to
+    # the writer, and under `set -o pipefail` that is exit 141 for the whole script.
+    have="$(awk -F'\t' 'NR == 1 { print NF; exit }' "$f")"
     [ "$want" = "$have" ] || die "$target has $want columns but $f has $have; rerun musicbrainz/generate-tables.py"
     full_load_file "$target" "$f" TabSeparated --input_format_null_as_default 0
     log "$target: $(table_rows "$target") rows"
