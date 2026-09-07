@@ -15,6 +15,19 @@ from="${EDGAR_FROM:-2017-04-01}"
 to="${EDGAR_TO:-$EDGAR_LAST_DAY}"
 [ "$from" \> "$EDGAR_FIRST_DAY" ] || from="$EDGAR_FIRST_DAY"
 [ "$to" \< "$EDGAR_LAST_DAY" ] || to="$EDGAR_LAST_DAY"
+
+# Days are loaded in order and each is one INSERT, so the newest day present is the only one that can
+# be half-written by an interrupted run - and the resume check only asks whether a day has any rows at
+# all, which a half-written day does. Discarding it costs one day of rework and makes the load safe to
+# kill at any point.
+partial="$(ch_query "SELECT ifNull(toString(max(toDate(time))), '')
+    FROM \`$DB\`.edgar_logs WHERE time >= toDate('$from') AND time < toDate('$to') + 1")"
+if [ -n "$partial" ]; then
+    log "discarding $partial in case an earlier run stopped part-way through it"
+    ch_query "DELETE FROM \`$DB\`.edgar_logs
+        WHERE time >= toDate('$partial') AND time < toDate('$partial') + 1"
+fi
+
 log "loading $from .. $to"
 edgar_load_range edgar_logs "$from" "$to"
 log "done: $(table_rows edgar_logs) requests, $(ch_query "SELECT toDate(min(time)) || ' .. ' || toDate(max(time)) FROM \`$DB\`.edgar_logs")"
