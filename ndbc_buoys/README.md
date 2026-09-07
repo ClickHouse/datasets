@@ -15,8 +15,8 @@ counterpart to the land stations in [`noaa`](../noaa/) and [`noaa_isd`](../noaa_
 
 | Table | Rows | Description |
 |---|---|---|
-| `ndbc_observations` | ~700 M | one observation: `station`, `time`, and the measurements, all `Nullable` |
-| `ndbc_stations` | 1.4 k | the station list: name, owner, programme, type, position, and what each one measures |
+| `ndbc_observations` | ~630 M | one observation: `station`, `time`, and the measurements, all `Nullable` |
+| `ndbc_stations` | ~1.3 k | the station list: name, owner, programme, type, position, and what each one measures |
 
 Measurements are `Nullable` because most buoys do not carry every instrument, and a station that
 reports wind may report nothing about waves. The archive writes a missing value as all nines, and the
