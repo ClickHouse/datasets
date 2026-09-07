@@ -7,6 +7,15 @@ max_server_memory_usage_to_ram_ratio: 0.7
 # Merges of large tables on object storage are slow; allow more of them in parallel.
 background_pool_size: 32
 background_merges_mutations_concurrency_ratio: 2
+# Every column of every table is ZSTD(6) rather than the LZ4 default. These datasets are written once
+# and read by strangers over the internet from object storage, so the trade that matters is bytes on the
+# wire and in the bucket, not the writer's CPU: level 6 is roughly half the size of LZ4 and still
+# decompresses fast enough that queries are bound by S3 latency rather than by the codec.
+compression:
+  case:
+    method: zstd
+    level: 6
+
 merge_tree:
   # Fewer, bigger parts: every part is a directory of objects on R2.
   max_bytes_to_merge_at_max_space_in_pool: 536870912000
