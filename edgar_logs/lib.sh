@@ -25,7 +25,22 @@ edgar_load_day() {
     fi
     url="$(edgar_url "$d")"
     f="$WORK_DIR/day.zip"
-    curl -fsS --max-time 1800 --retry 5 --retry-delay 5 -A "$EDGAR_UA" "$url" -o "$f" || return 2
+    # A missing day and a broken connection are not the same thing, and treating both as "not
+    # published" would silently drop a day that exists. Only 404 means the SEC never published it;
+    # anything else is retried, and a run of failures stops the load rather than leaving a hole.
+    # --http1.1 because sec.gov's HTTP/2 drops long transfers with PROTOCOL_ERROR.
+    local code attempt=0
+    while :; do
+        code="$(curl -sS --http1.1 --max-time 1800 -A "$EDGAR_UA" -o "$f" -w '%{http_code}' "$url" || echo 000)"
+        case "$code" in
+            200) break ;;
+            404) return 2 ;;
+        esac
+        attempt=$((attempt + 1))
+        [ "$attempt" -lt 6 ] || die "$url: HTTP $code after $attempt attempts"
+        log "$d: HTTP $code, retrying in $((attempt * 30))s"
+        sleep $((attempt * 30))
+    done
     # Everything is read as a String and cast here. The SEC's own inference is unstable across the
     # archive - `cik` and `size` are written as floats ("1608552.0") in some years and integers in
     # others - and CSVWithNames matches the declared structure by header name, so a reordered column
