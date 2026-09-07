@@ -1,0 +1,68 @@
+# Discogs monthly data dumps: https://data.discogs.com/ - artists, labels, masters and releases as
+# one large XML document each, published on the first of the month, CC0.
+#
+# The S3 bucket the dumps used to be served from stopped answering in 2026; data.discogs.com is the
+# way in now, and it takes the key as a query parameter rather than a path.
+DISCOGS_INDEX="https://data.discogs.com/?prefix=data%2F"
+DISCOGS_PARTS=(artists labels masters releases)
+
+discogs_url() {   # discogs_url <YYYYMMDD> <part>
+    printf 'https://data.discogs.com/?download=data%%2F%s%%2Fdiscogs_%s_%s.xml.gz' \
+        "${1:0:4}" "$1" "$2"
+}
+
+# discogs_latest: the newest dump date that has all four files, as YYYYMMDD. The index is HTML; the
+# file names in it are the only structured thing about it.
+discogs_latest() {
+    local year next
+    year="$(date -u +%Y)"
+    for year in "$year" "$((year - 1))"; do
+        next="$(curl -fsSL --max-time 120 "$DISCOGS_INDEX$year%2F" \
+            | grep -oE 'discogs_[0-9]{8}_releases\.xml\.gz' \
+            | grep -oE '[0-9]{8}' | sort -u | tail -1)"
+        [ -z "$next" ] || { echo "$next"; return 0; }
+    done
+    return 1
+}
+
+# discogs_load_part <dump date> <part> <target table> [extra converter arguments]
+# Streams the gzip straight through the converter into the writer: releases.xml is over 100 GB
+# uncompressed and never lands on disk.
+discogs_load_part() {
+    local date="$1" part="$2" target="$3"; shift 3
+    local url; url="$(discogs_url "$date" "$part")"
+    local s; s="$(create_staging "$target")"
+    log "converting and loading $part"
+    # The converter writes each nested list as a JSON array rather than an object, which is half the
+    # bytes over 100 GB of releases; hence input_format_json_named_tuples_as_objects = 0 below.
+    # data.discogs.com sits behind Cloudflare and answers 429 to a burst, so retries are generous.
+    curl -fsSL --max-time 21600 --retry 5 --retry-delay 60 --retry-all-errors "$url" \
+        | gzip -dc \
+        | python3 "$DATASET_DIR/populate/discogs_xml.py" "$part" "$@" \
+        | ch --query "INSERT INTO \`$DB\`.\`$s\` FORMAT JSONEachRow" \
+             --input_format_skip_unknown_fields 1 --input_format_defaults_for_omitted_fields 1 \
+             --input_format_json_named_tuples_as_objects 0
+    replace_from_staging "$target" "$s"
+    log "$target: $(table_rows "$target") rows"
+}
+
+# discogs_load <dump date>: all five tables. Tracks come out of the same pass over releases.xml.
+discogs_load() {
+    local date="$1"
+    cd "$WORK_DIR"
+    discogs_load_part "$date" artists discogs_artists
+    discogs_load_part "$date" labels  discogs_labels
+    discogs_load_part "$date" masters discogs_masters
+
+    local tracks="$WORK_DIR/tracks.jsonl"
+    rm -f "$tracks"
+    discogs_load_part "$date" releases discogs_releases --tracks "$tracks"
+
+    local s; s="$(create_staging discogs_tracks)"
+    log "loading tracks ($(du -h "$tracks" | cut -f1))"
+    ch_insert_file "$s" "$tracks" JSONEachRow --input_format_skip_unknown_fields 1 \
+        --input_format_json_named_tuples_as_objects 0
+    replace_from_staging discogs_tracks "$s"
+    rm -f "$tracks"
+    log "discogs_tracks: $(table_rows discogs_tracks) rows"
+}

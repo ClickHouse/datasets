@@ -124,6 +124,7 @@ this project writes to the bucket.
 | [criteo](criteo/) | Criteo 1 TB click logs | `criteo` | static |
 | [crossref](crossref/) | Crossref | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
+| [discogs](discogs/) | Discogs | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
