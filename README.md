@@ -89,9 +89,16 @@ the table attached, so the interval follows how often the data actually changes 
 continuous streams, five for the hourly datasets, an hour for the daily ones, six for the weekly ones, a
 day for the monthly ones, and nothing at all for the static ones, which is the ClickHouse default.
 `lib/refresh-intervals.sh` derives all of that from the `# schedule:` headers and rewrites the table
-definitions; `--check` reports drift without writing. Tables *added* to the collection after your server started
-are found after `SYSTEM DROP DISK METADATA CACHE` and re-attaching the database, which is now cheap
-because that disk holds nothing but metadata. The same data can be attached by any number of readers at
+definitions; `--check` reports drift without writing.
+
+A reader is therefore always working from a part list the writer has already moved past, and a reader
+part-way through a long query is reading parts the writer may have just merged away. The writer sets
+`old_parts_lifetime` to 24 hours for that reason (`infra/writer/config.d/writer.yaml`), which covers the
+longest refresh interval; the default of eight minutes covers none of them, and a part vanishing under a
+reader is a query that fails rather than a query that is merely stale.
+
+Tables *added* to the collection after your server started are found after `SYSTEM DROP DISK METADATA
+CACHE` and re-attaching the database, which is now cheap because that disk holds nothing but metadata. The same data can be attached by any number of readers at
 the same time; only the writer machine of this project writes to the bucket.
 
 
