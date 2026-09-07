@@ -36,7 +36,7 @@ CROSSREF_DATA_FILE=/path/to/shards ./crossref/populate/run.sh
 ```
 
 Without it, the loader uses the REST API, bounded by publication date and defaulting to everything
-published in 2024 — about 8.6 M works:
+published in 2024 — 10.8 M works and 256 M references, which takes about an hour and a half:
 
 ```bash
 CROSSREF_FROM=2015-01-01 CROSSREF_UNTIL=2024-12-31 ./crossref/populate/run.sh
