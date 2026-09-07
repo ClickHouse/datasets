@@ -66,8 +66,14 @@ work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 "$LIB_DIR/writer-disks.sh" > "$work/config.yaml"    # only datasets_db is used, but it is the same renderer
 { echo "logger: {level: warning, console: false, log: $work/publish.log}"; cat "$work/config.yaml"; } > "$work/c.yaml"
 
-log "clearing the published metadata under ${DATASETS_DB_PREFIX:-db/}"
-r2 rm --recursive --quiet "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}" >/dev/null 2>&1 || true
+# Everything except __meta/, which is the path map. plain_rewritable names each directory with a random
+# string recorded there, so deleting it makes the next publish invent new names for the same
+# directories - and every reader that has the database attached is holding the old ones in its disk
+# metadata cache. It then reads a key that no longer exists and the whole database fails to attach,
+# which a DETACH and ATTACH does not fix (the cache survives both). Keeping the path map keeps the keys
+# stable, so republishing is invisible to readers.
+log "clearing the published table metadata under ${DATASETS_DB_PREFIX:-db/}"
+r2 rm --recursive --quiet --exclude "__meta/*" "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}" >/dev/null 2>&1 || true
 
 log "publishing ${#datasets[@]} datasets"
 render > "$work/publish.sql"
