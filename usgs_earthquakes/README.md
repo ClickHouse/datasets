@@ -24,7 +24,9 @@ The catalog is revised in place. An event first appears within minutes as an aut
 then its magnitude is recomputed, its location refined and its `status` moved to `reviewed` — sometimes
 weeks later. The service returns the same `id` with a later `updated`, so the table is a
 `ReplacingMergeTree(updated)` ordered by `(time, id)` and the hourly update reloads the last 30 days
-rather than only what is new. Use `FINAL` when a query must not see a superseded revision; for
+rather than only what is new. One consequence of ordering by `time` first — which is what makes a time
+range an index scan — is that a revision which moves an event's origin time, even by milliseconds,
+lands as a second row instead of replacing the first. That is about 50 events in 4.9 M. Use `FINAL` when a query must not see a superseded revision; for
 aggregates over long periods the difference is immaterial.
 
 ## Attach
