@@ -1,0 +1,60 @@
+# MusicBrainz: the open music encyclopaedia, published twice a week as a full database export.
+# https://musicbrainz.org/doc/MusicBrainz_Database/Download
+#
+# The export is PostgreSQL COPY output - one headerless TSV per table, columns in the order
+# CreateTables.sql declares them, `\N` for NULL and backslash escapes for tabs and newlines. That is
+# exactly ClickHouse's TabSeparated, so each table is a straight stream into a table of the same shape;
+# musicbrainz/generate-tables.py keeps the shapes in step with upstream.
+MB_BASE="https://data.metabrainz.org/pub/musicbrainz/data/fullexport"
+
+# The core entity graph. mbdump.tar.bz2, ~7.5 GB compressed.
+MB_CORE_TABLES=(
+    area area_type artist artist_alias artist_credit artist_credit_name artist_type gender
+    label label_type language medium medium_format recording release release_country release_group
+    release_group_primary_type release_group_secondary_type release_group_secondary_type_join
+    release_label release_packaging release_status release_unknown_country script work work_type
+    link link_type l_recording_work l_artist_artist l_artist_release_group
+)
+# Tags are counted rather than stored raw, so they live in the derived export. ~0.5 GB.
+MB_DERIVED_TABLES=(tag artist_tag label_tag recording_tag release_group_tag)
+
+# mb_latest: the timestamped directory of the newest full export, e.g. 20260905-002519.
+mb_latest() { curl -fsSL --max-time 120 "$MB_BASE/LATEST" | tr -d '[:space:]'; }
+
+# mb_fetch_and_extract <export> <archive> <table...>: one decompression pass for all the members we
+# want. bzip2 at 7.5 GB is the slowest part of the load, so it runs through lbzip2 across all cores.
+mb_fetch_and_extract() {
+    local export="$1" archive="$2"; shift 2
+    local url="$MB_BASE/$export/$archive"
+    log "extracting ${#@} tables from $archive"
+    fetch_raw "$url" "$archive" "$(r2_raw_prefix "$export/$archive")"
+    local members=()
+    for t in "$@"; do members+=("mbdump/$t"); done
+    tar -I lbzip2 -xf "$archive" -C . "${members[@]}"
+    rm -f "$archive"
+}
+
+# mb_load <table>: mbdump/<table> into datasets.musicbrainz_<table>, checking first that the file has
+# as many columns as the table does. A schema change upstream that adds a column would otherwise load
+# silently and shift every value after it.
+mb_load() {
+    local t="$1" target="musicbrainz_$1" f="mbdump/$1" want have
+    [ -s "$f" ] || die "$f is missing from the export"
+    want="$(ch_query "SELECT count() FROM system.columns WHERE database = '$DB' AND table = '$target'")"
+    have="$(head -c 1000000 "$f" | head -1 | awk -F'\t' '{print NF}')"
+    [ "$want" = "$have" ] || die "$target has $want columns but $f has $have; rerun musicbrainz/generate-tables.py"
+    full_load_file "$target" "$f" TabSeparated --input_format_null_as_default 0
+    log "$target: $(table_rows "$target") rows"
+    rm -f "$f"
+}
+
+# mb_load_export <export>: the whole thing.
+mb_load_export() {
+    local export="$1"
+    cd "$WORK_DIR"
+    mb_fetch_and_extract "$export" mbdump.tar.bz2 "${MB_CORE_TABLES[@]}"
+    for t in "${MB_CORE_TABLES[@]}"; do mb_load "$t"; done
+    mb_fetch_and_extract "$export" mbdump-derived.tar.bz2 "${MB_DERIVED_TABLES[@]}"
+    for t in "${MB_DERIVED_TABLES[@]}"; do mb_load "$t"; done
+    rmdir mbdump 2>/dev/null || true
+}

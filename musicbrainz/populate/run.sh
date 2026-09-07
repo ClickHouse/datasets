@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# runner: inline
+# mode: once
+# timeout: 24h
+# The whole export, 33 tables. MUSICBRAINZ_EXPORT pins a particular one; the default is the newest.
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+dataset_init
+source "$DATASET_DIR/lib.sh"
+ensure_prereqs clickhouse curl tar lbzip2
+create_tables
+export_id="${MUSICBRAINZ_EXPORT:-$(mb_latest)}"
+[ -n "$export_id" ] || die "could not read $MB_BASE/LATEST"
+log "loading export $export_id"
+mb_load_export "$export_id"
+state_set export_id "$export_id"
+log "done: $(table_rows musicbrainz_artist) artists, $(table_rows musicbrainz_release) releases, $(table_rows musicbrainz_recording) recordings"
