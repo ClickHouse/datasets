@@ -98,8 +98,9 @@ longest refresh interval; the default of eight minutes covers none of them, and 
 reader is a query that fails rather than a query that is merely stale.
 
 Tables *added* to the collection after your server started are found after `SYSTEM DROP DISK METADATA
-CACHE` and re-attaching the database, which is now cheap because that disk holds nothing but metadata. The same data can be attached by any number of readers at
-the same time; only the writer machine of this project writes to the bucket.
+CACHE` and re-attaching the database, which is now cheap because that disk holds nothing but metadata.
+The same data can be attached by any number of readers at the same time; only the writer machine of
+this project writes to the bucket.
 
 
 ## Datasets
