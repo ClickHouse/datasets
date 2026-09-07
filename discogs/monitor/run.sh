@@ -18,14 +18,18 @@ assert_query "every track belongs to a release" "
 assert_query "track counts agree with the tracklists" "
     SELECT abs(sum(track_count) - (SELECT count() FROM \`$DB\`.discogs_tracks)) < 1000
     FROM \`$DB\`.discogs_releases"
-assert_query "a master's main release exists" "
-    SELECT count() = 0 FROM (
+# Not zero: about 130 masters of 2.6 M name a main release that is not in the dump, which is Discogs'
+# own inconsistency - a release deleted after the master was written - and not something a load can fix.
+assert_query "almost every master's main release exists" "
+    SELECT count() / (SELECT count() FROM \`$DB\`.discogs_masters) < 0.001 FROM (
         SELECT main_release AS id FROM \`$DB\`.discogs_masters WHERE main_release > 0
     ) AS m LEFT ANTI JOIN \`$DB\`.discogs_releases AS r USING (id)"
 assert_query "most releases carry a country and a format" "
     SELECT countIf(notEmpty(country)) / count() > 0.7 AND countIf(notEmpty(formats)) / count() > 0.9
     FROM \`$DB\`.discogs_releases"
+# Both sides restricted to releases that carry a date: 2.6 M of 19 M have none at all, and counting
+# those as failures to parse made the check fail at 15% when the real figure is 0.004%.
 assert_query "release dates parse where they are given" "
-    SELECT countIf(released_date IS NULL) / countIf(notEmpty(released)) < 0.02
+    SELECT countIf(notEmpty(released) AND released_date IS NULL) / countIf(notEmpty(released)) < 0.001
     FROM \`$DB\`.discogs_releases"
 monitor_finish

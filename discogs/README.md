@@ -13,10 +13,10 @@ existing and is not in any other open dataset.
 
 | Table | Rows | Description |
 |---|---|---|
-| `discogs_releases` | ~18 M | one issue: `title`, `country`, `released`, `labels` with catalogue numbers, `formats`, `genres`/`styles`, `identifiers` (barcodes and runouts), `companies` (who pressed and mastered it), `artists` and `extraartists` |
-| `discogs_tracks` | ~190 M | one track: `position` as printed, `title`, `duration` and `duration_seconds`, and any track-level artists |
-| `discogs_artists` | ~9.5 M | a person or group, with `aliases`, `groups`, `members` and `namevariations` |
-| `discogs_masters` | ~2.9 M | the album above its pressings, with the pressing Discogs treats as canonical |
+| `discogs_releases` | ~19.4 M | one issue: `title`, `country`, `released`, `labels` with catalogue numbers, `formats`, `genres`/`styles`, `identifiers` (barcodes and runouts), `companies` (who pressed and mastered it), `artists` and `extraartists` |
+| `discogs_tracks` | ~173 M | one track: `position` as printed, `title`, `duration` and `duration_seconds`, and any track-level artists |
+| `discogs_artists` | ~10.2 M | a person or group, with `aliases`, `groups`, `members` and `namevariations` |
+| `discogs_masters` | ~2.6 M | the album above its pressings, with the pressing Discogs treats as canonical |
 | `discogs_labels` | ~2.4 M | a label, imprint or pressing plant, with its sublabels and parent |
 
 A release points at a master through `master_id` (0 when it has none); a track points at a release
@@ -27,7 +27,9 @@ credit table, which is how the dumps are shaped.
 
 - `released` is entered by hand and arrives in every partial form — `1999`, `1999-03`, `1999-03-00`.
   `released_date` is materialized from it, defaulting the missing components to 1 and NULL when there
-  is no usable year.
+  is no usable year. 2.6 M of the 19 M releases carry no date at all; of those that do, 694 are before
+  1900 and so cannot be a `Date32` — cylinder-era records from 1895 onwards, still readable in
+  `released` as text.
 - `status` is `Accepted`, `Draft` or `Deleted`; `data_quality` is the editors' own confidence in the
   entry, and is worth filtering on for anything careful.
 - The coverage is a collector's coverage. Vinyl and CD are catalogued in far more depth than streaming
