@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Generates and installs the crontab for all update and monitor scripts.
+# Generates and installs the crontab for update and monitor scripts.
 #
-#   lib/cron.sh render          print the crontab
-#   lib/cron.sh install         write it to /etc/cron.d/datasets (needs root)
+#   lib/cron.sh render [<dataset>...]     print the crontab
+#   lib/cron.sh install [<dataset>...]    write it to /etc/cron.d/datasets (needs root)
+#
+# With no datasets named, DATASETS_CRON_DATASETS from the configuration is used, and if that is empty
+# too, every dataset in the repository. Schedule only what this machine has actually populated: an
+# update script for an empty dataset does not no-op, it starts a backfill (tranco from 2019, github
+# events from 2011), and a dozen of those at once will bury the writer.
+#
+# The file is generated in full each time, so it always describes exactly the datasets you name.
 #
 # Update scripts declare "# mode: cron" + "# schedule: <cron expression>",
 # or "# mode: daemon" (checked every minute; the lock makes re-runs a no-op).
@@ -11,6 +18,26 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
+
+selected=()
+select_datasets() {
+    local list=("$@")
+    if [ ${#list[@]} -eq 0 ] && [ -n "${DATASETS_CRON_DATASETS:-}" ]; then
+        mapfile -t list < <(echo "$DATASETS_CRON_DATASETS" | tr ',' '\n' | sed '/^$/d')
+    fi
+    if [ ${#list[@]} -eq 0 ]; then
+        mapfile -t list < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
+    fi
+    local d
+    for d in "${list[@]}"; do [ -d "$REPO_ROOT/$d" ] || die "no such dataset: $d"; done
+    selected=("${list[@]}")
+}
+
+is_selected() {
+    local d
+    for d in "${selected[@]}"; do [ "$d" != "$1" ] || return 0; done
+    return 1
+}
 
 render() {
     local user="${DATASETS_MACHINE_USER}"
@@ -25,6 +52,7 @@ EOF
     for script in "$REPO_ROOT"/*/update/run.sh; do
         [ -f "$script" ] || continue
         ds="$(basename "$(dirname "$(dirname "$script")")")"
+        is_selected "$ds" || continue
         mode="$(script_meta "$script" mode)"
         schedule="$(script_meta "$script" schedule)"
         case "$mode" in
@@ -37,14 +65,17 @@ EOF
     for script in "$REPO_ROOT"/*/monitor/run.sh; do
         [ -f "$script" ] || continue
         ds="$(basename "$(dirname "$(dirname "$script")")")"
+        is_selected "$ds" || continue
         schedule="$(script_meta "$script" schedule)"; : "${schedule:=30 6 * * *}"
         printf '%s %s cd %s && lib/run.sh %s monitor --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
     # Aggregated monitoring report (records results into the datasets.monitoring table).
-    printf '%s %s cd %s && lib/monitor-all.sh --record >/dev/null 2>&1\n' "0 7 * * *" "$user" "$repo"
+    printf '%s %s cd %s && lib/monitor-all.sh --record %s >/dev/null 2>&1\n' "0 7 * * *" "$user" "$repo" "${selected[*]}"
 }
 
-case "${1:-render}" in
+cmd="${1:-render}"; shift || true
+select_datasets "$@"
+case "$cmd" in
     render) render ;;
     install)
         tmp="$(mktemp)"; render > "$tmp"
@@ -52,5 +83,5 @@ case "${1:-render}" in
         rm -f "$tmp"
         log "installed /etc/cron.d/datasets ($(grep -c 'lib/run.sh' /etc/cron.d/datasets) entries)"
         ;;
-    *) sed -n '2,11p' "${BASH_SOURCE[0]}"; exit 1 ;;
+    *) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

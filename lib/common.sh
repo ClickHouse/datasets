@@ -138,7 +138,13 @@ dataset_init() {
     mkdir -p "$WORK_DIR" "$DATASETS_LOG_DIR"
     export DATASET ACTION DATASET_DIR STATE_DIR WORK_DIR SCRIPT_PATH
     if [ "${DATASETS_NO_LOCK:-0}" != 1 ]; then
-        acquire_lock "$ACTION"
+        # populate and update of one dataset write the same tables out of the same working directory, so
+        # they share a lock - otherwise cron can start an update on top of a running backfill, and for a
+        # dataset like clickhouse_git that means two git checkouts in one clone. monitor only reads.
+        case "$ACTION" in
+            monitor) acquire_lock monitor ;;
+            *)       acquire_lock write ;;
+        esac
     fi
     trap 'rc=$?; [ $rc -eq 0 ] || log "exited with code $rc"' EXIT
 }
