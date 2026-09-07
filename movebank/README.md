@@ -17,8 +17,8 @@ somewhere, this records one bird's whole journey.
 
 | Table | Rows | Description |
 |---|---|---|
-| `movebank_events` | growing | one location fix: `study_id`, `taxon`, `individual`, `tag`, `sensor`, `time`, `lon`/`lat` |
-| `movebank_studies` | 436 | one package: title, DOI, licence, authors, subjects, publication date, the files it came from and how many events were loaded |
+| `movebank_events` | ~33 M | one location fix: `study_id`, `taxon`, `individual`, `tag`, `sensor`, `time`, `lon`/`lat` |
+| `movebank_studies` | 410 | one package: title, DOI, licence, authors, subjects, publication date, the files it came from and how many events were loaded |
 
 `mercator_x` and `mercator_y` are materialized with minmax indices, and the events are ordered by
 `(study_id, individual, time)` — one animal's track is a contiguous range.

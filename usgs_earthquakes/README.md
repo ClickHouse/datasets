@@ -13,7 +13,7 @@ there too, distinguished by `type`.
 
 | Table | Rows | Description |
 |---|---|---|
-| `usgs_earthquakes` | ~4 M | one event: `time`, `latitude`/`longitude`/`depth`, `mag` and `magType`, the network and contributor that produced it, the error estimates, and `status` (`reviewed` once a human has looked at it) |
+| `usgs_earthquakes` | ~4.9 M | one event: `time`, `latitude`/`longitude`/`depth`, `mag` and `magType`, the network and contributor that produced it, the error estimates, and `status` (`reviewed` once a human has looked at it) |
 
 `mercator_x` and `mercator_y` are materialized from the coordinates with minmax indices, so a map tile
 is a range scan, and there is a minmax index on `mag`.
