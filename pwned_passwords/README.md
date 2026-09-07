@@ -8,6 +8,9 @@ it, so the whole corpus is 16^5 = 1,048,576 requests.
 It is the reference for "has this password already leaked", and as a dataset it is a striking
 distribution: almost every hash appears once, and a few appear tens of millions of times.
 
+The corpus has grown a long way past the 850 million it is usually quoted at — a five-character prefix
+returns two to two and a half thousand suffixes, so the whole thing is around 2.1 billion hashes.
+
 - Source: https://api.pwnedpasswords.com/range/ (https://haveibeenpwned.com/Passwords)
 - Updates: monthly, refetched whole — the API cannot say what changed, and counts only go up
 - License: the Pwned Passwords data is released under a Creative Commons licence by Troy Hunt; see
@@ -17,7 +20,7 @@ distribution: almost every hash appears once, and a few appear tens of millions 
 
 | Table | Rows | Description |
 |---|---|---|
-| `pwned_passwords` | ~1 G | `hash` — the uppercase hex SHA-1 — and `count` |
+| `pwned_passwords` | ~2.1 B | `hash` — the uppercase hex SHA-1 — and `count` |
 
 Ordered by `hash`, so a lookup is an index seek:
 

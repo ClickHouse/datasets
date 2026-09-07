@@ -2,7 +2,7 @@
 # runner: inline
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-assert_min_rows pwned_passwords 800000000
+assert_min_rows pwned_passwords 1800000000
 assert_query "all sixteen prefix chunks are present" "
     SELECT uniqExact(substring(hash, 1, 1)) = 16 FROM \`$DB\`.pwned_passwords"
 assert_query "hashes are uppercase hex" "
