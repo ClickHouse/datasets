@@ -18,14 +18,18 @@ to="${EDGAR_TO:-$EDGAR_LAST_DAY}"
 
 # Days are loaded in order and each is one INSERT, so the newest day present is the only one that can
 # be half-written by an interrupted run - and the resume check only asks whether a day has any rows at
-# all, which a half-written day does. Discarding it costs one day of rework and makes the load safe to
-# kill at any point.
-partial="$(ch_query "SELECT ifNull(toString(max(toDate(time))), '')
-    FROM \`$DB\`.edgar_logs WHERE time >= toDate('$from') AND time < toDate('$to') + 1")"
-if [ -n "$partial" ]; then
-    log "discarding $partial in case an earlier run stopped part-way through it"
-    ch_query "DELETE FROM \`$DB\`.edgar_logs
-        WHERE time >= toDate('$partial') AND time < toDate('$partial') + 1"
+# all, which a half-written day does. It has to go, and on a plain_rewritable disk a lightweight DELETE
+# is not available (mutations are unsupported), so the unit is the partition it sits in: one month.
+# Reloading up to a month is the price of a load that is safe to kill at any point. EDGAR_KEEP=1 skips
+# it when you know the last run finished cleanly - which is what filling a gap in a complete window
+# wants.
+if [ "${EDGAR_KEEP:-0}" != 1 ]; then
+    partial="$(ch_query "SELECT ifNull(toString(max(toYYYYMM(time))), '')
+        FROM \`$DB\`.edgar_logs WHERE time >= toDate('$from') AND time < toDate('$to') + 1")"
+    if [ -n "$partial" ]; then
+        log "discarding partition $partial, whose last day may be half-written"
+        ch_query "ALTER TABLE \`$DB\`.edgar_logs DROP PARTITION $partial"
+    fi
 fi
 
 log "loading $from .. $to"
