@@ -10,9 +10,11 @@ ATTACH TABLE datasets.discogs_releases UUID 'ed79b8d8-3e60-597d-b69c-5e2bb6e54b8
     -- `released` is entered by hand and comes in every partial form, including '1999-03-00' for a
     -- month with no day. Take the components that are there and default the rest to 1.
     -- OrZero throughout: ClickHouse evaluates both sides of an AND, so a guard in front of a plain
-    -- toInt32 does not stop it seeing the releases whose date is '', '?' or 'Unknown'.
+    -- toInt32 does not stop it seeing the releases whose date is '', '?' or 'Unknown'. The lower bound
+    -- is 1000 rather than 1900 because Date32 reaches back to year 0 - Discogs has cylinder and disc
+    -- records from 1895 on, and there is no reason to lose them.
     released_date Nullable(Date32) MATERIALIZED if(
-        toInt32OrZero(substring(released, 1, 4)) BETWEEN 1900 AND 2200,
+        toInt32OrZero(substring(released, 1, 4)) BETWEEN 1000 AND 2200,
         makeDate32(toInt32OrZero(substring(released, 1, 4)),
                    greatest(toInt32OrZero(substring(released, 6, 2)), 1),
                    greatest(toInt32OrZero(substring(released, 9, 2)), 1)),
