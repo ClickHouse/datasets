@@ -20,18 +20,18 @@ whole database twice a week rather than making you scrape it.
 
 | Table | Rows | Description |
 |---|---|---|
-| `musicbrainz_artist` | ~2.7 M | a person, group, orchestra or character |
-| `musicbrainz_artist_credit` / `_credit_name` | ~2.6 M / ~3.4 M | a credit line as printed, and each artist's part of it with its join phrase |
-| `musicbrainz_release_group` | ~4.2 M | the album itself, above its individual pressings |
-| `musicbrainz_release` | ~5.1 M | one issue of a release group: this pressing, this country, this barcode |
-| `musicbrainz_medium` | ~5.6 M | one disc of a release |
+| `musicbrainz_artist` | ~3.0 M | a person, group, orchestra or character |
+| `musicbrainz_artist_credit` / `_credit_name` | ~3.9 M / ~7.2 M | a credit line as printed, and each artist's part of it with its join phrase |
+| `musicbrainz_release_group` | ~4.5 M | the album itself, above its individual pressings |
+| `musicbrainz_release` | ~5.8 M | one issue of a release group: this pressing, this country, this barcode |
+| `musicbrainz_medium` | ~6.3 M | one disc of a release |
 | `musicbrainz_track` | ~50 M | one track on one medium |
-| `musicbrainz_recording` | ~36 M | a distinct recorded performance, which many tracks may point at |
-| `musicbrainz_work` | ~2.5 M | the composition, as distinct from any recording of it |
-| `musicbrainz_label` | ~2.4 M | a label, imprint, publisher or pressing plant |
+| `musicbrainz_recording` | ~40 M | a distinct recorded performance, which many tracks may point at |
+| `musicbrainz_work` | ~2.8 M | the composition, as distinct from any recording of it |
+| `musicbrainz_label` | ~350 k | a label, imprint, publisher or pressing plant |
 | `musicbrainz_area` | ~120 k | a country, subdivision, city or district |
-| `musicbrainz_tag` + `_artist_tag`/`_label_tag`/`_recording_tag`/`_release_group_tag` | ~100 k + ~9 M | free-text tags and their vote counts |
-| `musicbrainz_link` / `_link_type` / `musicbrainz_l_*` | ~2 M / 1.3 k / ~20 M | the relationship model |
+| `musicbrainz_tag` + `_artist_tag`/`_label_tag`/`_recording_tag`/`_release_group_tag` | ~244 k + ~13 M | free-text tags and their vote counts |
+| `musicbrainz_link` / `_link_type` / `musicbrainz_l_*` | ~1.1 M / ~700 / ~8.7 M | the relationship model |
 
 and the lookup tables the columns point at: `artist_type`, `gender`, `label_type`, `language`,
 `medium_format`, `release_status`, `release_packaging`, `release_group_primary_type`,
