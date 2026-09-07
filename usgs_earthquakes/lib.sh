@@ -12,7 +12,8 @@ USGS_STRUCT="time DateTime64(3), latitude Float64, longitude Float64, depth Floa
 # usgs_select <start> <end>   the SELECT for one half-open time range
 usgs_select() {
     printf "SELECT * FROM url('%s?format=csv&orderby=time-asc&starttime=%s&endtime=%s', CSVWithNames, '%s')
-            SETTINGS input_format_csv_empty_as_default = 1, max_http_get_redirects = 5" \
+            SETTINGS input_format_csv_empty_as_default = 1, max_http_get_redirects = 5,
+                     http_receive_timeout = 120, http_connection_timeout = 30, max_execution_time = 900" \
         "$USGS_API" "$1" "$2" "$USGS_STRUCT"
 }
 
@@ -34,7 +35,15 @@ usgs_load_range() {
         usgs_load_range "$t" "$mid" "$to"
         return
     fi
-    ch_query "INSERT INTO \`$DB\`.\`$t\` $(usgs_select "$from" "$to")"
+    # The service stalls now and then; without a retry one bad month out of fifteen hundred would end
+    # the whole catalog, and without the timeouts above the client would wait a day for it.
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        ch_query "INSERT INTO \`$DB\`.\`$t\` $(usgs_select "$from" "$to")" && return 0
+        warn "$from..$to failed (attempt $attempt); retrying"
+        sleep $((attempt * 10))
+    done
+    die "could not load $from..$to"
 }
 
 # usgs_load_months <table> <first month> <last month, exclusive>

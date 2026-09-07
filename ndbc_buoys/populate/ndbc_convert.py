@@ -63,7 +63,9 @@ def main():
                 if f == SENTINEL[name]:
                     values.append("\\N")
                 elif name in INTEGER:
-                    values.append(str(int(f)))
+                    # A few stations emit impossible bearings (-639 has been seen). A direction that is
+                    # not a compass bearing is not a reading.
+                    values.append(str(int(f)) if 0 <= f <= 360 else "\\N")
                 else:
                     values.append(repr(f) if f != int(f) else str(int(f)))
             except ValueError:
