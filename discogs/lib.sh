@@ -17,7 +17,9 @@ discogs_latest() {
     local year next
     year="$(date -u +%Y)"
     for year in "$year" "$((year - 1))"; do
-        next="$(curl -fsSL --max-time 120 "$DISCOGS_INDEX$year%2F" \
+        # Cloudflare answers 429 to a burst, and the index is the first thing every run asks for.
+        next="$(curl -fsSL --max-time 300 --retry 5 --retry-delay 60 --retry-all-errors \
+            "$DISCOGS_INDEX$year%2F" \
             | grep -oE 'discogs_[0-9]{8}_releases\.xml\.gz' \
             | grep -oE '[0-9]{8}' | sort -u | tail -1)"
         [ -z "$next" ] || { echo "$next"; return 0; }
