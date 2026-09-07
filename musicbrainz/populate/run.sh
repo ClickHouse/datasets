@@ -2,7 +2,8 @@
 # runner: inline
 # mode: once
 # timeout: 24h
-# The whole export, 33 tables. MUSICBRAINZ_EXPORT pins a particular one; the default is the newest.
+# The whole export, 38 tables. MUSICBRAINZ_EXPORT pins a particular one; the default is the newest,
+# and MUSICBRAINZ_TABLES='track work' restricts the run to the tables named.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"

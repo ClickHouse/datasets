@@ -7,16 +7,25 @@
 # musicbrainz/generate-tables.py keeps the shapes in step with upstream.
 MB_BASE="https://data.metabrainz.org/pub/musicbrainz/data/fullexport"
 
-# The core entity graph. mbdump.tar.bz2, ~7.5 GB compressed.
-MB_CORE_TABLES=(
-    area area_type artist artist_alias artist_credit artist_credit_name artist_type gender
-    label label_type language medium medium_format recording release release_country release_group
-    release_group_primary_type release_group_secondary_type release_group_secondary_type_join
-    release_label release_packaging release_status release_unknown_country script work work_type
-    link link_type l_recording_work l_artist_artist l_artist_release_group
-)
-# Tags are counted rather than stored raw, so they live in the derived export. ~0.5 GB.
-MB_DERIVED_TABLES=(tag artist_tag label_tag recording_tag release_group_tag)
+# The table lists come from musicbrainz/tables.sh, which generate-tables.py writes alongside the table
+# definitions. They used to be written out here as well, and `track` - the largest table in the export -
+# was in one list and not the other, so it silently never loaded.
+source "$DATASET_DIR/tables.sh"
+
+# MUSICBRAINZ_TABLES restricts a run to the named tables, which is what to reach for when one of them
+# needs reloading on its own.
+if [ -n "${MUSICBRAINZ_TABLES:-}" ]; then
+    read -r -a mb_wanted <<<"$MUSICBRAINZ_TABLES"
+    mb_filter() {
+        local t keep=()
+        for t in "$@"; do
+            if [[ " ${mb_wanted[*]} " == *" $t "* ]]; then keep+=("$t"); fi
+        done
+        echo "${keep[@]:-}"
+    }
+    read -r -a MB_CORE_TABLES <<<"$(mb_filter "${MB_CORE_TABLES[@]}")"
+    read -r -a MB_DERIVED_TABLES <<<"$(mb_filter "${MB_DERIVED_TABLES[@]}")"
+fi
 
 # mb_latest: the timestamped directory of the newest full export, e.g. 20260905-002519.
 mb_latest() { curl -fsSL --max-time 120 "$MB_BASE/LATEST" | tr -d '[:space:]'; }
@@ -56,11 +65,15 @@ mb_load() {
 
 # mb_load_export <export>: the whole thing.
 mb_load_export() {
-    local export="$1"
+    local export="$1" t
     cd "$WORK_DIR"
-    mb_fetch_and_extract "$export" mbdump.tar.bz2 "${MB_CORE_TABLES[@]}"
-    for t in "${MB_CORE_TABLES[@]}"; do mb_load "$t"; done
-    mb_fetch_and_extract "$export" mbdump-derived.tar.bz2 "${MB_DERIVED_TABLES[@]}"
-    for t in "${MB_DERIVED_TABLES[@]}"; do mb_load "$t"; done
+    if [ ${#MB_CORE_TABLES[@]} -gt 0 ]; then
+        mb_fetch_and_extract "$export" mbdump.tar.bz2 "${MB_CORE_TABLES[@]}"
+        for t in "${MB_CORE_TABLES[@]}"; do mb_load "$t"; done
+    fi
+    if [ ${#MB_DERIVED_TABLES[@]} -gt 0 ]; then
+        mb_fetch_and_extract "$export" mbdump-derived.tar.bz2 "${MB_DERIVED_TABLES[@]}"
+        for t in "${MB_DERIVED_TABLES[@]}"; do mb_load "$t"; done
+    fi
     rmdir mbdump 2>/dev/null || true
 }
