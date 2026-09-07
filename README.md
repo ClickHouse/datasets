@@ -99,6 +99,8 @@ reader is a query that fails rather than a query that is merely stale.
 
 Tables *added* to the collection after your server started are found after `SYSTEM DROP DISK METADATA
 CACHE` and re-attaching the database, which is now cheap because that disk holds nothing but metadata.
+Note that the cache survives `DETACH DATABASE`, so a `DETACH` and `ATTACH` on its own will not pick
+them up — drop the cache between the two.
 The same data can be attached by any number of readers at the same time; only the writer machine of
 this project writes to the bucket.
 
