@@ -97,10 +97,20 @@ part-way through a long query is reading parts the writer may have just merged a
 longest refresh interval; the default of eight minutes covers none of them, and a part vanishing under a
 reader is a query that fails rather than a query that is merely stale.
 
-Tables *added* to the collection after your server started are found after `SYSTEM DROP DISK METADATA
-CACHE` and re-attaching the database, which is now cheap because that disk holds nothing but metadata.
-Note that the cache survives `DETACH DATABASE`, so a `DETACH` and `ATTACH` on its own will not pick
-them up — drop the cache between the two.
+Tables *added* to the collection after your server started are found by dropping the disk's metadata
+cache and re-attaching the database, which is cheap because that disk holds nothing but metadata. Two
+things to know: the cache survives `DETACH DATABASE`, so a `DETACH` and `ATTACH` on its own will not
+pick them up; and `SYSTEM DROP DISK METADATA CACHE` needs the disk named, which for an inline disk is
+generated, so look it up first.
+
+```sql
+DETACH DATABASE datasets;
+SELECT name FROM system.disks WHERE type = 'ObjectStorage';  -- __tmp_internal_6740253206599577...
+SYSTEM DROP DISK METADATA CACHE '__tmp_internal_6740253206599577...';
+ATTACH DATABASE datasets UUID '...' ENGINE = Atomic SETTINGS disk = disk(...), lazy_load_tables = true;
+```
+
+Restarting the server does the same thing with less ceremony.
 The same data can be attached by any number of readers at the same time; only the writer machine of
 this project writes to the bucket.
 
