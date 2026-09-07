@@ -11,7 +11,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
-ensure_prereqs clickhouse curl tar lbzip2
+ensure_prereqs clickhouse curl wget tar lbzip2
 create_tables
 export_id="$(mb_latest)"
 [ -n "$export_id" ] || die "could not read $MB_BASE/LATEST"

@@ -63,7 +63,9 @@ MusicBrainz records exactly the precision the source had. NULLs are real through
 
 `populate/run.sh` takes the newest full export: 7.5 GB compressed for the core tables and 0.5 GB for
 the derived ones, decompressed through `lbzip2` across all cores, then streamed table by table.
-`MUSICBRAINZ_EXPORT=20260905-002519` pins a particular one.
+`MUSICBRAINZ_EXPORT=20260905-002519` pins a particular one. The archives are not mirrored into the
+bucket's `raw/` prefix the way most sources here are: a new export appears twice a week, so a copy of
+each would add 8 GB every few days to preserve something upstream has already superseded.
 
 Each table's TSV is checked against the table's column count before it is loaded — a column added
 upstream would otherwise load silently and shift every value after it. The table definitions are

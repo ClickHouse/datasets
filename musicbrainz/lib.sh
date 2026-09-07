@@ -27,7 +27,9 @@ mb_fetch_and_extract() {
     local export="$1" archive="$2"; shift 2
     local url="$MB_BASE/$export/$archive"
     log "extracting ${#@} tables from $archive"
-    fetch_raw "$url" "$archive" "$(r2_raw_prefix "$export/$archive")"
+    # Not mirrored to raw/. MusicBrainz publishes a new export twice a week, so a mirror of each one
+    # would add 8 GB to the bucket every few days to preserve something that was already superseded.
+    fetch "$url" "$archive"
     local members=()
     for t in "$@"; do members+=("mbdump/$t"); done
     tar -I lbzip2 -xf "$archive" -C . "${members[@]}"

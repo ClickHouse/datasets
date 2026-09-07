@@ -43,7 +43,9 @@ The four dumps are one XML document each and `releases.xml` is over 100 GB uncom
 the writer, never landing on disk. Tracklists come out of the same pass over the releases and go to
 their own file and table, since there are ten times as many of them.
 
-`DISCOGS_DUMP=20260901` pins a particular month; the default is the newest the index offers.
+`DISCOGS_DUMP=20260901` pins a particular month; the default is the newest the index offers. Nothing is
+mirrored into the bucket's `raw/` prefix — Discogs keeps every monthly dump back to 2008, so a second
+copy would buy nothing.
 
 The bucket the dumps used to be served from stopped answering in 2026 — `data.discogs.com` is the way
 in now, and it takes the object key as a query parameter rather than a path.
