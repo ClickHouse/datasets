@@ -27,9 +27,9 @@ credit table, which is how the dumps are shaped.
 
 - `released` is entered by hand and arrives in every partial form — `1999`, `1999-03`, `1999-03-00`.
   `released_date` is materialized from it, defaulting the missing components to 1 and NULL when there
-  is no usable year. 2.6 M of the 19 M releases carry no date at all; of those that do, 694 are before
-  1900 and so cannot be a `Date32` — cylinder-era records from 1895 onwards, still readable in
-  `released` as text.
+  is no usable year. 2.6 M of the 19 M releases carry no date at all, and of the 16.8 M that do, 363
+  are unparseable — a year of `0000`, or text. The dates run back further than you might expect: 331
+  releases predate 1900 and the earliest is 1860-04-09, Scott's phonautogram of *Au Clair de la Lune*.
 - `status` is `Accepted`, `Draft` or `Deleted`; `data_quality` is the editors' own confidence in the
   entry, and is worth filtering on for anything careful.
 - The coverage is a collector's coverage. Vinyl and CD are catalogued in far more depth than streaming
