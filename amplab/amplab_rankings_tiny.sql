@@ -7,4 +7,4 @@ ATTACH TABLE datasets.amplab_rankings_tiny UUID 'cd3f3b2b-c77a-5cfc-bb00-f37387d
 )
 ENGINE = MergeTree
 ORDER BY pageURL
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

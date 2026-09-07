@@ -8,4 +8,4 @@ ATTACH TABLE datasets.tpcds_sf10_inventory UUID '1972d82b-3bf9-50d9-a4d3-5bed253
 )
 ENGINE = MergeTree
 PRIMARY KEY (inv_date_sk, inv_item_sk, inv_warehouse_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

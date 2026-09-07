@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tpcds_sf1_reason UUID '23471ffd-c083-5daa-bf84-d1aa1b7edd7
 )
 ENGINE = MergeTree
 PRIMARY KEY (r_reason_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

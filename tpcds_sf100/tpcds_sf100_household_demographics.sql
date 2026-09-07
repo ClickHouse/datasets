@@ -9,4 +9,4 @@ ATTACH TABLE datasets.tpcds_sf100_household_demographics UUID '4d0050d6-ec0f-507
 )
 ENGINE = MergeTree
 PRIMARY KEY (hd_demo_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

@@ -62,7 +62,8 @@ definitions therefore carry `use_adaptive_timeouts = false` with `request_timeou
 keeps a genuinely stuck request bounded — the job the adaptive timeout was doing.
 
 **Why the tables are mostly Compact parts.** Every table sets
-`min_bytes_for_wide_part = 1073741824`. A Wide part keeps one object per column stream, a Compact part
+`min_bytes_for_wide_part = '1Gi'` — a gibibyte; ClickHouse reads a bare `G` as a decimal gigabyte and
+only `Gi` as the binary one. A Wide part keeps one object per column stream, a Compact part
 one for the whole part, and everything about this storage is priced in objects rather than bytes — the
 path map costs two requests per directory, a swap copies every file, a drop deletes them one at a time.
 Raising the threshold to a gigabyte makes the many small parts Compact while parts that merge past that
@@ -132,7 +133,9 @@ the same time; only the writer machine of this project writes to the bucket.
 | [metrica](metrica/) | Anonymized web analytics (Yandex.Metrica) | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench (Brown University Benchmark) | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
 | [minicrawl](minicrawl/) | Mini-crawl of the top million websites | `minicrawl`, `minicrawl_processed` | cron `30 0 * * *` |
+| [movebank](movebank/) | Movebank animal tracking | `movebank_events`, `movebank_studies` | cron `0 4 20 * *` |
 | [nasa_firms](nasa_firms/) | NASA FIRMS active fires | `firms` | cron `0 11 * * 0` |
+| [ndbc_buoys](ndbc_buoys/) | NOAA buoys | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
 | [noaa](noaa/) | NOAA Global Historical Climatology Network Daily (GHCN-D) | `noaa`, `noaa_stations` | cron `0 5 * * *` |
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh` | cron `0 4 * * *` |
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |
@@ -154,6 +157,7 @@ the same time; only the writer machine of this project writes to the bucket.
 | [tranco](tranco/) | Tranco top sites ranking | `tranco` | cron `30 * * * *` |
 | [tw_weather](tw_weather/) | Taiwan historical weather | `tw_weather` | static |
 | [uk_price_paid](uk_price_paid/) | UK property prices (HM Land Registry Price Paid Data) | `uk_price_paid` | cron `0 4 * * 2` |
+| [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
 | [wikistat](wikistat/) | Wikipedia pageviews (WikiStat) | `wikistat` | cron `15 * * * *` |
 | [youtube_dislikes](youtube_dislikes/) | YouTube dislikes | `youtube` | static |
@@ -290,7 +294,7 @@ small parts and adds a 120-second wait timeout.
 ## Adding a dataset
 
 1. Create `<dataset>/` with `README.md`, one `<table>.sql` per table (use `lib/table-uuid.sh <table>` for the
-   UUID; keep `SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824`, and
+   UUID; keep `SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi'`, and
    then `lib/refresh-intervals.sh` for `refresh_parts_interval`), `queries/`, `populate/run.sh`,
    `monitor/run.sh`, and `update/run.sh` if the source changes.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,

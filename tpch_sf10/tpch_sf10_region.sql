@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tpch_sf10_region UUID 'bd0d5940-68df-51f5-896b-03e0a6cbaf0
 )
 ENGINE = MergeTree
 PRIMARY KEY (r_regionkey)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

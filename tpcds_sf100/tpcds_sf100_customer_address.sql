@@ -17,4 +17,4 @@ ATTACH TABLE datasets.tpcds_sf100_customer_address UUID '50a2ce2f-df81-5189-8271
 )
 ENGINE = MergeTree
 PRIMARY KEY (ca_address_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

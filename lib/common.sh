@@ -540,7 +540,9 @@ fetch_raw() {
 chl() { clickhouse local "$@"; }
 sql_scalar() { clickhouse local --query "SELECT $1" --output-format TSVRaw; }
 # date_add <YYYY-MM-DD> <interval, e.g. '1 DAY'>
-date_add() { sql_scalar "toDate('$1') + INTERVAL $2"; }
+# Date32, not Date: Date starts at 1970-01-01 and silently clamps anything earlier to it, so a loop over
+# a historical catalog would advance from 1900 straight to 1970 and then never move.
+date_add() { sql_scalar "toDate32('$1') + INTERVAL $2"; }
 today_utc() { date -u +%F; }
 
 ################################################################################

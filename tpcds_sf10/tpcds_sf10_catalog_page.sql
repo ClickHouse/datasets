@@ -13,4 +13,4 @@ ATTACH TABLE datasets.tpcds_sf10_catalog_page UUID 'f0f0814b-0069-5783-94c8-f05c
 )
 ENGINE = MergeTree
 PRIMARY KEY (cp_catalog_page_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

@@ -28,4 +28,4 @@ ATTACH TABLE datasets.tpcds_sf10_web_returns UUID '3a04a01e-4c1b-5c9f-9329-1a36c
 )
 ENGINE = MergeTree
 PRIMARY KEY (wr_item_sk, wr_order_number)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

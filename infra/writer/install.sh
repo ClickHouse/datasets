@@ -22,7 +22,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export CLICKHOUSE_PASSWORD
 # One writable disk per dataset, generated from the repository: a disk loads the whole path map of its
 # prefix when it is created, so a dataset per disk keeps that cost proportional to the dataset.
-"$LIB_DIR/writer-disks.sh" | $SUDO tee /etc/clickhouse-server/config.d/datasets.yaml >/dev/null
+"$LIB_DIR/writer-disks.sh" > /tmp/datasets-disks.yaml
+$SUDO install -m 0600 -o clickhouse -g clickhouse /tmp/datasets-disks.yaml /etc/clickhouse-server/config.d/datasets.yaml
+rm -f /tmp/datasets-disks.yaml
 $SUDO install -m 0644 "$here/config.d/writer.yaml" /etc/clickhouse-server/config.d/writer.yaml
 envsubst '$CLICKHOUSE_PASSWORD' < "$here/users.d/default.yaml.template" | $SUDO tee /etc/clickhouse-server/users.d/default.yaml >/dev/null
 $SUDO chmod 0600 /etc/clickhouse-server/config.d/datasets.yaml /etc/clickhouse-server/users.d/default.yaml

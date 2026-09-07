@@ -12,4 +12,4 @@ ATTACH TABLE datasets.mediawiki_history_files UUID 'eba7cd47-4a57-544f-a62c-41aa
 )
 ENGINE = MergeTree
 ORDER BY (snapshot, wiki_db, time_range)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;

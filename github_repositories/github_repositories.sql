@@ -12,4 +12,4 @@ ATTACH TABLE datasets.github_repositories UUID 'c2046433-6094-5ff2-b062-eb864340
 )
 ENGINE = ReplacingMergeTree(fetched_at)
 ORDER BY repo
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;

@@ -25,4 +25,4 @@ ATTACH TABLE datasets.mgbench_logs1 UUID 'aeb31f55-c1d3-548a-9992-39b7a4d6128a'
 )
 ENGINE = MergeTree
 ORDER BY (machine_group, machine_name, log_time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

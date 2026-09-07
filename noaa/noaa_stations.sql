@@ -14,4 +14,4 @@ ATTACH TABLE datasets.noaa_stations UUID '2e0f1b00-e909-58c3-a69e-4db951324cd3'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

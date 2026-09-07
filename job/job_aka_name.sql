@@ -12,4 +12,4 @@ ATTACH TABLE datasets.job_aka_name UUID '48320a35-e99f-5dab-aebd-a0d3f12059a8'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

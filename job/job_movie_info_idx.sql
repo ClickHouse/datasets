@@ -9,4 +9,4 @@ ATTACH TABLE datasets.job_movie_info_idx UUID '081574be-1040-5660-9052-ff88c8bb1
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

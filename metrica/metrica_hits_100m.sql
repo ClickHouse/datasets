@@ -28,4 +28,4 @@ ATTACH TABLE datasets.metrica_hits_100m UUID '9bc14060-06d2-56d9-b64c-b0aa9305fd
 ENGINE = MergeTree
 ORDER BY (CounterID, EventDate, intHash32(UserID))
 SAMPLE BY intHash32(UserID)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

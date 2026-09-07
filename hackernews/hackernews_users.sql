@@ -11,4 +11,4 @@ ATTACH TABLE datasets.hackernews_users UUID '5692166b-653a-54d4-80ce-a5bb336e763
 )
 ENGINE = ReplacingMergeTree(update_time)
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 60;

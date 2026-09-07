@@ -26,4 +26,4 @@ ATTACH TABLE datasets.gbif_occurrences_sample10 UUID '67917c09-4e29-5c5d-84a8-f2
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), eventdate)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;

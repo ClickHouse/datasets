@@ -23,4 +23,4 @@ ATTACH TABLE datasets.uk_price_paid UUID '8915ecb6-d203-5c55-a181-1f9d35182446'
 )
 ENGINE = MergeTree
 ORDER BY (postcode1, postcode2, addr1, addr2)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;

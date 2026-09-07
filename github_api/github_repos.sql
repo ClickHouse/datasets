@@ -36,4 +36,4 @@ ATTACH TABLE datasets.github_repos UUID '294392eb-5dc1-5a99-b081-c4c169aaf720'
 )
 ENGINE = MergeTree
 ORDER BY (full_name, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824, refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

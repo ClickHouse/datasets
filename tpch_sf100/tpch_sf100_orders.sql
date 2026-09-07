@@ -14,4 +14,4 @@ ATTACH TABLE datasets.tpch_sf100_orders UUID '5ca79b08-cfd8-5217-95d7-d71b270917
 )
 ENGINE = MergeTree
 PRIMARY KEY (o_orderkey)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

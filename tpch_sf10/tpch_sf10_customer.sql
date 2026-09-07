@@ -13,4 +13,4 @@ ATTACH TABLE datasets.tpch_sf10_customer UUID '0973c664-7b4b-5fc7-bbaf-6cba536f9
 )
 ENGINE = MergeTree
 PRIMARY KEY (c_custkey)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

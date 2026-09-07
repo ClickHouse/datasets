@@ -20,4 +20,4 @@ ATTACH TABLE datasets.laion_5b_100m UUID 'c57b750f-7ae3-5483-8dce-e52c3bf7bd9b'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

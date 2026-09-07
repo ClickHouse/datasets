@@ -21,4 +21,4 @@ ATTACH TABLE datasets.ssb_lineorder UUID '33ad6f56-2cbd-5daf-8fc0-0e10f1fb5ea8'
 )
 ENGINE = MergeTree
 ORDER BY (LO_ORDERDATE, LO_ORDERKEY)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = 1073741824;
+SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
