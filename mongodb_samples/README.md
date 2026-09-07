@@ -29,6 +29,14 @@ SELECT data.title::String, data.imdb.rating::Float64
 FROM mongodb_samples WHERE collection = 'movies';
 ```
 
+A wrapper object is a path, not a value, so reach through it rather than at it — `data._id` reads as
+nothing at all, and the id is at `data._id.$oid`:
+
+```sql
+SELECT data.`_id`.`$oid`::String AS id, data.name::String
+FROM mongodb_samples WHERE collection = 'users' LIMIT 5;
+```
+
 ## Attach
 
 ```sql
