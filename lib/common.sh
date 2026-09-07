@@ -343,6 +343,10 @@ compact_staging() {
     [ "${parts:-0}" -gt 1 ] || return 0
     log "compacting $s ($parts parts) before the swap"
     ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL"
+    # Then keep it still. A background merge starting on the staging table after the compaction makes
+    # the MOVE PARTITION that follows wait for it and time out ("Timeout while waiting for already
+    # running merges"); nothing is going to read this table again, so it does not need merging.
+    ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`"
 }
 
 # append_from_staging <table> [<staging>]
