@@ -237,6 +237,8 @@ ensure_prereqs() {
             pigz)     command -v pigz     >/dev/null || apt_pkgs+=(pigz) ;;
             gzip)     command -v gzip     >/dev/null || apt_pkgs+=(gzip) ;;
             bzip2)    command -v bzip2    >/dev/null || apt_pkgs+=(bzip2) ;;
+            lbzip2)   command -v lbzip2   >/dev/null || apt_pkgs+=(lbzip2) ;;
+            tar)      command -v tar      >/dev/null || apt_pkgs+=(tar) ;;
             make)     command -v make     >/dev/null || apt_pkgs+=(build-essential) ;;
             gcc)      command -v gcc      >/dev/null || apt_pkgs+=(build-essential) ;;
             rclone)   command -v rclone   >/dev/null || apt_pkgs+=(rclone) ;;
