@@ -111,6 +111,7 @@ ATTACH DATABASE datasets UUID '...' ENGINE = Atomic SETTINGS disk = disk(...), l
 ```
 
 Restarting the server does the same thing with less ceremony.
+
 The same data can be attached by any number of readers at the same time; only the writer machine of
 this project writes to the bucket.
 
