@@ -285,9 +285,14 @@ def main():
             car, err, head, rev, n = None, "", "", "", 0
             with host_slots[host]:
                 try:
+                    # A chunk ends only when its slowest repository does, so the retry budget here
+                    # is a throughput decision, not just a reliability one: at 5 attempts x 600s one
+                    # unresponsive host could hold a chunk for the best part of an hour while every
+                    # other worker idled. Observed doing exactly that - a chunk that should take 50
+                    # minutes took six hours. Worst case is now about three minutes.
                     car = get_retrying(
                         f"https://{host}/xrpc/com.atproto.sync.getRepo?did={did}",
-                        binary=True, timeout=600)
+                        binary=True, timeout=60, attempts=3)
                     head, rev, records = extract(did, car)
                     batch = []
                     for rec in records:

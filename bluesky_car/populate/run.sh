@@ -13,7 +13,7 @@ ensure_prereqs clickhouse python3
 python3 -c 'import libipld' 2>/dev/null || python3 -m pip install --quiet --break-system-packages libipld
 create_tables
 
-chunk="${BLUESKY_CAR_CHUNK:-20000}"
+chunk="${BLUESKY_CAR_CHUNK:-10000}"   # smaller chunks: a stall or an interruption costs less
 limit="${BLUESKY_CAR_REPOS:-0}"          # 0 means the whole network
 done_before="$(table_rows bluesky_car_repos)"
 log "starting from $done_before repositories already mirrored (chunks of $chunk)"
