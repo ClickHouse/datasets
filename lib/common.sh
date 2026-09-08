@@ -242,7 +242,9 @@ ensure_prereqs() {
             make)     command -v make     >/dev/null || apt_pkgs+=(build-essential) ;;
             gcc)      command -v gcc      >/dev/null || apt_pkgs+=(build-essential) ;;
             rclone)   command -v rclone   >/dev/null || apt_pkgs+=(rclone) ;;
-            websocat) install_github_release_binary websocat "https://github.com/vi/websocat/releases/download/v1.14.0/websocat.$(uname -m)-unknown-linux-musl" ;;
+            # v1.14.1, not v1.14.0: the 1.14.0 release has no websocat.aarch64-unknown-linux-musl asset
+            # (only websocat_max), so this 404s on arm64 and every websocat user - bluesky - cannot run.
+            websocat) install_github_release_binary websocat "https://github.com/vi/websocat/releases/download/v1.14.1/websocat.$(uname -m)-unknown-linux-musl" ;;
             scc)      install_github_release_binary scc "https://github.com/boyter/scc/releases/download/v3.5.0/scc_Linux_$(uname -m | sed 's/aarch64/arm64/').tar.gz" ;;
             s5cmd)    install_github_release_binary s5cmd "https://github.com/peak/s5cmd/releases/download/v2.3.0/s5cmd_2.3.0_Linux-$(uname -m | sed 's/x86_64/64bit/; s/aarch64/arm64/').tar.gz" ;;
             *) die "ensure_prereqs: unknown tool '$tool'" ;;
