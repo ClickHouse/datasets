@@ -36,17 +36,21 @@ CROSSREF_DATA_FILE=/path/to/shards ./crossref/populate/run.sh
 ```
 
 Without it, the loader uses the REST API, bounded by publication date and defaulting to everything
-published in 2024 — 10.8 M works and 256 M references, which takes about an hour and a half:
+published in 2024 — 9.0 M works and 202 M references, which takes about an hour and a half:
 
 ```bash
 CROSSREF_FROM=2015-01-01 CROSSREF_UNTIL=2024-12-31 ./crossref/populate/run.sh
 ```
 
 A cursor cannot be parallelised within one filter, so the fetcher splits the window into months and
-runs eight at a time, each writing its own JSONL file; an interrupted run resumes at month
-granularity, and because the tables are `ReplacingMergeTree`, reloading anything costs time and
-nothing else. The fetcher identifies itself so that Crossref puts it in the polite pool, which has its
-own rate limit; `CROSSREF_UA` overrides the address it sends.
+runs eight at a time, each writing its own JSONL file. The month boundaries overlap by a day, so about
+a sixth of the rows arrive twice; `ReplacingMergeTree` collapses them, but only when the parts holding
+them are merged, so a freshly loaded table reads high until that happens — `FINAL`, or an `OPTIMIZE`,
+settles it. An interrupted run resumes at month granularity, and because the tables are
+`ReplacingMergeTree`, reloading anything costs time and nothing else.
+
+The fetcher identifies itself so that Crossref puts it in the polite pool, which has its own rate
+limit; `CROSSREF_UA` overrides the address it sends.
 
 ## Notes on the metadata
 
