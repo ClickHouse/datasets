@@ -11,6 +11,9 @@ ATTACH TABLE datasets.bluesky_car_records UUID '7a1e192f-1252-5355-a659-9f629d22
     created_at Nullable(DateTime64(3)),      -- record.createdAt, which the author's clock decides
     record JSON                              -- the record as deposited
 )
-ENGINE = MergeTree
+-- ReplacingMergeTree because the mirror is built over days in resumable chunks: a repository fetched
+-- twice - after an interruption, or on a later pass to refresh it - replaces its records rather than
+-- doubling them. (did, collection, rkey) is the record's identity; at://<did>/<collection>/<rkey>.
+ENGINE = ReplacingMergeTree
 ORDER BY (collection, did, rkey)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

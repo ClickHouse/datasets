@@ -1,34 +1,40 @@
 # Mirroring AT Protocol repositories: see populate/car_fetch.py for the route and the reasoning.
 #
-# There are over 20 million repositories, so a run takes a bounded sample rather than the network.
-# BLUESKY_CAR_REPOS raises it; the loader is resumable, so raising it and running again extends the
-# mirror rather than redoing it.
+# The network is ~21 million repositories, so this runs as a sequence of chunks rather than one long
+# process. Each chunk streams its records into the writer, then records the repositories it covered,
+# so progress is durable every few minutes and an interruption costs at most one chunk. The
+# enumeration keeps its place on disk, so a rerun continues rather than re-walking every host.
 
-# bluesky_car_load <records table> <repos table> <how many repositories>
-bluesky_car_load() {
-    local rt="$1" pt="$2" n="$3"
-    cd "$WORK_DIR"
-    local seen="$WORK_DIR/seen.txt" manifest="$WORK_DIR/manifest.jsonl"
+# bluesky_car_chunk <records table> <repos table> <chunk size>
+# Returns 3 when the network is exhausted and there is nothing left to mirror.
+bluesky_car_chunk() {
+    local rt="$1" pt="$2" n="$3" rc=0
+    local state="$STATE_DIR/enum" manifest="$WORK_DIR/manifest.jsonl"
     rm -f "$manifest"
 
-    # Which repositories we already hold, so a rerun extends the mirror instead of refetching it.
-    ch_query "SELECT did FROM \`$DB\`.\`$pt\`" > "$seen"
-    log "$(wc -l < "$seen") repositories already mirrored"
-
-    # Records stream straight into the writer; the manifest is small and lands afterwards, so that a
-    # repository is only ever marked mirrored once its records are in.
+    set +e
     python3 "$DATASET_DIR/populate/car_fetch.py" \
         --repos "$n" \
-        --jobs "${BLUESKY_CAR_JOBS:-16}" \
+        --jobs "${BLUESKY_CAR_JOBS:-64}" \
         --per-host "${BLUESKY_CAR_PER_HOST:-2}" \
         --manifest "$manifest" \
-        --seen "$seen" \
+        --state "$state" \
         | ch --query "INSERT INTO \`$DB\`.\`$rt\` FORMAT JSONEachRow" \
              --date_time_input_format best_effort \
              --input_format_skip_unknown_fields 1
+    local pipe=("${PIPESTATUS[@]}")
+    set -e
+    rc="${pipe[0]}"
 
-    [ -s "$manifest" ] || { log "no repositories were fetched"; return 0; }
-    ch_insert_file "$pt" "$manifest" JSONEachRow \
-        --date_time_input_format best_effort --input_format_skip_unknown_fields 1
-    rm -f "$manifest" "$seen"
+    # The insert failing is fatal: the manifest must not claim repositories whose records were lost.
+    [ "${pipe[1]}" = 0 ] || die "insert into $rt failed"
+    [ "$rc" = 0 ] || [ "$rc" = 3 ] || die "car_fetch.py exited $rc"
+
+    # Written only now, so a repository counts as mirrored only once its records have landed.
+    if [ -s "$manifest" ]; then
+        ch_insert_file "$pt" "$manifest" JSONEachRow \
+            --date_time_input_format best_effort --input_format_skip_unknown_fields 1
+        rm -f "$manifest"
+    fi
+    return "$rc"
 }
