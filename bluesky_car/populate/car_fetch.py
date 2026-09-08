@@ -106,7 +106,12 @@ def jsonable(o):
 
 
 def extract(did, car):
-    """(records, head, rev) from a CAR file's bytes."""
+    """(head, rev, generator of records) from a CAR file's bytes.
+
+    A generator, not a list: a heavy repository holds ~170,000 records, and building them all plus one
+    JSON string for the lot costs on the order of a gigabyte - times however many downloads are in
+    flight. Streaming keeps a worker's footprint to one batch.
+    """
     header, blocks = libipld.decode_car(car)
     roots = header.get("roots") or []
     if not roots:
@@ -114,23 +119,25 @@ def extract(did, car):
     commit = blocks.get(roots[0])
     if not commit or "data" not in commit:
         raise ValueError("root is not a commit")
-    out = []
-    for key, vcid in walk(blocks, commit["data"]):
-        body = blocks.get(vcid)
-        if body is None:
-            continue                                   # record block absent from a partial CAR
-        k = key.decode("utf-8", "replace")
-        collection, _, rkey = k.partition("/")
-        rec = jsonable(body)
-        out.append({
-            "did": did,
-            "collection": collection,
-            "rkey": rkey,
-            "cid": libipld.encode_cid(vcid),
-            "created_at": norm_ts(rec.get("createdAt") if isinstance(rec, dict) else None),
-            "record": rec,
-        })
-    return out, libipld.encode_cid(roots[0]), commit.get("rev") or ""
+
+    def records():
+        for key, vcid in walk(blocks, commit["data"]):
+            body = blocks.get(vcid)
+            if body is None:
+                continue                               # record block absent from a partial CAR
+            k = key.decode("utf-8", "replace")
+            collection, _, rkey = k.partition("/")
+            rec = jsonable(body)
+            yield {
+                "did": did,
+                "collection": collection,
+                "rkey": rkey,
+                "cid": libipld.encode_cid(vcid),
+                "created_at": norm_ts(rec.get("createdAt") if isinstance(rec, dict) else None),
+                "record": rec,
+            }
+
+    return libipld.encode_cid(roots[0]), commit.get("rev") or "", records()
 
 
 class Enumerator:
@@ -141,6 +148,7 @@ class Enumerator:
         os.makedirs(state_dir, exist_ok=True)
         self.cursors_path = os.path.join(state_dir, "cursors.json")
         self.pending_path = os.path.join(state_dir, "pending.jsonl")
+        self.inflight_path = os.path.join(state_dir, "inflight.jsonl")
         s = {}
         if os.path.exists(self.cursors_path):
             s = json.load(open(self.cursors_path))
@@ -152,6 +160,19 @@ class Enumerator:
             for line in open(self.pending_path):
                 if line.strip():
                     self.pending.append(tuple(json.loads(line)))
+        # A chunk whose manifest was never committed is back on the queue. The loader deletes this
+        # file only once the manifest has landed, so an interrupted chunk is retried rather than
+        # silently skipped - which would leave its records in the table with nothing recording that
+        # the repository was mirrored. Refetching is harmless: the records table is a
+        # ReplacingMergeTree, so a repository fetched twice replaces its records.
+        if os.path.exists(self.inflight_path):
+            back = [tuple(json.loads(l)) for l in open(self.inflight_path) if l.strip()]
+            for item in reversed(back):
+                self.pending.appendleft(item)
+            os.remove(self.inflight_path)
+            if back:
+                print(f"{len(back)} repositories from an interrupted chunk are back on the queue",
+                      file=sys.stderr, flush=True)
 
     def save(self):
         tmp = self.cursors_path + ".tmp"
@@ -221,7 +242,7 @@ class Enumerator:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repos", type=int, required=True, help="repositories to mirror this invocation")
-    ap.add_argument("--jobs", type=int, default=64, help="concurrent repository downloads")
+    ap.add_argument("--jobs", type=int, default=32, help="concurrent repository downloads")
     ap.add_argument("--per-host", type=int, default=2, help="concurrent downloads per PDS")
     ap.add_argument("--manifest", required=True, help="JSONL, one line per repository attempted")
     ap.add_argument("--state", required=True, help="directory holding the enumeration's place")
@@ -235,13 +256,16 @@ def main():
         en.save()
         print("every host is exhausted", file=sys.stderr, flush=True)
         return EXHAUSTED
-    batch = en.take(args.repos)
+    batch_dids = en.take(args.repos)
+    with open(en.inflight_path, "w") as f:
+        for item in batch_dids:
+            f.write(json.dumps(item) + "\n")
     en.save()
-    print(f"{len(batch)} repositories queued, {len(en.pending)} still pending",
+    print(f"{len(batch_dids)} repositories queued, {len(en.pending)} still pending",
           file=sys.stderr, flush=True)
 
     work = queue.Queue()
-    for item in batch:
+    for item in batch_dids:
         work.put(item)
 
     out_lock, man_lock = threading.Lock(), threading.Lock()
@@ -250,39 +274,53 @@ def main():
     done = [0, 0]
     started = time.time()
 
+    BATCH = 500
+
     def worker():
         while True:
             try:
                 host, did = work.get_nowait()
             except queue.Empty:
                 return
-            car, err, records, head, rev = None, "", [], "", ""
+            car, err, head, rev, n = None, "", "", "", 0
             with host_slots[host]:
                 try:
                     car = get_retrying(
                         f"https://{host}/xrpc/com.atproto.sync.getRepo?did={did}",
                         binary=True, timeout=600)
-                    records, head, rev = extract(did, car)
+                    head, rev, records = extract(did, car)
+                    batch = []
+                    for rec in records:
+                        batch.append(json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
+                        if len(batch) >= BATCH:
+                            n += len(batch)
+                            blob = "\n".join(batch) + "\n"
+                            batch.clear()
+                            # One writer at a time: threads appending to one pipe interleave once the
+                            # lines exceed PIPE_BUF, and records here run to tens of kilobytes.
+                            with out_lock:
+                                sys.stdout.write(blob)
+                    if batch:
+                        n += len(batch)
+                        blob = "\n".join(batch) + "\n"
+                        batch.clear()
+                        with out_lock:
+                            sys.stdout.write(blob)
                 except Exception as e:
                     err = f"{type(e).__name__}: {e}"[:500]
-            if records:
-                # One writer at a time: threads appending to one pipe interleave once the lines are
-                # longer than PIPE_BUF, and records here run to tens of kilobytes.
-                blob = "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n"
-                               for r in records)
-                with out_lock:
-                    sys.stdout.write(blob)
+            car_bytes = len(car) if car else 0
+            car = None
             with man_lock:
                 manifest.write(json.dumps({
                     "did": did, "pds": host, "rev": rev, "head": head,
-                    "car_bytes": len(car) if car else 0, "record_count": len(records),
+                    "car_bytes": car_bytes, "record_count": n,
                     "fetched_at": int(time.time()), "error": err,
                 }) + "\n")
                 done[1 if err else 0] += 1
-                n = done[0] + done[1]
-                if n % 1000 == 0:
-                    rate = n / max(time.time() - started, 1e-6)
-                    print(f"{n}/{len(batch)} repositories, {done[1]} failed, {rate:.0f}/s",
+                m = done[0] + done[1]
+                if m % 1000 == 0:
+                    rate = m / max(time.time() - started, 1e-6)
+                    print(f"{m}/{len(batch_dids)} repositories, {done[1]} failed, {rate:.0f}/s",
                           file=sys.stderr, flush=True)
 
     threads = [threading.Thread(target=worker, daemon=True) for _ in range(args.jobs)]

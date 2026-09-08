@@ -36,5 +36,9 @@ bluesky_car_chunk() {
             --date_time_input_format best_effort --input_format_skip_unknown_fields 1
         rm -f "$manifest"
     fi
+    # Only now is the chunk finished with. Until this file is gone, the next run puts its repositories
+    # back on the queue, so an interruption between the records and the manifest is retried instead of
+    # leaving records that nothing claims.
+    rm -f "$state/inflight.jsonl"
     return "$rc"
 }

@@ -54,7 +54,14 @@ the mirror instead of redoing it. Failures are recorded in the manifest with the
 dropped, so a gap in coverage is visible rather than silent.
 
 Records stream into the writer as they are parsed; the manifest is loaded afterwards, so a repository
-is only marked mirrored once its records have landed.
+is only marked mirrored once its records have landed. A chunk that is interrupted between the two goes
+back on the queue and is retried, rather than leaving records that no manifest row claims — the
+enumerator keeps the chunk it handed out in `inflight.jsonl` and the loader deletes that file only once
+the manifest is in.
+
+A handful of rows carry `pds = '(reconstructed)'`. Those are repositories mirrored before that
+guarantee existed, whose manifest rows were rebuilt from the records themselves: the records are
+present and `record_count` is accurate, but the host, revision and CAR size were lost.
 
 ## Attach
 
