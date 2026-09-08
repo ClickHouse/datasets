@@ -2,7 +2,10 @@
 # runner: inline
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-assert_min_rows jsonbench 1000000000
+# Not 1e9: about one line per million in the published files is truncated mid-object and cannot be
+# parsed by anything, so a complete load lands just under the nominal billion - 999,999,241 of it, or
+# 759 short. The floor allows for that and still catches a load that stopped early.
+assert_min_rows jsonbench 999000000
 assert_query "every event has a did and a kind" "
     SELECT countIf(empty(data.did) OR empty(data.kind)) = 0 FROM \`$DB\`.jsonbench"
 assert_query "the window is the one JSONBench published" "

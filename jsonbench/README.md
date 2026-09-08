@@ -21,7 +21,7 @@ without a fixed schema. This dataset is the frozen benchmark slice.
 
 | Table | Rows | Description |
 |---|---|---|
-| `jsonbench` | 1 B | `data`, one Jetstream event as `JSON`: `data.did`, `data.kind`, `data.time_us`, and for commits `data.commit.collection` / `.operation` / `.record` |
+| `jsonbench` | 1,000 M | `data`, one Jetstream event as `JSON`: `data.did`, `data.kind`, `data.time_us`, and for commits `data.commit.collection` / `.operation` / `.record` |
 
 ## The schema is JSONBench's
 
@@ -56,7 +56,8 @@ a download problem. The loader reads the files a line at a time and drops the in
 using the native `JSONAsObject` reader, because that reader cannot resynchronise after a truncated
 record: on a 15-line sample containing one bad record, `input_format_allow_errors_ratio` kept 2 lines
 of 15, while filtering on `isValidJSON` keeps the right 14. It costs about 3.5× the wall clock, all of
-it in the cast and none in the validation, which is worth paying once for a static dataset. The number of files loaded is
+it in the cast and none in the validation, which is worth paying once for a static dataset. A complete
+load is 999,999,241 events — 759 short of the nominal billion, which is the truncated lines. The number of files loaded is
 recorded after every batch, so an interrupted run resumes at the batch boundary. `JSONBENCH_FILES`
 takes the first N files, which is exactly how the benchmark defines its 1 M / 10 M / 100 M variants —
 the files are in time order.
