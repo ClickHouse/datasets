@@ -128,6 +128,7 @@ this project writes to the bucket.
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
 | [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
+| [bluesky_car](bluesky_car/) | Bluesky repositories (CAR) | `bluesky_car_records`, `bluesky_car_repos` | static |
 | [cell_towers](cell_towers/) | Cell towers (OpenCelliD) | `cell_towers` | static |
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List | `cisco_umbrella` | cron `0 * * * *` |
 | [clickhouse_git](clickhouse_git/) | ClickHouse git history | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
