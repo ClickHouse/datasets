@@ -11,6 +11,19 @@ background_merges_mutations_concurrency_ratio: 2
 # and read by strangers over the internet from object storage, so the trade that matters is bytes on the
 # wire and in the bucket, not the writer's CPU: level 6 is roughly half the size of LZ4 and still
 # decompresses fast enough that queries are bound by S3 latency rather than by the codec.
+# R2 closes idle keep-alive connections and ClickHouse's disk connection cache does not reap them, so
+# they pile up in CLOSE-WAIT: observed at 56,460 of them against two R2 addresses, which is the whole
+# ephemeral port range twice over. The writer then cannot open a connection at all and an INSERT dies
+# with "Cannot assign requested address", taking a multi-day load with it.
+#
+# The defaults cannot save you here - the hard limit of 200,000 is seven times the ~28,000 ephemeral
+# ports this host has, so the port range is always exhausted first. These bound the cache well below
+# that, and put the hard limit below the port range too, so that hitting it raises a clear ClickHouse
+# exception instead of an unattributable network error.
+disk_connections_soft_limit: 1000
+disk_connections_store_limit: 2000
+disk_connections_hard_limit: 20000
+
 compression:
   case:
     method: zstd

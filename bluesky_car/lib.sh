@@ -26,9 +26,10 @@ bluesky_car_chunk() {
     set -e
     rc="${pipe[0]}"
 
-    # The insert failing is fatal: the manifest must not claim repositories whose records were lost.
-    [ "${pipe[1]}" = 0 ] || die "insert into $rt failed"
-    [ "$rc" = 0 ] || [ "$rc" = 3 ] || die "car_fetch.py exited $rc"
+    # The insert failing must not let the manifest claim repositories whose records were lost, so the
+    # chunk is abandoned and retried by the caller - inflight.jsonl keeps its repositories queued.
+    if [ "${pipe[1]}" != 0 ]; then warn "insert into $rt failed"; return 1; fi
+    [ "$rc" = 0 ] || [ "$rc" = 3 ] || { warn "car_fetch.py exited $rc"; return 1; }
 
     # Written only now, so a repository counts as mirrored only once its records have landed.
     if [ -s "$manifest" ]; then
