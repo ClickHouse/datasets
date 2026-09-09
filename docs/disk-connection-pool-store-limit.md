@@ -69,6 +69,18 @@ connections across 74 disks, well above the 10,000 default, so it never cached a
 The effect is self-reinforcing: with no reuse, every request needs a fresh connection, so concurrency
 and connection churn both rise, keeping the total further above the limit.
 
+The sharpest way to put it is that **there is no setting that means "cache up to N idle connections"**.
+Because `store_limit` bounds active plus stored, an operator whose concurrency approaches the port
+range must choose between two ways of exhausting it:
+
+- set it low, and caching switches off — every request opens and closes a TCP connection, and the
+  churn fills the port range with `CLOSE-WAIT` and `TIME_WAIT`;
+- set it high, and the cache itself holds that many sockets open.
+
+We hit both within an hour of each other: 56,460 sockets in `CLOSE-WAIT` with `store_limit = 2000`,
+then 38,871 live connections with `store_limit = 30000`, out of 55,295 available ports. A limit on the
+*stored* count would express the intent — bound the idle cache — without bounding useful concurrency.
+
 ## Why the defaults cannot save you
 
 `disk_connections_hard_limit` defaults to **200,000**. A Linux host has ~28,000 ephemeral ports by
