@@ -4,13 +4,12 @@
 listen_host: '::'
 # A single writer: leave headroom for the ETL scripts running on the same machine.
 max_server_memory_usage_to_ram_ratio: 0.7
-# Merges of large tables on object storage are slow; allow more of them in parallel.
-background_pool_size: 32
+# Merges of large tables on object storage are slow, so it is tempting to run many in parallel - but
+# on plain_rewritable a merge holds an open connection per object it is reading, and a wide part is one
+# object per column. Measured at ~6,000 established sockets per merge, so 32 background slots wanted
+# more sockets than the host has ephemeral ports. Concurrency here is bounded by the port range.
+background_pool_size: 16
 background_merges_mutations_concurrency_ratio: 2
-# 4096 connections per server, times 74 disks, is far more than this host has ephemeral ports. The
-# ceiling that matters is the port range, not the disk count.
-s3:
-  max_connections: 1024
 # Every column of every table is ZSTD(6) rather than the LZ4 default. These datasets are written once
 # and read by strangers over the internet from object storage, so the trade that matters is bytes on the
 # wire and in the bucket, not the writer's CPU: level 6 is roughly half the size of LZ4 and still
@@ -28,7 +27,7 @@ s3:
 # The hard limit stays below the ephemeral port range so that exhausting connections raises a clear
 # ClickHouse error rather than an unattributable network one.
 disk_connections_store_limit: 20000
-disk_connections_hard_limit: 30000
+disk_connections_hard_limit: 45000
 
 compression:
   case:
@@ -43,3 +42,7 @@ merge_tree:
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
+  # These default to 20 and 8, and must both be below background_pool_size or the server refuses to
+  # start - which it did, crash-looping on Code 36, when the pool was cut to 8.
+  number_of_free_entries_in_pool_to_execute_mutation: 4
+  number_of_free_entries_in_pool_to_lower_max_size_of_merge: 4

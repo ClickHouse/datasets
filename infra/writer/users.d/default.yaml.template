@@ -11,7 +11,12 @@ profiles:
     # The ETL statements are large INSERT ... SELECT FROM s3()/url(); be generous by default.
     max_execution_time: 0
     max_insert_threads: 16
-    s3_max_connections: 4096
+    # Not 4096. This is per operation, so a handful of concurrent merges multiply it into tens of
+    # thousands of sockets - measured at 22,000 live connections for 8 merges, and 14,500 for a single
+    # INSERT - and the ceiling that
+    # actually binds is the host's ~55,000 ephemeral ports, not anything ClickHouse knows about. The
+    # disk connection pool cannot save you either: see docs/disk-connection-pool-store-limit.md.
+    s3_max_connections: 64
     max_download_threads: 16
     date_time_input_format: best_effort
     # Same R2 constraint as the disk (see config.d/datasets.yaml.template): applies to the

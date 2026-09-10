@@ -30,6 +30,11 @@ emit() { # emit <disk name> <prefix>
     printf '      region: auto\n'
     # Cloudflare R2 rejects a multipart upload whose parts are not all the same size.
     printf '      strict_upload_part_size: 16777216\n'
+    # Per disk, and there are dozens of disks and dozens of concurrent merges, so the default
+    # multiplies into far more sockets than the host has ephemeral ports: measured at 42,652 live
+    # connections. Note the s3_max_connections *profile* setting does not bound these - a disk's S3
+    # client is built from the disk configuration. See docs/disk-connection-pool-store-limit.md.
+    printf '      max_connections: 64\n'
 }
 emit "${DATASETS_DB_DISK:-datasets_db}" "${DATASETS_DB_PREFIX:-db/}"
 emit monitoring "$(dataset_prefix monitoring)"   # datasets.monitoring, written by lib/monitor-all.sh

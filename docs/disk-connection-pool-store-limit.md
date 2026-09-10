@@ -93,6 +93,25 @@ Note also that lowering `store_limit` — the intuitive response to "too many co
 strictly worse, by guaranteeing the store limit is always reached. We did this and cut caching from
 "almost none" to "none".
 
+## Merge connection use cannot be bounded from configuration
+
+Separately from the caching problem, a merge over `plain_rewritable` parts holds roughly **5,000
+established connections**, and we could not find a setting that bounds it. Measured with 8 concurrent
+merges and no other load: 40,442 connections. Unchanged by any of
+
+- `s3_max_connections` in the default profile (4096 -> 256 -> 64),
+- `max_connections` in each disk's own configuration (64),
+- `background_pool_size` (32 -> 16, halving concurrent merges).
+
+Halving the merge slots did not halve the connections; the per-merge figure simply stayed at ~5,000.
+Whatever governs how many objects a merge reads concurrently is not reachable through these settings,
+and on a host with ~55,000 ephemeral ports that puts a ceiling of about ten concurrent merges on any
+`plain_rewritable` deployment, whatever the pool limits say.
+
+(Note also that lowering `background_pool_size` below 20 makes the server refuse to start:
+`number_of_free_entries_in_pool_to_execute_mutation` defaults to 20 and must be smaller than the pool,
+so it has to be lowered in the same change.)
+
 ## Suggested fixes
 
 1. **Compare `store_limit` against the number of stored connections**, not the group total. That is
