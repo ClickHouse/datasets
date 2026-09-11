@@ -4,35 +4,20 @@
 listen_host: '::'
 # A single writer: leave headroom for the ETL scripts running on the same machine.
 max_server_memory_usage_to_ram_ratio: 0.7
-# Merges of large tables on object storage are slow, so it is tempting to run many in parallel - but
-# on plain_rewritable a merge holds an open connection per object it is reading, and a wide part is one
-# object per column. Measured at ~6,000 established sockets per merge, so 32 background slots wanted
-# more sockets than the host has ephemeral ports. Concurrency here is bounded by the port range.
-background_pool_size: 16
+# Merges of large tables on object storage are slow; allow more of them in parallel.
+background_pool_size: 32
 background_merges_mutations_concurrency_ratio: 2
-# Every column of every table is ZSTD(6) rather than the LZ4 default. These datasets are written once
-# and read by strangers over the internet from object storage, so the trade that matters is bytes on the
-# wire and in the bucket, not the writer's CPU: level 6 is roughly half the size of LZ4 and still
-# decompresses fast enough that queries are bound by S3 latency rather than by the codec.
-# The disk connection pool needs a store limit *above* the number of connections this writer keeps
-# open, or it stops caching entirely and every request pays a new TCP connection.
-#
-# `store_limit` is compared against the group's total connections - active plus stored - not against
-# the number stored, so once the writer is busier than the limit, nothing is ever cached again. This
-# writer runs ~12,000 concurrent connections to R2 across its disks, so the 10,000 default disabled
-# caching: 1.9 M of 1.9 M connections were reset after a single request, and the resulting churn
-# exhausted the ephemeral port range (56,460 sockets in CLOSE-WAIT) until an INSERT died with
-# "Cannot assign requested address". See docs/disk-connection-pool-store-limit.md.
-#
-# The hard limit stays below the ephemeral port range so that exhausting connections raises a clear
-# ClickHouse error rather than an unattributable network one.
-disk_connections_store_limit: 20000
-disk_connections_hard_limit: 45000
 
-compression:
-  case:
-    method: zstd
-    level: 6
+# `store_limit` bounds the number of *cached idle* connections since ClickHouse/ClickHouse#119078;
+# before that it was compared against the group's total, so any value below the writer's concurrency
+# silently disabled caching altogether and the churn exhausted the host's ephemeral ports. 2,000 idle
+# connections amortises handshakes without holding a meaningful share of the ~55,000 available.
+#
+# The hard limit stays below the port range so that exhausting connections raises a clear ClickHouse
+# error rather than an unattributable "Cannot assign requested address" from the kernel.
+# See docs/disk-connection-pool-store-limit.md.
+disk_connections_store_limit: 2000
+disk_connections_hard_limit: 45000
 
 merge_tree:
   # Fewer, bigger parts: every part is a directory of objects on R2.
@@ -42,7 +27,3 @@ merge_tree:
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
-  # These default to 20 and 8, and must both be below background_pool_size or the server refuses to
-  # start - which it did, crash-looping on Code 36, when the pool was cut to 8.
-  number_of_free_entries_in_pool_to_execute_mutation: 4
-  number_of_free_entries_in_pool_to_lower_max_size_of_merge: 4

@@ -1,5 +1,10 @@
 # The disk connection pool stops caching under load, and exhausts the ephemeral port range
 
+> **Fixed upstream** by [ClickHouse#119078](https://github.com/ClickHouse/ClickHouse/pull/119078),
+> merged 2026-09-10, which compares the store limit against the stored count. Verified on
+> 26.9.1.1209 against this workload — the numbers are in "After the fix" at the end. The rest of this
+> document is the original report, kept because the reasoning is what the fix was built from.
+
 `disk_connections_store_limit` is compared against the *total* number of connections in the group —
 active plus stored — rather than against the number of connections actually stored. A server that keeps
 more concurrent connections open than the limit therefore never caches a single one: every HTTP request
@@ -93,20 +98,18 @@ Note also that lowering `store_limit` — the intuitive response to "too many co
 strictly worse, by guaranteeing the store limit is always reached. We did this and cut caching from
 "almost none" to "none".
 
-## Merge connection use cannot be bounded from configuration
+## A wrong turn worth recording: "merges hold 5,000 connections each"
 
-Separately from the caching problem, a merge over `plain_rewritable` parts holds roughly **5,000
-established connections**, and we could not find a setting that bounds it. Measured with 8 concurrent
-merges and no other load: 40,442 connections. Unchanged by any of
+While the caching was broken we measured ~5,000 established connections per merge, unchanged by
+`s3_max_connections` (4096 -> 256 -> 64), by `max_connections` in each disk's configuration, or by
+halving `background_pool_size`, and concluded that merge concurrency could not be bounded from
+configuration.
 
-- `s3_max_connections` in the default profile (4096 -> 256 -> 64),
-- `max_connections` in each disk's own configuration (64),
-- `background_pool_size` (32 -> 16, halving concurrent merges).
-
-Halving the merge slots did not halve the connections; the per-merge figure simply stayed at ~5,000.
-Whatever governs how many objects a merge reads concurrently is not reachable through these settings,
-and on a host with ~55,000 ephemeral ports that puts a ceiling of about ten concurrent merges on any
-`plain_rewritable` deployment, whatever the pool limits say.
+**That was a misdiagnosis of the same root cause.** Merges were not holding thousands of connections;
+with caching disabled they were creating and discarding them faster than the kernel could reclaim the
+ports, and the group counter reflected the churn. None of those settings helped because none of them
+addressed the churn. After the fix, nine concurrent merges need 5,682 connections in total — fewer
+than one merge was supposedly holding before.
 
 (Note also that lowering `background_pool_size` below 20 makes the server refuse to start:
 `number_of_free_entries_in_pool_to_execute_mutation` defaults to 20 and must be smaller than the pool,
@@ -150,3 +153,24 @@ Set `disk_connections_store_limit` to 30,000 — above this writer's concurrency
 all — and `disk_connections_hard_limit` to 40,000, below the widened port range so that hitting it is
 reported as a ClickHouse error. Widened `net.ipv4.ip_local_port_range` to `10240 65535`. These are
 workarounds for a limit whose comparison is against the wrong quantity.
+
+
+## After the fix
+
+Same workload, same host, 26.9.1.805 against 26.9.1.1209 with `disk_connections_store_limit` at 2,000 —
+a value that under the old code disabled caching outright:
+
+| | before | after |
+|---|---|---|
+| `DiskConnectionsTotal` | 40,187 | **5,682** |
+| Established sockets | 21,641 | **5,692** |
+| All sockets (of 55,295 ports) | 43,506 | **6,878** |
+| Concurrent merges | 7 | 9 |
+| `DiskConnectionsReset` | 20,545,836 | 1,670 |
+| `DiskConnectionsReused` | 49,216 | 18,166 |
+| Reuse rate | 0.24% | **92%** |
+
+Seven times fewer connections while running *more* merges, and port usage down from saturated to 12%.
+The workarounds this collection carried - `s3_max_connections` cut to 64, `background_pool_size` halved
+to 16 - have been reverted; only the modest `store_limit` and the hard limit below the port range
+remain, and those are now doing what their names suggest.
