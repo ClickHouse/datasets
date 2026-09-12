@@ -65,10 +65,34 @@ We could find no setting that bounds what one merge takes. `s3_max_connections` 
 apply to background merges, and `max_connections` in the disk's own configuration did not change the
 observed counts.
 
+## It is not specific to `plain_rewritable`
+
+The connection group is chosen by whether the S3 client belongs to a disk at all, not by what metadata
+the disk keeps — `PocoHTTPClient.cpp`:
+
+```cpp
+auto group = for_disk_s3 ? HTTPConnectionGroupType::DISK : HTTPConnectionGroupType::STORAGE;
+```
+
+and the data read path is the same whichever metadata type is configured. Measured directly, with two
+disks on the same bucket differing only in `metadata_type`, the same table definition, the same 16
+parts and the same 3.00 GiB:
+
+| disk | `metadata_type` | peak `DiskConnectionsTotal` during `OPTIMIZE FINAL` |
+|---|---|---|
+| `conntest_local` | `local` | 160 |
+| `conntest_plain` | `plain_rewritable` | 141 |
+
+The same within noise. So this affects any S3-backed MergeTree, and `plain_rewritable` is not the
+cause — it is simply what we happened to be running. Anything sharing the `Disk` connection group is
+exposed, and they all share it: one table's merges can starve every other disk on the server.
+
 ## The magnitude is surprising
 
 These are six-column parts. A wide part is a handful of objects per column, so a merge of 11 parts
-reads on the order of a few hundred objects — yet it holds ~3,700 connections. So this is not one
+reads on the order of a few hundred objects — yet it holds ~3,700 connections. The A/B above is a
+useful contrast: 16 wide parts and 3 GiB peaked at ~150 connections, so a 6x larger merge is using 25x
+the connections. So this is not one
 connection per object; something in the read path is opening connections per outstanding range request
 rather than per file, and nothing caps the number outstanding. We have not confirmed the mechanism in
 the source, and the ratio is the part of this report we are least sure of.
