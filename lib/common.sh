@@ -562,9 +562,24 @@ monitor_fail() { MONITOR_FAILURES+=("$*"); log "CHECK FAILED: $*"; }
 monitor_ok()   { log "ok: $*"; }
 
 # assert_query "<description>" "<SQL returning a single 1/0>"
+# A check that could not be run is not a check that failed, and reporting it as one turns a busy
+# writer into a page. Errors that are plainly about the server being busy rather than about the data -
+# the disk connection group being full, a timeout, a socket that would not open - are retried a few
+# times, and if they still will not run, said so in those words.
 assert_query() {
-    local desc="$1" q="$2" r
-    r="$(ch_query "$q" 2>&1)" || { monitor_fail "$desc: query error: $r"; return; }
+    local desc="$1" q="$2" r attempt=0
+    while :; do
+        if r="$(ch_query "$q" 2>&1)"; then break; fi
+        case "$r" in
+            *"connections in group"*|*"Cannot assign requested address"*|*TIMEOUT_EXCEEDED*|*NETWORK_ERROR*|*SOCKET_TIMEOUT*)
+                attempt=$((attempt + 1))
+                if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); continue; fi
+                monitor_fail "$desc: could not run, the server is not answering ($(printf '%s' "$r" | head -1 | cut -c1-160))"
+                return ;;
+            *)
+                monitor_fail "$desc: query error: $r"; return ;;
+        esac
+    done
     if [ "$r" = 1 ]; then monitor_ok "$desc"; else monitor_fail "$desc (result: $r)"; fi
 }
 # assert_min_rows <table> <min rows>

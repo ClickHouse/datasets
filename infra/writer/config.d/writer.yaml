@@ -4,8 +4,11 @@
 listen_host: '::'
 # A single writer: leave headroom for the ETL scripts running on the same machine.
 max_server_memory_usage_to_ram_ratio: 0.7
-# Merges of large tables on object storage are slow; allow more of them in parallel.
-background_pool_size: 32
+# Merges of large tables on object storage are slow, which argues for running many at once - but a
+# merge of a large table opens a connection per object it reads, measured at ~4,700 for the tables
+# here, so 32 of them together reach the connection hard limit and everything else on the writer -
+# daily monitors, nightly updates - fails to get a connection at all. Halved for that reason.
+background_pool_size: 16
 background_merges_mutations_concurrency_ratio: 2
 
 # `store_limit` bounds the number of *cached idle* connections since ClickHouse/ClickHouse#119078;
@@ -27,3 +30,6 @@ merge_tree:
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
+  # Both must stay below background_pool_size or the server refuses to start (Code 36).
+  number_of_free_entries_in_pool_to_execute_mutation: 4
+  number_of_free_entries_in_pool_to_lower_max_size_of_merge: 4

@@ -5,6 +5,12 @@
 # so progress is durable every few minutes and an interruption costs at most one chunk. The
 # enumeration keeps its place on disk, so a rerun continues rather than re-walking every host.
 
+# This runs for weeks against the same writer that serves every other dataset's updates and monitors,
+# so it takes a bounded share of the connection budget rather than whatever the default profile allows.
+# Left unbounded it exhausted the disk connection group, and the daily monitors and clickhouse_git's
+# nightly update failed with "hard limit for connections in group Disk is reached" - the load starving
+# everything else rather than anything being wrong with them.
+#
 # bluesky_car_chunk <records table> <repos table> <chunk size>
 # Returns 3 when the network is exhausted and there is nothing left to mirror.
 bluesky_car_chunk() {
@@ -21,7 +27,8 @@ bluesky_car_chunk() {
         --state "$state" \
         | ch --query "INSERT INTO \`$DB\`.\`$rt\` FORMAT JSONEachRow" \
              --date_time_input_format best_effort \
-             --input_format_skip_unknown_fields 1
+             --input_format_skip_unknown_fields 1 \
+             --max_insert_threads 4 --s3_max_connections 128
     local pipe=("${PIPESTATUS[@]}")
     set -e
     rc="${pipe[0]}"
