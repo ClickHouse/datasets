@@ -47,6 +47,28 @@ seconds. With merges stopped, the same server then reloaded all 38 MusicBrainz t
 That is the shape of the problem: the work that could not proceed needed almost nothing, and the work
 that was blocking it was making no progress.
 
+## What the connections actually do: held for the merge's lifetime, and accumulating
+
+Sampling a running merge makes the mechanism clear. Three merges of ~1.7 GiB each, nothing else on the
+server:
+
+| | +0 s | +105 s |
+|---|---|---|
+| `DiskConnectionsTotal` | 35,702 | 37,049 |
+| `DiskConnectionsStored` | **0** | **0** |
+| `DiskConnectionsCreated` | 45,214 | 46,957 |
+| `DiskConnectionsReused` | 25,080 | 27,131 |
+| summed merge progress | 0.019 | 0.101 |
+
+Two things stand out. `DiskConnectionsStored` is **zero throughout** — a merge's connections are never
+returned to the idle pool, they are held active for its whole duration. And the held count **grows
+steadily while the merge runs**, about 13/s here, rather than settling at whatever the merge needs.
+
+That is what makes it a function of merge *duration* rather than merge size, and why no concurrency
+setting bounds it: a long enough merge will exhaust any limit on its own. It also explains the
+progress figures — a merge that has consumed the group can no longer acquire a connection to read its
+next range, so it stops advancing while still holding everything it has.
+
 ## Why this is a livelock and not simply a limit
 
 A limit that is reached should fail the work that exceeds it and let everything else through. Here the
@@ -118,6 +140,15 @@ ours reached 101 parts and 84 GiB — then let the background pool pick up sever
 part sets at once. Watch `system.merges` for `progress` that does not advance and
 `CurrentMetrics.DiskConnectionsTotal` climbing to `disk_connections_hard_limit`, then try any other
 query against a table on the same disk group.
+
+## Capping merge size helps, but does not fix it
+
+Lowering `max_bytes_to_merge_at_max_space_in_pool` from 500 GB to 2 GiB got merges advancing again -
+0.019 to 0.101 in under two minutes, against 0.0002 in 278 s for an 18 GiB merge. Smaller merges finish
+sooner, so they accumulate fewer connections before they are done.
+
+It is a mitigation, not a fix: the accumulation continues, just against a shorter deadline. At ~13
+connections/s and ~40 minutes per merge, three concurrent merges still project past the limit.
 
 ## Workaround
 

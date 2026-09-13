@@ -24,8 +24,11 @@ disk_connections_store_limit: 2000
 disk_connections_hard_limit: 52000
 
 merge_tree:
-  # Fewer, bigger parts: every part is a directory of objects on R2.
-  max_bytes_to_merge_at_max_space_in_pool: 536870912000
+  # Fewer, bigger parts is the goal on object storage - every part is a directory of objects - but a
+  # merge takes connections in proportion to its size and nothing bounds that, so above a few GiB they
+  # stall: an 18 GiB merge advanced 0.02% in 278 s while holding 48,666 connections, on an otherwise
+  # idle server. Capped until that is fixed upstream (docs/merge-connection-livelock.md).
+  max_bytes_to_merge_at_max_space_in_pool: 2147483648
   # Readers attach these tables from R2 and refresh their part list on a timer, so a part that has just
   # been merged away is still in some reader's snapshot - and a reader that started a long query is
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
