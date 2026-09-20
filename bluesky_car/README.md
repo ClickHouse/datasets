@@ -74,6 +74,10 @@ SELECT count() FROM bluesky_car_records FINAL;   -- exact, and much slower
 Aggregates over the whole table are fine without it, with the caveat that a duplicated repository is
 counted twice in them rather than a random 7% of rows being.
 
+A record whose body is not a map — the protocol says it should be one, but a repository can commit a
+string or a list under a record key — is stored as `{"$nonObject": <the value>}`, since a `JSON`
+column holds objects. `WHERE record.$nonObject IS NOT NULL` finds them.
+
 A handful of rows carry `pds = '(reconstructed)'`. Those are repositories mirrored before that
 guarantee existed, whose manifest rows were rebuilt from the records themselves: the records are
 present and `record_count` is accurate, but the host, revision and CAR size were lost.
