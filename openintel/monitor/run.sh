@@ -8,9 +8,13 @@ dataset_init
 
 assert_min_rows openintel_loads 10
 
-# A unit is recorded only once its rows are in, so the two must agree exactly. They stop agreeing if
-# an insert half-succeeded - which is the one way this loader can go wrong, in the month that is
-# still being written and therefore cannot be dropped and redone.
+# A unit is recorded only once its rows are in, so the two must agree exactly - but only while
+# nothing is loading. A month in flight has its rows in the table and no record yet, and a month
+# being redone has had its partition dropped and still has one, so during a load they legitimately
+# differ in both directions. The write lock is how we know: if it can be taken, the loader is idle.
+loading=0
+exec 8>"$STATE_DIR/write.lock"
+flock -n 8 || loading=1
 for pair in \
     "fdns:openintel_fdns" \
     "rir_rdns:openintel_rir_rdns" \
@@ -19,14 +23,17 @@ for pair in \
     "prefix_top_lists:openintel_prefix_top_lists" \
     "as_top_lists:openintel_as_top_lists"; do
     ds="${pair%%:*}"; table="${pair#*:}"
+    if [ "$loading" = 1 ]; then monitor_ok "$table against the loader's record (skipped, a load is running)"; continue; fi
     assert_query "$table holds exactly what the loader recorded" "
         SELECT (SELECT count() FROM \`$DB\`.\`$table\`)
              = (SELECT sum(rows) FROM \`$DB\`.openintel_loads FINAL WHERE dataset = '$ds')"
 done
 
 # Sampled, not scanned: this table is heading for a trillion rows.
-assert_query "every measured name is a fully qualified name" "
-    SELECT count() = 0 OR countIf(query_name = '' OR NOT endsWith(query_name, '.')) = 0
+# Names come off the wire fully qualified, trailing dot and all. A handful are not - the root zone
+# measurement holds exactly one 'domena' - so this bounds them rather than forbidding them.
+assert_query "measured names are fully qualified" "
+    SELECT count() = 0 OR (countIf(query_name = '') = 0 AND countIf(NOT endsWith(query_name, '.')) / count() < 0.001)
     FROM (SELECT query_name FROM \`$DB\`.openintel_fdns LIMIT 1000000)"
 
 # The date comes from the object's path and the timestamp from the measurement itself; a run that
