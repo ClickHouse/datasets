@@ -89,11 +89,12 @@ CENSUS_COMPONENTS=rdns,icmp_ping CENSUS_JOBS=12 ./census2012/populate/run.sh
 CENSUS_COMPONENTS=tcpip_fp CENSUS_BLOCKS=1,2,3 ./census2012/populate/run.sh
 ```
 
-The full load is a job of weeks, and decompression is all of it. ZPAQ 1.10 at the setting the census
-used squeezes 9.7 TB into 609 GB, and gives it back at about **1.4 MB/s per core** - roughly 80
-core-days for the lot, which is why the census's own code pack ships a script for spreading the work
-across a LAN. Downloading, by comparison, is nothing: the Internet Archive serves about 15 MB/s on one
-stream and 46 MB/s on six, so the 609 GB arrive in a few hours.
+Decompression is the whole job. ZPAQ 1.10 at the setting the census used squeezes 9.7 TB into 609 GB
+and gives it back at about **1.4 MB/s per core** - roughly 80 core-days for the lot, which is why the
+census's own code pack ships a script for spreading the work across a LAN. Measured here at
+`CENSUS_JOBS=18` on a 32-core machine: 22.5 MB/s sustained, so about five days of wall clock if the
+writer keeps up with the inserts. Downloading, by comparison, is nothing: the Internet Archive serves
+about 15 MB/s on one stream and 46 MB/s on six, so the 609 GB arrive in a few hours.
 
 The run is resumable at the granularity of one source file. `census2012_files` gets a row when a
 file's records are in, and the next run asks the table what is left rather than keeping a state file
