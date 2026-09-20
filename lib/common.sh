@@ -145,6 +145,13 @@ dataset_init() {
             monitor) acquire_lock monitor ;;
             *)       acquire_lock write ;;
         esac
+    else
+        # A worker started by a script that already holds the lock inherits the open descriptor, and
+        # flock follows the descriptor rather than the process: kill the parent and the lock stays
+        # held for as long as any child - or any tool a child spawned - is still running. That is how
+        # a cron job comes to report "another instance is running" with nothing left to run. A worker
+        # asked not to lock has no business holding one, so it lets go of the inherited one.
+        exec 9>&- 2>/dev/null || true
     fi
     trap 'rc=$?; [ $rc -eq 0 ] || log "exited with code $rc"' EXIT
 }
