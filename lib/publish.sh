@@ -52,7 +52,9 @@ render() {
                  $(grep -l '^ATTACH DICTIONARY' "$REPO_ROOT/$ds"/*.sql 2>/dev/null) \
                  $(grep -L '^ATTACH DICTIONARY' "$REPO_ROOT/$ds"/*.sql 2>/dev/null | xargs grep -l 'dictGet' 2>/dev/null); do
             [ -e "$f" ] || continue
-            sed -E -e "s/^((ATTACH TABLE|ATTACH DICTIONARY) )datasets\./\1\`$DB\`./" \
+            # A dictionary is created, not attached - see attach.sh for why.
+            sed -E -e "s/^(ATTACH TABLE )datasets\./\1\`$DB\`./" \
+                   -e "s/^ATTACH DICTIONARY datasets\./CREATE DICTIONARY IF NOT EXISTS \`$DB\`./" \
                    -e "s/'datasets\.([a-z0-9_]+)'/'$DB.\1'/g" -e "s/DB 'datasets'/DB '$DB'/" \
                    -e "s|disk = 'datasets'|disk = $(dataset_public_disk "$ds")|" "$f"
             echo

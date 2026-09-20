@@ -4,11 +4,13 @@
 # every table and runs every example query. Neither credentials nor the writer are used, so a
 # failure here is a failure for everyone reading the collection.
 #
-#   lib/verify.sh [<dataset>...]    verify these datasets (default: all that have data in the bucket)
+#   lib/verify.sh [<dataset>...]    verify these datasets (default: every one; those nobody has
+#                                  populated are reported as "not loaded" rather than as failures)
 #   lib/verify.sh --queries-only    skip the row counts
 #   lib/verify.sh --keep            keep the temporary clickhouse-local directories
 #
-# Exits non-zero if any table or query fails; prints one line per dataset.
+# Exits non-zero if any table or query fails; prints one line per dataset. Naming a dataset says you
+# expect it to have data, so an empty table is then a failure.
 
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
@@ -23,7 +25,8 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-if [ ${#datasets[@]} -eq 0 ]; then
+named=${#datasets[@]}
+if [ "$named" -eq 0 ]; then
     mapfile -t datasets < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
 fi
 
@@ -45,14 +48,22 @@ for ds in "${datasets[@]}"; do
         echo "$ds: ATTACH failed: $(tail -n2 "$dir/attach.out" | tr '\n' ' ')"; failed=1; continue
     fi
 
-    problems=()
+    problems=(); tables=0; empty=0
     if [ "$queries_only" = 0 ]; then
         while read -r t; do
             [ -n "$t" ] || continue
+            tables=$((tables + 1))
             n="$(local_ch --query "SELECT count() FROM \`$t\`" 2>"$dir/$t.err")" || {
                 problems+=("$t: $(tail -n1 "$dir/$t.err")"); continue; }
-            [ "$n" != 0 ] || problems+=("$t: empty")
+            [ "$n" != 0 ] || { empty=$((empty + 1)); problems+=("$t: empty"); }
         done < <(grep -oE '^ATTACH (TABLE|DICTIONARY) `default`\.[a-z0-9_]+' "$dir/attach.sql" | sed -E 's/.*`default`\.//')
+    fi
+
+    # A dataset nobody has populated attaches fine and reads as empty, which is not a failure - it is
+    # the normal state of most of the repository. Say so and move on, unless it was named explicitly
+    # (then the caller expects data) or only some of its tables are missing (then a load went wrong).
+    if [ "$named" -eq 0 ] && [ "$tables" -gt 0 ] && [ "$empty" -eq "$tables" ] && [ ${#problems[@]} -eq "$empty" ]; then
+        echo "$ds: not loaded"; continue
     fi
 
     nq=0

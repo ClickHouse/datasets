@@ -45,7 +45,10 @@ case "$cmd" in
         if [ -n "$table" ]; then files=("$REPO_ROOT/$ds/$table.sql"); [ -f "${files[0]}" ] || die "no table $table in $ds"
         else for f in "$REPO_ROOT/$ds"/*.sql; do files+=("$f"); done; fi
         for f in "${files[@]}"; do
-            sed -E -e "s/^ATTACH (TABLE|DICTIONARY) datasets\./ATTACH \1 \`$database\`./" \
+            # CREATE, not ATTACH, for a dictionary: a dictionary has nothing on disk to attach and
+            # ClickHouse's parser rejects ATTACH DICTIONARY followed by a definition.
+            sed -E -e "s/^ATTACH TABLE datasets\./ATTACH TABLE \`$database\`./" \
+                   -e "s/^ATTACH DICTIONARY datasets\./CREATE DICTIONARY IF NOT EXISTS \`$database\`./" \
                    -e "s/'datasets\.([a-z0-9_]+)'/'$database.\1'/g" -e "s/DB 'datasets'/DB '$database'/" \
                    -e "s|disk = 'datasets'|disk = $(dataset_public_disk "$ds")|" "$f"
             echo
