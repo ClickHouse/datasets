@@ -130,6 +130,7 @@ this project writes to the bucket.
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
 | [bluesky_car](bluesky_car/) | Bluesky repositories (CAR) | `bluesky_car_records`, `bluesky_car_repos` | static |
 | [cell_towers](cell_towers/) | Cell towers (OpenCelliD) | `cell_towers` | static |
+| [census2012](census2012/) | Internet Census 2012 | `census2012_files`, `census2012_hostprobes`, `census2012_icmp_ping`, `census2012_ip_id_sequence`, `census2012_rdns`, `census2012_serviceprobes`, `census2012_syncscan`, `census2012_tcpip_fingerprints`, `census2012_traceroute` | static |
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List | `cisco_umbrella` | cron `0 * * * *` |
 | [clickhouse_git](clickhouse_git/) | ClickHouse git history | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
 | [coffeeshop](coffeeshop/) | Coffee shop benchmark | `coffeeshop_dim_locations`, `coffeeshop_dim_products`, `coffeeshop_fact_sales_1b`, `coffeeshop_fact_sales_500m`, `coffeeshop_fact_sales_5b` | static |
