@@ -17,7 +17,7 @@ there, and the firehose datasets are the only place the removal is visible.
 
 | Table | Rows | Description |
 |---|---|---|
-| `bluesky_car_records` | depends on the sample | one record: `did`, `collection`, `rkey`, `cid`, `created_at`, and `record` as `JSON` |
+| `bluesky_car_records` | ~1.6 B at a full mirror | one record: `did`, `collection`, `rkey`, `cid`, `created_at`, and `record` as `JSON` |
 | `bluesky_car_repos` | one per repository | the manifest: `did`, `pds`, `rev`, `head`, `car_bytes`, `record_count`, `fetched_at`, `error` |
 
 `at://<did>/<collection>/<rkey>` addresses a record, so those three columns are its identity and the
@@ -38,10 +38,11 @@ Search Tree mapping `collection/rkey` to record CIDs, and walking that tree is w
 records — decoding the blocks alone would give you the record bodies but lose their keys. Parsing is
 cheap: a 69 MB repository of 171,581 records decodes in about half a second.
 
-## Scale, and why the default is a sample
+## Scale
 
-There are over 20 million repositories. A full mirror is terabytes and 20 M requests against a service
-that owes us nothing, so `populate/run.sh` takes **25,000 repositories** by default:
+There are over 20 million repositories across ~1,000–2,000 hosts, and `populate/run.sh` takes all of
+them: roughly 0.7 TB to download and ~1.6 B records, which is a job of months rather than hours. It is
+safe to interrupt and rerun, and `BLUESKY_CAR_REPOS` stops it early if a sample is all you want:
 
 ```bash
 BLUESKY_CAR_REPOS=200000 ./bluesky_car/populate/run.sh
@@ -58,6 +59,20 @@ is only marked mirrored once its records have landed. A chunk that is interrupte
 back on the queue and is retried, rather than leaving records that no manifest row claims — the
 enumerator keeps the chunk it handed out in `inflight.jsonl` and the loader deletes that file only once
 the manifest is in.
+
+## Duplicates
+
+A repository that is fetched twice — after an interruption, or on a later pass — contributes its
+records twice, which is why the table is a `ReplacingMergeTree` keyed on `(collection, did, rkey)`.
+Merges collapse those, but they are capped at 2 GiB a part, so across parts the duplicates persist:
+expect a few per cent of the rows to be repeats of a key, and use `FINAL` when an exact count matters.
+
+```sql
+SELECT count() FROM bluesky_car_records FINAL;   -- exact, and much slower
+```
+
+Aggregates over the whole table are fine without it, with the caveat that a duplicated repository is
+counted twice in them rather than a random 7% of rows being.
 
 A handful of rows carry `pds = '(reconstructed)'`. Those are repositories mirrored before that
 guarantee existed, whose manifest rows were rebuilt from the records themselves: the records are
