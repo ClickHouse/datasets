@@ -16,10 +16,11 @@ which is a crime in most jurisdictions, and the machines were used without their
 
 The data is published under CC0 and has been mirrored widely, including by the Internet Archive. It
 is here because it is a unique historical record and because it is already public everywhere. Whether
-to *use* data obtained this way is a real question with a real literature — see Dittrich et al. on
-ill-gotten information and the ethical examinations of this dataset specifically — and some venues
-and researchers decline to. That is a decision for whoever queries it, which is why this paragraph is
-near the top rather than in a footnote.
+to *use* data obtained this way is a real question with a real literature — Dittrich, Carpenter and
+Karir, "Should Internet Researchers Use Ill-Gotten Information?" (Science and Engineering Ethics,
+2015), and an ethical examination of this dataset in particular in IEEE Technology and Society
+Magazine — and some venues and researchers decline to. That is a decision for whoever queries it,
+which is why this paragraph is near the top rather than in a footnote.
 
 Take the measurements themselves with the same care. Thomas Krenc, Oliver Hohlfeld and Anja Feldmann
 assessed them in ACM SIGCOMM CCR 44(3), July 2014, and found that the address space was not probed
@@ -27,8 +28,10 @@ evenly, that timestamps are misaligned between components, and that scans of the
 so a clean single census cannot be extracted from it. There is also almost no metadata about how any
 given measurement was made. It is a vast and irreplaceable sample; it is not a careful survey.
 
-- Source: <https://census2012.sourceforge.net/>, taken from the Internet Archive's mirror of the
-  torrent (`archive.org/details/Carna_Internet_Census`, 244,428 files, 609 GB of ZPAQ)
+- Source: <https://census2012.sourceforge.net/>. The census ships as a torrent of 244,428 ZPAQ files,
+  609 GB packed and 9.7 TB unpacked; this takes them from the Internet Archive's copy
+  (`archive.org/details/Carna_Internet_Census`), which serves the same bytes over HTTP with the
+  service probes bundled into one tar per probe.
 - Licence: CC0 1.0 Universal (public domain dedication), as shipped with the data
 - Updates: none, and there never will be - this is a 2012 snapshot
 
