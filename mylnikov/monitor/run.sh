@@ -23,8 +23,18 @@ assert_query "cells carry a country and a network" "
 assert_query "the radio types are the ones the world uses" "
     SELECT countIf(radio_type NOT IN ('GSM', 'UMTS', 'WCDM', 'LTE', 'CDMA', '')) / count() < 0.01
     FROM \`$DB\`.mylnikov_cells"
-assert_query "a cell is identified once" "
-    SELECT count() = uniqExact((mcc, mnc, lac, cellid)) FROM \`$DB\`.mylnikov_cells"
+# Same compilation effect as the Wi-Fi table: a cell carries one row per upstream source, once or
+# twice, never more.
+assert_query "no cell appears more than twice" "
+    SELECT max(n) <= 2 FROM (
+        SELECT count() AS n FROM \`$DB\`.mylnikov_cells GROUP BY mcc, mnc, lac, cellid)"
+# Looser than the Wi-Fi equivalent on purpose: a cell's position is the centroid of its coverage, not a
+# tower, so two sources triangulating the same cell land a few hundred metres apart as a matter of
+# course.
+assert_query "a cell's rows agree to within a few kilometres" "
+    SELECT quantile(0.9)(spread) < 10000 FROM (
+        SELECT greatCircleDistance(min(lon), min(lat), max(lon), max(lat)) AS spread
+        FROM \`$DB\`.mylnikov_cells GROUP BY mcc, mnc, lac, cellid HAVING count() > 1 LIMIT 300000)"
 assert_query "timestamps sit inside the project's lifetime" "
     SELECT countIf(updated < '2010-01-01' OR updated > '2020-06-01') / count() < 0.01
     FROM \`$DB\`.mylnikov_cells"
