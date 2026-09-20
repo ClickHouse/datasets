@@ -13,7 +13,7 @@ lookup, for both radios.
 
 | Table | Rows | Description |
 |---|---|---|
-| `mylnikov_wifi` | ~34 M | one access point: `bssid`, `lat`/`lon`, `updated` |
+| `mylnikov_wifi` | 37.8 M | one *observation* of an access point: `bssid`, `lat`/`lon`, `updated`. 20.2 M distinct BSSIDs |
 | `mylnikov_cells` | ~32 M | one cell: `radio_type`, `mcc`/`mnc`/`lac`/`cellid`, `lat`/`lon`, `range` in metres, `created`/`updated` |
 
 `mylnikov_wifi` is ordered by `bssid`, so the lookup the dataset exists for — MAC to position — is an
@@ -46,6 +46,20 @@ The `range` column on cells is the stated accuracy in metres and varies by three
 
 The cell table caught the networks mid-transition — GSM being retired, UMTS and WCDMA in service, LTE
 arriving. The dump stops in 2019, so there is no 5G in it.
+
+**A BSSID is not a key.** The dump is a compilation, so an access point carries one row per upstream
+source that saw it: 37.8 M rows over 20.2 M distinct BSSIDs — 4.1 M appear once, 14.6 M twice, 1.5 M
+three times, and none more than three. The `data` column is 0 on every row and does not say which
+source a row came from.
+
+Those rows usually agree: the positions a BSSID is given differ by **0 m at the median and 7 m at the
+ninetieth percentile**. The tail does not — the worst disagree by 16,312 km, opposite sides of the
+planet, which is a MAC collision or a device that moved between observations. Averaging a BSSID's rows
+is fine for almost all of them and nonsense for a few, so take the spread before trusting the centroid.
+
+The Wi-Fi `updated` timestamps run from April 2015 to September 2016, even though the dump itself is
+from December 2019 — that half of the database had stopped being refreshed three years before it was
+published.
 
 Rows with impossible coordinates, and the Null Island pile at (0, 0), are dropped at load.
 

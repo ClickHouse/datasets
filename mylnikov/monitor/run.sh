@@ -6,8 +6,14 @@ assert_min_rows mylnikov_wifi 25000000
 assert_min_rows mylnikov_cells 25000000
 assert_query "every BSSID is twelve hex digits" "
     SELECT countIf(NOT match(bssid, '^[0-9A-F]{12}\$')) = 0 FROM \`$DB\`.mylnikov_wifi"
-assert_query "BSSIDs are unique" "
-    SELECT count() = uniqExact(bssid) FROM \`$DB\`.mylnikov_wifi"
+# Not unique: the dump is a compilation, so an access point carries one row per upstream source that
+# saw it - one, two or three, never more. A load that started duplicating everything would break this.
+assert_query "no BSSID appears more than three times" "
+    SELECT max(n) <= 3 FROM (SELECT count() AS n FROM \`$DB\`.mylnikov_wifi GROUP BY bssid)"
+assert_query "an access point's rows agree on where it is" "
+    SELECT quantile(0.9)(spread) < 100 FROM (
+        SELECT greatCircleDistance(min(lon), min(lat), max(lon), max(lat)) AS spread
+        FROM \`$DB\`.mylnikov_wifi GROUP BY bssid HAVING count() > 1 LIMIT 500000)"
 assert_query "coordinates are on Earth and not at Null Island" "
     SELECT countIf(lat NOT BETWEEN -90 AND 90 OR lon NOT BETWEEN -180 AND 180
                    OR (lat = 0 AND lon = 0)) = 0
