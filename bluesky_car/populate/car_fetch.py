@@ -128,6 +128,12 @@ def extract(did, car):
             k = key.decode("utf-8", "replace")
             collection, _, rkey = k.partition("/")
             rec = jsonable(body)
+            # A record is supposed to be a map, and the JSON column can only hold one, but nothing
+            # stops a repository from committing a string or a list under a record key - one such
+            # repository in the network aborts the whole INSERT with "JSON object should start with
+            # '{'" and takes the chunk with it. Keep the value rather than dropping the record.
+            if not isinstance(rec, dict):
+                rec = {"$nonObject": rec}
             yield {
                 "did": did,
                 "collection": collection,
