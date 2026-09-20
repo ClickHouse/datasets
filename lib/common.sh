@@ -151,7 +151,9 @@ dataset_init() {
         # held for as long as any child - or any tool a child spawned - is still running. That is how
         # a cron job comes to report "another instance is running" with nothing left to run. A worker
         # asked not to lock has no business holding one, so it lets go of the inherited one.
-        exec 9>&- 2>/dev/null || true
+        # Only when it is actually open: `exec 9>&-` on a descriptor that was never opened is a
+        # redirection error on a special builtin, and that ends the shell whatever follows it.
+        [ ! -e /proc/self/fd/9 ] || exec 9>&-
     fi
     trap 'rc=$?; [ $rc -eq 0 ] || log "exited with code $rc"' EXIT
 }
