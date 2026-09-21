@@ -182,6 +182,7 @@ this project writes to the bucket.
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
+| [tennis](tennis/) | Tennis | `tennis_matches`, `tennis_players`, `tennis_rankings` | cron `20 6 * * *` |
 | [tpcds_sf1](tpcds_sf1/) | TPC-DS, scale factor 1 | `tpcds_sf1_call_center`, `tpcds_sf1_catalog_page`, `tpcds_sf1_catalog_returns`, `tpcds_sf1_catalog_sales`, `tpcds_sf1_customer`, `tpcds_sf1_customer_address`, `tpcds_sf1_customer_demographics`, `tpcds_sf1_date_dim`, `tpcds_sf1_household_demographics`, `tpcds_sf1_income_band`, `tpcds_sf1_inventory`, `tpcds_sf1_item`, `tpcds_sf1_promotion`, `tpcds_sf1_reason`, `tpcds_sf1_ship_mode`, `tpcds_sf1_store`, `tpcds_sf1_store_returns`, `tpcds_sf1_store_sales`, `tpcds_sf1_time_dim`, `tpcds_sf1_warehouse`, `tpcds_sf1_web_page`, `tpcds_sf1_web_returns`, `tpcds_sf1_web_sales`, `tpcds_sf1_web_site` | static |
 | [tpcds_sf10](tpcds_sf10/) | TPC-DS, scale factor 10 | `tpcds_sf10_call_center`, `tpcds_sf10_catalog_page`, `tpcds_sf10_catalog_returns`, `tpcds_sf10_catalog_sales`, `tpcds_sf10_customer`, `tpcds_sf10_customer_address`, `tpcds_sf10_customer_demographics`, `tpcds_sf10_date_dim`, `tpcds_sf10_household_demographics`, `tpcds_sf10_income_band`, `tpcds_sf10_inventory`, `tpcds_sf10_item`, `tpcds_sf10_promotion`, `tpcds_sf10_reason`, `tpcds_sf10_ship_mode`, `tpcds_sf10_store`, `tpcds_sf10_store_returns`, `tpcds_sf10_store_sales`, `tpcds_sf10_time_dim`, `tpcds_sf10_warehouse`, `tpcds_sf10_web_page`, `tpcds_sf10_web_returns`, `tpcds_sf10_web_sales`, `tpcds_sf10_web_site` | static |
 | [tpcds_sf100](tpcds_sf100/) | TPC-DS, scale factor 100 | `tpcds_sf100_call_center`, `tpcds_sf100_catalog_page`, `tpcds_sf100_catalog_returns`, `tpcds_sf100_catalog_sales`, `tpcds_sf100_customer`, `tpcds_sf100_customer_address`, `tpcds_sf100_customer_demographics`, `tpcds_sf100_date_dim`, `tpcds_sf100_household_demographics`, `tpcds_sf100_income_band`, `tpcds_sf100_inventory`, `tpcds_sf100_item`, `tpcds_sf100_promotion`, `tpcds_sf100_reason`, `tpcds_sf100_ship_mode`, `tpcds_sf100_store`, `tpcds_sf100_store_returns`, `tpcds_sf100_store_sales`, `tpcds_sf100_time_dim`, `tpcds_sf100_warehouse`, `tpcds_sf100_web_page`, `tpcds_sf100_web_returns`, `tpcds_sf100_web_sales`, `tpcds_sf100_web_site` | static |
@@ -337,7 +338,12 @@ small parts and adds a 120-second wait timeout.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,
    dictionaries, queues and refreshable views would run on every reader.
 3. Mirror original files to `raw/<dataset>/` when the source is not durable.
-4. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
+4. Partition coarsely. Every partition is a separate set of objects to create and to delete, and this
+   disk sustains five to ten object operations a second (see
+   [docs/plain-rewritable-commit-lock.md](docs/plain-rewritable-commit-lock.md)), so a partition per
+   tour-year for half a million tennis matches - 300 of them - took longer to drop than to load. A
+   handful of partitions is usually right; the sort key is what makes queries fast.
+5. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
 
 ## License
 
