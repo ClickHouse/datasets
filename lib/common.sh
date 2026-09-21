@@ -577,10 +577,15 @@ monitor_ok()   { log "ok: $*"; }
 # writer into a page. Errors that are plainly about the server being busy rather than about the data -
 # the disk connection group being full, a timeout, a socket that would not open - are retried a few
 # times, and if they still will not run, said so in those words.
+# A health check is also capped at 8 GB: it reads tables of a trillion rows, and one careless
+# uniqExact over a high-cardinality key took 121 GiB of the server's 165 and had the overcommit
+# tracker kill it - along with everything else that wanted memory at that moment. A check that needs
+# more than 8 GB is a check that is written wrong, and it should fail saying so rather than take the
+# writer down with it.
 assert_query() {
     local desc="$1" q="$2" r attempt=0
     while :; do
-        if r="$(ch_query "$q" 2>&1)"; then break; fi
+        if r="$(ch_query "$q" --max_memory_usage 8000000000 2>&1)"; then break; fi
         case "$r" in
             *"connections in group"*|*"Cannot assign requested address"*|*TIMEOUT_EXCEEDED*|*NETWORK_ERROR*|*SOCKET_TIMEOUT*)
                 attempt=$((attempt + 1))
