@@ -9,6 +9,7 @@ ATTACH TABLE datasets.openintel_cctld_domains UUID '99b8b86d-3506-5d84-af8c-2c0c
     domain String                            -- the name, including the TLD
 )
 ENGINE = MergeTree
-PARTITION BY (tld, toYYYYMM(date))
-ORDER BY (domain, date)
+-- No PARTITION BY: a TLD-month was 607 partitions holding a million rows each, and several of the
+-- TLDs have six. The sort key does the pruning instead.
+ORDER BY (tld, domain, date)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

@@ -496,9 +496,37 @@ r2_public_url() { printf '%s/%s' "$R2_PUBLIC_URL" "$1"; }
 
 # ch_insert_local <table> "<SELECT for clickhouse local>" [clickhouse local options...]
 # Transforms local files with clickhouse-local and streams the result (Native) into the writer.
+# Set INSERT_QUERY_ID to name the server-side INSERT, so that drop_parts_of can undo it.
 ch_insert_local() {
     local table="$1" query="$2"; shift 2
-    clickhouse local "$@" --query "$query FORMAT Native" | ch --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
+    clickhouse local "$@" --query "$query FORMAT Native" \
+        | ch ${INSERT_QUERY_ID:+--query_id "$INSERT_QUERY_ID"} --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
+}
+
+# drop_parts_of <table> <query id>
+# Removes the parts one INSERT created, by name, from system.part_log.
+#
+# A loader that reads someone else's server needs a way to undo half an insert: the network drops,
+# the query dies, and the blocks that already committed are still in the table, so a retry would
+# double them. With a partition per unit of work that was DROP PARTITION, but a partition per unit
+# of work is thousands of partitions on a disk that manages five to ten object operations a second.
+# This does the same job without them.
+#
+# The one thing it cannot undo is a part that has already been merged into a bigger one - the rows
+# are then inside a part that also holds good data. Merges of parts this new take minutes and a
+# failed insert is noticed in seconds, so in practice they are still there; when they are not, this
+# says so and the dataset's monitor will see the row counts disagree.
+drop_parts_of() {
+    local table="$1" qid="$2" part failed=0
+    ch_query "SYSTEM FLUSH LOGS" >/dev/null 2>&1 || true
+    while IFS= read -r part; do
+        [ -n "$part" ] || continue
+        ch_query "ALTER TABLE \`$DB\`.\`$table\` DROP PART '$part'" >/dev/null 2>&1 || failed=$((failed + 1))
+    done < <(ch_query "
+        SELECT part_name FROM system.part_log
+        WHERE database = '$DB' AND table = '$table' AND query_id = '$qid' AND event_type = 'NewPart'
+        ORDER BY event_time" 2>/dev/null)
+    [ "$failed" = 0 ] || warn "$table: $failed part(s) of $qid could not be dropped; they had already been merged"
 }
 
 # ch_insert_file <table> <file> <format> [client options...]   streams a file as-is into the writer

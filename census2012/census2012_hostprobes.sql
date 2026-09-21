@@ -9,6 +9,8 @@ ATTACH TABLE datasets.census2012_hostprobes UUID '28787c31-678e-5be1-8cbc-4c10bc
     latency_us UInt32                        -- the '(0.32s latency)' the source appends, 0 when absent
 )
 ENGINE = MergeTree
-PARTITION BY toUInt8(bitShiftRight(toUInt32(ip), 24))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages five to ten object operations a second, and partitioning bought nothing here
+-- that the sort key does not: the table is ordered by ip, so a /8 is already one range of it
 ORDER BY (ip, time)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

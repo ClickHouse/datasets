@@ -50,8 +50,8 @@ given measurement was made. It is a vast and irreplaceable sample; it is not a c
 | [`census2012_files`](census2012_files.sql) | 244,428 | one source file, once its records are in - the coverage map |
 
 Addresses are `IPv4` and times are `DateTime`, rounded to five minutes as the census recorded them.
-The five large components are split by /8 block in the source and partitioned the same way here; the
-service probes are partitioned by the probe that produced them.
+The five large components are split by /8 block in the source, and the tables are sorted by address,
+so a /8 is one range of one table.
 
 ## Reading the awkward columns
 
@@ -99,8 +99,9 @@ about 15 MB/s on one stream and 46 MB/s on six, so the 609 GB arrive in a few ho
 The run is resumable at the granularity of one source file. `census2012_files` gets a row when a
 file's records are in, and the next run asks the table what is left rather than keeping a state file
 that could disagree with it. A file that fails - the archive drops a connection now and then - is
-simply not recorded, and the next pass retries it. Because each source file is a partition, a retry
-drops the partition first, so an interrupted insert cannot leave half a file behind.
+simply not recorded, and the next pass retries it. An insert that dies halfway has still committed
+the blocks it got through, so the parts it created are dropped by name and the next pass loads the
+file cleanly.
 
 To see how far it has got:
 

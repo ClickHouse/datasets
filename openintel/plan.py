@@ -49,7 +49,14 @@ def main():
     for (src, y, m), size in months.items():
         basis = "toplist" if src in TOPLIST else "zonefile"
         base = f"openintel-public/fdns/basis={basis}/source={src}/year={y}/month={m}"
-        if (y, m) == current:
+        if base in loaded:
+            continue
+        # A month already part-loaded a day at a time is finished the same way. There is no
+        # partition to wipe any more, so nothing may be read twice: either the month is loaded whole
+        # or it is loaded in days, and a month that has some days already keeps going in days.
+        by_day = (y, m) == current or any(f"{base}/day={d}" in loaded for (s2, y2, m2, d) in days
+                                          if (s2, y2, m2) == (src, y, m))
+        if by_day:
             for (s2, y2, m2, d), dsize in days.items():
                 if (s2, y2, m2) == (src, y, m):
                     add(dsize, "fdns_day", src, f"{y}-{m}", d, f"{base}/day={d}")

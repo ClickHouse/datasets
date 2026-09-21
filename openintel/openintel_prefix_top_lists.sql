@@ -14,6 +14,8 @@ ATTACH TABLE datasets.openintel_prefix_top_lists UUID '9d515195-51c4-594b-aec7-c
     ases Array(UInt32)                       -- the autonomous systems announcing the prefix
 )
 ENGINE = MergeTree
-PARTITION BY week_start
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages five to ten object operations a second, and partitioning bought nothing here
+-- that the sort key does not: the sort key already starts with week_start
 ORDER BY (week_start, ranking, prefix)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

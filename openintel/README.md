@@ -105,11 +105,14 @@ OPENINTEL_RECENT=1 ./openintel/populate/run.sh       # just this month and last
 Nothing is staged on disk: their object storage speaks S3 anonymously, so ClickHouse reads the
 Parquet and JSON straight out of it with `s3(..., NOSIGN, ...)` and writes into the tables.
 
-A unit of work is **one month of one measurement**, which is also one partition, so a month that
-fails is dropped and redone rather than half-landing. The exception is the month still being
-written: it gains a day every night, and re-reading 60 GB of `.se` to pick up one of them is exactly
-the undue load OpenINTEL's terms ask us not to cause, so the current month is loaded a day at a time
-and re-read once, as a whole, after it ends.
+A unit of work is **one month of one measurement** — except the month still being written, which
+gains a day every night: re-reading 60 GB of `.se` to pick up one of them is exactly the undue load
+OpenINTEL's terms ask us not to cause, so the current month is loaded a day at a time, and a month
+begun that way is finished that way. Nothing is ever read twice.
+
+An insert that dies halfway has still committed the blocks it got through. There are no partitions
+here to wipe — they cost more than they were worth, see the top-level README — so the parts that
+insert created are dropped by name instead, and the next pass starts the unit cleanly.
 
 `OPENINTEL_JOBS` defaults to **3**. This is a university's server, not a CDN, and their terms ask
 for restraint; the ceiling on how fast this can go is politeness rather than bandwidth.

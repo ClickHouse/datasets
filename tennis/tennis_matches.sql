@@ -48,9 +48,8 @@ ATTACH TABLE datasets.tennis_matches UUID 'a2a71bc6-7c9b-57fc-99d8-0be1b6fbb0ea'
     l_SvGms UInt16, l_bpSaved UInt16, l_bpFaced UInt16
 )
 ENGINE = MergeTree
--- By tour only. A partition per tour-year looked tidier, but it is 300 partitions for half a
--- million rows, and on this disk every partition of every rebuild is a separate set of objects to
--- create: the amateur era alone spreads 25,000 matches over 150 of them.
-PARTITION BY tour
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on
+-- this disk, and half a million matches do not need dividing: the sort key is what makes a query
+-- fast, and a rebuild swaps one partition instead of three hundred.
 ORDER BY (tourney_date, tourney_id, match_num)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

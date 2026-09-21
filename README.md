@@ -338,11 +338,15 @@ small parts and adds a 120-second wait timeout.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,
    dictionaries, queues and refreshable views would run on every reader.
 3. Mirror original files to `raw/<dataset>/` when the source is not durable.
-4. Partition coarsely. Every partition is a separate set of objects to create and to delete, and this
-   disk sustains five to ten object operations a second (see
-   [docs/plain-rewritable-commit-lock.md](docs/plain-rewritable-commit-lock.md)), so a partition per
-   tour-year for half a million tennis matches - 300 of them - took longer to drop than to load. A
-   handful of partitions is usually right; the sort key is what makes queries fast.
+4. Do not partition. Every partition is a separate set of objects to create, merge and delete, and
+   this disk sustains five to ten object operations a second (see
+   [docs/plain-rewritable-commit-lock.md](docs/plain-rewritable-commit-lock.md)); parts never merge
+   across a partition boundary either, so partitioning a big table multiplies its object count for
+   years. A partition per tour-year for half a million tennis matches took longer to drop than to
+   load, and a partition per measurement-month left openintel_fdns with 30,000 parts for the first
+   1% of its data. The sort key is what makes queries fast; put the column you would have
+   partitioned on at the front of it. If a loader needs to undo a half-finished insert, `drop_parts_of`
+   removes that insert's parts by name.
 5. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
 
 ## License

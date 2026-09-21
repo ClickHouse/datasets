@@ -114,7 +114,10 @@ ATTACH TABLE datasets.openintel_fdns UUID '04d78a08-a5b1-5043-9a77-6fc1060cc64b'
     rank String                         -- the domain's position in the list, for the top-list measurements
 )
 ENGINE = MergeTree
--- One month of one source is one load and one partition, so a month that fails is dropped and redone.
-PARTITION BY (source, toYYYYMM(date))
-ORDER BY (query_name, query_type, response_type, timestamp)
+-- No PARTITION BY. A partition per measurement-month is two thousand of them, and because parts
+-- never merge across a partition boundary it had already produced 30,000 parts for the first 1% of
+-- the data - on a disk that manages five to ten object operations a second. `source` leads the sort
+-- key instead, so asking for one measurement still reads one range of the table rather than all of
+-- it, and a day inside a domain's history is a handful of rows once the name is found.
+ORDER BY (source, query_name, query_type, response_type, timestamp)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;

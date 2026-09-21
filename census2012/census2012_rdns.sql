@@ -10,6 +10,8 @@ ATTACH TABLE datasets.census2012_rdns UUID 'ab98907a-92a5-59ee-8d4d-f719dee736b1
                                              -- 66 unknown, 67 timeout, 68 shutdown, 69 cancel, 70 nodata
 )
 ENGINE = MergeTree
-PARTITION BY toUInt8(bitShiftRight(toUInt32(ip), 24))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages five to ten object operations a second, and partitioning bought nothing here
+-- that the sort key does not: the table is ordered by ip, so a /8 is already one range of it
 ORDER BY (ip, time)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

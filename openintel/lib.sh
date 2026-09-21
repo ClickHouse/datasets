@@ -126,7 +126,10 @@ oi_fdns_structure() {
 # once, and they land in the same table.
 oi_insert() {
     local table="$1" qid="$2" select="$3"; shift 3
-    ch --query_id "$qid" "$@" --query "INSERT INTO \`$DB\`.\`$table\` $select" || return 1
+    # An insert that dies halfway has still committed the blocks it got through, and there is no
+    # partition to drop them with, so they are dropped by name.
+    ch --query_id "$qid" "$@" --query "INSERT INTO \`$DB\`.\`$table\` $select" \
+        || { drop_parts_of "$table" "$qid"; return 1; }
     local rows="" i
     for i in 1 2 3 4 5 6 7 8; do
         rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$qid' AND type = 'QueryFinish' LIMIT 1")"
@@ -162,8 +165,6 @@ oi_load_fdns() {
     read -r objects bytes < <(awk -F'\t' -v p="fdns/basis=$basis/source=$src/" -v y="year=$y/" -v m="month=$m/" \
         'index($1, p) == 1 && index($1, y) && index($1, m) {n++; b += $2} END {print n+0, b+0}' "$inv")
     [ "$objects" -gt 0 ] || { warn "$unit: no objects"; return 1; }
-    # The month is a partition, so a retry starts from an empty one rather than doubling it.
-    ch_query "ALTER TABLE \`$DB\`.openintel_fdns DROP PARTITION ('$src', $y$m)" >/dev/null 2>&1 || true
     qid="oi-fdns-$src-$y$m-$$"
     rows="$(oi_insert openintel_fdns "$qid" "
         SELECT
@@ -175,12 +176,6 @@ oi_load_fdns() {
         --input_format_parquet_allow_missing_columns 1 --input_format_null_as_default 1 \
         --max_insert_threads 4 --max_download_threads 4 --s3_max_connections 32)" || return 1
     oi_record "$unit" fdns "$src" "$objects" "$bytes" "$rows"
-    # The month may have been loaded a day at a time while it was still running. Those rows are gone
-    # with the partition, so their records are superseded with zeroes rather than left to double the
-    # accounting.
-    ch_query "INSERT INTO \`$DB\`.openintel_loads
-        SELECT unit, dataset, source, objects, bytes, 0, now() FROM \`$DB\`.openintel_loads FINAL
-        WHERE startsWith(unit, '$unit/day=') AND rows > 0" >/dev/null 2>&1 || true
     log "$unit: $rows rows from $objects objects"
 }
 
@@ -236,7 +231,6 @@ oi_load_rir() {
     read -r objects bytes < <(awk -F'\t' -v p="$dir/type=enriched/year=$y/month=$m/" \
         'index($1, p) == 1 {n++; b += $2} END {print n+0, b+0}' "$inv")
     [ "$objects" -gt 0 ] || { warn "$unit: no objects"; return 1; }
-    ch_query "ALTER TABLE \`$DB\`.\`$table\` DROP PARTITION $y$m" >/dev/null 2>&1 || true
     if [ "$kind" = rdns ]; then
         sel="
         WITH raw AS (
@@ -308,7 +302,6 @@ oi_load_ptl() {
     inv="$(oi_inventory openintel-ptl)" || return 1
     read -r objects bytes < <(awk -F'\t' -v p="$dir/$week/" 'index($1, p) == 1 {n++; b += $2} END {print n+0, b+0}' "$inv")
     [ "$objects" -gt 0 ] || { warn "$unit: no objects"; return 1; }
-    ch_query "ALTER TABLE \`$DB\`.\`$table\` DROP PARTITION '${week:0:4}-${week:4:2}-${week:6:2}'" >/dev/null 2>&1 || true
     local total=0
     for r in ranked presence; do
         qid="oi-ptl-$kind-$week-$r-$$"
@@ -354,7 +347,6 @@ oi_load_cctld() {
     idx="$(oi_cctld_index)" || return 1
     read -r objects bytes < <(awk -F'\t' -v p="/lists/tld=$tld/year=$y/month=$m/" 'index($1, p) {n++; b += $2} END {print n+0, b+0}' "$idx")
     [ "$objects" -gt 0 ] || { warn "$unit: no objects"; return 1; }
-    ch_query "ALTER TABLE \`$DB\`.openintel_cctld_domains DROP PARTITION ('$tld', $y$m)" >/dev/null 2>&1 || true
     while IFS= read -r url; do
         d="$(sed -E 's|.*/day=([0-9]+)/.*|\1|' <<<"$url")"
         qid="oi-cctld-$tld-$y$m$d-$$"

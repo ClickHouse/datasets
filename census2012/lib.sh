@@ -190,8 +190,11 @@ census_load_log() {
     local dir base rows table
     dir="$(dirname "$raw")"; base="$(basename "$raw")"; table="$(census_table "$comp")"
     rows="$(wc -l < "$raw")"
-    ( cd "$dir" && ch_insert_local "$table" "$(census_parse_select "$comp" "$base" "$port" "$proto" "$probe")" ) \
-        || { warn "insert of $path failed"; return 1; }
+    local qid="census-$(basename "$path" .zpaq)-$$-$RANDOM"
+    # If the insert dies halfway it has still committed some blocks, and with no partition to drop
+    # them with they are dropped by name - otherwise the retry would load the file twice.
+    ( cd "$dir" && INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(census_parse_select "$comp" "$base" "$port" "$proto" "$probe")" ) \
+        || { warn "insert of $path failed"; drop_parts_of "$table" "$qid"; return 1; }
     census_record "$path" "$comp" "$rows"
     log "$path: $rows records"
 }
@@ -204,8 +207,6 @@ census_load_block() {
     census_fetch "$CENSUS_BASE/$obj" "$archive" || return 1
     raw="$(census_unpack "$archive" "$work")" || { rm -rf "$archive" "$work"; return 1; }
     rm -f "$archive"
-    # A block is one partition, so a retry after a half-finished insert starts from an empty one.
-    ch_query "ALTER TABLE \`$DB\`.\`$(census_table "$comp")\` DROP PARTITION $n" >/dev/null 2>&1 || true
     census_load_log "$comp" "$path" "$raw" || rc=1
     rm -rf "$work"
     return $rc
@@ -235,7 +236,6 @@ census_load_probe() {
     census_fetch "$CENSUS_BASE/$obj" "$tar" || { rm -rf "$work"; return 1; }
     tar xf "$tar" -C "$work" || { warn "tar failed on $obj"; rm -f "$tar"; rm -rf "$work"; return 1; }
     rm -f "$tar"
-    ch_query "ALTER TABLE \`$DB\`.census2012_serviceprobes DROP PARTITION ('$proto', $port, '$probe')" >/dev/null 2>&1 || true
     # The members are the /8 blocks of this probe, small enough to unpack one at a time.
     while IFS= read -r member; do
         n="$(basename "$member" .zpaq)"; n="${n##*-}"

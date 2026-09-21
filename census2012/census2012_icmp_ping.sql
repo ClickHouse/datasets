@@ -15,8 +15,8 @@ ATTACH TABLE datasets.census2012_icmp_ping UUID '8dba3e9a-fa23-5a5a-b083-9e95fdf
     icmp_message LowCardinality(String)      -- and its text, e.g. 'ICMP Time Exceeded'
 )
 ENGINE = MergeTree
--- One partition per /8, which is also the shape of the source files: a block is loaded, retried or
--- dropped on its own.
-PARTITION BY toUInt8(bitShiftRight(toUInt32(ip), 24))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages five to ten object operations a second, and partitioning bought nothing here
+-- that the sort key does not: the table is ordered by ip, so a /8 is already one range of it
 ORDER BY (ip, time)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';

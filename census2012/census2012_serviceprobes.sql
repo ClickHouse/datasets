@@ -17,7 +17,8 @@ ATTACH TABLE datasets.census2012_serviceprobes UUID 'fe8467f4-eb0a-5d03-ad81-5f5
         splitByChar('=', response_qp), arrayEnumerate(splitByChar('=', response_qp))), '')
 )
 ENGINE = MergeTree
--- One partition per source archive - a probe against a port - so that one can be reloaded alone.
-PARTITION BY (proto, port, probe)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages five to ten object operations a second, and partitioning bought nothing here
+-- that the sort key does not: the sort key already starts with port, proto and probe
 ORDER BY (port, proto, probe, ip, time)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
