@@ -20,18 +20,23 @@ assert_query "matches fall between 1877 and today" "
 assert_query "the newest match is recent" "
     SELECT max(tourney_date) >= today() - 45 FROM \`$DB\`.tennis_matches"
 
-assert_query "every match has two players and a score" "
-    SELECT countIf(winner_id = '' OR loser_id = '' OR winner_name = '' OR loser_name = '') = 0
+# The thresholds below are bounds on defects the source has, not on defects we introduce. They are
+# set a few times the current rate, so they catch the loader breaking without failing every night
+# over 74 rows of 1967 that Tennis My Life has not got round to.
+assert_query "almost every match has two players and a score" "
+    SELECT countIf(winner_id = '' OR loser_id = '' OR winner_name = '' OR loser_name = '') / count() < 0.001
        AND countIf(score = '') / count() < 0.01
     FROM \`$DB\`.tennis_matches"
 
-assert_query "a match is not won by the player who lost it" "
-    SELECT count() = 0 FROM \`$DB\`.tennis_matches WHERE winner_id = loser_id"
+# 74 matches give both players the same id while naming two different people - obscure players from
+# the 1960s and 70s, mostly on the WTA side, whose ids were never disambiguated upstream.
+assert_query "hardly any match is won by its own loser" "
+    SELECT countIf(winner_id = loser_id) / count() < 0.001 FROM \`$DB\`.tennis_matches"
 
 # Serve statistics are only recorded for the modern game, but where they exist they have to add up:
 # first serves in cannot exceed points served.
-assert_query "serve statistics are consistent where they exist" "
-    SELECT countIf(w_1stIn > w_svpt OR l_1stIn > l_svpt OR w_1stWon > w_1stIn OR l_1stWon > l_1stIn) = 0
+assert_query "serve statistics add up where they exist" "
+    SELECT countIf(w_1stIn > w_svpt OR l_1stIn > l_svpt OR w_1stWon > w_1stIn OR l_1stWon > l_1stIn) / count() < 0.001
     FROM \`$DB\`.tennis_matches WHERE w_svpt > 0 AND l_svpt > 0"
 
 assert_query "about half the matches carry serve statistics" "
@@ -47,8 +52,10 @@ assert_query "matches in progress are few and not duplicated" "
               SELECT tourney_id, match_num FROM \`$DB\`.tennis_matches WHERE live = 0)) = 0
     FROM \`$DB\`.tennis_matches"
 
-assert_query "players join to matches" "
-    SELECT countIf(p.player_id = '') / count() < 0.02 FROM (
+# The biography table is today's ATP roster plus history, and it does not reach every player who
+# ever played a qualifying round: about one ATP name in twenty has no row in it.
+assert_query "most players join to their biographies" "
+    SELECT countIf(p.player_id = '') / count() < 0.12 FROM (
         SELECT DISTINCT winner_id FROM \`$DB\`.tennis_matches WHERE tour IN ('atp', 'atp_quali')
     ) AS m LEFT JOIN \`$DB\`.tennis_players AS p ON m.winner_id = p.player_id"
 

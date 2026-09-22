@@ -51,6 +51,24 @@ Other things worth knowing before the first query:
   for "this match has statistics", and about half of the table does.
 - **Player ids are strings.** The ATP uses alphanumeric codes (`CD85`), the WTA numeric ones.
 
+## What the source gets wrong
+
+Tennis My Life is one person's database, kept current by hand and by scraper, and it says itself
+that the WTA files are not as reliable as the ATP ones. Of 520,522 matches:
+
+- **74** name two different players but give them the same id — obscure players of the 1960s and
+  70s, 61 of them on the WTA side. `winner_id = loser_id` finds them.
+- **116** are missing a player id or name.
+- **20** have serve statistics that cannot be right, such as more first serves in than points
+  served.
+- **56** have no score.
+- About **one ATP name in twenty** has no row in `tennis_players`: the biography table is the ATP's
+  own roster and does not reach everyone who played a qualifying round in 1974.
+
+None of that is large enough to matter for aggregates, and all of it is upstream — the monitor
+bounds each rate rather than demanding zero, so it fails when the loader breaks rather than when a
+1967 quarter-final is still missing its scoreline.
+
 ## Loading it
 
 ```bash
