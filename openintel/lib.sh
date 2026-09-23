@@ -130,12 +130,17 @@ oi_insert() {
     # partition to drop them with, so they are dropped by name.
     ch --query_id "$qid" "$@" --query "INSERT INTO \`$DB\`.\`$table\` $select" \
         || { drop_parts_of "$table" "$qid"; return 1; }
+    # query_log is flushed on a timer, and under load that timer is not the seconds this used to
+    # wait: the counts came back empty and the manifest recorded zero rows for months that held
+    # millions. Flush it, then look.
     local rows="" i
-    for i in 1 2 3 4 5 6 7 8; do
-        rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$qid' AND type = 'QueryFinish' LIMIT 1")"
+    for i in 1 2 3 4 5 6; do
+        ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
+        rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$qid' AND type = 'QueryFinish' LIMIT 1" 2>/dev/null)"
         [ -z "$rows" ] || break
-        sleep 4
+        sleep 5
     done
+    [ -n "$rows" ] || warn "$table: could not read the row count of $qid from query_log"
     echo "${rows:-0}"
 }
 
