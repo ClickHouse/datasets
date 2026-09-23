@@ -121,6 +121,13 @@ oi_fdns_structure() {
     cat "$f"
 }
 
+# How an insert is shaped. The default block of a million rows turns one month of .se into dozens of
+# parts, and three months load at once: merges on this disk cannot keep up with that, and the loader
+# spent a night failing every unit with "Too many parts (3090 with average size of 18.37 MiB)".
+# Blocks of twenty million rows or a gigabyte make parts that merges can live with.
+OI_INSERT_SHAPE=(--max_insert_threads 2 --min_insert_block_size_rows 20000000
+                 --min_insert_block_size_bytes 1000000000)
+
 # oi_insert <table> <query id> "<SELECT>" [settings...] -> prints the number of rows written
 # The row count comes from query_log rather than from counting the table: several months load at
 # once, and they land in the same table.
@@ -128,8 +135,22 @@ oi_insert() {
     local table="$1" qid="$2" select="$3"; shift 3
     # An insert that dies halfway has still committed the blocks it got through, and there is no
     # partition to drop them with, so they are dropped by name.
-    ch --query_id "$qid" "$@" --query "INSERT INTO \`$DB\`.\`$table\` $select" \
-        || { drop_parts_of "$table" "$qid"; return 1; }
+    #
+    # "Too many parts" is the exception: it says the table is behind on merges, not that the unit is
+    # bad, and failing the unit for it means failing every unit for as long as the backlog lasts.
+    # Wait for the merges and try again.
+    local attempt out
+    for attempt in 1 2 3 4 5; do
+        out="$(ch --query_id "$qid" "$@" --query "INSERT INTO \`$DB\`.\`$table\` $select" 2>&1)" && break
+        drop_parts_of "$table" "$qid"
+        case "$out" in
+            *TOO_MANY_PARTS*)
+                log "$table is behind on merges; waiting $((attempt * 120))s before retrying"
+                sleep $((attempt * 120)) ;;
+            *) printf '%s\n' "$out" >&2; return 1 ;;
+        esac
+        [ "$attempt" -lt 5 ] || { printf '%s\n' "$out" >&2; return 1; }
+    done
     # query_log is flushed on a timer, and under load that timer is not the seconds this used to
     # wait: the counts came back empty and the manifest recorded zero rows for months that held
     # millions. Flush it, then look.
@@ -179,7 +200,7 @@ oi_load_fdns() {
             * REPLACE (toDateTime64(timestamp / 1000, 3) AS timestamp)
         FROM s3('$glob', NOSIGN, Parquet, '$(oi_fdns_structure)')" \
         --input_format_parquet_allow_missing_columns 1 --input_format_null_as_default 1 \
-        --max_insert_threads 4 --max_download_threads 4 --s3_max_connections 32)" || return 1
+        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4 --s3_max_connections 32)" || return 1
     oi_record "$unit" fdns "$src" "$objects" "$bytes" "$rows"
     log "$unit: $rows rows from $objects objects"
 }
@@ -215,7 +236,7 @@ oi_load_fdns_day() {
             * REPLACE (toDateTime64(timestamp / 1000, 3) AS timestamp)
         FROM s3('$glob', NOSIGN, Parquet, '$(oi_fdns_structure)')" \
         --input_format_parquet_allow_missing_columns 1 --input_format_null_as_default 1 \
-        --max_insert_threads 4 --max_download_threads 4 --s3_max_connections 32)" || return 1
+        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4 --s3_max_connections 32)" || return 1
     oi_record "$unit" fdns "$src" "$objects" "$bytes" "$rows"
     log "$unit: $rows rows from $objects objects"
 }
@@ -288,7 +309,7 @@ oi_load_rir() {
         FROM raw"
     fi
     qid="oi-rir-$kind-$y$m-$$"
-    rows="$(oi_insert "$table" "$qid" "$sel" --max_insert_threads 4 --max_download_threads 4)" || return 1
+    rows="$(oi_insert "$table" "$qid" "$sel" "${OI_INSERT_SHAPE[@]}" --max_download_threads 4)" || return 1
     oi_record "$unit" "rir_$kind" "$kind" "$objects" "$bytes" "$rows"
     log "$unit: $rows rows from $objects objects"
 }
