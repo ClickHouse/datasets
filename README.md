@@ -349,6 +349,11 @@ small parts and adds a 120-second wait timeout.
    removes that insert's parts by name.
 5. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
 
+Throwing a dataset away costs more than loading it. ClickHouse deletes objects one at a time while
+holding the disk's metadata lock, so a `DROP TABLE` of any size blocks everything else on that disk
+for hours - [lib/bulk-delete.py](lib/bulk-delete.py) does the same deletion through the bucket's
+bulk API at about 2,200 objects a second instead of two.
+
 ## License
 
 The contents of this repository (scripts, table definitions, queries, documentation) are licensed under the
