@@ -5,8 +5,12 @@ ATTACH TABLE datasets.census2012_syncscan UUID 'c1c2077e-765d-51be-986b-4bc625f4
 (
     ip IPv4 CODEC(Delta(4), ZSTD(6)),
     time DateTime CODEC(T64, ZSTD(6)),
-    state Enum8('open' = 1, 'closed' = 2, 'filtered' = 3, 'unfiltered' = 4,
-                'open_filtered' = 5, 'closed_filtered' = 6),
+    -- Not an enum. Nmap's states are a closed set, but these logs were written by 420,000 devices
+    -- appending concurrently and the set does not hold: alongside 'open', 'closed' and 'filtered'
+    -- there is 'filterd', and there is 'opetered', 'ope18', 'filtereiltered', 'filtered_filt' and
+    -- 'p' - interleaved writes, one row each. They are kept as they were written rather than
+    -- costing a whole file the load.
+    state LowCardinality(String),            -- 'open', 'closed', 'filtered', and the occasional mangling
     reason LowCardinality(String),           -- 'syn-ack', 'reset', 'no-response', 'port-unreachable', ...
     proto Enum8('tcp' = 1, 'udp' = 2),
     ports Array(UInt16)                      -- the ports this verdict is about

@@ -92,9 +92,9 @@ SQL
 SELECT
     toIPv4OrDefault(c1) AS ip,
     toDateTime(toUInt32OrZero(c2)) AS time,
-    -- Nmap writes 'open|filtered'; the census wrote 'filterd' for 'filtered' in some of its runs,
-    -- which is a typo rather than a state, and 111 of the 221 syncscan files carry it. Anything
-    -- else unrecognised still fails the load loudly, which is how this was found.
+    -- Nmap writes 'open|filtered'; the census wrote 'filterd' in some runs, which is a typo rather
+    -- than a state and is read as 'filtered'. Whatever else turns up is kept verbatim - see the
+    -- column's comment for why the column is not an enum.
     replaceAll(replaceAll(c3, 'filterd', 'filtered'), '|', '_') AS state,
     c4 AS reason,
     c5 AS proto,
