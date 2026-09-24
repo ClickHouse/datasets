@@ -12,7 +12,7 @@ ATTACH TABLE datasets.census2012_syncscan UUID 'c1c2077e-765d-51be-986b-4bc625f4
     -- costing a whole file the load.
     state LowCardinality(String),            -- 'open', 'closed', 'filtered', and the occasional mangling
     reason LowCardinality(String),           -- 'syn-ack', 'reset', 'no-response', 'port-unreachable', ...
-    proto Enum8('tcp' = 1, 'udp' = 2),
+    proto LowCardinality(String),            -- 'tcp' or 'udp', and the same splices: 'uddp', 'p'
     ports Array(UInt16)                      -- the ports this verdict is about
 )
 ENGINE = MergeTree

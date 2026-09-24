@@ -135,9 +135,9 @@ SELECT
     '$probe' AS probe,
     toIPv4OrDefault(c1) AS ip,
     toDateTime(toUInt32OrZero(c2)) AS time,
-    -- 1:Open 2:Open/Reset 3:Open/Timeout 4:Closed/Reset 5:Timeout. Anything else yields an empty
-    -- string and the insert fails, which is what should happen if the format is not what we think.
-    ['open', 'open_reset', 'open_timeout', 'closed_reset', 'timeout'][toUInt8OrZero(c3)] AS state,
+    -- 1:Open 2:Open/Reset 3:Open/Timeout 4:Closed/Reset 5:Timeout. Anything else is kept as it was
+    -- written rather than costing the file its load.
+    coalesce(['open', 'open_reset', 'open_timeout', 'closed_reset', 'timeout'][toUInt8OrZero(c3)], c3) AS state,
     c4 AS response_qp
 FROM file('$f', TSVRaw, 'c1 String, c2 String, c3 String, c4 String')
 SQL

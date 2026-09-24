@@ -8,7 +8,10 @@ ATTACH TABLE datasets.census2012_serviceprobes UUID 'fe8467f4-eb0a-5d03-ad81-5f5
     probe LowCardinality(String),            -- the Nmap probe sent: 'GetRequest', 'SSLSessionReq', ...
     ip IPv4 CODEC(Delta(4), ZSTD(6)),
     time DateTime CODEC(T64, ZSTD(6)),
-    state Enum8('open' = 1, 'open_reset' = 2, 'open_timeout' = 3, 'closed_reset' = 4, 'timeout' = 5),
+    -- Named rather than enumerated, for the same reason as syncscan: the census's own logs are
+    -- spliced here and there, and a value nobody anticipated should cost one row's clarity rather
+    -- than a whole file's load. A number that is not 1-5 is kept as itself.
+    state LowCardinality(String),            -- 'open', 'open_reset', 'open_timeout', 'closed_reset', 'timeout'
     -- The banner exactly as the census stored it: quoted-printable, because a response is arbitrary
     -- bytes and the logs are tab separated text. `response` decodes it; nothing is stored twice.
     response_qp String,
