@@ -496,11 +496,13 @@ r2_public_url() { printf '%s/%s' "$R2_PUBLIC_URL" "$1"; }
 
 # ch_insert_local <table> "<SELECT for clickhouse local>" [clickhouse local options...]
 # Transforms local files with clickhouse-local and streams the result (Native) into the writer.
-# Set INSERT_QUERY_ID to name the server-side INSERT, so that drop_parts_of can undo it.
+# Set INSERT_QUERY_ID to name the server-side INSERT, so that drop_parts_of can undo it, and
+# CH_INSERT_ARGS to pass settings to the insert rather than to the local reader - block sizes, for
+# instance, which decide how many parts a load leaves behind for merges to clean up.
 ch_insert_local() {
     local table="$1" query="$2"; shift 2
     clickhouse local "$@" --query "$query FORMAT Native" \
-        | ch ${INSERT_QUERY_ID:+--query_id "$INSERT_QUERY_ID"} --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
+        | ch ${CH_INSERT_ARGS[@]+"${CH_INSERT_ARGS[@]}"} ${INSERT_QUERY_ID:+--query_id "$INSERT_QUERY_ID"} --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
 }
 
 # drop_parts_of <table> <query id>

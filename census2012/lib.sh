@@ -187,17 +187,36 @@ census_record() {
         | ch --query "INSERT INTO \`$DB\`.census2012_files FORMAT TSV"
 }
 
+# One file of icmp_ping is nine gigabytes of text and fourteen of them load at once; with the
+# default block of a million rows that left 3,356 parts averaging 5.49 MiB and the inserts started
+# failing with "Too many parts". Twenty million rows or a gigabyte per block gives merges a chance.
+CH_INSERT_ARGS=(--max_insert_threads 2 --min_insert_block_size_rows 20000000
+                --min_insert_block_size_bytes 1000000000)
+
 # census_load_log <component> <manifest path> <raw log> [<port> <proto> <probe>]
 census_load_log() {
     local comp="$1" path="$2" raw="$3" port="${4:-}" proto="${5:-}" probe="${6:-}"
     local dir base rows table
     dir="$(dirname "$raw")"; base="$(basename "$raw")"; table="$(census_table "$comp")"
     rows="$(wc -l < "$raw")"
-    local qid="census-$(basename "$path" .zpaq)-$$-$RANDOM"
+    local qid attempt out
     # If the insert dies halfway it has still committed some blocks, and with no partition to drop
     # them with they are dropped by name - otherwise the retry would load the file twice.
-    ( cd "$dir" && INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(census_parse_select "$comp" "$base" "$port" "$proto" "$probe")" ) \
-        || { warn "insert of $path failed"; drop_parts_of "$table" "$qid"; return 1; }
+    #
+    # "Too many parts" is not a bad file, it is a table behind on merges, so it waits rather than
+    # giving the file back to the next pass.
+    for attempt in 1 2 3 4 5; do
+        qid="census-$(basename "$path" .zpaq)-$$-$RANDOM"
+        out="$( { cd "$dir" && INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(census_parse_select "$comp" "$base" "$port" "$proto" "$probe")"; } 2>&1 )" && break
+        drop_parts_of "$table" "$qid"
+        case "$out" in
+            *TOO_MANY_PARTS*)
+                log "$table is behind on merges; waiting $((attempt * 120))s before retrying $path"
+                sleep $((attempt * 120)) ;;
+            *) warn "insert of $path failed"; printf '%s\n' "$out" | head -3 >&2; return 1 ;;
+        esac
+        [ "$attempt" -lt 5 ] || { warn "insert of $path failed after $attempt attempts"; return 1; }
+    done
     census_record "$path" "$comp" "$rows"
     log "$path: $rows records"
 }

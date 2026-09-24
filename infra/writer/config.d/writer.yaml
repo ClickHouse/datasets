@@ -9,7 +9,11 @@ max_server_memory_usage_to_ram_ratio: 0.7
 # here, so even a handful together reach the connection hard limit and everything else on the writer -
 # daily monitors, nightly updates - fails to get a connection at all. Six merges of bluesky_car_records
 # alone held 42,978 connections against a 45,000 limit, with nothing else running.
-background_pool_size: 8
+# 8 was not enough once several datasets were loading at once. Merges on this storage park in the
+# metadata commit for hours - four of bluesky_car's sat at progress = 1 for thirty-seven hours -
+# and while they hold a slot every other table waits, however small its merges are. The lock is per
+# disk, so more slots let the other disks get on with it.
+background_pool_size: 24
 background_merges_mutations_concurrency_ratio: 2
 
 # `store_limit` bounds the number of *cached idle* connections since ClickHouse/ClickHouse#119078;
