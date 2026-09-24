@@ -77,6 +77,10 @@ with `responder` set when the reply came from a different address), `unreachable
 `icmp_error` for the ICMP messages that came back instead, whose number is in `icmp_code` and whose
 text is in `icmp_message`.
 
+**The scanner sometimes spelled it `filterd`.** 111 of the 221 syncscan files carry that instead of
+`filtered`; it is read as `filtered`, since it is a typo rather than a state. Any other unexpected
+state still fails the load rather than being quietly bucketed.
+
 **A syncscan row is a set of ports**, not one port: the scanner grouped the ports that behaved the
 same way. That is how 2.8 billion rows describe 71 billion port results. `arrayJoin(ports)` when you
 want one row per port.
