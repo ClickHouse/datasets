@@ -11,12 +11,30 @@
 # whatever the next full dump numbers its members.
 
 OMDB_TAR_DEFAULT="$HOME/omdb_full_2026-03-16.tar"
+# The author publishes OMDB through personal OneDrive links that he rotates every few months, and
+# the ones in the repository expired on 31 May 2026. This is the Internet Archive's copy of the
+# March 2026 dump - the same 86,184,780,800 bytes, md5 05781d2bc2f0a25f08bdd9d2038e4575, which the
+# item's own checksums.txt corroborates.
+OMDB_ARCHIVE_URL="https://archive.org/download/omdb_full_dataset_2026/fulldb%2Fomdb_full_2026-03-16.tar"
+OMDB_MD5="05781d2bc2f0a25f08bdd9d2038e4575"
 
-# omdb_tar -> the dump to load
+# omdb_tar -> the dump to load, fetching it from the Internet Archive if it is not here already
 omdb_tar() {
     local t="${OMDB_TAR:-$OMDB_TAR_DEFAULT}"
-    [ -f "$t" ] || die "no dump at $t - set OMDB_TAR (the upstream download links expire, see the README)"
+    if [ ! -f "$t" ]; then
+        log "no dump at $t; fetching 86 GB from the Internet Archive" >&2
+        fetch "$OMDB_ARCHIVE_URL" "$t" >&2 || die "could not fetch the dump from $OMDB_ARCHIVE_URL"
+    fi
     echo "$t"
+}
+
+# omdb_verify - checks the dump against the checksum the Internet Archive publishes for it. Slow
+# (it reads 86 GB), so it is not part of loading; run it when you want to know the archive you have
+# is the archive this dataset was built from.
+omdb_verify() {
+    local t; t="$(omdb_tar)"
+    local got; got="$(md5sum "$t" | cut -d" " -f1)"
+    [ "$got" = "$OMDB_MD5" ] && log "$t matches $OMDB_MD5" || die "$t is md5 $got, expected $OMDB_MD5"
 }
 
 # omdb_restore_sql -> the dump's own schema, cached in the work directory

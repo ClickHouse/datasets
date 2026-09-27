@@ -8,7 +8,9 @@ when the dump was taken.
 
 - Source: **<https://github.com/OatsCG/OMDB>**, by Charlie Giannis (OatsCG), to support
   [Openmusic-compatible servers](https://github.com/OatsCG/Openmusic-Server-Specs)
-- Loaded here from `omdb_full_2026-03-16.tar`, a PostgreSQL 15 dump — see *Getting the dump* below
+- Loaded here from `omdb_full_2026-03-16.tar`, a PostgreSQL 15 dump, mirrored at
+  [archive.org/details/omdb_full_dataset_2026](https://archive.org/details/omdb_full_dataset_2026) —
+  see *Getting the dump* below
 - Licence: the repository is MIT. The data carries its own notice, quoted in full:
 
   > The OMDB is for research purposes only. Public use of the database is permitted, however it is
@@ -43,13 +45,27 @@ dump. ClickHouse searches text its own way, so they are dropped rather than carr
 
 ## Getting the dump
 
-There is nothing to download automatically, and that is the awkward part of this dataset. OMDB is
-distributed through personal OneDrive links that the author rotates every few months — the README's
-links carried an expiry of 31 May 2026 and no longer resolve. There are no GitHub releases and no
-mirror. So the archive has to be supplied:
+OMDB is published through personal OneDrive links that the author rotates every few months, and the
+ones in the repository carried an expiry of 31 May 2026. There are no GitHub releases. So the copy
+this dataset is built from is the one on the Internet Archive:
+
+**<https://archive.org/details/omdb_full_dataset_2026>** — `fulldb/omdb_full_2026-03-16.tar`,
+86,184,780,800 bytes, md5 `05781d2bc2f0a25f08bdd9d2038e4575`, which the item's own `checksums.txt`
+corroborates. It serves byte ranges, so the download resumes.
+
+The loader fetches it there if it is not already on disk, and `OMDB_TAR` points at a copy you
+already have:
 
 ```bash
-OMDB_TAR=~/omdb_full_2026-03-16.tar ./omdb/populate/run.sh
+./omdb/populate/run.sh                                  # fetches the 86 GB if needed
+OMDB_TAR=~/omdb_full_2026-03-16.tar ./omdb/populate/run.sh   # or use a local copy
+```
+
+To check that the archive you have is the one this dataset was built from — it reads all 86 GB, so
+it is not part of loading:
+
+```bash
+source lib/common.sh && source omdb/lib.sh && omdb_verify
 ```
 
 ## How it loads
