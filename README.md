@@ -172,6 +172,7 @@ this project writes to the bucket.
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |
 | [nyc_taxi](nyc_taxi/) | New York City taxi and for-hire vehicle trips | `nyc_taxi_fhvhv`, `nyc_taxi_green`, `nyc_taxi_trips`, `nyc_taxi_yellow`, `nyc_taxi_zones` | cron `0 8 * * *` |
 | [nypd_complaints](nypd_complaints/) | NYPD complaint data | `nypd_complaints` | cron `0 6 * * 1` |
+| [omdb](omdb/) | OMDB | `omdb_album_relation`, `omdb_albums`, `omdb_artist_album`, `omdb_artist_track`, `omdb_artists`, `omdb_features_track`, `omdb_playbacks`, `omdb_tracks` | static |
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
 | [openintel](openintel/) | OpenINTEL | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
 | [osm](osm/) | OpenStreetMap nodes | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
