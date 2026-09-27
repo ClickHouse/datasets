@@ -17,11 +17,24 @@ edgar_url() {   # edgar_url <YYYY-MM-DD>
 }
 
 # edgar_load_day <table> <YYYY-MM-DD>: returns 2 when the SEC has no file for that day (they are
-# missing for a scattering of days across the archive, and for weekends in some years).
+# missing for a scattering of days across the archive, and for weekends in some years), 3 when the
+# day is already in.
+#
+# The load resumes by asking `edgar_logs_days`, not a cursor file, and not the data table either: a
+# day whose INSERT was interrupted has rows in `edgar_logs` and would look finished. Its row lands
+# in the ledger only once the INSERT returns, and whatever a previous attempt at this day did get
+# in is removed first - by the parts that attempt created, which is why the INSERT is named after
+# the day rather than left anonymous.
 edgar_load_day() {
-    local t="$1" d="$2" url f
+    local t="$1" d="$2" url f rows
+    if [ "$(ch_query "SELECT count() > 0 FROM \`$DB\`.edgar_logs_days FINAL WHERE day = toDate('$d')")" = 1 ]; then
+        return 3
+    fi
+    # Only when something is actually there: drop_parts_of flushes the logs, and doing that five
+    # thousand times over a full load to discover nothing needs removing is not free.
     if [ "$(ch_query "SELECT count() > 0 FROM \`$DB\`.\`$t\` WHERE time >= toDate('$d') AND time < toDate('$d') + 1")" = 1 ]; then
-        return 3   # already loaded - the load resumes by asking the table, not a cursor file
+        log "$d: an earlier attempt left rows behind; removing them"
+        drop_parts_of "$t" "edgar-$d"
     fi
     url="$(edgar_url "$d")"
     f="$WORK_DIR/day.zip"
@@ -45,7 +58,7 @@ edgar_load_day() {
     # archive - `cik` and `size` are written as floats ("1608552.0") in some years and integers in
     # others - and CSVWithNames matches the declared structure by header name, so a reordered column
     # cannot silently land in the wrong field either.
-    ch_insert_local "$t" "
+    INSERT_QUERY_ID="edgar-$d" ch_insert_local "$t" "
         SELECT
             parseDateTimeBestEffortOrZero(date || ' ' || time) AS time,
             ip,
@@ -64,6 +77,8 @@ edgar_load_day() {
              extention String, code String, size String, idx String, norefer String,
              noagent String, find String, crawler String, browser String')
         WHERE time != 0" --input_format_csv_empty_as_default 1 --input_format_skip_unknown_fields 1
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE time >= toDate('$d') AND time < toDate('$d') + 1")"
+    ch_query "INSERT INTO \`$DB\`.edgar_logs_days VALUES (toDate('$d'), $rows, now())" >/dev/null
     rm -f "$f"
 }
 

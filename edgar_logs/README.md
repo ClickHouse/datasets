@@ -18,6 +18,7 @@ by three letters, so `101.81.133.jja` can be followed across years but not resol
 | Table | Rows | Description |
 |---|---|---|
 | `edgar_logs` | ~100 B | one request: `time`, anonymised `ip`, the `cik` of the filer, the `accession` of the filing and the `extention` (sic) of the document inside it, HTTP `code`, bytes `size`, and the `idx`/`norefer`/`noagent`/`find`/`crawler`/`browser` flags the SEC derived |
+| `edgar_logs_days` | one per day | which days of the archive are loaded and how many requests each held — the loader's memory, and the honest answer to how much of the window is here |
 
 ## Loading a window of it
 
@@ -30,11 +31,15 @@ the last complete quarter, 2017-04-01 to 2017-06-30, so that a first run finishe
 EDGAR_FROM=2003-02-14 EDGAR_TO=2017-06-30 ./edgar_logs/populate/run.sh   # all of it
 ```
 
-The load is resumable and idempotent at day granularity: before fetching a day it asks the table
-whether that day is already there, so an interrupted run can simply be started again, and widening the
-window later adds only the missing days. Days the SEC never published — a scattering across the archive
-— are counted and skipped. The table is partitioned by month, so an unwanted stretch can be dropped a
-partition at a time.
+The load is resumable and idempotent at day granularity: before fetching a day it asks
+`edgar_logs_days` whether that day is already in, so an interrupted run can simply be started again,
+and widening the window later adds only the missing days. Days the SEC never published — a scattering
+across the archive — are counted and skipped.
+
+The ledger is what makes that safe. `edgar_logs` itself cannot tell a finished day from one whose
+INSERT was killed halfway, because both have rows for it; a day is written to `edgar_logs_days` only
+once its INSERT has returned, and a day that is in the data but not in the ledger has its leftover
+rows removed — by name, through the parts that attempt created — before it is loaded again.
 
 The SEC asks for a declared User-Agent on automated requests; the loader sends one and it can be
 overridden with `EDGAR_UA`.

@@ -19,6 +19,10 @@ ATTACH TABLE datasets.edgar_logs UUID 'fbe91282-b2a7-5b1b-8082-6dc64de09319'
     browser LowCardinality(String)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(time)
+-- No PARTITION BY. A month is not a useful unit to read - `ORDER BY (time, ...)` already puts a day
+-- in one place - and it was only ever here so that an interrupted load could throw away the month
+-- holding its half-written day. `edgar_logs_days` and `drop_parts_of` do that a day at a time now,
+-- and a partition per month is 172 more sets of objects to create, merge and delete on storage that
+-- serialises every one of those behind a single lock.
 ORDER BY (time, cik)
 SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
