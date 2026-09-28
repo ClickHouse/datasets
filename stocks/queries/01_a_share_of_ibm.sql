@@ -1,0 +1,13 @@
+-- What a share of IBM actually cost, year by year, unadjusted for the four splits it went through.
+-- This is the point of the dataset: a split-adjusted history would show IBM opening the 1970s in the
+-- tens of dollars, because every split since then has been applied backwards to the old prices. It
+-- did not. It cost about $365.
+SELECT
+    toYear(date) AS year,
+    round(avg(price), 2) AS avg_price,
+    max(high) AS peak,
+    bar(avg(price), 0, 400, 60) AS chart
+FROM stocks_daily
+WHERE symbol = 'IBM'
+GROUP BY year
+ORDER BY year;

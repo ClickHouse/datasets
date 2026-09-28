@@ -140,7 +140,7 @@ this project writes to the bucket.
 | [crossref](crossref/) | Crossref | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
 | [discogs](discogs/) | Discogs | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
-| [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs` | static |
+| [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
@@ -183,6 +183,7 @@ this project writes to the bucket.
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
+| [stocks](stocks/) | Stock market data, collected by Andy Pavlo | `stocks_daily`, `stocks_intraday`, `stocks_intraday_symbols`, `stocks_listings`, `stocks_symbols` | static |
 | [tennis](tennis/) | Tennis | `tennis_matches`, `tennis_players`, `tennis_rankings` | cron `20 6 * * *` |
 | [tpcds_sf1](tpcds_sf1/) | TPC-DS, scale factor 1 | `tpcds_sf1_call_center`, `tpcds_sf1_catalog_page`, `tpcds_sf1_catalog_returns`, `tpcds_sf1_catalog_sales`, `tpcds_sf1_customer`, `tpcds_sf1_customer_address`, `tpcds_sf1_customer_demographics`, `tpcds_sf1_date_dim`, `tpcds_sf1_household_demographics`, `tpcds_sf1_income_band`, `tpcds_sf1_inventory`, `tpcds_sf1_item`, `tpcds_sf1_promotion`, `tpcds_sf1_reason`, `tpcds_sf1_ship_mode`, `tpcds_sf1_store`, `tpcds_sf1_store_returns`, `tpcds_sf1_store_sales`, `tpcds_sf1_time_dim`, `tpcds_sf1_warehouse`, `tpcds_sf1_web_page`, `tpcds_sf1_web_returns`, `tpcds_sf1_web_sales`, `tpcds_sf1_web_site` | static |
 | [tpcds_sf10](tpcds_sf10/) | TPC-DS, scale factor 10 | `tpcds_sf10_call_center`, `tpcds_sf10_catalog_page`, `tpcds_sf10_catalog_returns`, `tpcds_sf10_catalog_sales`, `tpcds_sf10_customer`, `tpcds_sf10_customer_address`, `tpcds_sf10_customer_demographics`, `tpcds_sf10_date_dim`, `tpcds_sf10_household_demographics`, `tpcds_sf10_income_band`, `tpcds_sf10_inventory`, `tpcds_sf10_item`, `tpcds_sf10_promotion`, `tpcds_sf10_reason`, `tpcds_sf10_ship_mode`, `tpcds_sf10_store`, `tpcds_sf10_store_returns`, `tpcds_sf10_store_sales`, `tpcds_sf10_time_dim`, `tpcds_sf10_warehouse`, `tpcds_sf10_web_page`, `tpcds_sf10_web_returns`, `tpcds_sf10_web_sales`, `tpcds_sf10_web_site` | static |
