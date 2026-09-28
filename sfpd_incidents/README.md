@@ -11,6 +11,8 @@ half has no neighbourhood or subcategory, and those come out empty.
 - Source: https://data.sfgov.org/ — `wg3w-h783` (2018 onwards) and `tmnf-yvry` (2003 to 2018)
 - Updates: daily, reloading both halves — the city revises reports after the fact
 - License: public domain (San Francisco open data)
+- Asked for in [ClickHouse#50055](https://github.com/ClickHouse/ClickHouse/issues/50055), which names
+  `wg3w-h783` only; the fifteen years before 2018 are here as well
 
 ## Tables
 
