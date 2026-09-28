@@ -61,8 +61,9 @@ already have:
 OMDB_TAR=~/omdb_full_2026-03-16.tar ./omdb/populate/run.sh   # or use a local copy
 ```
 
-To check that the archive you have is the one this dataset was built from — it reads all 86 GB, so
-it is not part of loading:
+Worth running on a copy that came from anywhere else. The tar this dataset was first built from was
+the right length to the byte and still had sixteen bytes of rubbish in it, which is the kind of thing
+a size check cannot see — it reads all 86 GB, so it is not part of loading:
 
 ```bash
 source lib/common.sh && source omdb/lib.sh && omdb_verify

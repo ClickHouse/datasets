@@ -74,10 +74,17 @@ PY
 
 # Blocks big enough that merges can keep up - the same shaping the census and openintel loaders use.
 # input_format_tsv_allow_variable_number_of_columns is the important one: it lets the reader stop
-# after the columns the table wants. The dump's tracks carry seven trailing search-index columns we
-# do not keep, and one row in 137 million has binary rubbish in them - an artist name that arrived
-# as mojibake, whose tsvector swallowed a tab and left the line one field short. Not parsing those
-# columns is better than tolerating errors in them, which would tolerate a real one too.
+# after the columns the table wants. The dump's tracks carry seven trailing search-index columns -
+# three trigram, four tsvector - that this collection has no use for, so nine of sixteen are read
+# and the rest are never parsed. That is also better than tolerating parse errors in them, which
+# would tolerate a real error too.
+#
+# It was a damaged copy of the archive that first made this necessary rather than merely tidy: in
+# the tar this dataset was originally built from, sixteen bytes at offset 79,844,304,785 were
+# rubbish, and what they had overwritten included a tab - so one row of 154 million arrived with
+# fifteen fields instead of sixteen. The real dump has 't':1 there and parses cleanly. Only the two
+# trailing tsvectors were touched, so nothing that reached these tables was ever wrong, but it is
+# the reason omdb_verify exists and the reason to run it on a copy of unknown provenance.
 OMDB_INSERT=(--input_format_null_as_default 1 --input_format_tsv_allow_variable_number_of_columns 1
              --max_insert_threads 2 --min_insert_block_size_rows 20000000
              --min_insert_block_size_bytes 1000000000)
