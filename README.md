@@ -129,6 +129,7 @@ this project writes to the bucket.
 | [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
 | [bluesky_car](bluesky_car/) | Bluesky repositories (CAR) | `bluesky_car_records`, `bluesky_car_repos` | static |
+| [celestrak](celestrak/) | CelesTrak orbital elements | `celestrak_gp`, `celestrak_satcat` | cron `10 */6 * * *` |
 | [cell_towers](cell_towers/) | Cell towers (OpenCelliD) | `cell_towers` | static |
 | [census2012](census2012/) | Internet Census 2012 | `census2012_files`, `census2012_hostprobes`, `census2012_icmp_ping`, `census2012_ip_id_sequence`, `census2012_rdns`, `census2012_serviceprobes`, `census2012_syncscan`, `census2012_tcpip_fingerprints`, `census2012_traceroute` | static |
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List | `cisco_umbrella` | cron `0 * * * *` |
@@ -152,6 +153,8 @@ this project writes to the bucket.
 | [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [job](job/) | Join Order Benchmark (JOB) | `job_aka_name`, `job_aka_title`, `job_cast_info`, `job_char_name`, `job_comp_cast_type`, `job_company_name`, `job_company_type`, `job_complete_cast`, `job_info_type`, `job_keyword`, `job_kind_type`, `job_link_type`, `job_movie_companies`, `job_movie_info`, `job_movie_info_idx`, `job_movie_keyword`, `job_movie_link`, `job_name`, `job_person_info`, `job_role_type`, `job_title` | static |
+| [jpl_horizons](jpl_horizons/) | JPL Horizons spacecraft trajectories | `jpl_horizons_spacecraft`, `jpl_horizons_vectors` | cron `30 5 * * *` |
+| [jpl_sbdb](jpl_sbdb/) | JPL Small-Body Database | `jpl_sbdb_bodies` | cron `40 3 * * 1` |
 | [jsonbench](jsonbench/) | JSONBench | `jsonbench` | static |
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M | `laion_400m` | static |
