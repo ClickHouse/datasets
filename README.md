@@ -126,6 +126,7 @@ this project writes to the bucket.
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
+| [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
 | [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
 | [bluesky_car](bluesky_car/) | Bluesky repositories (CAR) | `bluesky_car_records`, `bluesky_car_repos` | static |
@@ -144,6 +145,7 @@ this project writes to the bucket.
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
+| [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
 | [github_api](github_api/) | GitHub repository and user metadata (REST API snapshots) | `github_repos`, `github_users` | cron `0 2 * * *` |
 | [github_events](github_events/) | GitHub events (GH Archive) | `github_events` | cron `20 * * * *` |
