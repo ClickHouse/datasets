@@ -161,3 +161,10 @@ one R2 bucket and attached read-only by third parties. We worked around the cont
 splitting the collection into one `plain_rewritable` disk per dataset, which scopes the lock per dataset
 and made loading several times faster (mgbench 70 min → 6, job 42 → 9, cell_towers 7 → 2). That is a
 workaround for a shared bucket; it does not help a single large table, and it should not be necessary.
+
+## Follow-up
+
+[atomic-directory-removal.md](atomic-directory-removal.md) proposes the change that would take the
+largest single source of work off this lock: part removal currently renames the part directory first,
+which on object storage is a `CopyObject`, and then deletes its files one at a time - all while
+holding the mutex described above.
