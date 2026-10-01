@@ -35,6 +35,12 @@ copy of the blob plus two deletes**, and all of it runs under the single mutex t
 metadata write to that disk. For a wide part this is a multipart copy of gigabytes - we have seen
 `performMultipartUploadCopy` on the removal path for a 77 GiB part.
 
+A listing of the bucket confirms the rename is not involved: a disk in the middle of removing tens of
+thousands of parts has **no `delete_tmp_` keys at all** among its 914,465 objects. Object keys are
+constructed from the directory's remote prefix rather than from the local path, so renaming a part in
+the metadata tree leaves the key space untouched - which is precisely why the rename is cheap and the
+unlink is not.
+
 ## Why this path is taken at all
 
 `src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp`, `clearDirectory()`:
