@@ -1,126 +1,117 @@
-# Proposal: an optional atomic directory removal in the disk interface
+# `plain_rewritable`: part removal copies every blob before deleting it
 
-An issue description, ready to hand over. Measured on ClickHouse 26.10.1.1101 against Cloudflare R2,
-on a writer holding 140 tables across 85 `plain_rewritable` disks. This is a sequel to
-[plain-rewritable-commit-lock.md](plain-rewritable-commit-lock.md): the lock is the wound, and part
-removal is the thing that keeps reopening it.
+An issue description, ready to hand over. Source references are to `master` at `c4900c0`; the
+measurements are from ClickHouse 26.10.1.1101 against Cloudflare R2, on a writer holding 140 tables
+across 85 `plain_rewritable` disks. Sequel to
+[plain-rewritable-commit-lock.md](plain-rewritable-commit-lock.md).
 
-## The problem
+## The finding
 
-Removing one MergeTree part from a `plain_rewritable` disk costs object-storage round trips
-proportional to the number of files in the part, **including at least one `CopyObject`**, and all of
-it happens while holding the one mutex that serialises every metadata write to that disk.
+Removing a MergeTree part from a `plain_rewritable` disk **copies the entire contents of every file
+in the part** to a temporary key, deletes the original, and later deletes the copy. A part is
+removed by moving its own data across object storage first.
 
-The path, from `system.stack_trace` on a live server:
+This is not the directory rename. `MoveDirectoryOperation` is cheap and does exactly what
+`plain_rewritable` was designed to do - it rewrites the path-to-prefix mapping and touches no data.
+The copy is in the per-file unlink path, and it is there to make the operation undoable:
 
+`src/Disks/DiskObjectStorage/MetadataStorages/PlainRewritable/MetadataStorageFromPlainRewritableObjectStorageOperations.cpp`,
+`MetadataStorageFromPlainObjectStorageUnlinkMetadataFileOperation::execute()`:
+
+```cpp
+remote_source_path = layout->constructFileObjectKey(directory_remote_path_from, normalized_path_from.filename());
+remote_tmp_path    = layout->constructFileObjectKey(PlainRewritableLayout::ROOT_DIRECTORY_TOKEN, getRandomASCIIString(16));
+
+blob_removal_attempted = true;
+
+object_storage->copyObject(StoredObject(remote_source_path), StoredObject(remote_tmp_path), ...);   // <- full data copy
+object_storage->removeObjectIfExists(StoredObject(remote_source_path));
+
+fs_tree->removeFile(path);
 ```
-IMergeTreeDataPart::remove
-  DataPartStorageOnDiskBase::remove
-    DiskObjectStorage::moveDirectory                       <- rename to delete_tmp_<name>
-      DiskObjectStorageTransaction::commit
-        MetadataStorageFromPlainRewritableObjectStorageTransaction::commit   <- takes the mutex
-          MetadataStorageFromPlainObjectStorageUnlinkMetadataFileOperation::execute
-            S3ObjectStorage::copyObject                    <- CopyObject
-  DataPartStorageOnDiskBase::clearDirectory
-    DiskObjectStorage::removeSharedFiles
-      ... commit (the same mutex) ... one Delete per object
+
+`undo()` copies it back; `finalize()` deletes the temporary. So unlinking one file costs **one full
+copy of the blob plus two deletes**, and all of it runs under the single mutex that serialises every
+metadata write to that disk. For a wide part this is a multipart copy of gigabytes - we have seen
+`performMultipartUploadCopy` on the removal path for a 77 GiB part.
+
+## Why this path is taken at all
+
+`src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp`, `clearDirectory()`:
+
+```cpp
+if (checksums.empty() || incomplete_temporary_part)
+{
+    disk->removeSharedRecursive(fs::path(dir) / "", ...);   // the cheap path
+    return;
+}
+/// otherwise, the "fast path" by listing files
+...
+disk->removeSharedFiles(request, !can_remove_shared_data, names_not_to_remove);
+disk->removeDirectory(dir);
 ```
 
-The `CopyObject` is there because a `plain_rewritable` disk stores the mapping from local path to
-remote prefix as objects, and S3 has no rename: moving a directory means rewriting that mapping,
-which is a copy plus a delete. The rename itself is inherited from filesystems, where it is the
-standard way to make a removal look atomic - put the directory somewhere else under a name nobody
-will read, then delete its contents at leisure. On object storage that safety device is the single
-most expensive step in the operation.
+The comment calls the per-file branch the fast path, and on a local filesystem it is: it avoids a
+directory listing and unlinks only files it knows about. On `plain_rewritable` it is the slow path by
+a factor of one data copy per file, and it is the branch taken for every normal part, because a
+normal part has checksums.
 
-## What it costs in practice
+The recursive branch is not a fallback to tolerate - it is already the right implementation.
+`MetadataStorageFromPlainObjectStorageRemoveRecursiveOperation` moves the directory to a temporary
+name in metadata, drops the subtree from the tree, and then in `finalize()` collects every object
+beneath it into one `StoredObjects` and issues a single `removeObjectsIfExist`. No copies, one bulk
+delete, undo is just undoing the metadata move. It is what an atomic directory removal should look
+like, and it exists.
 
-A backlog built up on one disk while 10 loader processes wrote to it:
+## What it costs
+
+A backlog on one disk, with ten loader processes writing to it:
 
 | | |
 |---|---|
 | outdated parts awaiting removal | **41,261** (26,662 on one table, 12,774 on another) |
-| `S3CopyObject` | 3.2/s |
+| `S3CopyObject` | 3.2/s, sustained |
 | `Delete` on the busiest disk | 4.7/s |
-| oldest `INSERT` queued behind the cleanup | **1 h 38 min** |
-| threads parked in `MetadataStorageFromPlainRewritableObjectStorageTransaction::commit` | 137 |
+| oldest `INSERT` queued behind cleanup | **1 h 38 min** |
+| threads in `MetadataStorageFromPlainRewritableObjectStorageTransaction::commit` | 137 |
 
-Nothing was stuck - the deletions were progressing the whole time, at exactly the three to ten
-object operations a second this storage sustains. That is the point. The same bucket accepts 1,000
-keys in a single `DeleteObjects` call and takes 300 MB in under two seconds, so the limit is neither
-the network nor R2; it is that removal is a per-file operation under a global per-disk lock.
+Nothing was stuck; removal was progressing the whole time at the three to ten object operations a
+second this storage sustains under that mutex. The same bucket accepts 1,000 keys in one
+`DeleteObjects` call and takes 300 MB in under two seconds, so neither R2 nor the network is the
+limit - the limit is that removal is per-file, each file costs a copy, and it is all serialised.
 
-## The proposal
+## Two fixes, independent of each other
 
-Add an optional capability to the disk interface:
+**1. Choose the recursive path when the disk prefers it.** The cheapest change: give `IDisk` a
+capability - `prefersRecursiveRemoval()`, or expose it as a property of the metadata storage - and
+have `clearDirectory()` consult it before deciding. `plain_rewritable` answers true, local disks keep
+today's behaviour. No new operation needs writing; `removeSharedRecursive` already does the right
+thing.
 
-```cpp
-class IDisk
-{
-    /// Whether removeDirectoryAtomic is implemented. Most disks cannot: POSIX has no atomic
-    /// recursive directory removal, so DiskLocal and any object-storage disk whose metadata lives
-    /// on the local filesystem must answer false.
-    virtual bool supportsAtomicDirectoryRemoval() const { return false; }
+What is lost is the checksum-driven file list, which deletes only expected files and logs unexpected
+ones. That check has value and the issue should say whether it is kept as a verification mode, moved
+behind a setting, or dropped for disks where it is unaffordable.
 
-    /// Makes the directory and everything beneath it invisible in one operation. The underlying
-    /// objects may be reclaimed afterwards, asynchronously, outside any lock this call takes.
-    virtual void removeDirectoryAtomic(const std::string & path);
-};
-```
+**2. Stop copying the blob in `UnlinkMetadataFileOperation`.** Deeper and more valuable, because the
+per-file path will still be reached through other callers. The copy exists so `undo()` can put the
+file back, but undo does not require the data to have been moved - it requires the data not to have
+been *destroyed* yet. Removing the metadata entry in `execute()` and deferring the object deletion to
+`finalize()` gives the same guarantee for one delete and no copies.
 
-**`MetadataStorageFromPlainRewritable` can implement it in O(1).** A directory there *is* a single
-entry in the path-to-prefix mapping. Removing that entry makes every object beneath the prefix
-unreachable, atomically, in one object operation. The data objects are then unreferenced and can be
-deleted in bulk, 1,000 keys per `DeleteObjects` request, with the mutex released.
-
-**MergeTree uses it where available.** `DataPartStorageOnDiskBase::remove()` checks the capability
-and, when it is there, skips the rename to `delete_tmp_<name>` entirely and calls
-`removeDirectoryAtomic`. The rename exists only to manufacture the atomicity that this call provides
-directly.
-
-Expected effect on `plain_rewritable`: the mutex is held for O(1) rather than O(files in part),
-`CopyObject` disappears from the delete path, and object deletion becomes batchable outside the lock.
-On every other disk, nothing changes.
-
-## What has to be decided
-
-**Orphan reclamation is the real design work.** Once the mapping entry is gone the objects beneath
-the prefix are unreferenced; a crash between removing the entry and deleting them leaks them
-silently and forever. Two options:
-
-1. *Intent record.* Write a "prefix X is pending deletion" object, then remove the mapping entry,
-   then delete the objects, then remove the intent. A background task drains intents left by a
-   crash. Costs one extra object write per removal but needs no listing.
-2. *Periodic sweep.* Compare prefixes present in the bucket against the mapping and delete what is
-   unreferenced. Simpler, but a full listing of a large disk is expensive and the sweep must not
-   race a concurrent create.
-
-Option 1 is probably right; it keeps the cost proportional to the work rather than to the size of
-the disk. Either way the leak is a new failure mode that does not exist today, and the issue should
-not be closed without one of them.
-
-**Other questions:**
-
-- `clearDirectory` currently deletes the files it expects from the part's checksums and logs anything
-  unexpected. Atomic removal drops that check. Is it worth keeping as a verification mode?
-- Projections are subdirectories of the part. Removing the parent prefix must cover them - it does
-  naturally if the mapping is prefix-based, but it should be tested rather than assumed.
-- Detached parts, `MOVE PARTITION` and `RENAME TABLE` have the same `CopyObject` problem and would
-  want an analogous `renameDirectoryAtomic`. Worth noting, probably not worth doing in the same
-  change.
-- Read-only servers attaching the same bucket (the published-dataset pattern) can be mid-query when
-  a prefix vanishes. That is already true today, so this is not a regression, but it is worth
-  stating in whatever documents the capability.
+The constraint to work around is that the object key is a pure function of the path
+(`constructFileObjectKey(directory_remote_path, filename)`), so the key is not free again until the
+object is actually gone. That matters only when the same path is rewritten inside the same
+transaction, which is worth detecting rather than paying for on every unlink.
 
 ## Acceptance
 
-A benchmark that removes N parts from a `plain_rewritable` table and reports wall clock, S3 request
-counts by type, and the time the metadata mutex is held - before and after. The current numbers above
-are the baseline to beat.
+A benchmark that removes N parts from a `plain_rewritable` table and reports wall clock, S3 requests
+by type, and mutex hold time. The numbers above are the baseline. Fix 1 alone should take
+`S3CopyObject` on the removal path to zero and turn N per-file deletes into one bulk call.
 
-## Aside: `CopyObject` is invisible in `system.blob_storage_log`
+## Aside: copies are invisible in `system.blob_storage_log`
 
-While measuring this: `blob_storage_log` records only `Upload`, `Delete`, `MultiPartUploadCreate`,
-`MultiPartUploadWrite` and `MultiPartUploadComplete`. There is no event type for a copy, so a disk
-doing 3.2 `CopyObject` per second shows nothing in the log while `ProfileEvents.S3CopyObject` counts
-them. Separate, small, and it made this problem harder to see than it needed to be.
+`blob_storage_log` records only `Upload`, `Delete`, `MultiPartUploadCreate`, `MultiPartUploadWrite`
+and `MultiPartUploadComplete`. There is no event type for a copy, so a disk doing 3.2 `CopyObject`
+per second logs nothing while `ProfileEvents.S3CopyObject` counts them. Separate and small, but it
+is why this took a detour to find.

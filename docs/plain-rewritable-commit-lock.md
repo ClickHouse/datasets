@@ -164,7 +164,9 @@ workaround for a shared bucket; it does not help a single large table, and it sh
 
 ## Follow-up
 
-[atomic-directory-removal.md](atomic-directory-removal.md) proposes the change that would take the
-largest single source of work off this lock: part removal currently renames the part directory first,
-which on object storage is a `CopyObject`, and then deletes its files one at a time - all while
-holding the mutex described above.
+[atomic-directory-removal.md](atomic-directory-removal.md) is the largest single source of work on
+this lock: MergeTree removes a part file by file, and `plain_rewritable` implements a file unlink as
+a full copy of the blob to a temporary key followed by two deletes - so a part is removed by first
+copying its own data across object storage, all under the mutex described above. The recursive
+removal path, which does none of this, already exists and is only taken when the part has no
+checksums.
