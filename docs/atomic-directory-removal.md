@@ -1,5 +1,25 @@
 # `plain_rewritable`: part removal copies every blob before deleting it
 
+> **Fixed upstream.** [ClickHouse#123303](https://github.com/ClickHouse/ClickHouse/pull/123303) was
+> merged on 2026-10-02 and closes
+> [#123275](https://github.com/ClickHouse/ClickHouse/issues/123275). It adds
+> `IDisk::prefersRecursiveRemoval()`, returns true from `DiskObjectStorage` when the metadata storage
+> is `PlainRewritable`, and lets `DataPartStorageOnDiskBase::clearDirectory` take the recursive path
+> on those disks. Four lines of substance plus a stateless test.
+>
+> Measured on this writer, 26.10.1.1101 against 26.10.1.1281, same backlog, same hardware:
+>
+> | | before | after |
+> |---|---|---|
+> | `CopyObject` during part cleanup | 6.4/s sustained | **0** |
+> | objects deleted per second (census disks) | 4.7/s | **~28/s** |
+> | delete requests for 5,071 objects | thousands | **1** |
+> | copies over a 40-minute startup | ~15,000 projected | **84** |
+>
+> The second fix this document proposes - stopping `UnlinkMetadataFileOperation` from copying the
+> blob at all - is *not* in that PR, and still applies to every other caller that unlinks a single
+> file. The rest of this document is kept as written for that reason.
+
 An issue description, ready to hand over. Source references are to `master` at `c4900c0`; the
 measurements are from ClickHouse 26.10.1.1101 against Cloudflare R2, on a writer holding 140 tables
 across 85 `plain_rewritable` disks. Sequel to
