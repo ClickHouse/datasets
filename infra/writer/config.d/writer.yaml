@@ -4,18 +4,11 @@
 listen_host: '::'
 # A single writer: leave headroom for the ETL scripts running on the same machine.
 max_server_memory_usage_to_ram_ratio: 0.7
-# Merges of large tables on object storage are slow, which argues for running many at once - but a
-# merge of a large table opens a connection per object it reads, measured at ~4,700 for the tables
-# here, so even a handful together reach the connection hard limit and everything else on the writer -
-# daily monitors, nightly updates - fails to get a connection at all. Six merges of bluesky_car_records
-# alone held 42,978 connections against a 45,000 limit, with nothing else running.
-# Back to 8 (16 concurrent merges). Raising it to 24 was meant to stop three datasets' merges from
-# starving each other, but the answer to that turned out to be loading one dataset at a time. With
-# one dataset running, 48 merge slots all queue on that one disk's commit lock and the loader's own
-# inserts never get it: five inserts sat for fourteen hours having written nothing at all. Merges
-# and inserts compete for the same lock here, and inserts are the ones that must not starve.
-background_pool_size: 8
-background_merges_mutations_concurrency_ratio: 2
+# background_pool_size and the merge-size cap below used to be pinned here. Both were workarounds for
+# the plain_rewritable metadata lock, which serialised every write to a disk: merge slots all queued
+# on it and starved the loader's own inserts, so the pool was held at 8 (16 concurrent merges). With
+# the lock replaced by per-path locks in ClickHouse#118490 that no longer happens, and both are back
+# to the ClickHouse defaults - pool 16, ratio 2, which is 32 concurrent merges.
 
 # `store_limit` bounds the number of *cached idle* connections since ClickHouse/ClickHouse#119078;
 # before that it was compared against the group's total, so any value below the writer's concurrency
@@ -29,19 +22,16 @@ disk_connections_store_limit: 2000
 disk_connections_hard_limit: 52000
 
 merge_tree:
-  # Fewer, bigger parts is the goal on object storage - every part is a directory of objects - but a
-  # merge takes connections in proportion to its size and nothing bounds that, so above a few GiB they
-  # stall: an 18 GiB merge advanced 0.02% in 278 s while holding 48,666 connections, on an otherwise
-  # idle server. Capped until that is fixed upstream (docs/merge-connection-livelock.md).
-  max_bytes_to_merge_at_max_space_in_pool: 2147483648
+  # No max_bytes_to_merge_at_max_space_in_pool here: the default 150 GiB applies. It was capped at
+  # 2 GiB because a large merge took connections in proportion to its size and stalled - an 18 GiB
+  # merge advanced 0.02% in 278 s holding 48,666 connections - see docs/merge-connection-livelock.md.
+  # Lifted deliberately; if that livelock returns it shows as a merge parked at low progress with a
+  # huge connection count, and this cap is the thing to put back.
   # Readers attach these tables from R2 and refresh their part list on a timer, so a part that has just
   # been merged away is still in some reader's snapshot - and a reader that started a long query is
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
-  # All three default to values above a small pool (20, 8 and 25) and each must stay below
-  # background_pool_size or the server refuses to start with Code 36 - one at a time, so lowering the
-  # pool means finding the whole family.
-  number_of_free_entries_in_pool_to_execute_mutation: 2
-  number_of_free_entries_in_pool_to_lower_max_size_of_merge: 2
-  number_of_free_entries_in_pool_to_execute_optimize_entire_partition: 2
+  # The three number_of_free_entries_in_pool_to_* settings are gone along with the small pool that
+  # forced them: they default to 20, 8 and 25, which only had to be lowered when the pool was 8 (16
+  # slots) and the server refused to start with Code 36. At the default pool there are 32 slots.
