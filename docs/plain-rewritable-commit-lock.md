@@ -1,5 +1,27 @@
 # `plain_rewritable`: the metadata lock is held across object-storage I/O
 
+> **Fixed upstream.** [ClickHouse#118490](https://github.com/ClickHouse/ClickHouse/pull/118490),
+> merged 2026-10-07, replaces the disk-wide `metadata_mutex` with `PathLocks`: hierarchical locks
+> over normalized paths, where two paths conflict only when one is an ancestor of the other, taken
+> FIFO so there is no lock ordering, no deadlock, and a root-level request cannot be starved.
+> Transactions on unrelated paths now run their object-storage requests concurrently. The same change
+> fixes a permanent object leak when the server was killed mid-removal.
+>
+> Re-measured here on 26.10.1.1869, with census2012 writing to the same disk throughout - every
+> symptom below, in the order this document reports them:
+>
+> | | measured here, before | after |
+> |---|---|---|
+> | merges of unrelated tables parked at `progress = 1` | 12+ minutes | **0 parked**, oldest 2 s |
+> | `CREATE TABLE` on the busy disk | 19 minutes | **0.63 s** |
+> | `SELECT count()` on an unrelated table | 5-12 minutes | **0.057 s** |
+> | `SELECT FROM system.parts` while writing | blocked, delayed later queries | **0.127 s** |
+> | `DROP TABLE` | hours | **2.1 s** |
+> | threads parked on the metadata lock | 137 | **3** |
+>
+> The PR's own problem statement cites the three headline measurements from this document. It is kept
+> as written below, as the record of what the problem was.
+
 A handover note. The problem is one `std::unique_lock` whose scope includes every S3 request a metadata
 transaction makes, which serialises all writes to a `plain_rewritable` disk across the whole server.
 Everything below was measured on ClickHouse 26.8.2.7 against Cloudflare R2; the code references are to
