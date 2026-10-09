@@ -30,7 +30,13 @@ fi
 ensure_prereqs clickhouse curl zpaq
 create_tables
 
-jobs="${CENSUS_JOBS:-6}"
+# One unit is one single-threaded zpaq decompression at about 1.4 MB/s, so the work scales with
+# cores. The default was 6 for a year because the plain_rewritable metadata lock serialised every
+# write to the disk and more workers only produced more queueing - at 10 they built a 41,000-part
+# backlog that stalled the writer for hours. ClickHouse#118490 and #123303 removed that constraint,
+# and on a 32-core machine the measured throughput is 1,225 files/hour at 6, 4,032 at 24 and 5,880
+# at 32, with CPU going 78% idle -> 16% idle and inserts never queueing. So: one per core.
+jobs="${CENSUS_JOBS:-$(nproc)}"
 order="${CENSUS_COMPONENTS:-IP_ID_Sequence,tcpip_fp,traceroute,syncscan,rdns,hostprobes,icmp_ping,serviceprobes}"
 manifest="$(census_manifest_file)"
 

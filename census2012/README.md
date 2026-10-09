@@ -95,9 +95,16 @@ CENSUS_COMPONENTS=tcpip_fp CENSUS_BLOCKS=1,2,3 ./census2012/populate/run.sh
 
 Decompression is the whole job. ZPAQ 1.10 at the setting the census used squeezes 9.7 TB into 609 GB
 and gives it back at about **1.4 MB/s per core** - roughly 80 core-days for the lot, which is why the
-census's own code pack ships a script for spreading the work across a LAN. Measured here at
-`CENSUS_JOBS=18` on a 32-core machine: 22.5 MB/s sustained, so about five days of wall clock if the
-writer keeps up with the inserts. Downloading, by comparison, is nothing: the Internet Archive serves
+census's own code pack ships a script for spreading the work across a LAN. So the loader wants one
+worker per core, which is what `CENSUS_JOBS` now defaults to.
+
+It defaulted to 6 for most of this dataset's life, and that was not about decompression at all: the
+`plain_rewritable` metadata lock serialised every write to the disk, so extra workers produced
+queueing rather than throughput - ten of them once built a 41,000-part backlog that stalled the
+writer for hours. With that fixed upstream (ClickHouse#118490 and #123303), measured on a 32-core
+machine: **1,225 files/hour at 6 workers, 4,032 at 24, 5,880 at 32**, CPU going from 78% idle to 16%,
+and inserts completing immediately throughout. Five times the throughput for a one-word change, once
+the thing it was working around was gone. Downloading, by comparison, is nothing: the Internet Archive serves
 about 15 MB/s on one stream and 46 MB/s on six, so the 609 GB arrive in a few hours.
 
 The run is resumable at the granularity of one source file. `census2012_files` gets a row when a
