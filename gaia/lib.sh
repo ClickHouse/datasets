@@ -30,7 +30,11 @@ GAIA_READ=(--input_format_csv_skip_first_lines "$GAIA_SKIP"
            --bool_true_representation '"True"'
            --bool_false_representation '"False"'
            --input_format_csv_empty_as_default 0)
-GAIA_INSERT=(--min_insert_block_size_rows 4000000 --min_insert_block_size_bytes 1000000000
+# These go to the INSERT, not to the reader - ch_insert_local passes CH_INSERT_ARGS to the client
+# that writes. That distinction is the whole reason this table had 3,386 parts: without it the
+# server writes a part per block it receives, which is a part per source file however many files one
+# statement reads. With it, a batch of eight files becomes one part of ~700 MB.
+GAIA_INSERT=(--min_insert_block_size_rows 40000000 --min_insert_block_size_bytes 8000000000
              --max_insert_threads 4)
 
 # gaia_manifest -> the local path of ESA's md5 manifest, fetched once per run
@@ -77,42 +81,53 @@ gaia_structure() {
     cat "$f"
 }
 
-# gaia_load_file <table> <ledger> <name> <bytes>
-# Download, check ESA's md5, check the ECSV preamble, insert, then record. In that order: nothing is
-# inserted from a file we cannot vouch for, and nothing is recorded that was not inserted.
+# gaia_load_file <table> <ledger> <names...> - one batch, one insert
+#
+# A unit is several files rather than one, and that is about merges rather than downloads. The table
+# has 152 columns, so a merge of it is expensive out of proportion to its bytes: 33 parts totalling
+# 2.42 GiB took over ten minutes, while 86 GiB merges of an eight-column table on the same server
+# cycled in that time. One file per insert meant 3,386 parts of ~90 MB and a merge backlog that
+# never drained - the loader filled the table faster than it could be tidied and hit TOO_MANY_PARTS
+# at 3,014. Eight files per insert is one part of ~700 MB instead of eight, and ~420 parts for the
+# catalogue instead of 3,386.
 gaia_load_file() {
-    # clickhouse-local resolves file() against the process directory, and each worker is its own
-    # process, so every one of them has to stand in the work directory.
     cd "$WORK_DIR"
-    local t="$1" ledger="$2" name="$3" bytes="$4"
-    local f="$WORK_DIR/$name" want got n lo hi
-    curl -sSL --max-time 1800 -A "$GAIA_UA" "$GAIA_CDN/$GAIA_PREFIX$name" -o "$f" \
-        || { warn "$name: download failed"; rm -f "$f"; return 1; }
-    want="$(awk -v n="$name" '$2 == n {print $1}' "$(gaia_manifest)")"
-    got="$(md5sum "$f" | cut -d' ' -f1)"
-    if [ -n "$want" ] && [ "$want" != "$got" ]; then
-        warn "$name: md5 is $got, ESA says $want; not loading it"; rm -f "$f"; return 1
-    fi
-    # The ECSV preamble must be exactly what every other file has, or the column order we are about
-    # to trust is not the column order in this file.
-    # `head` closes the pipe once it has the lines it wants, which kills zcat with SIGPIPE and makes
-    # the pipeline exit 141 under pipefail. Stopping early is the point - reading all 230 MB to count
-    # a thousand comment lines would be absurd - so the status is discarded and only the count used.
-    n="$( { zcat "$f" | head -n "$GAIA_SKIP" | grep -c '^#'; } 2>/dev/null || true )"
-    [ "$n" = "$GAIA_SKIP" ] || { warn "$name: $n comment lines, expected $GAIA_SKIP; skipped"; rm -f "$f"; return 1; }
+    local t="$1" ledger="$2"; shift 2
+    local names=("$@") ok=() name want got n
+    for name in "${names[@]}"; do
+        curl -sSL --max-time 1800 -A "$GAIA_UA" "$GAIA_CDN/$GAIA_PREFIX$name" -o "$name" \
+            || { warn "$name: download failed"; rm -f "$name"; continue; }
+        want="$(awk -v n="$name" '$2 == n {print $1}' "$(gaia_manifest)")"
+        got="$(md5sum "$name" | cut -d' ' -f1)"
+        if [ -n "$want" ] && [ "$want" != "$got" ]; then
+            warn "$name: md5 is $got, ESA says $want; not loading it"; rm -f "$name"; continue
+        fi
+        # `head` closes the pipe once it has the lines it wants, which kills zcat with SIGPIPE and
+        # makes the pipeline exit 141 under pipefail. Stopping early is the point - reading all
+        # 230 MB to count a thousand comment lines would be absurd - so only the count is used.
+        n="$( { zcat "$name" | head -n "$GAIA_SKIP" | grep -c '^#'; } 2>/dev/null || true )"
+        [ "$n" = "$GAIA_SKIP" ] || { warn "$name: $n comment lines, expected $GAIA_SKIP; skipped"; rm -f "$name"; continue; }
+        ok+=("$name")
+    done
+    [ ${#ok[@]} -gt 0 ] || return 1
 
-    # The structure comes from the destination table rather than from inference. The column order
-    # is identical - it is checked against the ECSV header when the schema is generated - and
-    # inferring 152 columns per file would read 'null' as a string and guess Float64 for an Int16.
-    ch_insert_local "$t" "SELECT * FROM file('$name', CSVWithNames, '$(gaia_structure "$t")')" \
-        "${GAIA_READ[@]}" \
-        || { warn "$name: insert failed"; rm -f "$f"; return 1; }
-    n="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE source_id BETWEEN $(gaia_sid_min "$name") AND $(gaia_sid_max "$name")")"
-    lo="$(gaia_hp_min "$name")"; hi="$(gaia_hp_max "$name")"
-    ch_query "INSERT INTO \`$DB\`.\`$ledger\` VALUES
-        ('$name', $lo, $hi, $bytes, $n, '$got', now())" >/dev/null
-    rm -f "$f"
-    log "$name: $n stars (healpix8 $lo..$hi)"
+    # One insert over the whole batch. The brace list is what file() takes for several named files.
+    local glob; glob="{$(IFS=,; echo "${ok[*]}")}"
+    [ ${#ok[@]} -gt 1 ] || glob="${ok[0]}"
+    # Set rather than prefixed: bash has no array form of `VAR=... command`.
+    CH_INSERT_ARGS=("${GAIA_INSERT[@]}")
+    ch_insert_local "$t" "SELECT * FROM file('$glob', CSVWithNames, '$(gaia_structure "$t")')" \
+        "${GAIA_READ[@]}" || { warn "batch of ${#ok[@]}: insert failed"; rm -f "${ok[@]}"; unset CH_INSERT_ARGS; return 1; }
+    unset CH_INSERT_ARGS
+
+    for name in "${ok[@]}"; do
+        n="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE source_id BETWEEN $(gaia_sid_min "$name") AND $(gaia_sid_max "$name")")"
+        ch_query "INSERT INTO \`$DB\`.\`$ledger\` VALUES
+            ('$name', $(gaia_hp_min "$name"), $(gaia_hp_max "$name"), 0, $n,
+             '$(md5sum "$name" 2>/dev/null | cut -d' ' -f1)', now())" >/dev/null
+        rm -f "$name"
+    done
+    log "batch of ${#ok[@]}: $(ch_query "SELECT count() FROM \`$DB\`.\`$ledger\` FINAL") files loaded in total"
 }
 
 # The file name carries the HEALPix level 8 range it covers, and source_id >> 43 is a star's
@@ -136,15 +151,19 @@ gaia_load() {
     ch_query "SELECT name FROM \`$DB\`.\`$ledger\` FINAL ORDER BY name" > "$done_file"
     total="$(gaia_file_list | wc -l)"
     log "$(wc -l < "$done_file") of $total source files already loaded"
-    : > "$plan"
+    : > "$plan.names"
     while IFS=$'\t' read -r name bytes; do
         grep -qxF "$name" "$done_file" 2>/dev/null && continue
-        printf '%s\t%s\t%s\t%s\n' "$t" "$ledger" "$name" "$bytes" >> "$plan"
+        echo "$name" >> "$plan.names"
     done < <(gaia_file_list)
-    [ "$limit" = 0 ] || { head -n "$limit" "$plan" > "$plan.cut"; mv "$plan.cut" "$plan"; }
+    # One line per batch: the table, the ledger, then GAIA_BATCH file names for a single insert.
+    : > "$plan"
+    [ ! -s "$plan.names" ] || xargs -n "${GAIA_BATCH:-8}" < "$plan.names" \
+        | sed "s|^|$t $ledger |" >> "$plan"
+    [ "$limit" = 0 ] || { head -n "$limit" "$plan" > "$plan.cut"; mv "$plan.cut" "$plan"; }  # batches, not files
     local n; n="$(wc -l < "$plan")"
     [ "$n" -gt 0 ] || { log "nothing left to load"; return 0; }
-    log "$n files to load, $jobs at a time"
+    log "$n batches of up to ${GAIA_BATCH:-8} files, $jobs at a time"
     # The structure is read once here so that the workers do not each ask the server for it.
     gaia_structure "$t" > /dev/null
     export DATASETS_NO_LOCK=1

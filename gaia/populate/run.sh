@@ -16,7 +16,7 @@ source "$DATASET_DIR/lib.sh"
 # One file, run by the parent through xargs. Kept here so there is a single definition of what
 # loading a file means.
 if [ "${1:-}" = "--unit" ]; then
-    gaia_load_file "$2" "$3" "$4" "$5"
+    shift; gaia_load_file "$@"
     exit
 fi
 
