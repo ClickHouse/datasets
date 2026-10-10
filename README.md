@@ -152,6 +152,7 @@ this project writes to the bucket.
 | [github_repositories](github_repositories/) | GitHub repository archives | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [goes_glm](goes_glm/) | GOES GLM lightning | `glm_lightning` | cron `10 * * * *` |
 | [gtfs](gtfs/) | GTFS-Realtime vehicle positions | `gtfs_vehicle_positions` | continuous |
+| [gutenberg](gutenberg/) | Project Gutenberg | `gutenberg_books` | cron `0 4 * * 2` |
 | [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [job](job/) | Join Order Benchmark (JOB) | `job_aka_name`, `job_aka_title`, `job_cast_info`, `job_char_name`, `job_comp_cast_type`, `job_company_name`, `job_company_type`, `job_complete_cast`, `job_info_type`, `job_keyword`, `job_kind_type`, `job_link_type`, `job_movie_companies`, `job_movie_info`, `job_movie_info_idx`, `job_movie_keyword`, `job_movie_link`, `job_name`, `job_person_info`, `job_role_type`, `job_title` | static |

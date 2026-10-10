@@ -240,6 +240,7 @@ ensure_prereqs() {
             zstd)     command -v zstd     >/dev/null || apt_pkgs+=(zstd) ;;
             # 7.15 in Ubuntu still reads the level 1 archives the Internet Census 2012 was packed with.
             zpaq)     command -v zpaq     >/dev/null || apt_pkgs+=(zpaq) ;;
+            rsync)    command -v rsync    >/dev/null || apt_pkgs+=(rsync) ;;
             parallel) command -v parallel >/dev/null || apt_pkgs+=(parallel) ;;
             git)      command -v git      >/dev/null || apt_pkgs+=(git) ;;
             python3)  command -v python3  >/dev/null || apt_pkgs+=(python3) ;;
