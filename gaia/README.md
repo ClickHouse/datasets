@@ -24,9 +24,14 @@ stars in 3.50 GiB — so the whole thing should land near **600 GB**. It is load
 rather than one sitting:
 
 ```bash
-GAIA_FILES=50 ./gaia/populate/run.sh   # the next fifty files
-./gaia/populate/run.sh                 # the rest, about ten hours
+GAIA_FILES=50 ./gaia/populate/run.sh       # the next fifty files
+GAIA_JOBS=16 ./gaia/populate/run.sh        # the rest, harder
+./gaia/populate/run.sh                     # the rest, about two hours
 ```
+
+A file is an independent 230 MB download and a single insert, so the work parallelises cleanly and
+`GAIA_JOBS` decides how much of the machine and of ESA's CDN to use. Measured: eight at a time load
+eight files in 15.7 s, about 2 s each against 11 s serial, pulling 117 MB/s. Eight is the default.
 
 `gaia_files` is what makes that safe. A file is recorded only after its stars are committed, so a
 run can be stopped at any point, and `06_what_is_loaded.sql` will tell you honestly what fraction

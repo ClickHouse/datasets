@@ -81,6 +81,9 @@ gaia_structure() {
 # Download, check ESA's md5, check the ECSV preamble, insert, then record. In that order: nothing is
 # inserted from a file we cannot vouch for, and nothing is recorded that was not inserted.
 gaia_load_file() {
+    # clickhouse-local resolves file() against the process directory, and each worker is its own
+    # process, so every one of them has to stand in the work directory.
+    cd "$WORK_DIR"
     local t="$1" ledger="$2" name="$3" bytes="$4"
     local f="$WORK_DIR/$name" want got n lo hi
     curl -sSL --max-time 1800 -A "$GAIA_UA" "$GAIA_CDN/$GAIA_PREFIX$name" -o "$f" \
@@ -92,7 +95,10 @@ gaia_load_file() {
     fi
     # The ECSV preamble must be exactly what every other file has, or the column order we are about
     # to trust is not the column order in this file.
-    n="$(zcat "$f" | head -n "$GAIA_SKIP" | grep -c '^#')"
+    # `head` closes the pipe once it has the lines it wants, which kills zcat with SIGPIPE and makes
+    # the pipeline exit 141 under pipefail. Stopping early is the point - reading all 230 MB to count
+    # a thousand comment lines would be absurd - so the status is discarded and only the count used.
+    n="$( { zcat "$f" | head -n "$GAIA_SKIP" | grep -c '^#'; } 2>/dev/null || true )"
     [ "$n" = "$GAIA_SKIP" ] || { warn "$name: $n comment lines, expected $GAIA_SKIP; skipped"; rm -f "$f"; return 1; }
 
     # The structure comes from the destination table rather than from inference. The column order
@@ -117,19 +123,32 @@ gaia_sid_min() { echo $(( $(gaia_hp_min "$1") * 8796093022208 )); }
 gaia_sid_max() { echo $(( ($(gaia_hp_max "$1") + 1) * 8796093022208 - 1 )); }
 
 # gaia_load <table> <ledger>
+# Builds the plan of files not yet in the ledger and runs them through xargs, one process per file.
+# Each file is an independent 230 MB download and a single insert, so the work parallelises cleanly;
+# GAIA_JOBS decides how much of the machine and of ESA's CDN to use at once. Serial, this is about
+# eleven seconds a file and so ten hours for the catalogue.
+#
+# A file that fails does not stop the run - it simply is not recorded, and the next pass picks it up.
 gaia_load() {
     cd "$WORK_DIR"
-    local t="$1" ledger="$2" name bytes done_file total have n=0 limit="${GAIA_FILES:-0}"
-    done_file="$WORK_DIR/done.txt"
+    local t="$1" ledger="$2" done_file plan total limit="${GAIA_FILES:-0}" jobs="${GAIA_JOBS:-8}"
+    done_file="$WORK_DIR/done.txt"; plan="$WORK_DIR/plan.tsv"
     ch_query "SELECT name FROM \`$DB\`.\`$ledger\` FINAL ORDER BY name" > "$done_file"
     total="$(gaia_file_list | wc -l)"
-    have="$(wc -l < "$done_file")"
-    log "$have of $total source files already loaded"
+    log "$(wc -l < "$done_file") of $total source files already loaded"
+    : > "$plan"
     while IFS=$'\t' read -r name bytes; do
         grep -qxF "$name" "$done_file" 2>/dev/null && continue
-        [ "$limit" = 0 ] || [ "$n" -lt "$limit" ] || { log "stopping at GAIA_FILES=$limit"; break; }
-        gaia_load_file "$t" "$ledger" "$name" "$bytes" || true
-        n=$((n + 1))
+        printf '%s\t%s\t%s\t%s\n' "$t" "$ledger" "$name" "$bytes" >> "$plan"
     done < <(gaia_file_list)
-    log "this run loaded $n file(s); $(ch_query "SELECT count() FROM \`$DB\`.\`$ledger\` FINAL") of $total in total"
+    [ "$limit" = 0 ] || { head -n "$limit" "$plan" > "$plan.cut"; mv "$plan.cut" "$plan"; }
+    local n; n="$(wc -l < "$plan")"
+    [ "$n" -gt 0 ] || { log "nothing left to load"; return 0; }
+    log "$n files to load, $jobs at a time"
+    # The structure is read once here so that the workers do not each ask the server for it.
+    gaia_structure "$t" > /dev/null
+    export DATASETS_NO_LOCK=1
+    : "${GAIA_SCRIPT_PATH:?gaia_load needs GAIA_SCRIPT_PATH}"
+    xargs -P "$jobs" -L1 "$GAIA_SCRIPT_PATH" --unit < "$plan" || true
+    log "$(ch_query "SELECT count() FROM \`$DB\`.\`$ledger\` FINAL") of $total files loaded in total"
 }
