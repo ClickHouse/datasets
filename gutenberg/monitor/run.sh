@@ -16,7 +16,12 @@ assert_query "issue dates are plausible" "
     SELECT min(issued) >= toDate32('1971-01-01') AND max(issued) <= today() + 1
     FROM \`$DB\`.gutenberg_books FINAL WHERE issued > toDate32('1971-01-01')"
 # The header and footer markers are how a reader finds the work inside Gutenberg's wrapper, so a
-# drift in their wording would quietly leave every offset at zero.
+# drift in their wording would quietly leave every offset at zero. This check earned its keep: it
+# caught the parser matching only '*** START OF TH' when the older files write '***START OF TH'
+# with no space, which left 6.8% of books with both offsets at zero and a reader stripping the
+# wrapper keeping it. The floor is not zero because ~485 of the oldest files - 0.7% - carry no
+# marker at all and begin straight into the text; 5% leaves room for those and still fails if a
+# whole form of the marker stops matching.
 assert_query "the text carries Gutenberg's markers" "
     SELECT countIf(header_end = 0) / count() < 0.05 FROM \`$DB\`.gutenberg_books FINAL WHERE text != ''"
 assert_query "the markers are in order" "

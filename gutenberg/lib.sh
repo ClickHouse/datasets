@@ -120,7 +120,7 @@ gutenberg_insert_batch() {
     # pipeline fails under pipefail - which would silently skip the batch instead of loading it.
     [ -n "$(find txt -name '*.txt' ! -name 'LICENSE.txt' -print -quit)" ] || return 0
     ch_insert_local "$t" "
-        WITH texts AS (
+        WITH raw AS (
             SELECT
                 toUInt32(extract(_file, '([0-9]+)')) AS book_id,
                 _file AS filename,
@@ -128,6 +128,19 @@ gutenberg_insert_batch() {
             FROM file('txt/**/*.txt', LineAsString, 'line String')
             WHERE _file NOT LIKE '%LICENSE.txt'
             GROUP BY _file
+        ),
+        texts AS (
+            -- Gutenberg writes the marker both with and without a space after the asterisks:
+            -- newer files say '*** START OF THE PROJECT GUTENBERG EBOOK ... ***', older ones
+            -- '***START OF THE PROJECT GUTENBERG EBOOK ... ***'. Matching only the spaced form
+            -- left 4,983 books - 6.8% of those with text - with both offsets at zero, so a reader
+            -- stripping the wrapper kept it. multiSearchFirstPosition takes the leftmost of the
+            -- two forms, and 'TH' covers both THE and THIS. Computed here rather than in the
+            -- SELECT so each position is found once instead of three times over 40 GB of text.
+            SELECT book_id, filename, text,
+                   multiSearchFirstPosition(text, ['*** START OF TH', '***START OF TH']) AS start_pos,
+                   multiSearchFirstPosition(text, ['*** END OF TH', '***END OF TH']) AS end_pos
+            FROM raw
         )
         SELECT
             toUInt32(b.book_id) AS book_id, b.title, b.alt_title,
@@ -138,12 +151,12 @@ gutenberg_insert_batch() {
             b.reading_ease, b.formats,
             t.filename,
             t.text,
-            -- the marker lines are '*** START OF THE PROJECT GUTENBERG EBOOK ... ***'; the work
-            -- begins after that line ends, and ends where the closing marker begins.
-            toUInt32(if(position(t.text, '*** START OF TH') = 0, 0,
-                position(t.text, '*** START OF TH')
-                  + position(substring(t.text, position(t.text, '*** START OF TH')), '\n'))) AS header_end,
-            toUInt32(position(t.text, '*** END OF TH')) AS footer_start,
+            -- The work begins after the opening marker's line ends, and ends where the closing
+            -- marker begins. Both stay zero for the books that carry no marker at all - a few
+            -- hundred of the oldest files start straight into the text.
+            toUInt32(if(t.start_pos = 0, 0,
+                t.start_pos + position(substring(t.text, t.start_pos), '\n'))) AS header_end,
+            toUInt32(t.end_pos) AS footer_start,
             now() AS retrieved_at
         FROM texts AS t
         INNER JOIN file('books.jsonl', JSONEachRow,
