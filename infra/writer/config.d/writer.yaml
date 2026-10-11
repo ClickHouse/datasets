@@ -4,11 +4,23 @@
 listen_host: '::'
 # A single writer: leave headroom for the ETL scripts running on the same machine.
 max_server_memory_usage_to_ram_ratio: 0.7
-# background_pool_size and the merge-size cap below used to be pinned here. Both were workarounds for
-# the plain_rewritable metadata lock, which serialised every write to a disk: merge slots all queued
-# on it and starved the loader's own inserts, so the pool was held at 8 (16 concurrent merges). With
-# the lock replaced by per-path locks in ClickHouse#118490 that no longer happens, and both are back
-# to the ClickHouse defaults - pool 16, ratio 2, which is 32 concurrent merges.
+# The merge pool was pinned at 8 for a year as a workaround for the plain_rewritable metadata lock -
+# merge slots queued on it and starved the loader's own inserts. ClickHouse#118490 removed that, and
+# it went back to the default 16.
+#
+# It is raised again here, for a different reason, and the distinction matters. The default assumes
+# one or two tables being written at a time. With four datasets loading concurrently - which is only
+# possible since that same fix - 32 merge slots is the bottleneck and nothing else is: measured with
+# census, openintel and gutenberg loading, the pool sat at 29/32 while the machine was 76% idle at
+# 20 S3 writes a second, and gaia_source held at 2,790 parts with exactly one merge slot, draining
+# none in two minutes. Merges here are I/O-bound against object storage, so the slots cost threads
+# rather than cores. 32 (64 concurrent merges) on a 32-core machine.
+#
+# If this ever needs revisiting: the symptom to look for is the pool at its limit while CPU is idle.
+# The symptom of it being too high is the merge-connection livelock in
+# docs/merge-connection-livelock.md - a merge parked at low progress holding tens of thousands of
+# connections - against the 52,000 hard limit set below.
+background_pool_size: 32
 
 # `store_limit` bounds the number of *cached idle* connections since ClickHouse/ClickHouse#119078;
 # before that it was compared against the group's total, so any value below the writer's concurrency
