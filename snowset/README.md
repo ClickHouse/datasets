@@ -47,6 +47,19 @@ and was byte-identical to `duration_compiling` in all 200,000 rows sampled befor
 it as a duplicate until something proves otherwise. Column names here are snake_case —
 `persistentReadBytesS3` becomes `persistent_read_bytes_s3`.
 
+## Two more places the data disagrees with itself
+
+**0.65% of queries end before they start.** `created_time` is stamped by the control plane and
+`end_time` by the workers, so clock skew makes 452,042 of the 69 million appear to finish tens to
+hundreds of milliseconds before they began. `duration_total` is the authoritative duration —
+computing `end_time - created_time` instead will hand you negative durations for one query in
+150, which is exactly often enough to skew an average and rarely enough to go unnoticed.
+
+**`scan_files` is not the same as `scan_assigned_files`**, though `schema.md` says it is. They
+differ in 8.25% of rows. Treat them as two columns.
+
+Both are in the published CSV at the same rates, so they are the dataset's, not this loader's.
+
 `database_id` is the one nullable column: Snowflake writes `\N` where a query is not associated
 with a database, and that is loaded as `NULL` rather than 0 — otherwise database 0 would look like
 the most popular database in the dataset.

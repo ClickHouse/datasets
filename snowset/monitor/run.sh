@@ -12,8 +12,13 @@ assert_query "the fortnight is 2018-02-21 to 2018-03-07" "
     SELECT min(created_time) >= toDateTime64('2018-02-21 00:00:00', 3, 'UTC')
        AND max(created_time) <  toDateTime64('2018-03-08 00:00:00', 3, 'UTC')
     FROM \`$DB\`.snowset_queries"
-assert_query "a query ends no earlier than it starts" "
-    SELECT countIf(end_time < created_time) = 0 FROM \`$DB\`.snowset_queries"
+# Not zero, and that is upstream rather than a loading fault - the same 0.6% is in the published
+# CSV. created_time is stamped by the control plane and end_time by the workers, so clock skew
+# makes a small fraction of queries appear to finish before they began, by tens to hundreds of
+# milliseconds. duration_total is the authoritative duration; `end_time - created_time` is not.
+# The bound is here to catch the skew becoming something worse.
+assert_query "backwards timestamps stay rare, as they are upstream" "
+    SELECT countIf(end_time < created_time) / count() < 0.02 FROM \`$DB\`.snowset_queries"
 # \N is Snowflake's missing marker and the only column it appears in. If it ever became 0 instead
 # of NULL, database 0 would suddenly be the most popular database in the dataset.
 assert_query "a missing database_id is NULL, not zero" "
@@ -21,8 +26,12 @@ assert_query "a missing database_id is NULL, not zero" "
     FROM \`$DB\`.snowset_queries"
 assert_query "warehouse sizes are powers-of-two t-shirt sizes" "
     SELECT max(warehouse_size) <= 128 AND min(warehouse_size) >= 0 FROM \`$DB\`.snowset_queries"
-assert_query "scan_files matches scan_assigned_files, as the schema says" "
-    SELECT countIf(scan_files != scan_assigned_files) / count() < 0.01 FROM \`$DB\`.snowset_queries"
+# schema.md says scanFiles is "Same as scanAssignedFiles". It is not: they differ in 8.25% of
+# rows here and in the published CSV at the same rate. Treat them as two columns, not one. This
+# asserts they still mostly agree, which is what makes the documentation nearly-right rather than
+# meaningless.
+assert_query "scan_files mostly agrees with scan_assigned_files, though not always" "
+    SELECT countIf(scan_files != scan_assigned_files) / count() < 0.2 FROM \`$DB\`.snowset_queries"
 # The point of the dataset: the profile columns should account for a real share of execution time.
 assert_query "the prof_ columns carry a profile, not zeros" "
     SELECT countIf(prof_cpu > 0) / count() > 0.5 FROM \`$DB\`.snowset_queries"
