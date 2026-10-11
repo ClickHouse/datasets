@@ -191,6 +191,7 @@ this project writes to the bucket.
 | [musicbrainz](musicbrainz/) | MusicBrainz | `musicbrainz_area`, `musicbrainz_area_type`, `musicbrainz_artist`, `musicbrainz_artist_alias`, `musicbrainz_artist_credit`, `musicbrainz_artist_credit_name`, `musicbrainz_artist_tag`, `musicbrainz_artist_type`, `musicbrainz_gender`, `musicbrainz_l_artist_artist`, `musicbrainz_l_artist_release_group`, `musicbrainz_l_recording_work`, `musicbrainz_label`, `musicbrainz_label_tag`, `musicbrainz_label_type`, `musicbrainz_language`, `musicbrainz_link`, `musicbrainz_link_type`, `musicbrainz_medium`, `musicbrainz_medium_format`, `musicbrainz_recording`, `musicbrainz_recording_tag`, `musicbrainz_release`, `musicbrainz_release_country`, `musicbrainz_release_group`, `musicbrainz_release_group_primary_type`, `musicbrainz_release_group_secondary_type`, `musicbrainz_release_group_secondary_type_join`, `musicbrainz_release_group_tag`, `musicbrainz_release_label`, `musicbrainz_release_packaging`, `musicbrainz_release_status`, `musicbrainz_release_unknown_country`, `musicbrainz_script`, `musicbrainz_tag`, `musicbrainz_track`, `musicbrainz_work`, `musicbrainz_work_type` | cron `0 6 * * 4` |
 | [mylnikov](mylnikov/) | Mylnikov Geo-Location | `mylnikov_cells`, `mylnikov_wifi` | static |
 | [nasa_firms](nasa_firms/) | NASA FIRMS active fires | `firms` | cron `0 11 * * 0` |
+| [ncbi_genomes](ncbi_genomes/) | NCBI genomes | `ncbi_ani`, `ncbi_assemblies`, `ncbi_checkm`, `ncbi_fcs`, `ncbi_species_genome_size`, `ncbi_taxonomy` | cron `40 5 * * *` |
 | [ndbc_buoys](ndbc_buoys/) | NOAA buoys | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
 | [noaa](noaa/) | NOAA Global Historical Climatology Network Daily (GHCN-D) | `noaa`, `noaa_stations` | cron `0 5 * * *` |
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh` | cron `0 4 * * *` |
@@ -205,7 +206,9 @@ this project writes to the bucket.
 | [photos](photos/) | Photos | `photos` | static |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords | `pwned_passwords` | cron `0 2 5 * *` |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
+| [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
+| [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
 | [stocks](stocks/) | Stock market data, collected by Andy Pavlo | `stocks_daily`, `stocks_intraday`, `stocks_intraday_symbols`, `stocks_listings`, `stocks_symbols` | static |
