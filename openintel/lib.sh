@@ -314,11 +314,27 @@ oi_load_rir() {
     log "$unit: $rows rows from $objects objects"
 }
 
+# oi_ptl_object <inventory> <dir/week> <basename without extension>
+# Resolves which of the two forms OpenINTEL actually published for this week. They gzipped these
+# CSVs partway through and the changeover is not clean: 24 of the 44 weeks have only
+# `<name>.csv.gz`, the other 20 have both it and the plain `.csv`. Every week has the gzipped one,
+# so that is the one to ask for - ClickHouse decompresses it by extension - and asking for `.csv`
+# unconditionally is a 404 on more than half the history. Prints nothing if the week has neither.
+oi_ptl_object() {
+    local inv="$1" path="$2" name="$3" k
+    for k in "$name.csv.gz" "$name.csv"; do
+        if awk -F'\t' -v want="$path/$k" '$1 == want {found=1; exit} END {exit !found}' "$inv"; then
+            printf '%s' "$k"; return 0
+        fi
+    done
+    return 1
+}
+
 # oi_load_ptl <prefix|as> <week directory, e.g. 20260630_to_20260706>
 # Two rankings per week, published as CSV whose list columns are one long quoted string each.
 oi_load_ptl() {
     local kind="$1" week="$2" dir table unit rows qid r objects=0 bytes=0 inv
-    local stem
+    local stem obj loaded=0
     case "$kind" in
         prefix) dir=prefix-top-lists; stem=prefix_top_list; table=openintel_prefix_top_lists ;;
         as)     dir=as-top-lists;     stem=as_top_list;     table=openintel_as_top_lists ;;
@@ -331,6 +347,10 @@ oi_load_ptl() {
     local total=0
     for r in ranked presence; do
         qid="oi-ptl-$kind-$week-$r-$$"
+        if ! obj="$(oi_ptl_object "$inv" "$dir/$week" "${stem}_${r}")"; then
+            warn "$unit: no ${stem}_${r} csv published for this week, skipping"
+            continue
+        fi
         if [ "$kind" = prefix ]; then
             rows="$(oi_insert "$table" "$qid" "
                 SELECT
@@ -341,7 +361,7 @@ oi_load_ptl() {
                     arrayFilter(x -> x != '', splitByRegexp(',\\s*', domains)) AS domains,
                     arrayFilter(x -> x != '', splitByRegexp(',\\s*', ips)) AS ips,
                     arrayMap(x -> toUInt32OrZero(x), arrayFilter(x -> x != '', splitByRegexp(',\\s*', ases))) AS ases
-                FROM s3('$OI_HOST/$unit/${stem}_${r}.csv', NOSIGN, CSVWithNames,
+                FROM s3('$OI_HOST/$unit/$obj', NOSIGN, CSVWithNames,
                         'prefix String, weight Float64, domains String, ips String, ases String')")" || return 1
         else
             rows="$(oi_insert "$table" "$qid" "
@@ -355,11 +375,15 @@ oi_load_ptl() {
                     arrayFilter(x -> x != '', splitByRegexp(',\\s*', prefixes)) AS prefixes,
                     arrayFilter(x -> x != '', splitByRegexp(',\\s*', domains)) AS domains,
                     arrayFilter(x -> x != '', splitByRegexp(',\\s*', ips)) AS ips
-                FROM s3('$OI_HOST/$unit/${stem}_${r}.csv', NOSIGN, CSVWithNames,
+                FROM s3('$OI_HOST/$unit/$obj', NOSIGN, CSVWithNames,
                         'asn String, weight Float64, prefixes String, domains String, ips String')")" || return 1
         fi
         total=$((total + rows))
+        loaded=$((loaded + 1))
     done
+    # A week with neither ranking is not a loaded week; leaving it out of the ledger means a later
+    # run retries it, which is what should happen if OpenINTEL publishes it late.
+    [ "$loaded" -gt 0 ] || { warn "$unit: no rankings published, not recording"; return 1; }
     oi_record "$unit" "${kind}_top_lists" "$kind" "$objects" "$bytes" "$total"
     log "$unit: $total rows from $objects objects"
 }
