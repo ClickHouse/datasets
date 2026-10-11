@@ -8,7 +8,7 @@ assert_min_rows ncbi_taxonomy   2000000
 assert_min_rows ncbi_checkm      500000
 assert_min_rows ncbi_ani         500000
 assert_min_rows ncbi_fcs         500000
-assert_min_rows ncbi_species_genome_size 10000
+assert_min_rows ncbi_species_genome_size 5000    # the file is ~7,200 species, not one per taxon
 assert_fresh ncbi_assemblies retrieved_at '3 DAY'
 assert_fresh ncbi_taxonomy   retrieved_at '3 DAY'
 
@@ -39,8 +39,12 @@ assert_query "both the current and the withdrawn archives loaded" "
 # is the one mistake that would quietly ruin every size statistic in the table.
 assert_query "genome sizes are missing rather than zero" "
     SELECT countIf(genome_size = 0) = 0 FROM \`$DB\`.ncbi_assemblies"
-assert_query "CheckM completeness is missing rather than zero" "
-    SELECT countIf(completeness = 0) = 0 FROM \`$DB\`.ncbi_checkm"
+# Not "= 0": CheckM genuinely reports 0.00 for a handful of assemblies it recovered nothing from,
+# and the source file has no 'na' in this column at all - all 764,701 rows are numeric, 7 of them
+# zero. So the check is that zeros stay rare. If NCBI ever starts writing 'na' here and the cast
+# turns it into zero instead of NULL, that count jumps by orders of magnitude and this catches it.
+assert_query "CheckM zero completeness stays a handful, not an 'na' cast to zero" "
+    SELECT countIf(completeness = 0) < 100 FROM \`$DB\`.ncbi_checkm"
 
 assert_query "CheckM completeness is a percentage" "
     SELECT min(completeness) >= 0 AND max(completeness) <= 100 FROM \`$DB\`.ncbi_checkm
