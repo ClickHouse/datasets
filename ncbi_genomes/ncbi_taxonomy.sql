@@ -25,7 +25,14 @@ ATTACH TABLE datasets.ncbi_taxonomy UUID '6d822a56-c6fa-5f0e-bf81-b9ccd03e87e4'
     class String,
     phylum String,
     kingdom String,
-    superkingdom LowCardinality(String),  -- Bacteria, Archaea, Eukaryota, Viruses
+    -- NCBI's own name for this field in rankedlineage.dmp, kept so it is findable, but what is in
+    -- it is two different ranks. Cellular life gets its domain - Bacteria, Archaea, Eukaryota,
+    -- which `rank` calls 'domain' since NCBI retired the word superkingdom. Viruses get their
+    -- *realm* instead: Riboviria, Duplodnaviria, Varidnaviria and nine more. The string 'Viruses'
+    -- never appears here, so `WHERE superkingdom = 'Viruses'` silently returns nothing; viruses are
+    -- the descendants of taxid 10239, whose own rank is 'acellular root'. Empty for the ~40,000
+    -- taxa that hang off unclassified and artificial-sequence branches.
+    superkingdom LowCardinality(String),
     retrieved_at DateTime
 )
 ENGINE = ReplacingMergeTree(retrieved_at)

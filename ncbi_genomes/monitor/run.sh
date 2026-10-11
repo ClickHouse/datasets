@@ -53,12 +53,18 @@ assert_query "ANI is a percentage" "
     SELECT min(best_match_type_ani) >= 0 AND max(best_match_type_ani) <= 100
     FROM \`$DB\`.ncbi_ani WHERE best_match_type_ani IS NOT NULL"
 
-# The four big divisions of life, which must all be present and must all be named the way the
-# assembly tables' taxid joins expect.
-assert_query "the taxonomy has all four superkingdoms" "
-    SELECT count() = 4 FROM (
+# The three domains of cellular life. Deliberately not four: NCBI puts a virus's *realm* in this
+# field, not the word Viruses, so asserting on it would fail against correct data - see the column
+# comment in ncbi_taxonomy.sql.
+assert_query "the taxonomy has all three domains of cellular life" "
+    SELECT count() = 3 FROM (
         SELECT DISTINCT superkingdom FROM \`$DB\`.ncbi_taxonomy
-        WHERE superkingdom IN ('Bacteria', 'Archaea', 'Eukaryota', 'Viruses'))"
+        WHERE superkingdom IN ('Bacteria', 'Archaea', 'Eukaryota'))"
+assert_query "viruses are under their realms, below taxid 10239" "
+    SELECT count() > 100000 FROM \`$DB\`.ncbi_taxonomy WHERE superkingdom = 'Riboviria'"
+assert_query "Viruses is the acellular root and is not a superkingdom value" "
+    SELECT (SELECT count() FROM \`$DB\`.ncbi_taxonomy WHERE taxid = 10239 AND name = 'Viruses') = 1
+       AND (SELECT count() FROM \`$DB\`.ncbi_taxonomy WHERE superkingdom = 'Viruses') = 0"
 assert_query "Homo sapiens is taxid 9606 and a species" "
     SELECT count() = 1 FROM \`$DB\`.ncbi_taxonomy
     WHERE taxid = 9606 AND name = 'Homo sapiens' AND rank = 'species'"

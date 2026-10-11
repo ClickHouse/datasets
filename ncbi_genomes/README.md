@@ -54,6 +54,19 @@ or a misidentified organism.
 Every query that counts "how many genomes are there" should say `WHERE NOT historical`, and every
 query that resolves an accession from the literature should not.
 
+## `superkingdom` is domains for life and realms for viruses
+
+`ncbi_taxonomy.superkingdom` is NCBI's own name for the last field of `rankedlineage.dmp`, kept so
+that people who know the file can find it, but it holds two different ranks. Cellular life gets its
+**domain** — `Bacteria`, `Archaea`, `Eukaryota` — which NCBI's `rank` column now calls `domain`,
+the word *superkingdom* having been retired. Viruses get their **realm** instead: `Riboviria`,
+`Duplodnaviria`, `Varidnaviria` and nine smaller ones.
+
+So `WHERE superkingdom = 'Viruses'` matches nothing at all, which is the kind of filter that returns
+a clean empty result and gets believed. Viruses are everything under taxid 10239, whose own rank is
+`acellular root`. The field is empty for the ~40,000 taxa on the unclassified and
+artificial-sequence branches.
+
 ## A large part of the archive is wrong, and the data says so
 
 This is the dataset's real subject. Public genomes are submitted by thousands of labs with no
