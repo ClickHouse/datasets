@@ -12,4 +12,4 @@ ATTACH TABLE datasets.menus_menu_item UUID '300c5c32-3531-5870-8854-cea3bfdf42ce
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

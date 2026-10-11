@@ -22,4 +22,4 @@ ORDER BY (
     data.commit.collection,
     data.did,
     fromUnixTimestamp64Micro(data.time_us))
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

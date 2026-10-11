@@ -14,4 +14,4 @@ ATTACH TABLE datasets.bluesky_car_repos UUID '2e5bebde-a4c3-5041-99d1-50fbd2490e
 )
 ENGINE = ReplacingMergeTree(fetched_at)
 ORDER BY did
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

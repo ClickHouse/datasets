@@ -45,4 +45,4 @@ ATTACH TABLE datasets.jpl_sbdb_bodies UUID '6182bb35-950d-565a-80b4-d0b53ff39a6d
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY spkid
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -9,4 +9,4 @@ ATTACH TABLE datasets.census2012_ip_id_sequence UUID 'e4a5b454-f734-5978-94ba-9a
 )
 ENGINE = MergeTree
 ORDER BY (ip, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

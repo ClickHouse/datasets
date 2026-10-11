@@ -11,4 +11,4 @@ ATTACH TABLE datasets.ssb_supplier UUID 'dd07c855-e32e-5c52-bc86-b43c911d6ef2'
 )
 ENGINE = MergeTree
 ORDER BY S_SUPPKEY
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

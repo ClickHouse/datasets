@@ -6,4 +6,4 @@ ATTACH TABLE datasets.wikipedia_edits UUID '94a4d695-c1ce-5065-b4ba-f81979b82465
 )
 ENGINE = MergeTree
 ORDER BY time
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

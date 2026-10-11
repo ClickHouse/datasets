@@ -10,4 +10,4 @@ ATTACH TABLE datasets.github_repository_files UUID '7bdf4dbf-b9b0-5093-b48a-9c14
 )
 ENGINE = MergeTree
 ORDER BY (repo, path)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

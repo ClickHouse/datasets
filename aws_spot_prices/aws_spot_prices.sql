@@ -11,4 +11,4 @@ ATTACH TABLE datasets.aws_spot_prices UUID '750cc774-0c23-52c5-9039-20183b1f8821
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (region, type, product, date, az, time, price)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

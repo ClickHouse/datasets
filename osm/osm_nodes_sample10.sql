@@ -37,4 +37,4 @@ ATTACH TABLE datasets.osm_nodes_sample10 UUID 'db3f8829-5ce8-5302-a202-2ca7e3997
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

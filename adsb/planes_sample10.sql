@@ -68,4 +68,4 @@ ATTACH TABLE datasets.planes_sample10 UUID '97fc314a-1e69-5677-b420-82473ffec5c2
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 1800;
+SETTINGS disk = 'datasets', refresh_parts_interval = 1800;

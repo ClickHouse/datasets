@@ -15,4 +15,4 @@ ATTACH TABLE datasets.discogs_artists UUID '2cddb2cb-670b-57de-a128-59adebae4f68
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

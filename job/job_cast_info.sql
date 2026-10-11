@@ -11,4 +11,4 @@ ATTACH TABLE datasets.job_cast_info UUID '1eee0e66-65ed-5fb8-87e5-9cb6669ddb83'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

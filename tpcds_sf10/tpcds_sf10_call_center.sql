@@ -35,4 +35,4 @@ ATTACH TABLE datasets.tpcds_sf10_call_center UUID 'a9eef487-1f12-57e4-bcc0-dcefc
 )
 ENGINE = MergeTree
 PRIMARY KEY (cc_call_center_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

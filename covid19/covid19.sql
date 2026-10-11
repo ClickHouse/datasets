@@ -14,4 +14,4 @@ ATTACH TABLE datasets.covid19 UUID '6d45a922-e2f1-50a5-abf4-af97e60fa6f3'
 )
 ENGINE = MergeTree
 ORDER BY (location_key, date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

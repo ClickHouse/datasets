@@ -23,4 +23,4 @@ ATTACH TABLE datasets.sfpd_incidents UUID 'afd8966e-2581-5f57-98fa-2bf660403749'
 )
 ENGINE = MergeTree
 ORDER BY (time, incident_id)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

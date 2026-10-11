@@ -6,4 +6,4 @@ ATTACH TABLE datasets.omdb_features_track UUID '50e67357-0adf-58db-877d-7fb5c7b4
 )
 ENGINE = MergeTree
 ORDER BY (artist_id, track_id)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

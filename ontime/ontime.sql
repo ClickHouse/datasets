@@ -23,4 +23,4 @@ ATTACH TABLE datasets.ontime UUID 'c217a2b2-092c-5e84-a40a-1cbef2931069'
 )
 ENGINE = MergeTree
 ORDER BY (Year, Quarter, Month, DayofMonth, FlightDate, IATA_CODE_Reporting_Airline)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

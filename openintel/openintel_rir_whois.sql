@@ -28,4 +28,4 @@ ENGINE = MergeTree
 -- inside it claim - leads the sort key instead, because these tables are read as "the registry as it
 -- stood on this day".
 ORDER BY (date, start_address, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

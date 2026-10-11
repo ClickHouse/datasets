@@ -7,4 +7,4 @@ ATTACH TABLE datasets.cisco_umbrella UUID '5d057e27-ea4d-546f-a130-edfb48ceaa7f'
 )
 ENGINE = MergeTree
 ORDER BY (domain, date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 300;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

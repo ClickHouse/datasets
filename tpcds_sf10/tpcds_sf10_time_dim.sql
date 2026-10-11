@@ -14,4 +14,4 @@ ATTACH TABLE datasets.tpcds_sf10_time_dim UUID 'fa578e01-b28f-54eb-8c46-16194169
 )
 ENGINE = MergeTree
 PRIMARY KEY (t_time_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

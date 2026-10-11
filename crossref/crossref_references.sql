@@ -17,4 +17,4 @@ ATTACH TABLE datasets.crossref_references UUID '2dc036e1-5907-5e21-816f-ec0998c9
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (doi, sequence)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

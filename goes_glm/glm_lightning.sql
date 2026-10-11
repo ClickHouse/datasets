@@ -13,4 +13,4 @@ ATTACH TABLE datasets.glm_lightning UUID '9cc1c4aa-496d-510c-96fb-3ce389b44d60'
 )
 ENGINE = MergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 300;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

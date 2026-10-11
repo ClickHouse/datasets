@@ -16,4 +16,4 @@ ATTACH TABLE datasets.overture_buildings UUID '75135ffb-cd9d-5307-95e0-50a34c2f7
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

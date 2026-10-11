@@ -33,4 +33,4 @@ ATTACH TABLE datasets.usgs_earthquakes UUID '88b63242-72fb-558c-8211-d3f227f3a96
 )
 ENGINE = ReplacingMergeTree(updated)
 ORDER BY (time, id)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 300;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

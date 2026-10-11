@@ -7,4 +7,4 @@ ATTACH TABLE datasets.hackernews_top UUID '7839ed07-f4e7-56a7-b4b0-43288acf8cce'
 )
 ENGINE = MergeTree
 ORDER BY (type, update_time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

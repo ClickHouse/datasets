@@ -10,4 +10,4 @@ ATTACH TABLE datasets.dbpedia UUID '8380e2b2-9193-5c21-a3a8-4c02977ca352'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

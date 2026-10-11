@@ -17,4 +17,4 @@ ATTACH TABLE datasets.tennis_players UUID '9f8de340-6589-536f-a158-c14fe8f620c8'
 )
 ENGINE = MergeTree
 ORDER BY player_id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

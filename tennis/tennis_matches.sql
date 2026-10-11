@@ -52,4 +52,4 @@ ENGINE = MergeTree
 -- this disk, and half a million matches do not need dividing: the sort key is what makes a query
 -- fast, and a rebuild swaps one partition instead of three hundred.
 ORDER BY (tourney_date, tourney_id, match_num)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -20,4 +20,4 @@ ATTACH TABLE datasets.movebank_events UUID '3d548a17-85d6-5f3e-86b7-2bec36af1056
 )
 ENGINE = MergeTree
 ORDER BY (study_id, individual, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

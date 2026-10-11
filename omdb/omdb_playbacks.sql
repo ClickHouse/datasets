@@ -11,4 +11,4 @@ ATTACH TABLE datasets.omdb_playbacks UUID 'b263772a-cfff-5618-be6f-9cc977ec4dce'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

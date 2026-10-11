@@ -27,4 +27,4 @@ ATTACH TABLE datasets.nyc_taxi_yellow UUID 'a22f1a34-b235-5b68-8444-86cd6e59d817
 )
 ENGINE = MergeTree
 ORDER BY (pu_location_id, pickup_datetime)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

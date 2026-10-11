@@ -8,4 +8,4 @@ ATTACH TABLE datasets.stackoverflow_postlinks UUID 'd3eb8fb4-26ae-5632-80c7-3e09
 )
 ENGINE = MergeTree
 ORDER BY (PostId, RelatedPostId)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

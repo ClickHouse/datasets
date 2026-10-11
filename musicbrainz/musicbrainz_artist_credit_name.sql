@@ -10,4 +10,4 @@ ATTACH TABLE datasets.musicbrainz_artist_credit_name UUID 'c1c204f4-19be-5dbf-8d
 )
 ENGINE = MergeTree
 ORDER BY (artist_credit, position)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

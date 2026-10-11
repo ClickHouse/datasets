@@ -15,4 +15,4 @@ ATTACH TABLE datasets.census2012_files UUID 'c7c604fe-0978-509f-8ffb-3228cbdc1eb
 -- Replacing, because reloading a file after a failed attempt should leave one row, not two.
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY path
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

@@ -7,4 +7,4 @@ ATTACH TABLE datasets.stocks_symbols UUID '26ae9e4b-5028-51c0-8fc7-35725721c4a4'
 )
 ENGINE = MergeTree
 ORDER BY symbol
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

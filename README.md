@@ -61,35 +61,34 @@ most of the time, spending 2 x 200 ms of dead time and three requests to R2 on e
 definitions therefore carry `use_adaptive_timeouts = false` with `request_timeout_ms = 10000`, which
 keeps a genuinely stuck request bounded — the job the adaptive timeout was doing.
 
-**Why the tables are mostly Compact parts.** Every table sets
+**Why the parts used to be Compact, and are not any more.** Every table used to set
 `min_bytes_for_wide_part = '1Gi'` — a gibibyte; ClickHouse reads a bare `G` as a decimal gigabyte and
-only `Gi` as the binary one. A Wide part keeps one object per column stream, a Compact part
-one for the whole part, and everything about this storage is priced in objects rather than bytes — the
-path map costs two requests per directory, a swap copies every file, a drop deletes them one at a time.
-Raising the threshold to a gigabyte makes the many small parts Compact while parts that merge past that
-size, where reading one column out of many actually pays for itself, stay Wide. Reloading `menus` with
-it took its prefix from 369 objects to 99 for the same 1.3 M rows; the whole collection is 350 M rows in
-40 parts and 758 objects.
+only `Gi` as the binary one. A Wide part keeps one object per column stream, a Compact part one for
+the whole part, and at the time everything about this storage was priced in objects rather than
+bytes: a swap copied every file and a drop deleted them one at a time. Reloading `menus` with it took
+its prefix from 369 objects to 99 for the same 1.3 M rows.
 
-That threshold only works if merges never read a Compact part one column at a time, and by default
-they do. A vertical merge makes a pass per column; on a Wide part each pass reads that column's own
-object, but on a Compact part every column shares one object, so each pass re-reads the whole part.
-At ClickHouse's own 10 MiB threshold that is cheap and nobody notices. At a gibibyte it is ruinous:
-reading one column out of a 192 MiB Compact part of `openintel_fdns` (104 columns) pulled 373 MiB
-from R2 to deliver 2.68 MiB. With the merge pool full of these the writer took 1,441 MB/s off R2 to
-feed merges that consumed 79 MB/s — the machine's whole 12.4 Gbit/s link, 93% of it wasted, while
+Both of those are gone — ClickHouse#123303 stopped the copy, and `lib/bulk-delete.py` plus the
+per-path locks of #118490 handle the drop. The third reason never held: the path map costs about two
+requests per *directory*, a directory is a part, and a Wide part is still one directory, so Wide was
+never slower to attach. What stayed was the bill, and it is charged to the reader. A query naming one
+column of a Compact part downloads the whole part, and any table that settled under a gibibyte was a
+single Compact part — a column scan of `nypd_complaints` moved all 273 MiB of it. That is the
+opposite of what a columnar store is for, so the threshold is back to the ClickHouse default of
+10 MiB and new parts are Wide.
+
+The parts already written stay as they are; converting them would mean rewriting the collection to
+buy back bytes nobody is currently paying for. That makes one setting permanent rather than
+transitional. A vertical merge makes a pass per column, and on a Compact part every column lives in
+the same object, so each pass re-reads the whole part — cheap at a 10 MiB part, ruinous at a
+gibibyte. Reading one column out of a 192 MiB Compact part of `openintel_fdns` (104 columns) pulled
+373 MiB from R2 to deliver 2.68 MiB. With the merge pool full of these the writer took 1,441 MB/s off
+R2 to feed merges consuming 79 MB/s — the machine's whole 12.4 Gbit/s link, 93% of it wasted, while
 the CPU sat 84% idle and each merge advanced 0.007 MB/s. The writer therefore sets
 `allow_vertical_merges_from_compact_to_wide_parts: 0`, which sends those merges down the horizontal
-path: one read of each input part, one buffer per part instead of one per column per part. A single
-horizontal merge then outperformed all 56 vertical ones put together, 4.59 MB/s against 0.42.
-The two settings are a pair. Changing `min_bytes_for_wide_part` back to the default means dropping
-this one with it.
-
-The cost that remains is on the read side, and it is deliberate: a query naming one column of a
-Compact part still downloads the whole part. Tables that settle under a gibibyte — most of the
-collection — are a single Compact part, so a column scan of `nypd_complaints` moves all 273 MiB of
-it. That is the price of the object count above, and it is only worth paying while objects are the
-scarce thing.
+path: one read of each input part, one buffer per part rather than one per column per part. A single
+horizontal merge outperformed all 56 vertical ones put together, 4.59 MB/s against 0.42. Because the
+old gibibyte-sized Compact parts are kept, this has to stay set for as long as they exist.
 
 **Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
 with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
@@ -360,8 +359,8 @@ small parts and adds a 120-second wait timeout.
 ## Adding a dataset
 
 1. Create `<dataset>/` with `README.md`, one `<table>.sql` per table (use `lib/table-uuid.sh <table>` for the
-   UUID; keep `SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi'`, and
-   then `lib/refresh-intervals.sh` for `refresh_parts_interval`), `queries/`, `populate/run.sh`,
+   UUID; keep `SETTINGS disk = 'datasets'`, and then `lib/refresh-intervals.sh` for
+   `refresh_parts_interval`), `queries/`, `populate/run.sh`,
    `monitor/run.sh`, and `update/run.sh` if the source changes.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,
    dictionaries, queues and refreshable views would run on every reader.

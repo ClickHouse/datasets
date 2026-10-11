@@ -14,4 +14,4 @@ ATTACH TABLE datasets.jpl_horizons_spacecraft UUID '5886399d-981e-5777-8d8f-bf25
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY spkid
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

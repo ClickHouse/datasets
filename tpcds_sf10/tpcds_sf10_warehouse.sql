@@ -18,4 +18,4 @@ ATTACH TABLE datasets.tpcds_sf10_warehouse UUID '92b14b6d-38ee-5703-b940-4437802
 )
 ENGINE = MergeTree
 PRIMARY KEY (w_warehouse_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

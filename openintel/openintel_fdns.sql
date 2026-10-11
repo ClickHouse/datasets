@@ -120,4 +120,4 @@ ENGINE = MergeTree
 -- key instead, so asking for one measurement still reads one range of the table rather than all of
 -- it, and a day inside a domain's history is a handful of rows once the name is found.
 ORDER BY (source, query_name, query_type, response_type, timestamp)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

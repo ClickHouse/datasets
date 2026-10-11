@@ -218,4 +218,4 @@ ENGINE = ReplacingMergeTree
 -- it is cheap, a few hundred distinct values. Then serial, which puts every day of one drive's life
 -- in one run, and then date to order that life.
 ORDER BY (model, serial_number, date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -32,4 +32,4 @@ ATTACH TABLE datasets.tpcds_sf1_date_dim UUID '93b5bab0-c6f9-5280-a00c-22bf10487
 )
 ENGINE = MergeTree
 PRIMARY KEY (d_date_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

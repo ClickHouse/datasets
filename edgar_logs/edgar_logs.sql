@@ -25,4 +25,4 @@ ENGINE = MergeTree
 -- and a partition per month is 172 more sets of objects to create, merge and delete on storage that
 -- serialises every one of those behind a single lock.
 ORDER BY (time, cik)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

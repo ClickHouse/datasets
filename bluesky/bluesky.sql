@@ -6,4 +6,4 @@ ATTACH TABLE datasets.bluesky UUID '480615cd-dd2e-5921-afed-f35c04e5556f'
 )
 ENGINE = MergeTree
 ORDER BY time
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 60;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

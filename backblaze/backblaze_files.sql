@@ -12,4 +12,4 @@ ATTACH TABLE datasets.backblaze_files UUID '2759da8f-8aa6-5c82-975d-392d7fdbb7a2
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY name
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

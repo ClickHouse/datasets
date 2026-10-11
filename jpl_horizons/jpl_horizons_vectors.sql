@@ -24,4 +24,4 @@ ENGINE = ReplacingMergeTree(retrieved_at)
 -- Spacecraft first, then time: a trajectory is read along one craft, never across all of them at
 -- one instant.
 ORDER BY (spkid, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -35,4 +35,4 @@ ATTACH TABLE datasets.celestrak_gp UUID '03d03811-8f1c-5e13-99ad-68264d2e34a5'
 ENGINE = ReplacingMergeTree(retrieved_at)
 -- Object first: every question here starts by naming a satellite and then looking along its time.
 ORDER BY (norad_cat_id, epoch)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 1800;
+SETTINGS disk = 'datasets', refresh_parts_interval = 1800;

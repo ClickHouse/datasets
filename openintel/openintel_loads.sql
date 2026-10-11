@@ -14,4 +14,4 @@ ATTACH TABLE datasets.openintel_loads UUID 'ca323980-729a-5f26-bcdb-8eb3849c670d
 -- Replacing, so that redoing a month leaves one row rather than two.
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY unit
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

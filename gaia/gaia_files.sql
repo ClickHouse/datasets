@@ -18,4 +18,4 @@ ATTACH TABLE datasets.gaia_files UUID '82ff025f-1462-50ca-9365-9315b60a3804'
 -- Replacing, because reloading a file after a failed attempt should leave one row, not two.
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY name
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

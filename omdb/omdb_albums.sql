@@ -9,4 +9,4 @@ ATTACH TABLE datasets.omdb_albums UUID 'ce5133ef-0586-597a-a982-4b0ae665132f'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

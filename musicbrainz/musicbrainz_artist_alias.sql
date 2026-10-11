@@ -21,4 +21,4 @@ ATTACH TABLE datasets.musicbrainz_artist_alias UUID '9ce71043-7a79-5bb0-9a90-53d
 )
 ENGINE = MergeTree
 ORDER BY (id)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

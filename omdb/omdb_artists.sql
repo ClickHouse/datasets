@@ -9,4 +9,4 @@ ATTACH TABLE datasets.omdb_artists UUID '9c809e2a-4f2d-574d-8138-5a3b998bc74b'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

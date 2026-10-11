@@ -18,4 +18,4 @@ ATTACH TABLE datasets.firms UUID '8c4b42e7-831b-55ce-875f-4765c40ca377'
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (mortonEncode(mercator_x, mercator_y), timestamp, satellite)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

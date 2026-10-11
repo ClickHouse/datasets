@@ -10,4 +10,4 @@ ATTACH TABLE datasets.tpcds_sf10_ship_mode UUID '0239ce59-c15b-58ef-a715-13c140f
 )
 ENGINE = MergeTree
 PRIMARY KEY (sm_ship_mode_sk)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

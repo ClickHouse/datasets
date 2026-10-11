@@ -10,4 +10,4 @@ ATTACH TABLE datasets.musicbrainz_release_country UUID 'db94bbde-69a2-5f9b-959b-
 )
 ENGINE = MergeTree
 ORDER BY (release, country)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

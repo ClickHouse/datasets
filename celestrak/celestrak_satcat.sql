@@ -26,4 +26,4 @@ ATTACH TABLE datasets.celestrak_satcat UUID '45b4f9f9-b860-5d4e-98b8-426c4353e35
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY norad_cat_id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 1800;
+SETTINGS disk = 'datasets', refresh_parts_interval = 1800;

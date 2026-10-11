@@ -10,4 +10,4 @@ ATTACH TABLE datasets.tpch_sf100_partsupp UUID '7a48550e-8813-58df-972e-225c57a9
 )
 ENGINE = MergeTree
 PRIMARY KEY (ps_partkey, ps_suppkey)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

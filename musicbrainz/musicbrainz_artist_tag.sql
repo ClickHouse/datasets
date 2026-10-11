@@ -9,4 +9,4 @@ ATTACH TABLE datasets.musicbrainz_artist_tag UUID '112f147c-9ff4-5195-8835-ee8f5
 )
 ENGINE = MergeTree
 ORDER BY (artist, tag)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

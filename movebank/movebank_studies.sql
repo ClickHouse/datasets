@@ -15,4 +15,4 @@ ATTACH TABLE datasets.movebank_studies UUID '26bac65c-75a6-53dd-9596-4b6cad38c44
 )
 ENGINE = MergeTree
 ORDER BY study_id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

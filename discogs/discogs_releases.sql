@@ -37,4 +37,4 @@ ATTACH TABLE datasets.discogs_releases UUID 'ed79b8d8-3e60-597d-b69c-5e2bb6e54b8
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

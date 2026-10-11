@@ -24,4 +24,4 @@ ENGINE = MergeTree
 -- disk that manages five to ten object operations a second, and partitioning bought nothing here
 -- that the sort key does not: the sort key already starts with port, proto and probe
 ORDER BY (port, proto, probe, ip, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

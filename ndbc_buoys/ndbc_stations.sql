@@ -16,4 +16,4 @@ ATTACH TABLE datasets.ndbc_stations UUID '29ed508d-7e62-5fb5-a34a-a8a1ba166ef9'
 )
 ENGINE = MergeTree
 ORDER BY station
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -12,4 +12,4 @@ ATTACH TABLE datasets.discogs_tracks UUID 'fff526ce-df6d-5796-ba54-b6a16ef6e46c'
 )
 ENGINE = MergeTree
 ORDER BY (release_id, sequence)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

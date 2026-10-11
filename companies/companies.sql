@@ -16,4 +16,4 @@ ATTACH TABLE datasets.companies UUID '8e3d4d94-7701-5c8f-84e8-4f046bfde0e5'
 )
 ENGINE = MergeTree
 ORDER BY (country_code, industry, handle)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

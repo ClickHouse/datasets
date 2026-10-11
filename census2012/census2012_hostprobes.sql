@@ -13,4 +13,4 @@ ENGINE = MergeTree
 -- disk that manages five to ten object operations a second, and partitioning bought nothing here
 -- that the sort key does not: the table is ordered by ip, so a /8 is already one range of it
 ORDER BY (ip, time)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

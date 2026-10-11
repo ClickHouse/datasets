@@ -47,4 +47,4 @@ ATTACH TABLE datasets.gutenberg_books UUID '42d3f7be-7628-51fe-8c92-e2dab0f17a37
 -- Mutations are not available on this storage, so the text cannot be filled into an existing row.
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY book_id
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

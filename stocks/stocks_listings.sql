@@ -9,4 +9,4 @@ ATTACH TABLE datasets.stocks_listings UUID 'dafc237e-fbcd-534f-8aeb-e673937c56dc
 )
 ENGINE = MergeTree
 ORDER BY (market, symbol)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

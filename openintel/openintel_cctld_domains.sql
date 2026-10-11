@@ -12,4 +12,4 @@ ENGINE = MergeTree
 -- No PARTITION BY: a TLD-month was 607 partitions holding a million rows each, and several of the
 -- TLDs have six. The sort key does the pruning instead.
 ORDER BY (tld, domain, date)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

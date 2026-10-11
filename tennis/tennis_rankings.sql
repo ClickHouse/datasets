@@ -11,4 +11,4 @@ ATTACH TABLE datasets.tennis_rankings UUID '26b0471a-e165-55b2-bd35-a909da19ebbb
 -- Replacing, because a snapshot seen twice should stay one row.
 ENGINE = ReplacingMergeTree
 ORDER BY (snapshot_date, player_id)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

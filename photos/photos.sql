@@ -81,4 +81,4 @@ ATTACH TABLE datasets.photos UUID '83e28c60-2a99-5f9f-a116-0177e5aa0b19'
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

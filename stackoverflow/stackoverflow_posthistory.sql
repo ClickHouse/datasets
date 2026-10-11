@@ -13,4 +13,4 @@ ATTACH TABLE datasets.stackoverflow_posthistory UUID '43a48264-1647-5482-9025-b6
 )
 ENGINE = MergeTree
 ORDER BY (CreationDate, PostId)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

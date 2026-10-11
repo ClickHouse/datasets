@@ -16,4 +16,4 @@ ENGINE = MergeTree
 -- disk that manages five to ten object operations a second, and partitioning bought nothing here
 -- that the sort key does not: the sort key already starts with week_start
 ORDER BY (week_start, ranking, asns)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

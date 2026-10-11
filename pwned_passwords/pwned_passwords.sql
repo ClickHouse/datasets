@@ -7,4 +7,4 @@ ATTACH TABLE datasets.pwned_passwords UUID 'cf4dbfe9-43c4-5998-a8f0-5aa76304992c
 )
 ENGINE = MergeTree
 ORDER BY hash
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

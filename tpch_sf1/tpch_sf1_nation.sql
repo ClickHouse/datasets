@@ -8,4 +8,4 @@ ATTACH TABLE datasets.tpch_sf1_nation UUID '8e61670e-ec4a-5172-9078-d71b886f23f9
 )
 ENGINE = MergeTree
 PRIMARY KEY (n_nationkey)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

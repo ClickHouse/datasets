@@ -16,4 +16,4 @@ ATTACH TABLE datasets.mylnikov_wifi UUID '0f1dab4b-5cc3-5efc-889f-7b4537f11a43'
 )
 ENGINE = MergeTree
 ORDER BY bssid
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi';
+SETTINGS disk = 'datasets';

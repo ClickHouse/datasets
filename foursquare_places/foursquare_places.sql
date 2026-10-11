@@ -35,4 +35,4 @@ ATTACH TABLE datasets.foursquare_places UUID 'd12176e0-edc9-5f0e-871a-a4bffa320f
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', min_bytes_for_wide_part = '1Gi', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;
