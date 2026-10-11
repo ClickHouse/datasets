@@ -44,6 +44,25 @@ merge_tree:
   # still reading it. The default eight minutes is not enough for either. A part outlives its merge by
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
+  # Every table here sets min_bytes_for_wide_part = '1Gi' so its parts stay Compact - see README,
+  # "Why the tables are mostly Compact parts". That choice and this one are a pair, and splitting them
+  # is ruinous. A vertical merge reads one column at a time; on a Wide part that is one object per
+  # column, but on a Compact part every column lives in the same object, so each of the merge's column
+  # passes re-reads the whole part. Measured on openintel_fdns (104 columns): reading a single column
+  # out of a 192 MiB Compact part pulled 373 MiB from R2 to deliver 2.68 MiB - 139x. Across the merge
+  # pool that was 1,441 MB/s off R2 to feed merges consuming 79 MB/s, which saturated the machine's
+  # 12.4 Gbit/s link with 93% waste while the CPU sat 84% idle. Individual merges advanced 0.007 MB/s
+  # and had been running two hours at 5.8%.
+  #
+  # Horizontal is the right algorithm when the inputs are Compact: all columns are in one stream, so
+  # the merge reads each input part exactly once, and it costs one buffer per part rather than one per
+  # column per part. Measured against the same backlog: 4.59 MB/s for a single horizontal merge versus
+  # 0.42 MB/s for all 56 vertical ones put together.
+  #
+  # ClickHouse's default of 1 is right for ClickHouse's default 10 MiB Compact parts, where re-reading
+  # one is cheap. It is wrong at a gibibyte. If min_bytes_for_wide_part ever goes back to the default,
+  # drop this with it.
+  allow_vertical_merges_from_compact_to_wide_parts: 0
   # The three number_of_free_entries_in_pool_to_* settings are gone along with the small pool that
   # forced them: they default to 20, 8 and 25, which only had to be lowered when the pool was 8 (16
   # slots) and the server refused to start with Code 36. At the default pool there are 32 slots.

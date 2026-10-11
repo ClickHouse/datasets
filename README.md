@@ -71,6 +71,26 @@ size, where reading one column out of many actually pays for itself, stay Wide. 
 it took its prefix from 369 objects to 99 for the same 1.3 M rows; the whole collection is 350 M rows in
 40 parts and 758 objects.
 
+That threshold only works if merges never read a Compact part one column at a time, and by default
+they do. A vertical merge makes a pass per column; on a Wide part each pass reads that column's own
+object, but on a Compact part every column shares one object, so each pass re-reads the whole part.
+At ClickHouse's own 10 MiB threshold that is cheap and nobody notices. At a gibibyte it is ruinous:
+reading one column out of a 192 MiB Compact part of `openintel_fdns` (104 columns) pulled 373 MiB
+from R2 to deliver 2.68 MiB. With the merge pool full of these the writer took 1,441 MB/s off R2 to
+feed merges that consumed 79 MB/s — the machine's whole 12.4 Gbit/s link, 93% of it wasted, while
+the CPU sat 84% idle and each merge advanced 0.007 MB/s. The writer therefore sets
+`allow_vertical_merges_from_compact_to_wide_parts: 0`, which sends those merges down the horizontal
+path: one read of each input part, one buffer per part instead of one per column per part. A single
+horizontal merge then outperformed all 56 vertical ones put together, 4.59 MB/s against 0.42.
+The two settings are a pair. Changing `min_bytes_for_wide_part` back to the default means dropping
+this one with it.
+
+The cost that remains is on the read side, and it is deliberate: a query naming one column of a
+Compact part still downloads the whole part. Tables that settle under a gibibyte — most of the
+collection — are a single Compact part, so a column scan of `nypd_complaints` moves all 273 MiB of
+it. That is the price of the object count above, and it is only worth paying while objects are the
+scarce thing.
+
 **Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
 with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
 whose body holds the logical name. A directory is every table and every part under the disk's prefix.
