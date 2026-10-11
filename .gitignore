@@ -8,3 +8,7 @@ logs/
 # Scratch
 tmp/
 __pycache__/
+
+# The Google Cloud SDK was unpacked here; 502 MB of vendor tooling does not belong in the repo.
+google-cloud-sdk/
+google-cloud-cli-*.tar.gz
