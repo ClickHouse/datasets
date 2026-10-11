@@ -21,8 +21,17 @@ assert_query "the sample is three months of 2024" "
     FROM \`$DB\`.redset_queries"
 assert_query "200 instances of each kind" "
     SELECT uniqExact(instance_id) = 200 FROM \`$DB\`.redset_queries WHERE source = 'provisioned'"
-assert_query "selects dominate the workload" "
-    SELECT countIf(query_type = 'select') / count() > 0.5 FROM \`$DB\`.redset_queries"
+# Deliberately inverted, and the inversion is the dataset's whole point. This check first read
+# "selects dominate the workload", which is the assumption "Why TPC Is Not Enough" was published to
+# refute - SELECT is 20.4% of the 441 million queries here, behind delete, insert, analyze and copy
+# combined. A benchmark made only of analytic SELECTs is modelling a fifth of the work. If SELECT
+# ever climbs past half, something has filtered the load rather than fixed it.
+assert_query "selects are a minority of the workload, as the paper found" "
+    SELECT countIf(query_type = 'select') / count() BETWEEN 0.1 AND 0.4 FROM \`$DB\`.redset_queries"
+assert_query "the write and maintenance query types are all present" "
+    SELECT count() = 6 FROM (
+        SELECT DISTINCT query_type FROM \`$DB\`.redset_queries
+        WHERE query_type IN ('insert', 'delete', 'update', 'copy', 'ctas', 'vacuum'))"
 # The table-id lists are the one place a parse could go wrong quietly: a comma-separated string
 # read as a single element would leave every array at length one.
 assert_query "read_table_ids parsed into arrays, not one string" "
