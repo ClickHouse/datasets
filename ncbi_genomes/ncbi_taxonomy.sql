@@ -1,0 +1,33 @@
+-- NCBI's taxonomy: one row per taxon, with its rank, its parent, and its lineage already flattened
+-- into the ranks people actually ask for.
+--
+-- This is what makes the rest of the collection answerable. The assembly tables carry a taxid and
+-- nothing else, so "how many complete bacterial genomes" or "every assembly of a mammal" is a join
+-- to this table and a filter on `superkingdom` or `class`.
+--
+-- The lineage columns come from NCBI's own rankedlineage.dmp and are empty where the chain has no
+-- taxon at that rank - a huge share of the tree is unclassified at one level or another, and that
+-- is the data rather than a loading fault. `parent_taxid` and `rank` come from nodes.dmp, so the
+-- true tree is still walkable for anything the eight ranks do not cover.
+--
+-- NCBI's taxonomy is a working index for sequence records, not a nomenclatural authority; it says
+-- so itself. Names change and taxids are merged, which is why `retrieved_at` is the version.
+ATTACH TABLE datasets.ncbi_taxonomy UUID '6d822a56-c6fa-5f0e-bf81-b9ccd03e87e4'
+(
+    taxid UInt32,
+    name String,                        -- the scientific name
+    rank LowCardinality(String),        -- species, genus, no rank, clade...
+    parent_taxid UInt32,
+    species String,
+    genus String,
+    family String,
+    `order` String,
+    class String,
+    phylum String,
+    kingdom String,
+    superkingdom LowCardinality(String),  -- Bacteria, Archaea, Eukaryota, Viruses
+    retrieved_at DateTime
+)
+ENGINE = ReplacingMergeTree(retrieved_at)
+ORDER BY taxid
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
