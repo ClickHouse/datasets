@@ -11,6 +11,14 @@
 # always matches this repository exactly. It describes tables; it never touches their data.
 #
 #   lib/publish.sh [--dry-run] [<dataset>...]      (default: every dataset in the repository)
+#
+# Run it bare. Naming a dataset does not publish that dataset *as well*, it publishes a database
+# containing only that dataset - "rebuilt from scratch every time" above is the whole story, and
+# the other 149 tables disappear from what a reader can attach. Done three times in a row on
+# 2026-10-11, once per dataset just loaded, and the public database was 3 tables for two hours.
+# The tell is the completion line: "published 2 tables" in a collection of 150 is the warning.
+# The argument exists for --dry-run comparisons and for a bucket holding one dataset; it is not
+# the incremental publish it looks like.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 r2_require
