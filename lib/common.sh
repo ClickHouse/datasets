@@ -393,9 +393,22 @@ create_staging() {
 #   copy (default): REPLACE PARTITION - atomic per partition, but it clones every object of every
 #                   source part, one CopyObject at a time (a few per second against R2), so a table
 #                   of a few hundred parts takes hours. A partition the target does not have yet is
-#                   always moved instead: that is both atomic and free, so first loads never copy.
-#   move:           DROP + MOVE PARTITION TO TABLE - no copying (a rename on plain_rewritable),
-#                   with a short window in which the partition is missing; use for very large tables.
+#                   moved instead, which is atomic but, see below, not free.
+#   move:           DROP + MOVE PARTITION TO TABLE, with a short window in which the partition is
+#                   missing; use for very large tables.
+#
+# MOVE PARTITION TO TABLE copies too. It was described here as a rename on plain_rewritable and it
+# is not: measured 2026-10-11 moving snowset_queries_staging into snowset_queries, 3,540
+# CopyObject calls at 2.1/s, 28 minutes for 69 million rows. A rename is what plain_rewritable does
+# for a part moving *within* a table; across tables ClickHouse clones the part, and a clone on
+# object storage is a per-file server-side copy.
+#
+# The cost is per file, not per byte, so it scales with the width of the table rather than its
+# size. That used to be invisible because every part was Compact - one object for all columns,
+# about six files a part. Since min_bytes_for_wide_part went back to the default, a 93-column part
+# is about 196 files, so the same swap is thirty times the requests. For a dataset loaded once this
+# is minutes; for a wide table reloaded on a cron it is the dominant cost of the reload, and the
+# way out is to append rather than replace, not to go back to Compact parts.
 replace_from_staging() {
     local t="$1" s="${2:-$1_staging}" mode="${3:-${REPLACE_MODE:-copy}}" p
     local new old
