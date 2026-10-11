@@ -38,6 +38,12 @@ gutenberg_load_books() {
     log "parsing $(find rdf -name '*.rdf' | wc -l) catalogue records"
     python3 "$DATASET_DIR/parse-catalogue.py" rdf/cache/epub books.jsonl > /dev/null || die "catalogue parse failed"
     local had; had="$(ch_query "SELECT countIf(text != '') FROM \`$DB\`.\`$t\` FINAL" 2>/dev/null || echo 0)"
+    # The insert has to run on the server, because it joins the table's existing text - and the
+    # server cannot read this directory. So the parsed catalogue is handed to it through
+    # user_files_path, which is the one place a server-side file() is allowed to look.
+    local user_files; user_files="$(ch_query "SELECT value FROM system.server_settings WHERE name='user_files_path'")"
+    $SUDO install -m 0644 -o clickhouse -g clickhouse books.jsonl "$user_files/gutenberg-books.jsonl" \
+        || die "could not stage the catalogue into $user_files" 
     ch_query "INSERT INTO \`$DB\`.\`$t\`
         SELECT
             toUInt32(b.book_id) AS book_id, b.title, b.alt_title,
@@ -51,7 +57,7 @@ gutenberg_load_books() {
             toUInt32(ifNull(old.header_end, 0)) AS header_end,
             toUInt32(ifNull(old.footer_start, 0)) AS footer_start,
             now() AS retrieved_at
-        FROM file('$WORK_DIR/books.jsonl', JSONEachRow,
+        FROM file('gutenberg-books.jsonl', JSONEachRow,
             'book_id Int64, title String, alt_title String, authors Array(String),
              author_years Array(String), author_pages Array(String), language String,
              languages Array(String), subjects Array(String), lcc Array(String),
@@ -61,6 +67,7 @@ gutenberg_load_books() {
         LEFT JOIN (SELECT book_id, filename, text, header_end, footer_start
                    FROM \`$DB\`.\`$t\` FINAL WHERE text != '') AS old
           ON toUInt32(b.book_id) = old.book_id" >/dev/null
+    $SUDO rm -f "$user_files/gutenberg-books.jsonl"
     rm -rf rdf
     log "catalogue: $(ch_query "SELECT count() FROM \`$DB\`.\`$t\` FINAL") books, $had texts carried over"
 }
