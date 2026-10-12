@@ -38,7 +38,7 @@ done
 # Four at once, not thirty-two. Each month is one REST pagination stream, so concurrency buys
 # throughput right up until it buys BigQuery rate limiting instead - and every stream is also an
 # INSERT into the same table, which is where the parts come from.
-jobs="${CRUX_JOBS:-4}"
+jobs="${CRUX_JOBS:-$CRUX_JOBS_DEFAULT}"
 # The workers inherit this write lock's descriptor; flock follows the descriptor, so a worker that
 # tried to take it again would find it held by its own parent. They are told not to lock at all.
 export DATASETS_NO_LOCK=1

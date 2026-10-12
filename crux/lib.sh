@@ -35,6 +35,16 @@ CRUX_BQ_DATASET="${CRUX_BQ_DATASET:-all}"
 CRUX_COLLECTION="${CRUX_COLLECTION:-crux_bq}"
 # Newest first. The recent months are the ones anyone is waiting for, and loading them first means
 # a billing signal arrives after an hour rather than after a week.
+# Three months at a time, not six. Each month's INSERT holds 13-15 GB: a CrUX row carries up to
+# eleven histograms of 600-1,200 bins, so a single insert block is enormous even though the
+# Parquet on disk is modest. At six concurrent months ClickHouse reached 148 GB of the machine's
+# 247 and the kernel started killing processes; at three it sits around 45 GB and leaves room for
+# census, openintel and rum_archive on the same machine. The ceiling here is memory, not network
+# - inbound was 365 MB/s of a 1,553 MB/s link when this went wrong.
+CRUX_JOBS_DEFAULT=3
+# A belt-and-braces cap so one pathological month cannot take the server down with it. Well above
+# the 15 GB a month actually needs, low enough that three of them cannot exhaust the box.
+CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 32000000000 --max_threads 8}"
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 CRUX_BUCKET="${CRUX_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
@@ -119,7 +129,7 @@ crux_load_month() {
     cols="$(cut -f1 "$d" | paste -sd,)"
     log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
 
-    if ! ch --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$t\` $(
+    if ! ch --query_id "$qid" $CRUX_INSERT_SETTINGS --query "INSERT INTO \`$DB\`.\`$t\` $(
             python3 "$DATASET_DIR/projection.py" "$m" "$d" \
             | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"; then
         warn "$m: insert failed, removing its parts"
