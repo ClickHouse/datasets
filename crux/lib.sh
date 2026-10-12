@@ -11,12 +11,24 @@
 # by crux/install-credentials.sh so that the private key never appears in a query. See that script
 # for why that matters.
 #
-# Reads go through the BigQuery REST tabledata.list API, which is row-paginated JSON rather than a
-# bulk export. Measured here: 7,821 rows/s and 10.6 KB/row on the wire, so a recent month (25 M
-# rows) is about an hour and 0.27 TB, and all 107 months are 2.19 billion rows, ~23 TB and ~78
-# hours single-threaded. CRUX_JOBS months run at once. Egress is billed to the service account's
-# project, so this is not a free dataset to load - watch the GCP billing console after the first
-# month rather than after the hundredth.
+# Reads do NOT go through the bigquery() table function. Measured on this machine, that reads a
+# CrUX monthly table at 23 rows/s - a CrUX row carries about twelve thousand nested JSON objects
+# across its histograms, and tabledata.list serves them as row-oriented JSON over sequential
+# pagination. One month would take thirteen days and the 107-month history roughly three thousand
+# years. See docs/bigquery-table-function-throughput.md.
+#
+# Instead BigQuery exports each month to GCS as Parquet - `bq extract`, which runs server-side,
+# is free, and took 13 seconds for a 26-million-row month - and ClickHouse reads that back over
+# the S3-compatible endpoint at 9,423 rows/s, 410x faster. The staging copy is deleted as soon as
+# the month is in. Parquet is also far smaller than the JSON would have been: 55 GiB for a month
+# BigQuery accounts as 1,075 GB, so the whole history moves about 4.5 TB rather than 23 TB.
+#
+# Egress is billed to the service account's project, and the user has approved it.
+#
+# Credentials are split, and not by choice: ClickHouse reads the exported Parquet as a service
+# account (lib/bigquery-credentials.sh keeps the key out of every query, and the GCS HMAC secret
+# is endpoint-scoped in the same place), while `bq` runs as the logged-in gcloud user, because
+# the service account has no bigquery.jobs.create in this project and so cannot run an extract.
 
 CRUX_BQ_PROJECT="${CRUX_BQ_PROJECT:-chrome-ux-report}"
 CRUX_BQ_DATASET="${CRUX_BQ_DATASET:-all}"
@@ -25,14 +37,15 @@ CRUX_COLLECTION="${CRUX_COLLECTION:-crux_bq}"
 # a billing signal arrives after an hour rather than after a week.
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
+CRUX_BUCKET="${CRUX_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
+CRUX_BUCKET_HTTP="${CRUX_BUCKET_HTTP:-https://storage.googleapis.com/crux-staging-clickhouse-public-datasets}"
+CRUX_GCP_PROJECT="${CRUX_GCP_PROJECT:-clickhouse-public-datasets}"
+export PATH="$PATH:/home/ubuntu/datasets/google-cloud-sdk/bin"
 
-# crux_describe <yyyymm> <dest file> - that month's BigQuery schema, or non-zero if it has none.
-# Doubles as the test for whether a month exists: there is no way to list tables through the table
-# function, and probing with DESCRIBE costs one metadata call and needs no second credential path.
-crux_describe() {
+# crux_month_exists <yyyymm> - does BigQuery have this month? One metadata call, no job.
+crux_month_exists() {
     ch_query "DESCRIBE bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$1') FORMAT TSV" \
-        > "$2" 2>/dev/null || return 1
-    [ -s "$2" ] || return 1
+        >/dev/null 2>&1
 }
 
 # crux_all_months - every YYYYMM from CRUX_FIRST_MONTH to this month, newest first by default.
@@ -80,25 +93,43 @@ print(d.get("numRows", 0), d.get("numBytes", 0))
 PY
 }
 
-# crux_load_month <yyyymm> - one month of CrUX into crux_origins, then into the ledger.
+# crux_load_month <yyyymm> - export one month to GCS, read it in, record it, delete the staging
+# copy. The projection is generated from the *Parquet* schema rather than the BigQuery one; the
+# column names and the struct member names survive the export, so projection.py needs no changes,
+# but the types differ slightly (histogram structs come back non-Nullable) and it is the exported
+# shape that has to be mapped.
 crux_load_month() {
-    local m="$1" t=crux_origins d rows bq_rows bq_bytes cols qid
-    d="$WORK_DIR/describe-$m.tsv"
-    crux_describe "$m" "$d" || { log "$m: no such table in BigQuery, skipping"; return 0; }
-    cols="$(cut -f1 "$d" | paste -sd,)"
+    local m="$1" t=crux_origins d rows bq_rows bq_bytes cols qid gs url bytes
+    crux_month_exists "$m" || { log "$m: no such table in BigQuery, skipping"; return 0; }
+    gs="$CRUX_BUCKET/crux/$m"; url="$CRUX_BUCKET_HTTP/crux/$m/*.parquet"
+    d="$WORK_DIR/describe-$m.tsv"; qid="crux-$m"
     read -r bq_rows bq_bytes <<<"$(crux_bq_meta "$m")"
-    log "$m: $(printf "%'d" "${bq_rows:-0}") rows upstream, columns: $cols"
 
-    # Deterministic per month so a retry's drop_parts_of finds the parts of the attempt it replaces.
-    qid="crux-$m"
-    if ! ch --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$t\` $(python3 "$DATASET_DIR/projection.py" "$m" "$d")"; then
+    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+    log "$m: exporting $(printf "%'d" "${bq_rows:-0}") rows to $gs"
+    if ! bq --project_id="$CRUX_GCP_PROJECT" extract --destination_format=PARQUET \
+            --compression=SNAPPY "chrome-ux-report:all.$m" "$gs/*.parquet" >/dev/null 2>&1; then
+        warn "$m: extract failed"; return 1
+    fi
+    bytes="$(gcloud storage du -s "$gs" 2>/dev/null | awk '{print $1+0}')"
+
+    ch_query "DESCRIBE s3('$url', Parquet) FORMAT TSV" > "$d" 2>/dev/null || {
+        warn "$m: could not read the exported parquet"; gcloud storage rm --recursive "$gs" >/dev/null 2>&1; return 1; }
+    [ -s "$d" ] || { warn "$m: export was empty"; gcloud storage rm --recursive "$gs" >/dev/null 2>&1; return 1; }
+    cols="$(cut -f1 "$d" | paste -sd,)"
+    log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
+
+    if ! ch --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$t\` $(
+            python3 "$DATASET_DIR/projection.py" "$m" "$d" \
+            | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"; then
         warn "$m: insert failed, removing its parts"
         drop_parts_of "$t" "$qid"
-        rm -f "$d"
-        return 1
+        gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+        rm -f "$d"; return 1
     fi
     ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
     rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id='$qid' AND type='QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
+    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
     ch_query "INSERT INTO \`$DB\`.crux_months VALUES (
         toDate('${m:0:4}-${m:4:2}-01'), '$m', ${bq_rows:-0}, ${bq_bytes:-0}, ${rows:-0},
         splitByChar(',', '$cols'), now())"

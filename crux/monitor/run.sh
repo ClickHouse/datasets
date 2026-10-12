@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# runner: inline
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+dataset_init
+assert_min_rows crux_origins 30000
+assert_min_rows crux_months 1
+
+# The ledger holds BigQuery's own row count for each month, taken before the export. These
+# agreeing is the correctness story for the whole dataset: it is what proves the export, the
+# Parquet read and the per-era projection together lost nothing.
+assert_query "every loaded month holds exactly the rows BigQuery reported" "
+    SELECT countIf(rows_loaded != bq_rows) = 0 FROM \`$DB\`.crux_months FINAL"
+assert_query "the table holds the ledger's total" "
+    SELECT (SELECT count() FROM \`$DB\`.crux_origins) = (SELECT sum(rows_loaded) FROM \`$DB\`.crux_months FINAL)"
+assert_query "a month is loaded once" "
+    SELECT count() = uniqExact(month) FROM \`$DB\`.crux_months FINAL"
+assert_query "months are first-of-month and inside CrUX's range" "
+    SELECT min(month) >= toDate('2017-10-01') AND max(month) <= today()
+       AND countIf(toDayOfMonth(month) != 1) = 0 FROM \`$DB\`.crux_origins"
+
+# Histogram integrity. Densities are a distribution and sum to about 1; bins must line up with
+# their starts and ends, which is the thing a wrong arrayMap index would break silently.
+assert_query "every histogram has matching start, end and density arrays" "
+    SELECT countIf(length(largest_contentful_paint.start) != length(largest_contentful_paint.density)) = 0
+    FROM \`$DB\`.crux_origins"
+assert_query "densities look like a distribution" "
+    SELECT countIf(abs(arraySum(first_contentful_paint.density) - 1) > 0.02) / count() < 0.02
+    FROM \`$DB\`.crux_origins WHERE length(first_contentful_paint.density) > 0"
+assert_query "histogram bins ascend" "
+    SELECT countIf(arraySort(largest_contentful_paint.start) != largest_contentful_paint.start) = 0
+    FROM \`$DB\`.crux_origins"
+# The oldest months have only four metrics; asserting LCP exists everywhere would fail on them.
+assert_query "the oldest era has FCP and no LCP" "
+    SELECT countIf(length(first_contentful_paint.density) > 0) > 0
+       AND countIf(length(largest_contentful_paint.density) > 0) = 0
+    FROM \`$DB\`.crux_origins WHERE month < toDate('2019-09-01')"
+assert_query "origins are origins, not URLs with paths" "
+    SELECT countIf(countSubstrings(origin, '/') != 2) / count() < 0.001 FROM \`$DB\`.crux_origins"
+monitor_finish
