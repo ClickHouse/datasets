@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# runner: inline
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+dataset_init
+assert_min_rows gdelt_events 400000
+assert_min_rows gdelt_files 1
+
+# The ledger holds the row count of every unit as query_log reported it. This reconciliation is
+# what caught the insert silently landing one row instead of 430,941: FORMAT Native matches
+# columns by name, and unaliased expressions matched nothing while still exiting zero.
+assert_query "the events table holds what the ledger says was inserted" "
+    SELECT abs((SELECT count() FROM \`$DB\`.gdelt_events)
+             - (SELECT sum(rows_loaded) FROM \`$DB\`.gdelt_files FINAL WHERE kind='events')) < 1000"
+assert_query "a unit is loaded once" "
+    SELECT count() = uniqExact((kind, version, stem)) FROM \`$DB\`.gdelt_files FINAL"
+
+# The two generations differ by three geo fields and by SOURCEURL. Reading one at the other's
+# offsets would shift every geo column by one and put latitudes into country codes, so these are
+# the checks that the offsets are right.
+assert_query "coordinates are possible" "
+    SELECT countIf(abs(action_geo_lat) > 90 OR abs(action_geo_long) > 180) = 0 FROM \`$DB\`.gdelt_events"
+assert_query "country codes look like country codes" "
+    SELECT countIf(action_geo_country_code != '' AND NOT match(action_geo_country_code, '^[A-Z]{2}$')) / count() < 0.05
+    FROM \`$DB\`.gdelt_events"
+assert_query "adm2 is a 2.0-only field" "
+    SELECT countIf(version = '1.0' AND action_geo_adm2_code != '') = 0 FROM \`$DB\`.gdelt_events"
+assert_query "quad_class is one of CAMEO's four" "
+    SELECT countIf(quad_class NOT IN (0,1,2,3,4)) = 0 FROM \`$DB\`.gdelt_events"
+assert_query "goldstein is on its documented scale" "
+    SELECT min(goldstein_scale) >= -10 AND max(goldstein_scale) <= 10
+    FROM \`$DB\`.gdelt_events WHERE goldstein_scale IS NOT NULL"
+assert_query "tone is a percentage-like score" "
+    SELECT min(avg_tone) >= -100 AND max(avg_tone) <= 100
+    FROM \`$DB\`.gdelt_events WHERE avg_tone IS NOT NULL"
+assert_query "event ids are unique within a generation" "
+    SELECT countIf(n > 1) = 0 FROM (
+        SELECT version, global_event_id, count() AS n FROM \`$DB\`.gdelt_events
+        GROUP BY version, global_event_id)"
+assert_query "days are inside GDELT's range" "
+    SELECT min(day) >= toDate('1979-01-01') AND max(day) <= today() + 1
+    FROM \`$DB\`.gdelt_events WHERE day > toDate('1970-01-02')"
+monitor_finish
