@@ -42,9 +42,21 @@ CRUX_COLLECTION="${CRUX_COLLECTION:-crux_bq}"
 # census, openintel and rum_archive on the same machine. The ceiling here is memory, not network
 # - inbound was 365 MB/s of a 1,553 MB/s link when this went wrong.
 CRUX_JOBS_DEFAULT=3
-# A belt-and-braces cap so one pathological month cannot take the server down with it. Well above
-# the 15 GB a month actually needs, low enough that three of them cannot exhaust the box.
-CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 32000000000 --max_threads 8}"
+# Three settings, each for a measured reason.
+#
+#   max_memory_usage   A belt-and-braces cap so one pathological month cannot take the server down
+#                      with it. Well above what a month needs, low enough that three cannot
+#                      exhaust the box.
+#   max_threads        Holding this down is most of why a month's insert went from 13-15 GB to
+#                      about 5 GB.
+#   min_insert_block_* The important one. A month's export is ten thousand Parquet files of ~2,900
+#                      rows, and without coalescing each block became its own part: 3,762 parts of
+#                      17 MiB for a single month, so three concurrent months put 11,000 parts
+#                      against a parts_to_throw_insert of 3,000 and the first full run died of
+#                      TOO_MANY_PARTS after 177 million rows. At 200,000 rows a block it is about
+#                      150 parts a month and a ~3 GB block, which is both well under the limit and
+#                      well inside the memory cap.
+CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 32000000000 --max_threads 8 --min_insert_block_size_rows 200000 --min_insert_block_size_bytes 4000000000}"
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 CRUX_BUCKET="${CRUX_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
@@ -129,14 +141,31 @@ crux_load_month() {
     cols="$(cut -f1 "$d" | paste -sd,)"
     log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
 
-    if ! ch --query_id "$qid" $CRUX_INSERT_SETTINGS --query "INSERT INTO \`$DB\`.\`$t\` $(
-            python3 "$DATASET_DIR/projection.py" "$m" "$d" \
-            | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"; then
-        warn "$m: insert failed, removing its parts"
+    # TOO_MANY_PARTS is not a bad month, it is a table behind on merges - and failing the month
+    # for it means failing every month for as long as the backlog lasts, which is how the first
+    # full run died after 177 million rows. Wait for the merges and try again; anything else is a
+    # real failure. Same shape as openintel's oi_insert.
+    local sel attempt out
+    sel="$(python3 "$DATASET_DIR/projection.py" "$m" "$d" \
+          | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"
+    for attempt in 1 2 3 4 5 6; do
+        out="$(ch --query_id "$qid" $CRUX_INSERT_SETTINGS \
+               --query "INSERT INTO \`$DB\`.\`$t\` $sel" 2>&1)" && break
         drop_parts_of "$t" "$qid"
-        gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
-        rm -f "$d"; return 1
-    fi
+        case "$out" in
+            *TOO_MANY_PARTS*)
+                log "$m: crux_origins is behind on merges; waiting $((attempt * 180))s"
+                sleep $((attempt * 180)) ;;
+            *)  warn "$m: insert failed"; printf '%s\n' "$out" | head -3 >&2
+                gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+                rm -f "$d"; return 1 ;;
+        esac
+        if [ "$attempt" = 6 ]; then
+            warn "$m: still behind on merges after six waits, giving up for this run"
+            gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+            rm -f "$d"; return 1
+        fi
+    done
     ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
     rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id='$qid' AND type='QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
     gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
