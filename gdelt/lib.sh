@@ -215,12 +215,16 @@ gdelt_load_unit() {
     done < <(gdelt_urls "$kind" "$unit")
     [ "$n" -gt 0 ] || { rm -rf "$dir"; warn "$kind $unit: nothing downloaded"; return 1; }
 
-    # unzip -o per file: a corrupt member in one quarter-hour must not cost the other 95.
-    ( cd "$dir" && for z in *.zip; do unzip -oqq "$z" 2>/dev/null || warn "$kind $unit: $z is corrupt"; rm -f "$z"; done )
-    [ -n "$(find "$dir" -type f -print -quit)" ] || { rm -rf "$dir"; return 1; }
+    # The zips are read in place. ClickHouse globs inside archives - `*.zip :: *` opens every
+    # member of every zip in one statement - so there is no unzip step and no uncompressed scratch.
+    #
+    # That is not a tidiness point. Extracting first put ~3 GB of GKG on local disk per unit, and
+    # at 24 concurrent units iowait went from 4% to 42% with seventeen unzip processes running:
+    # the bottleneck moved off the network and onto the local filesystem for no reason at all.
+    # A bare `*` inside the archive covers both member spellings, .CSV and .csv.
 
     qid="gdelt-$kind-$ver-$stem"
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(gdelt_select "$kind" "$dir/*" "$ver")" \
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(gdelt_select "$kind" "$dir/*.zip :: *" "$ver")" \
          --input_format_tsv_skip_trailing_empty_lines 1 --input_format_allow_errors_ratio 0.02 \
          --input_format_tsv_allow_variable_number_of_columns 1; then
         warn "$kind $unit: insert failed"; rm -rf "$dir"; return 1
