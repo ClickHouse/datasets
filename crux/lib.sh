@@ -49,14 +49,18 @@ CRUX_JOBS_DEFAULT=3
 #                      exhaust the box.
 #   max_threads        Holding this down is most of why a month's insert went from 13-15 GB to
 #                      about 5 GB.
-#   min_insert_block_* The important one. A month's export is ten thousand Parquet files of ~2,900
-#                      rows, and without coalescing each block became its own part: 3,762 parts of
-#                      17 MiB for a single month, so three concurrent months put 11,000 parts
-#                      against a parts_to_throw_insert of 3,000 and the first full run died of
-#                      TOO_MANY_PARTS after 177 million rows. At 200,000 rows a block it is about
-#                      150 parts a month and a ~3 GB block, which is both well under the limit and
-#                      well inside the memory cap.
-CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 32000000000 --max_threads 8 --min_insert_block_size_rows 200000 --min_insert_block_size_bytes 4000000000}"
+#   min_insert_block_* A month's export is ten thousand Parquet files of ~2,900 rows, and without
+#                      coalescing each block became its own part: 3,762 parts of 17 MiB for one
+#                      month, so three concurrent months put 11,000 parts against a
+#                      parts_to_throw_insert of 3,000 and the run died of TOO_MANY_PARTS.
+#
+#                      But 200,000 rows a block then blew the other way: a CrUX row carries up to
+#                      eleven histograms of 600-1,200 bins, so a block reached 29.94 GiB and hit
+#                      the memory cap. 50,000 is the balance - about 600 parts a month (1,800
+#                      across three concurrent months, comfortably under the limit) at roughly
+#                      7 GB a block. Both failure modes are one setting apart, so change it only
+#                      with part_log and the memory ceiling in front of you.
+CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 20000000000 --max_threads 8 --min_insert_block_size_rows 50000 --min_insert_block_size_bytes 1000000000}"
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 CRUX_BUCKET="${CRUX_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
