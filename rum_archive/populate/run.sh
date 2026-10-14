@@ -18,6 +18,7 @@ if [ "${1:-}" = "--unit" ]; then
     exit $?
 fi
 
+require_config BQ_SA_KEY_FILE BQ_BILLING_PROJECT GCS_STAGING_BUCKET
 ensure_prereqs clickhouse python3
 create_tables
 

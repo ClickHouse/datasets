@@ -63,10 +63,18 @@ CRUX_JOBS_DEFAULT=3
 CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 20000000000 --max_threads 8 --min_insert_block_size_rows 50000 --min_insert_block_size_bytes 1000000000}"
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
-CRUX_BUCKET="${CRUX_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
-CRUX_BUCKET_HTTP="${CRUX_BUCKET_HTTP:-https://storage.googleapis.com/crux-staging-clickhouse-public-datasets}"
-CRUX_GCP_PROJECT="${CRUX_GCP_PROJECT:-clickhouse-public-datasets}"
-export PATH="$PATH:/home/ubuntu/datasets/google-cloud-sdk/bin"
+# Credentials and the staging bucket come from config.env - see docs/bigquery-credentials.md for
+# the gcloud commands that create them and the variables to set:
+#
+#   BQ_SA_KEY_FILE, BQ_BILLING_PROJECT, GCS_STAGING_BUCKET,
+#   GCS_HMAC_ACCESS_KEY_ID, GCS_HMAC_SECRET
+#
+# then `lib/bigquery-credentials.sh` installs them and `--check` verifies them. The service
+# account needs roles/bigquery.user: an extract is a job, and jobs are created in your project.
+CRUX_GCP_PROJECT="${CRUX_GCP_PROJECT:-${BQ_BILLING_PROJECT:-}}"
+CRUX_BUCKET="${CRUX_BUCKET:-gs://${GCS_STAGING_BUCKET:-}}"
+CRUX_BUCKET_HTTP="${CRUX_BUCKET_HTTP:-https://storage.googleapis.com/${GCS_STAGING_BUCKET:-}}"
+export PATH="$PATH:$REPO_ROOT/google-cloud-sdk/bin"
 
 # crux_month_exists <yyyymm> - does BigQuery have this month? One metadata call, no job.
 crux_month_exists() {

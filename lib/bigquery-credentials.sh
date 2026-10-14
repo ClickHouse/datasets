@@ -1,47 +1,121 @@
 #!/usr/bin/env bash
-# Renders the BigQuery service-account key into ClickHouse named collections, one per source
-# project.
+# Installs the BigQuery and GCS credentials that `crux` and `rum_archive` need, from environment
+# variables set in config.env. See docs/bigquery-credentials.md for the gcloud commands that
+# produce them.
 #
-# The key must never appear in a query. `bigquery(..., service_account_key = '<json>')` puts the
-# private key into system.query_log, into any error message the server prints, and into the shell
-# history of whoever ran it - which is exactly what happened here once, and cost a key rotation.
-# A named collection is referenced by name, so the secret stays in a server config file that only
-# the clickhouse user can read.
+#   lib/bigquery-credentials.sh            install and activate
+#   lib/bigquery-credentials.sh --check    verify every step, naming the fix for each failure
 #
-# One collection per project, rather than one collection and `project =` at the call site:
-# overriding `dataset` and `table` needs no privilege, but overriding `project` requires
-# SHOW NAMED COLLECTIONS SECRETS on the collection, which the default user cannot grant itself.
+# Expected in config.env (git-ignored, machine-local):
 #
-# The rendered file is deliberately outside this repository: /etc/clickhouse-server/config.d/ is
-# not version controlled, and the key has no business in git.
+#   BQ_SA_KEY_FILE          path to the service-account JSON   /etc/datasets/gcp-crux-key.json
+#   BQ_BILLING_PROJECT      project the extract jobs run in    clickhouse-public-datasets
+#   GCS_STAGING_BUCKET      bucket name, no gs://              crux-staging-...
+#   GCS_HMAC_ACCESS_KEY_ID  HMAC key for the S3-compatible endpoint
+#   GCS_HMAC_SECRET         its secret
 #
-#   lib/bigquery-credentials.sh [<key file>]      default: $BQ_SA_KEY_FILE
+# Everything is a service account on purpose. An interactive `gcloud auth login` was in this path
+# for a while and its token expired inside 24 hours - a Workspace session policy - which stalled
+# the CrUX backfill daily. The service account needs roles/bigquery.user: reading a public table's
+# data needs no role at all, but an extract is a *job*, and jobs are created in your project.
 set -euo pipefail
-src="${1:-${BQ_SA_KEY_FILE:-${CRUX_SA_KEY_FILE:-/etc/datasets/gcp-crux-key.json}}}"
-dst=/etc/clickhouse-server/config.d/bigquery.yaml
-billing="${BQ_BILLING_PROJECT:-${CRUX_BILLING_PROJECT:-}}"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+load_config
 
-sudo test -r "$src" || { echo "cannot read $src" >&2; exit 1; }
-[ -n "$billing" ] || billing="$(sudo python3 -c "import json;print(json.load(open('$src'))['project_id'])")"
+check=0; [ "${1:-}" != "--check" ] || check=1
+GCLOUD="${GCLOUD:-$REPO_ROOT/google-cloud-sdk/bin/gcloud}"
+BQ="${BQ:-$REPO_ROOT/google-cloud-sdk/bin/bq}"
+key="${BQ_SA_KEY_FILE:-/etc/datasets/gcp-crux-key.json}"
+billing="${BQ_BILLING_PROJECT:-}"
+bucket="${GCS_STAGING_BUCKET:-}"
 
-# name:project for every public BigQuery project this collection of datasets reads.
+# Returns 0 deliberately: every check should run and report, so one missing role does not hide
+# the next. The exit status comes from `rc` at the end.
+sa_email() { $SUDO python3 -c "import json;print(json.load(open('$key'))['client_email'])" 2>/dev/null || echo '<service-account>'; }
+fail() { echo "FAIL  $1" >&2; echo "      fix: $2" >&2; rc=1; return 0; }
+ok()   { echo "ok    $1"; }
+
+missing=()
+for v in BQ_SA_KEY_FILE BQ_BILLING_PROJECT GCS_STAGING_BUCKET GCS_HMAC_ACCESS_KEY_ID GCS_HMAC_SECRET; do
+    [ -n "${!v:-}" ] || missing+=("$v")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "missing from config.env: ${missing[*]}" >&2
+    echo "see docs/bigquery-credentials.md for what to run and what to set" >&2
+    exit 1
+fi
+
+if [ "$check" = 1 ]; then
+    rc=0
+    set +e
+    $SUDO test -r "$key" && ok "key file readable: $key" \
+        || fail "cannot read $key" "gcloud iam service-accounts keys create ...; see the doc"
+    "$GCLOUD" auth print-access-token >/dev/null 2>&1 && ok "gcloud can mint a token" \
+        || fail "gcloud has no usable credentials" "lib/bigquery-credentials.sh (without --check)"
+    # The permission that is actually usually missing. A dry-run query is the cheapest job.
+    if "$BQ" --project_id="$billing" query --nouse_legacy_sql --dry_run \
+            'SELECT 1' >/dev/null 2>&1; then
+        ok "the service account can create BigQuery jobs"
+    else
+        fail "cannot create a BigQuery job in $billing" \
+             "gcloud projects add-iam-policy-binding $billing --member serviceAccount:$(sa_email) --role roles/bigquery.user"
+    fi
+    if echo probe | "$GCLOUD" storage cp - "gs://$bucket/.credcheck" >/dev/null 2>&1 \
+       && "$GCLOUD" storage rm "gs://$bucket/.credcheck" >/dev/null 2>&1; then
+        ok "can write and delete in gs://$bucket"
+    else
+        fail "cannot write to gs://$bucket" \
+             "gcloud storage buckets add-iam-policy-binding gs://$bucket --member serviceAccount:$(sa_email) --role roles/storage.objectAdmin"
+    fi
+    n="$(ch_query "SELECT count() FROM system.named_collections WHERE name IN ('crux_bq','rum_akamai','rum_cloudflare')" 2>/dev/null || echo 0)"
+    [ "${n:-0}" = 3 ] && ok "ClickHouse has all three named collections" \
+        || fail "ClickHouse has $n of 3 named collections" "lib/bigquery-credentials.sh"
+    exit $rc
+fi
+
+# One named collection per source project. Overriding `dataset` and `table` at the call site needs
+# no privilege, but overriding `project` requires SHOW NAMED COLLECTIONS SECRETS, which the
+# default user cannot grant itself - hence one collection per project rather than one with an
+# override.
 COLLECTIONS="${BQ_COLLECTIONS:-crux_bq:chrome-ux-report rum_akamai:akamai-mpulse-rumarchive rum_cloudflare:cf-open-web-performance}"
-
-sudo python3 - "$src" "$billing" $COLLECTIONS <<'PY' | sudo tee "$dst" >/dev/null
+$SUDO python3 - "$key" "$billing" $COLLECTIONS <<'PY' | $SUDO tee /etc/clickhouse-server/config.d/bigquery.yaml >/dev/null
 import json, sys
-key = open(sys.argv[1]).read()
-billing = sys.argv[2]
+key, billing = open(sys.argv[1]).read(), sys.argv[2]
 print("# Generated by lib/bigquery-credentials.sh. Contains a private key: do not copy into the repo.")
 print("named_collections:")
 for spec in sys.argv[3:]:
     name, project = spec.split(":", 1)
-    print("  %s:" % name)
-    print("    project: %s" % project)
-    print("    billing_project: %s" % billing)
+    print(f"  {name}:")
+    print(f"    project: {project}")
+    print(f"    billing_project: {billing}")
     # json.dumps of the file's text is one line with every quote and newline escaped, which is a
     # valid YAML double-quoted scalar as-is.
-    print("    service_account_key: %s" % json.dumps(key))
+    print(f"    service_account_key: {json.dumps(key)}")
 PY
-sudo chown root:clickhouse "$dst"; sudo chmod 0640 "$dst"
-sudo rm -f /etc/clickhouse-server/config.d/crux-bigquery.yaml
-echo "wrote $dst (billing project: $billing)"
+
+# Endpoint-scoped rather than a named collection: ClickHouse attaches these to any s3() URL under
+# the prefix automatically, so the loaders name no credential and need no grant.
+$SUDO tee /etc/clickhouse-server/config.d/gcs.yaml >/dev/null <<YAML
+# Generated by lib/bigquery-credentials.sh. Contains an HMAC secret: do not copy into the repo.
+s3:
+  gcs_staging:
+    endpoint: 'https://storage.googleapis.com/${GCS_STAGING_BUCKET}/'
+    access_key_id: '${GCS_HMAC_ACCESS_KEY_ID}'
+    secret_access_key: '${GCS_HMAC_SECRET}'
+YAML
+
+for f in bigquery.yaml gcs.yaml; do
+    $SUDO chown root:clickhouse "/etc/clickhouse-server/config.d/$f"
+    $SUDO chmod 0640 "/etc/clickhouse-server/config.d/$f"
+done
+$SUDO rm -f /etc/clickhouse-server/config.d/crux-bigquery.yaml /etc/clickhouse-server/config.d/crux-gcs.yaml
+ch_query "SYSTEM RELOAD CONFIG" >/dev/null
+
+# gcloud and bq run as the service account too, so `bq extract` needs no interactive login.
+tmp="$(mktemp)"; $SUDO cat "$key" > "$tmp"
+"$GCLOUD" auth activate-service-account --key-file="$tmp" --project="$billing" >/dev/null 2>&1 \
+    || { shred -u "$tmp"; die "could not activate the service account for gcloud"; }
+shred -u "$tmp"
+
+log "installed: 2 config files, named collections reloaded, gcloud running as the service account"
+log "verify with: lib/bigquery-credentials.sh --check"

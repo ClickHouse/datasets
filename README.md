@@ -359,6 +359,26 @@ because R2 rejects a multipart upload whose parts are not all exactly the same s
 keeps inserts synchronous: the scripts batch their own writes, and the async queue only turns them into
 small parts and adds a 120-second wait timeout.
 
+## Credentials
+
+Most datasets need none. Two — `crux` and `rum_archive` — read Google BigQuery, and
+[docs/bigquery-credentials.md](docs/bigquery-credentials.md) has the gcloud commands that produce
+the credentials and the variables to set in `config.env`:
+
+| variable | what it is |
+|---|---|
+| `BQ_SA_KEY_FILE` | path to the service-account JSON |
+| `BQ_BILLING_PROJECT` | the project extract jobs run in |
+| `GCS_STAGING_BUCKET` | bucket the exports are staged through, deleted as they are read |
+| `GCS_HMAC_ACCESS_KEY_ID`, `GCS_HMAC_SECRET` | HMAC for the S3-compatible GCS endpoint |
+
+`lib/bigquery-credentials.sh` installs them; `--check` verifies each step and names the command
+that fixes whatever failed. A service account, not an interactive login: `gcloud auth login`'s
+token expired inside 24 hours here and stalled the CrUX backfill every day.
+
+The one role that is easy to miss is `roles/bigquery.user`. Reading a public table's *data* needs
+no role, but an extract is a **job**, and jobs are created in your project.
+
 ## Adding a dataset
 
 1. Create `<dataset>/` with `README.md`, one `<table>.sql` per table (use `lib/table-uuid.sh <table>` for the

@@ -9,10 +9,11 @@
 #
 # Everything here is CC BY-SA 4.0, so it can be republished with attribution. See the README.
 
-RUM_BUCKET="${RUM_BUCKET:-gs://crux-staging-clickhouse-public-datasets}"
-RUM_BUCKET_HTTP="${RUM_BUCKET_HTTP:-https://storage.googleapis.com/crux-staging-clickhouse-public-datasets}"
-RUM_GCP_PROJECT="${RUM_GCP_PROJECT:-clickhouse-public-datasets}"
-export PATH="$PATH:/home/ubuntu/datasets/google-cloud-sdk/bin"
+# Credentials and the staging bucket come from config.env; see docs/bigquery-credentials.md.
+RUM_GCP_PROJECT="${RUM_GCP_PROJECT:-${BQ_BILLING_PROJECT:-}}"
+RUM_BUCKET="${RUM_BUCKET:-gs://${GCS_STAGING_BUCKET:-}}"
+RUM_BUCKET_HTTP="${RUM_BUCKET_HTTP:-https://storage.googleapis.com/${GCS_STAGING_BUCKET:-}}"
+export PATH="$PATH:$REPO_ROOT/google-cloud-sdk/bin"
 
 # feed | bigquery project | bigquery table | target ClickHouse table
 # Five of the six upstream tables are different aggregations of page-load beacons and stack into
