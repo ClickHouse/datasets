@@ -39,13 +39,13 @@ caida_units() {
     case "$kind" in
         as_relationships_1)
             caida_listing "$CAIDA_BASE/as-relationships/serial-1/" | grep -oE '[0-9]{8}\.as-rel\.txt\.bz2' \
-                | grep -oE '^[0-9]{8}' | sort -u ;;
+                | grep -oE '^[0-9]{8}' | sort -u || true ;;
         as_relationships_2)
             caida_listing "$CAIDA_BASE/as-relationships/serial-2/" | grep -oE '[0-9]{8}\.as-rel2\.txt\.bz2' \
-                | grep -oE '^[0-9]{8}' | sort -u ;;
+                | grep -oE '^[0-9]{8}' | sort -u || true ;;
         as_organizations)
             caida_listing "$CAIDA_BASE/as-organizations/" | grep -oE '[0-9]{8}\.as-org2info\.txt\.gz' \
-                | grep -oE '^[0-9]{8}' | sort -u ;;
+                | grep -oE '^[0-9]{8}' | sort -u || true ;;
         prefix2as_v4|prefix2as_v6)
             local dir; dir="$(caida_prefix2as_dir "$kind")"
             for y in $(caida_listing "$CAIDA_BASE/$dir/" | grep -oE 'href="[0-9]{4}/"' | grep -oE '[0-9]{4}' | sort -u); do
@@ -56,10 +56,10 @@ caida_units() {
         ixps)
             # Quarterly snapshots live in ixps_v2/, monthly ones under ixps/<year>/<month>/.
             # Both are named <kind>_<YYYYMM>.jsonl, so the month is the unit either way.
-            { caida_listing "$CAIDA_BASE/ixps/ixps_v2/" | grep -oE 'ixs_[0-9]{6}\.jsonl' | grep -oE '[0-9]{6}'
+            { caida_listing "$CAIDA_BASE/ixps/ixps_v2/" | grep -oE 'ixs_[0-9]{6}\.jsonl' | grep -oE '[0-9]{6}' || true
               for y in $(caida_listing "$CAIDA_BASE/ixps/" | grep -oE 'href="[0-9]{4}/"' | grep -oE '[0-9]{4}' | sort -u); do
                   caida_listing "$CAIDA_BASE/ixps/$y/" | grep -oE 'href="[0-9]{2}/"' | grep -oE '[0-9]{2}' \
-                      | sed "s/^/$y/"
+                      | sed "s/^/$y/" || true
               done
             } | sort -u ;;
         *) die "unknown kind: $kind" ;;

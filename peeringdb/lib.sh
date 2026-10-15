@@ -27,13 +27,18 @@ peeringdb_listing() {
 }
 
 # peeringdb_days - every daily dump in the archive, as YYYY-MM-DD, oldest first.
+#
+# The `|| true` is load-bearing. 2016 and part of 2017 hold the older `peeringdb_dump_*.sql` and
+# `.sqlite` files rather than the v2 JSON, so the grep finds nothing for those months and exits 1 -
+# and under `set -e` that aborts the whole function at the first empty month, which is how this
+# silently reported "every dump is already loaded" with an empty table.
 peeringdb_days() {
     local y m
     for y in $(peeringdb_listing "$PEERINGDB_BASE/" | grep -oE 'href="[0-9]{4}/"' | grep -oE '[0-9]{4}' | sort -u); do
         for m in $(peeringdb_listing "$PEERINGDB_BASE/$y/" | grep -oE 'href="[0-9]{2}/"' | grep -oE '[0-9]{2}' | sort -u); do
             peeringdb_listing "$PEERINGDB_BASE/$y/$m/" \
                 | grep -oE 'peeringdb_2_dump_[0-9]{4}_[0-9]{2}_[0-9]{2}\.json' \
-                | grep -oE '[0-9]{4}_[0-9]{2}_[0-9]{2}' | tr '_' '-' | sort -u
+                | grep -oE '[0-9]{4}_[0-9]{2}_[0-9]{2}' | tr '_' '-' | sort -u || true
         done
     done
 }
