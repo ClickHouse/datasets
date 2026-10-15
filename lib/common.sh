@@ -545,6 +545,20 @@ drop_parts_of() {
     [ "$failed" = 0 ] || warn "$table: $failed part(s) of $qid could not be dropped; they had already been merged"
 }
 
+# inserted_rows <query id>
+# How many rows an INSERT actually wrote, from query_log; 0 if the query cannot be found.
+#
+# Every loader here keeps a ledger beside the table and the monitor reconciles the two, because the
+# failure that matters is not an error - it is an insert that exits zero having written nothing, or
+# one row instead of half a million. query_log is the only place that number exists, and it has to
+# be flushed first: the insert has returned, but its log row may still be in memory.
+inserted_rows() {
+    ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
+    local n
+    n="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$1' AND type = 'QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
+    echo "${n:-0}"
+}
+
 # ch_insert_file <table> <file> <format> [client options...]   streams a file as-is into the writer
 ch_insert_file() {
     local table="$1" file="$2" format="$3"; shift 3
