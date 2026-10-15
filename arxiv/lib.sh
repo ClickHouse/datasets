@@ -25,51 +25,60 @@ ARXIV_S3_JOBS="${ARXIV_S3_JOBS:-4}"
 
 # arxiv_harvest <table> - OAI-PMH into arxiv_papers, resuming from the saved resumption token.
 #
-# The token is checkpointed after every page. arXiv's tokens expire (the server tells us when),
-# so a run that stops for longer than that restarts from the beginning - which is why the token
-# file records its expiry alongside it and the loader says so rather than silently re-harvesting.
+# The harvester writes closed batch files and the token that follows each one; this inserts a
+# batch and only then adopts its token. That ordering is the whole point: the checkpoint can
+# never run ahead of what is stored, so an interruption redoes a batch rather than skipping it.
+#
+# The previous shape streamed to one file and rotated it with mv. The harvester kept its
+# descriptor on the renamed inode, the rotated file was deleted after its insert, and everything
+# after the first batch went to a deleted file - 30,000 records lost while the token advanced
+# past them. Do not reintroduce a rotation the writer does not know about.
 arxiv_harvest() {
-    local t="$1" tok tokfile="$STATE_DIR/resumption-token" rows
+    local t="$1" tok batchdir="$WORK_DIR/batches" pid b n=0
+    rm -rf "$batchdir"; mkdir -p "$batchdir"
     tok="$(state_get resumption-token '')"
+    [ -z "$tok" ] && log "starting a fresh harvest" || log "resuming from a saved resumption token"
+
     if [ -n "$tok" ]; then
-        log "resuming from a saved resumption token"
+        python3 "$DATASET_DIR/harvest.py" "$batchdir" --token "$tok" > /dev/null 2> "$WORK_DIR/harvest.err" &
     else
-        log "starting a fresh harvest"
+        python3 "$DATASET_DIR/harvest.py" "$batchdir" > /dev/null 2> "$WORK_DIR/harvest.err" &
     fi
-    local fifo="$WORK_DIR/harvest.jsonl"
-    : > "$fifo"
-    if [ -n "$tok" ]; then
-        python3 "$DATASET_DIR/harvest.py" --token "$tok" > "$fifo" 2> "$WORK_DIR/harvest.err" &
-    else
-        python3 "$DATASET_DIR/harvest.py" > "$fifo" 2> "$WORK_DIR/harvest.err" &
-    fi
-    local pid=$!
-    # Insert as it arrives rather than after: a full harvest is hours and nothing should be lost
-    # to an interruption near the end.
+    pid=$!
+
+    consume() {
+        local f
+        for f in "$batchdir"/batch-*.jsonl; do
+            [ -e "$f" ] || continue
+            if ch --query "INSERT INTO \`$DB\`.\`$t\` FORMAT JSONEachRow" < "$f"; then
+                # Adopt the token only after the rows are in.
+                [ -s "${f%.jsonl}.token" ] && state_set resumption-token "$(cat "${f%.jsonl}.token")"
+                rm -f "$f" "${f%.jsonl}.token"
+                n=$((n+1))
+            else
+                warn "batch $(basename "$f") failed to insert; leaving it for the next pass"
+                return 1
+            fi
+        done
+    }
+
     while kill -0 "$pid" 2>/dev/null; do
-        sleep 60
-        if [ -s "$fifo" ]; then
-            mv "$fifo" "$fifo.batch"; : > "$fifo"
-            ch --query "INSERT INTO \`$DB\`.\`$t\` FORMAT JSONEachRow" < "$fifo.batch" \
-                && rm -f "$fifo.batch" || warn "a metadata batch failed to insert"
-            tok="$(grep -oP '(?<=^TOKEN\t).*' "$WORK_DIR/harvest.err" | tail -1)"
-            [ -z "$tok" ] || state_set resumption-token "$tok"
-            log "$(table_rows "$t") papers so far"
-        fi
+        sleep 30
+        consume || true
+        [ "$n" -eq 0 ] || log "$(table_rows "$t") papers so far ($n batches)"
     done
     wait "$pid" || warn "the harvester exited non-zero; see $WORK_DIR/harvest.err"
-    if [ -s "$fifo" ]; then
-        ch --query "INSERT INTO \`$DB\`.\`$t\` FORMAT JSONEachRow" < "$fifo" || warn "final batch failed"
+    consume || true
+
+    if [ -z "$(state_get resumption-token '')" ] || ! grep -q 'BATCH' "$WORK_DIR/harvest.err"; then
+        :
     fi
-    tok="$(grep -oP '(?<=^TOKEN\t).*' "$WORK_DIR/harvest.err" | tail -1)"
+    tok="$(state_get resumption-token '')"
     if [ -z "$tok" ]; then
-        state_set resumption-token ''
         log "harvest complete: $(table_rows "$t") papers"
     else
-        state_set resumption-token "$tok"
-        log "harvest paused with a token saved; rerun to continue"
+        log "harvest paused at a saved token; rerun to continue ($(table_rows "$t") papers so far)"
     fi
-    rm -f "$fifo" "$fifo.batch"
 }
 
 # ---------------------------------------------------------------- full contents, from S3

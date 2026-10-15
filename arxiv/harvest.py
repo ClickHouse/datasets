@@ -9,7 +9,16 @@ part of the protocol here, not an error.
 The resumption token is printed to stderr as `TOKEN<TAB>...` after each page so the caller can
 checkpoint and resume; `--token` picks up from one.
 
-  harvest.py [--token <resumption token>] [--pages N]
+  harvest.py <output dir> [--token <resumption token>] [--pages N]
+
+Output is one closed file per batch, `batch-NNNNN.jsonl`, with the resumption token that *follows*
+it written alongside as `batch-NNNNN.token`. The caller inserts a batch and only then adopts its
+token, so an interruption loses at most the batch in flight and never advances the checkpoint
+past data that was never stored.
+
+Discrete files rather than a stream the caller rotates: renaming a file the writer still holds
+open leaves the writer appending to the renamed inode, and deleting it after the insert sends
+every later record to a deleted file. That silently discarded everything after the first batch.
 """
 import os, re, sys, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
@@ -18,8 +27,26 @@ NS = {"o": "http://www.openarchives.org/OAI/2.0/", "r": "http://arxiv.org/OAI/ar
 UA = "ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets; milovidov@clickhouse.com)"
 
 args = sys.argv[1:]
+outdir = args[0] if args and not args[0].startswith("--") else "."
 token = args[args.index("--token") + 1] if "--token" in args else None
 max_pages = int(args[args.index("--pages") + 1]) if "--pages" in args else 0
+BATCH_PAGES = 10          # ~13,000 records a file: big enough for one part, small to redo
+batch_no, buf = 0, []
+
+def flush(tok):
+    """Write the batch and its following token, both closed before the caller can see them."""
+    global batch_no, buf
+    if not buf:
+        return
+    batch_no += 1
+    stem = os.path.join(outdir, f"batch-{batch_no:05d}")
+    with open(stem + ".jsonl.part", "w") as f:
+        f.write("".join(buf))
+    with open(stem + ".token", "w") as f:
+        f.write(tok or "")
+    os.replace(stem + ".jsonl.part", stem + ".jsonl")   # appears complete or not at all
+    buf = []
+    print(f"BATCH\t{stem}.jsonl", file=sys.stderr, flush=True)
 
 def fetch(url):
     """One OAI request. 503 + Retry-After is arXiv asking for patience, so wait exactly that long
@@ -100,12 +127,14 @@ while True:
             "updated": vers[-1]["date"][:10] if vers else "1970-01-01",
             "datestamp": datestamp or "1970-01-01",
         }
-        sys.stdout.write(json.dumps(row) + "\n")
+        buf.append(json.dumps(row) + "\n")
     page += 1
     rt = root.find(".//o:resumptionToken", NS)
     token = (rt.text or "").strip() if rt is not None else ""
-    print(f"TOKEN\t{token}", file=sys.stderr)
+    if page % BATCH_PAGES == 0 or not token:
+        flush(token)
     if not token or (max_pages and page >= max_pages):
+        flush(token)
         break
     # arXiv documents "bursts at 4 requests per second with a 1 second sleep"; one page is far
     # more than one request's worth of work for them, so this is deliberately slower than allowed.
