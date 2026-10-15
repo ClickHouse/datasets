@@ -43,11 +43,25 @@ ARXIV_S3_JOBS=4                    # optional; tarballs in flight, kept small on
 ```
 
 The credentials need nothing but the ability to pay: `s3:GetObject` on `arn:aws:s3:::arxiv/*`
-plus `s3:ListBucket`, both with the requester-pays header, which the AWS CLI sends via
-`--request-payer requester`. ClickHouse's `s3()` **cannot** do this — there is no setting to send
-that header, which `system.settings` confirms — so the tarballs are fetched with the CLI and read
-locally, then deleted. They are never kept: at ~500 MB each and billed once, re-downloading would
-cost real money, which is why `arxiv_tarballs` exists.
+plus `s3:ListBucket`.
+
+ClickHouse reads requester-pays buckets directly — the header is a table-function argument:
+
+```sql
+SELECT count() FROM s3(url, key, secret, headers('x-amz-request-payer' = 'requester'))
+```
+
+The loader does not write it that way, because a secret in a query lands in `system.query_log`.
+It renders an endpoint-scoped server config instead, carrying the credentials *and*
+`header: 'x-amz-request-payer: requester'`, so the call site names neither. That is how the
+manifest is read.
+
+The tarballs themselves still go through the AWS CLI, for an unrelated reason: each member is a
+`.gz` that is *either* a TeX file or a tar of the whole submission, and telling them apart needs
+the decompressed bytes sniffed. That is two levels of nesting with a format decision in the
+middle, which no table function expresses, so the extractor needs the bytes on disk whoever
+fetches them. They are deleted immediately after — at ~500 MB each and billed once,
+re-downloading costs real money, which is what `arxiv_tarballs` exists to prevent.
 
 ## `arxiv_text` is source, not prose
 

@@ -70,6 +70,14 @@ project, so the private key never appears in a query) and
 `/etc/clickhouse-server/config.d/gcs.yaml` (endpoint-scoped HMAC, so the loader names no
 credential at all), reloads the config, and activates the service account for `gcloud`/`bq`.
 
+## The same rule applies to S3
+
+`arxiv` reads a requester-pays bucket and follows the same pattern: credentials and the
+`x-amz-request-payer: requester` header both live in an endpoint-scoped server config, so neither
+appears at the call site. ClickHouse supports the header as a table-function argument —
+`s3(url, key, secret, headers('x-amz-request-payer' = 'requester'))` — but using it that way puts
+the secret in `system.query_log`.
+
 ## Why the key is never in a query
 
 `bigquery(..., service_account_key = '<json>')` works and should not be used. It puts the private
