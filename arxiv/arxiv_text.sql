@@ -1,0 +1,32 @@
+-- The full contents of each paper: the author's own source, as submitted.
+--
+-- This is LaTeX, not extracted prose. arXiv distributes what authors uploaded, and for the large
+-- majority that is a TeX document plus its bibliography; converting it to plain text means
+-- choosing a renderer and losing the maths, the structure and the citations. Storing the source
+-- keeps all of it and leaves the choice to the reader. `format` says what actually arrived, since
+-- a minority of submissions are PDF-only and some are withdrawn stubs.
+--
+-- The source comes from arXiv's S3 bucket, which is **requester-pays**: see the README for the
+-- AWS credentials required and what the transfer costs. There is no free bulk route to full
+-- text - arXiv asks explicitly that the corpus not be crawled off the website.
+ATTACH TABLE datasets.arxiv_text UUID 'c6489c73-a61d-5f66-8160-3236546ff919'
+(
+    id String,
+    version String,                        -- the version this source is for, e.g. 'v2'
+    -- 'latex' when the submission is TeX source, 'pdf-only' when the author supplied only a PDF
+    -- (there is no text to store, and `source` is empty), 'withdrawn' for withdrawal stubs.
+    format LowCardinality(String),
+    -- Every file in the submission, so a reader can tell a one-file paper from a project with
+    -- figures, .bbl and style files.
+    files Array(String),
+    -- The concatenated text-bearing members of the submission. Binary members - figures, images -
+    -- are listed in `files` but not stored: they are most of the bytes and none of the content.
+    source String CODEC(ZSTD(6)),
+    source_bytes UInt64,                   -- length of `source`
+    submission_bytes UInt64,               -- the whole submission including figures
+    tarball String,                        -- which S3 tarball it came from
+    retrieved_at DateTime DEFAULT now()
+)
+ENGINE = ReplacingMergeTree(retrieved_at)
+ORDER BY (id, version)
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
