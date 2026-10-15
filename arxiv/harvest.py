@@ -123,8 +123,11 @@ while True:
             "acm_class": text(meta, "acm-class"),
             "msc_class": text(meta, "msc-class"),
             "versions": vers,
-            "created": vers[0]["date"][:10] if vers else "1970-01-01",
-            "updated": vers[-1]["date"][:10] if vers else "1970-01-01",
+            # min and max rather than first and last: a handful of papers list a v2 dated
+            # before their v1 (math/9712227 has v1 on 1997-12-04 and v2 on 1997-07-30), so
+            # positional order is not chronological order.
+            "created": min(v["date"] for v in vers)[:10] if vers else "1970-01-01",
+            "updated": max(v["date"] for v in vers)[:10] if vers else "1970-01-01",
             "datestamp": datestamp or "1970-01-01",
         }
         buf.append(json.dumps(row) + "\n")

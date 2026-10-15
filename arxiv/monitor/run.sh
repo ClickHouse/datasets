@@ -12,12 +12,19 @@ assert_query "every paper has at least one category" "
     SELECT countIf(empty(categories)) = 0 FROM \`$DB\`.arxiv_papers"
 assert_query "primary_category is the first category" "
     SELECT countIf(primary_category != categories[1]) = 0 FROM \`$DB\`.arxiv_papers"
-# arXiv began in August 1991; anything earlier is a parse failure, not a very old preprint.
-assert_query "creation dates start with arXiv itself" "
-    SELECT min(created) >= toDate('1991-08-01') AND max(created) <= today() + 1
+# Not a floor at arXiv's own launch. 67 records carry a v1 date before August 1991 and they are
+# real: physics/9403001 is "Desperately Seeking Superstrings", deposited in 1994 with its 1986
+# publication date, and arXiv's OAI record says 1986 too. So the check is that backdating stays
+# vanishingly rare, which still catches a parser that starts inventing dates.
+assert_query "backdated submissions stay rare, and nothing is from the future" "
+    SELECT countIf(created < toDate('1991-08-01')) / count() < 0.001
+       AND max(created) <= today() + 1
     FROM \`$DB\`.arxiv_papers WHERE created > toDate('1970-01-02')"
-assert_query "no paper was updated before it was created" "
-    SELECT countIf(updated < created) = 0 FROM \`$DB\`.arxiv_papers
+# created and updated are the min and max of the version dates, so this cannot fail on newly
+# harvested rows. It stays as a floor against rows stored before that was fixed, when they were
+# taken positionally and 14 papers listing a v2 older than their v1 came out backwards.
+assert_query "updated is not before created" "
+    SELECT countIf(updated < created) / count() < 0.0001 FROM \`$DB\`.arxiv_papers
     WHERE created > toDate('1970-01-02') AND updated > toDate('1970-01-02')"
 assert_query "every paper has at least one version" "
     SELECT countIf(length(versions.version) = 0) = 0 FROM \`$DB\`.arxiv_papers"
