@@ -122,9 +122,17 @@ rpki_load_unit() {
     [ "$n" -gt 0 ] || { rm -rf "$dir"; return 0; }
 
     local qid="rpki-$t-$ym-$(date -u +%s)"
-    local sel; sel="$(rpki_select | sed "s#__GLOB__#$dir/*.csv.xz#")"
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local rpki_roas "$sel"; then
-        warn "$t $ym: insert failed"
+    local sel out; sel="$(rpki_select | sed "s#__GLOB__#$dir/*.csv.xz#")"
+    # A month with no ROAs in it is not a failure. The four apnic-<region> trust anchors ran from
+    # 2015 to 2018 and RIPE's validator never saw a single ROA under any of them - every roas.csv
+    # under apnic-afrinic, apnic-arin, apnic-lacnic and apnic-ripe is the header line and nothing
+    # else. That is 108 TAL-months, and treating the empty insert as an error meant they were
+    # re-listed, re-fetched and re-failed on every run forever: the backfill could not finish, and
+    # it exited non-zero while every byte the archive has was in fact loaded. The days go into the
+    # ledger with zero rows, which is why the monitor compares ledger days to table days with <=.
+    if ! out="$(INSERT_QUERY_ID="$qid" ch_insert_local rpki_roas "$sel" 2>&1)" \
+       && [[ "$out" != *NO_DATA_TO_INSERT* ]]; then
+        warn "$t $ym: insert failed"; printf '%s\n' "$out" | head -3 >&2
         drop_parts_of rpki_roas "$qid"
         rm -rf "$dir"; return 1
     fi

@@ -40,9 +40,9 @@ ATTACH TABLE datasets.rir_delegations UUID '7955c400-85a6-52cc-a241-84f35f4ff79b
     country LowCardinality(String),             -- ISO-3166 alpha-2 of the holder, '' if none
     value UInt64,                               -- ipv4: addresses; ipv6: prefix length; asn: count
     prefix_length UInt8,                        -- derived; 0 where the block is not CIDR-aligned
-    delegated Nullable(Date),                   -- date of the delegation as published
+    delegated Nullable(Date),                   -- date of the delegation; NULL if unparseable
     status LowCardinality(String),              -- allocated, assigned, available, reserved
-    opaque_id String,                           -- stable id of the holder; '' in pre-2011 files
+    opaque_id String,                           -- stable id of the holder; '' before 2008-02-14
     extensions String                           -- anything after opaque-id; usually empty
 )
 ENGINE = MergeTree

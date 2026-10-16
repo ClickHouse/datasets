@@ -89,7 +89,10 @@ rir_select() {
 WITH splitByChar('|', line) AS f,
      f[3] AS rtype,
      f[4] AS start_s,
-     toUInt64OrZero(f[5]) AS val
+     toUInt64OrZero(f[5]) AS val,
+     if(match(f[6], '^(19[7-9][0-9]|20[0-9]{2})(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$'),
+        toDateOrNull(substring(f[6], 1, 4) || '-' || substring(f[6], 5, 2) || '-' || substring(f[6], 7, 2)),
+        NULL) AS cand
 SELECT
     rtype AS resource_type,
     if(rtype = 'asn', toIPv6('::'), toIPv6(if(position(start_s, ':') > 0, start_s, '::ffff:' || start_s))) AS start_ip,
@@ -107,7 +110,18 @@ SELECT
     multiIf(rtype = 'ipv6', toUInt8(val),
             rtype = 'ipv4' AND bitCount(val) = 1, toUInt8(32 - toUInt8(log2(val))),
             toUInt8(0)) AS prefix_length,
-    if(length(f[6]) = 8, toDate(parseDateTimeBestEffortOrNull(f[6])), NULL) AS delegated,
+    -- The date is YYYYMMDD with no separators, which parseDateTimeBestEffort reads - but it
+    -- returns a DateTime32, and DateTime32 *saturates*. APNIC published "22070816" for
+    -- 208.81.116.0 (a typo for 2007) in 59 daily files of 2016, and through that path it became
+    -- 2106-02-07: not a parse failure, not a null, a plausible-looking date in the future that
+    -- every "when was this delegated" query would have believed. The same saturation turned
+    -- "19690101" into 1970-01-01, which is indistinguishable from the registries' own placeholder
+    -- for an unknown date - 2,830 rows carry a literal 19700101 on purpose and must stay.
+    --
+    -- So: a strict shape, then a round-trip. The round-trip is what rejects a date that parses
+    -- but is not real - "20150229" and "20070800" both used to come back as some *other* day -
+    -- and anything that does not survive it is NULL rather than a guess.
+    if(formatDateTime(cand, '%Y%m%d') = f[6], cand, NULL) AS delegated,
     f[7] AS status,
     if(length(f) >= 8, f[8], '') AS opaque_id,
     if(length(f) >= 9, arrayStringConcat(arraySlice(f, 9), '|'), '') AS extensions
