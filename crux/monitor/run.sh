@@ -23,16 +23,35 @@ assert_query "months are first-of-month and inside CrUX's range" "
 assert_query "every histogram has matching start, end and density arrays" "
     SELECT countIf(length(largest_contentful_paint.start) != length(largest_contentful_paint.density)) = 0
     FROM \`$DB\`.crux_origins"
+# On the aggregate row, and only there. A density in CrUX is a share of the *origin's* traffic,
+# not of the row's: https://123av.com in 202509 sums to 0.3021 on desktop, 0.6573 on phone and
+# 0.0400 on tablet, 0.9994 together. The row that sums to 1 by itself is the one covering every
+# form factor, where BigQuery leaves form_factor null and the projection writes ''. Checking all
+# the rows instead called half the table broken - 52% of 25.7 million - and was wrong about every
+# one of them.
 assert_query "densities look like a distribution" "
     SELECT countIf(abs(arraySum(first_contentful_paint.density) - 1) > 0.02) / count() < 0.02
-    FROM \`$DB\`.crux_origins WHERE length(first_contentful_paint.density) > 0"
+    FROM \`$DB\`.crux_origins
+    WHERE form_factor = '' AND length(first_contentful_paint.density) > 0"
+# And the other half of the same fact: the form factors of one origin add up to the whole of it.
+# Sampled on the newest month, because this is a GROUP BY over every origin.
+assert_query "an origin's form factors add up to the origin" "
+    SELECT countIf(abs(s - 1) > 0.02) / count() < 0.02 FROM (
+        SELECT origin, sum(arraySum(first_contentful_paint.density)) AS s
+        FROM \`$DB\`.crux_origins
+        WHERE month = (SELECT max(month) FROM \`$DB\`.crux_origins)
+          AND form_factor != '' AND length(first_contentful_paint.density) > 0
+        GROUP BY origin)"
 assert_query "histogram bins ascend" "
     SELECT countIf(arraySort(largest_contentful_paint.start) != largest_contentful_paint.start) = 0
     FROM \`$DB\`.crux_origins"
 # The oldest months have only four metrics; asserting LCP exists everywhere would fail on them.
+# "or the era is not loaded yet", because the backfill runs newest first and those months are the
+# last to arrive - without that this fails for the whole of a 107-month run and means nothing.
 assert_query "the oldest era has FCP and no LCP" "
-    SELECT countIf(length(first_contentful_paint.density) > 0) > 0
-       AND countIf(length(largest_contentful_paint.density) > 0) = 0
+    SELECT count() = 0
+        OR (countIf(length(first_contentful_paint.density) > 0) > 0
+            AND countIf(length(largest_contentful_paint.density) > 0) = 0)
     FROM \`$DB\`.crux_origins WHERE month < toDate('2019-09-01')"
 assert_query "origins are origins, not URLs with paths" "
     SELECT countIf(countSubstrings(origin, '/') != 2) / count() < 0.001 FROM \`$DB\`.crux_origins"
