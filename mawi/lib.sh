@@ -75,7 +75,15 @@ mawi_load_unit() {
     local y="${ym:0:4}" dir n total=0 rows tid
     dir="$WORK_DIR/$sp-$ym"; rm -rf "$dir"; mkdir -p "$dir/pages"
 
+    # Only the traces that are not already loaded. Without this the unit is not idempotent: the
+    # populate re-runs a month whenever the archive lists more traces than the ledger counted - a
+    # page that failed once is enough - and a re-run that reloads the whole month doubles every
+    # trace in it. That is how samplepoint-F's Decembers ended up with 60 rows for 30 traces.
+    local have
+    have=" $(ch_query "SELECT arrayStringConcat(groupArray(trace_id), ' ') FROM \`$DB\`.mawi_traces
+                       WHERE samplepoint = '$sp' AND substring(trace_id, 1, 6) = '$ym'" 2>/dev/null) "
     for tid in $(mawi_traces_of "$sp" "$y" | sort -u | awk -v m="$ym" 'substr($0,1,6) == m'); do
+        [[ "$have" == *" $tid "* ]] && continue
         "${MAWI_CURL[@]}" "$MAWI_BASE/samplepoint-$sp/$y/$tid.html" -o "$dir/pages/$tid.html" 2>/dev/null \
             || rm -f "$dir/pages/$tid.html"
     done
@@ -123,8 +131,15 @@ mawi_load_unit() {
         toUInt32(size_min) AS size_min, toUInt32(size_max) AS size_max,
         toUInt64(packets) AS packets"
 
+    # The counts are what the month now holds, not what this run added - the unit is incremental,
+    # so an "added" count would drift away from the table on the second visit.
+    local prev_traces prev_rows
+    prev_traces="$(ch_query "SELECT traces FROM \`$DB\`.mawi_files FINAL
+                             WHERE samplepoint = '$sp' AND month = '$ym'" 2>/dev/null)"
+    prev_rows="$(ch_query "SELECT rows_loaded FROM \`$DB\`.mawi_files FINAL
+                           WHERE samplepoint = '$sp' AND month = '$ym'" 2>/dev/null)"
     ch_query "INSERT INTO \`$DB\`.mawi_files (samplepoint, month, traces, rows_loaded)
-              VALUES ('$sp', '$ym', $n, $total)" >/dev/null
+              VALUES ('$sp', '$ym', ${prev_traces:-0} + $n, ${prev_rows:-0} + $total)" >/dev/null
     rm -rf "$dir"
     log "$sp $ym: $n trace(s), $(printf "%'d" "$total") rows"
 }

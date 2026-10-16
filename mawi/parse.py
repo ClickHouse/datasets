@@ -30,6 +30,12 @@ def scale(value, unit):
     """Normalise a rate to Mbit/s. A bare 'bps' is bits per second, hence 1e-6."""
     return None if value is None else round(value * SCALE.get(unit, 1.0), 6)
 
+BYTE_SCALE = {"": 1 / 1048576, "K": 1 / 1024, "M": 1.0, "G": 1024.0}
+
+def scale_bytes(value, unit):
+    """Normalise a captured volume to MB."""
+    return None if value is None else round(value * BYTE_SCALE.get(unit, 1.0), 6)
+
 def parse_time(s):
     # 'Thu Jan  1 14:00:00 2026' - C asctime, which strptime wants with a single space.
     try:
@@ -47,7 +53,10 @@ def parse(path, samplepoint):
 
     start = re.search(r"^StartTime:\s*(.+)$", t, re.M)
     end = re.search(r"^EndTime:\s*(.+)$", t, re.M)
-    pkts = re.search(r"# of packets:\s*" + NUM + r"\s*\(" + NUM + r"MB\)", t)
+    # The captured volume is not always in MB - a near-empty trace is written in KB, and a regex
+    # that insists on "MB" leaves both the packet count and the volume at zero for those. Same
+    # class of bug as AvgRate's Kbps.
+    pkts = re.search(r"# of packets:\s*" + NUM + r"\s*\(" + NUM + r"\s*([KMG]?)B\)", t)
     cap = re.search(r"TotalCapSize:\s*" + NUM + r"MB\s+CapLen:\s*" + NUM + r"\s*bytes", t)
     # AvgRate is not always in Mbps. The early traces - the slow ones, which are most of the
     # archive's first decade - are written in Kbps, and a regex that only matches "Mbps" leaves
@@ -67,7 +76,7 @@ def parse(path, samplepoint):
         "cap_size_mb": f(cap, 1),
         "cap_len": f(cap, 2),
         "packets": f(pkts, 1),
-        "captured_mb": f(pkts, 2),
+        "captured_mb": scale_bytes(f(pkts, 2), pkts.group(3) if pkts else ""),
         "avg_rate_mbps": scale(f(rate, 1), rate.group(2) if rate else ""),
         "stddev_mbps": scale(f(rate, 3), rate.group(4) if rate else ""),
         "flows": f(flows, 1),

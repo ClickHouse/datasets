@@ -50,8 +50,13 @@ assert_query "trace ids and start times agree" "
 assert_query "traces run from 1999 to today" "
     SELECT min(start_time) >= toDateTime('1999-01-01 00:00:00') AND max(start_time) <= now()
     FROM \`$DB\`.mawi_traces"
-assert_query "rates and volumes are positive" "
-    SELECT min(avg_rate_mbps) > 0 AND min(packets) > 0 FROM \`$DB\`.mawi_traces"
+# Every trace has packets. Not every one has a rate: WIDE's own page for the 0.95-second trace
+# A/199902231911 says "AvgRate: 0.00bps", so a zero there is the source's value and not a parse
+# failure. It stays a check because a *lot* of zeroes would mean the rate unit had stopped parsing
+# again - which it did twice, for Kbps and for the KB captured volume.
+assert_query "every trace has packets, and zero rates stay vanishingly rare" "
+    SELECT min(packets) > 0 AND countIf(avg_rate_mbps = 0) / count() < 0.001
+    FROM \`$DB\`.mawi_traces"
 # The link got faster by two and a half orders of magnitude over the archive. If it ever reads as
 # flat, the rate column has stopped parsing.
 assert_query "the link is faster now than it was in 1999" "
