@@ -148,3 +148,21 @@ without needing to stop the server, since the destructor is the caller.
 and partially written parts are discarded as temporary on the next start. Stop any loaders first so
 no INSERT is in flight. Here the server came back and accepted queries three minutes later, against
 the twelve it had already spent refusing to stop.
+
+## Seen again on 2026-10-16, in `clickhouse-local`
+
+Not a server this time. `lib/publish.sh` runs a throwaway `clickhouse local` that executes 215
+`ATTACH TABLE` statements against a `plain_rewritable` disk, writing the collection's reader-facing
+metadata. All 215 objects were written and confirmed in the bucket; the process then sat at 19% CPU
+with **no S3 activity at all for six minutes** and never exited. Killing it left the published
+metadata complete and correct - an anonymous reader attached the database and counted all 215
+tables, and queried one of them end to end - so the hang is purely in teardown, after the work is
+done.
+
+That makes the failure worse than it looks from the server side: a batch tool that has finished its
+job and cannot exit is indistinguishable, to anything waiting on it, from one that is still working.
+`publish.sh` waits on that process before it will verify and before the caller can proceed.
+
+Shape of this instance: 104 object-storage disks declared in the configuration, 215 tables attached
+across them, nothing merging, nothing inserting. Elapsed before the kill: 35 minutes, of which the
+last six were idle.
