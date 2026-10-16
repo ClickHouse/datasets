@@ -78,10 +78,18 @@ caida_ledger_days() {
               FROM \`$DB\`.caida_files FINAL WHERE kind = '$1' AND stem = '$2'" 2>/dev/null || true
 }
 
+# caida_ledger_write <kind> <stem> <rows> <days_sql> [add|set]
+#
+# 'add' is for prefix2as, where a month gains days over time and each call reports only the days it
+# just fetched. 'set' is for the kinds whose unit is a single file, which is loaded whole every
+# time: adding there triples the count of a unit run three times, and the monitor then reports a
+# mismatch against a table that is perfectly correct. That is what happened to as_organizations.
 caida_ledger_write() {
-    local kind="$1" stem="$2" rows="$3" days_sql="$4" prev
-    prev="$(ch_query "SELECT rows_loaded FROM \`$DB\`.caida_files FINAL
-                      WHERE kind = '$kind' AND stem = '$stem'" 2>/dev/null)"
+    local kind="$1" stem="$2" rows="$3" days_sql="$4" mode="${5:-set}" prev=0
+    if [ "$mode" = add ]; then
+        prev="$(ch_query "SELECT rows_loaded FROM \`$DB\`.caida_files FINAL
+                          WHERE kind = '$kind' AND stem = '$stem'" 2>/dev/null)"
+    fi
     ch_query "INSERT INTO \`$DB\`.caida_files (kind, stem, days, rows_loaded)
               SELECT '$kind', '$stem', arraySort(arrayDistinct([$days_sql])), ${prev:-0} + $rows" >/dev/null
 }
@@ -242,7 +250,7 @@ caida_load_prefix2as() {
         warn "$kind $ym: insert failed"; drop_parts_of caida_prefix2as "$qid"; rm -rf "$dir_local"; return 1
     fi
     rows="$(inserted_rows "$qid")"
-    caida_ledger_write "$kind" "$ym" "$rows" "$(days_sql_of "${fetched[@]}" $have)"
+    caida_ledger_write "$kind" "$ym" "$rows" "$(days_sql_of "${fetched[@]}" $have)" add
     rm -rf "$dir_local"
     log "$kind $ym: $n new day(s), $(printf "%'d" "$rows") rows"
 }
