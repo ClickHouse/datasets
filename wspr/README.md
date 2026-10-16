@@ -116,6 +116,14 @@ PARTITION` whatever the background merges have done to its parts. Every monthly 
 timestamps from its own month and no other, which is what makes that true, and the monitor asserts
 it on every run.
 
+One thing to expect while the backfill runs: a bare `SELECT count()` on `wspr_spots` takes
+*minutes* rather than milliseconds, and the monitor with it. Measured on 2026-10-16 with two
+month-long inserts in flight: 20.9 s against 100 ms for a table nobody was writing, and 153 s at
+the worst. It is not the query - query_log shows the trivial-count optimisation working, reading
+one row and no parts at all - it is contention with inserts that run for twenty minutes each and
+commit a part every few seconds. It goes away when the backfill does, and readers of the published
+copy never see it, because nothing is writing to that.
+
 Raw files are **not** mirrored to R2. The origin is faster than our mirror would be, and 195 GB of
 copies would cost more to keep than the table does — a trade-off worth revisiting if the archive
 ever disappears rather than merely stopping.
