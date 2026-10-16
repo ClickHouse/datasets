@@ -2,7 +2,7 @@
 # runner: inline
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-assert_min_rows mawi_traces 20000
+assert_min_rows mawi_traces 16000
 assert_min_rows mawi_protocols 500000
 assert_min_rows mawi_files 500
 
@@ -42,8 +42,11 @@ assert_query "a child never exceeds its parent" "
      AND c.parent = p.protocol AND c.depth = p.depth + 1
     WHERE c.trace_id = (SELECT max(trace_id) FROM \`$DB\`.mawi_traces)"
 
+# %i, not %M: in ClickHouse's formatDateTime %M is the month *name*, so the obvious spelling of
+# this check renders '1999022319February' and fails on every row for a reason that has nothing to
+# do with the data.
 assert_query "trace ids and start times agree" "
-    SELECT countIf(formatDateTime(start_time, '%Y%m%d%H%M') != trace_id) = 0 FROM \`$DB\`.mawi_traces"
+    SELECT countIf(formatDateTime(start_time, '%Y%m%d%H%i') != trace_id) = 0 FROM \`$DB\`.mawi_traces"
 assert_query "traces run from 1999 to today" "
     SELECT min(start_time) >= toDateTime('1999-01-01 00:00:00') AND max(start_time) <= now()
     FROM \`$DB\`.mawi_traces"

@@ -53,11 +53,16 @@ mawi_traces_of() {
 }
 
 # mawi_months <samplepoint> - "<YYYYMM> <trace count>" for every month that has traces.
+#
+# Every year page is read first and the ids pooled, then bucketed by month *once*. Counting per
+# year instead emits a month twice when its traces are linked from two year pages - which MAWI
+# does around the turn of a year - and the populate then enqueues that month twice and loads every
+# trace in it twice. samplepoint-B's December 2002 arrived three times that way.
 mawi_months() {
     local sp="$1" y
     for y in $(mawi_years "$sp"); do
-        mawi_traces_of "$sp" "$y" | cut -c1-6 | sort | uniq -c | awk '{print $2, $1}'
-    done
+        mawi_traces_of "$sp" "$y"
+    done | sort -u | cut -c1-6 | sort | uniq -c | awk '{print $2, $1}'
 }
 
 mawi_ledger_count() {
@@ -70,7 +75,7 @@ mawi_load_unit() {
     local y="${ym:0:4}" dir n total=0 rows tid
     dir="$WORK_DIR/$sp-$ym"; rm -rf "$dir"; mkdir -p "$dir/pages"
 
-    for tid in $(mawi_traces_of "$sp" "$y" | awk -v m="$ym" 'substr($0,1,6) == m'); do
+    for tid in $(mawi_traces_of "$sp" "$y" | sort -u | awk -v m="$ym" 'substr($0,1,6) == m'); do
         "${MAWI_CURL[@]}" "$MAWI_BASE/samplepoint-$sp/$y/$tid.html" -o "$dir/pages/$tid.html" 2>/dev/null \
             || rm -f "$dir/pages/$tid.html"
     done

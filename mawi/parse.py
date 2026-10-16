@@ -24,6 +24,12 @@ def text_of(path):
 def f(m, g=1):
     return float(m.group(g).replace(",", "")) if m else None
 
+SCALE = {"": 1e-6, "K": 1e-3, "M": 1.0, "G": 1e3}
+
+def scale(value, unit):
+    """Normalise a rate to Mbit/s. A bare 'bps' is bits per second, hence 1e-6."""
+    return None if value is None else round(value * SCALE.get(unit, 1.0), 6)
+
 def parse_time(s):
     # 'Thu Jan  1 14:00:00 2026' - C asctime, which strptime wants with a single space.
     try:
@@ -43,7 +49,10 @@ def parse(path, samplepoint):
     end = re.search(r"^EndTime:\s*(.+)$", t, re.M)
     pkts = re.search(r"# of packets:\s*" + NUM + r"\s*\(" + NUM + r"MB\)", t)
     cap = re.search(r"TotalCapSize:\s*" + NUM + r"MB\s+CapLen:\s*" + NUM + r"\s*bytes", t)
-    rate = re.search(r"AvgRate:\s*" + NUM + r"Mbps\s+stddev:" + NUM, t)
+    # AvgRate is not always in Mbps. The early traces - the slow ones, which are most of the
+    # archive's first decade - are written in Kbps, and a regex that only matches "Mbps" leaves
+    # 35% of the series reading as a rate of exactly zero. The unit is captured and normalised.
+    rate = re.search(r"AvgRate:\s*" + NUM + r"\s*([KMG]?)bps\s+stddev:\s*" + NUM + r"\s*([KMG]?)", t)
     flows = re.search(r"# of flows:\s*" + NUM + r"\s*\(avg\.\s*" + NUM + r"\s*pkts/flow\)", t)
 
     trace = {
@@ -59,8 +68,8 @@ def parse(path, samplepoint):
         "cap_len": f(cap, 2),
         "packets": f(pkts, 1),
         "captured_mb": f(pkts, 2),
-        "avg_rate_mbps": f(rate, 1),
-        "stddev_mbps": f(rate, 2),
+        "avg_rate_mbps": scale(f(rate, 1), rate.group(2) if rate else ""),
+        "stddev_mbps": scale(f(rate, 3), rate.group(4) if rate else ""),
         "flows": f(flows, 1),
         "avg_packets_per_flow": f(flows, 2),
         "ipv4_addresses": f(re.search(r"# of IPv4 addresses:\s*" + NUM, t)),
