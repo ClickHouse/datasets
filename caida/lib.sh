@@ -132,29 +132,51 @@ caida_load_as_relationships() {
 }
 
 # as-org2info is two sections in one file, each introduced by its own "# format:" line:
-#   org_id|changed|org_name|country|source            (organisations)
-#   aut|changed|aut_name|org_id|opaque_id|source      (ASes)
-# They are told apart by field count - five against six - rather than by tracking which section
-# the reader is in, because that is a property of the row rather than of the file position, and a
-# row that has drifted between formats should be dropped rather than silently assigned.
+#
+#   # format:org_id|changed|org_name|country|source
+#   ...organisations...
+#   # format:aut|changed|aut_name|org_id|opaque_id|source      (six fields, from ~2010)
+#   # format:aut|changed|aut_name|org_id|source                (five fields, before that)
+#   ...ASes...
+#
+# The sections are split on those marker lines, which is what the file actually encodes. Telling
+# them apart by field count instead looks like it works - and does, for the modern files, where the
+# AS rows have six fields and the organisation rows five. It is wrong for everything before about
+# 2010, where the AS section has no opaque_id and both sections are five fields wide: the AS half
+# then matches nothing, the insert lands no rows, and the unit fails with "No data to insert".
+# That was 34 of the 98 files.
 caida_load_as_organizations() {
-    local date="$1" f qid rows_a rows_o
-    f="$WORK_DIR/as_organizations-$date.txt.gz"
+    local date="$1" f dir qid rows_a rows_o
+    dir="$WORK_DIR/asorg-$date"; rm -rf "$dir"; mkdir -p "$dir"
+    f="$dir/all.txt.gz"
     "${CAIDA_CURL[@]}" "$CAIDA_BASE/as-organizations/$date.as-org2info.txt.gz" -o "$f" 2>/dev/null \
-        || { warn "as_organizations $date: not fetched"; return 1; }
+        || { warn "as_organizations $date: not fetched"; rm -rf "$dir"; return 1; }
+
+    gunzip -c "$f" | awk -v orgs="$dir/orgs.txt" -v ases="$dir/ases.txt" '
+        /^# format:aut/ { section = "aut"; next }
+        /^# format:org/ { section = "org"; next }
+        /^#/            { next }
+        section == "aut" { print > ases; next }
+        section == "org" { print > orgs }' || {
+        warn "as_organizations $date: could not be split"; rm -rf "$dir"; return 1; }
+    [ -s "$dir/ases.txt" ] && [ -s "$dir/orgs.txt" ] || {
+        warn "as_organizations $date: a section is empty"; rm -rf "$dir"; return 1; }
 
     qid="caida-asorg-$date-$(date -u +%s)"
+    # The opaque id is the fifth field only when there are six; in the older five-field layout the
+    # fifth field is the source and there is no opaque id at all.
     if ! INSERT_QUERY_ID="$qid" ch_insert_local caida_as_organizations "
         WITH splitByChar('|', line) AS p
         SELECT toUInt32OrZero(p[1]) AS asn,
                toDate(parseDateTimeBestEffortOrZero('$date')) AS snapshot_date,
                p[3] AS as_name, p[4] AS org_id,
                if(length(p[2]) = 8, toDate(parseDateTimeBestEffortOrNull(p[2])), NULL) AS changed,
-               p[5] AS opaque_id, p[6] AS source
-        FROM file('$f', LineAsString)
-        WHERE line NOT LIKE '#%' AND length(p) = 6"; then
+               if(length(p) >= 6, p[5], '') AS opaque_id,
+               if(length(p) >= 6, p[6], p[5]) AS source
+        FROM file('$dir/ases.txt', LineAsString)
+        WHERE length(p) >= 5"; then
         warn "as_organizations $date: AS section failed"; drop_parts_of caida_as_organizations "$qid"
-        rm -f "$f"; return 1
+        rm -rf "$dir"; return 1
     fi
     rows_a="$(inserted_rows "$qid")"
 
@@ -166,16 +188,16 @@ caida_load_as_organizations() {
                p[3] AS org_name, p[4] AS country,
                if(length(p[2]) = 8, toDate(parseDateTimeBestEffortOrNull(p[2])), NULL) AS changed,
                p[5] AS source
-        FROM file('$f', LineAsString)
-        WHERE line NOT LIKE '#%' AND length(p) = 5"; then
+        FROM file('$dir/orgs.txt', LineAsString)
+        WHERE length(p) >= 5"; then
         warn "as_organizations $date: organisation section failed"
         drop_parts_of caida_organizations "$qido"
         drop_parts_of caida_as_organizations "$qid"
-        rm -f "$f"; return 1
+        rm -rf "$dir"; return 1
     fi
     rows_o="$(inserted_rows "$qido")"
     caida_ledger_write as_organizations "$date" "$((rows_a + rows_o))" "$(days_sql_of "$date")"
-    rm -f "$f"
+    rm -rf "$dir"
     log "as_organizations $date: $(printf "%'d" "$rows_a") ASes, $(printf "%'d" "$rows_o") organisations"
 }
 
