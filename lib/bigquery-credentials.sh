@@ -16,8 +16,14 @@
 #
 # Everything is a service account on purpose. An interactive `gcloud auth login` was in this path
 # for a while and its token expired inside 24 hours - a Workspace session policy - which stalled
-# the CrUX backfill daily. The service account needs roles/bigquery.user: reading a public table's
-# data needs no role at all, but an extract is a *job*, and jobs are created in your project.
+# the CrUX backfill daily. The service account needs roles/bigquery.jobUser on BQ_BILLING_PROJECT:
+# reading a public table's data needs no role at all, but an extract is a *job*, and jobs are
+# created in the project that pays for them. jobUser is the whole requirement - bigquery.user also
+# grants dataset creation, which nothing here does.
+#
+# BQ_BILLING_PROJECT does not have to be the project that owns the service account. Ours is
+# Terraform-managed and no human on it can call setIamPolicy, so the grant was made on a project
+# where we can: support-services-377714. Any project the account can create jobs in will do.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
@@ -25,6 +31,11 @@ load_config
 check=0; [ "${1:-}" != "--check" ] || check=1
 GCLOUD="${GCLOUD:-$REPO_ROOT/google-cloud-sdk/bin/gcloud}"
 BQ="${BQ:-$REPO_ROOT/google-cloud-sdk/bin/bq}"
+# bq shells out to gcloud for authentication and finds it on PATH, not from its own directory.
+# Without this every bq call fails with "'gcloud' not found but is required for authentication" -
+# which the job check below swallowed and reported as a missing IAM role, sending the reader off
+# to grant a permission they already had.
+PATH="$(dirname "$GCLOUD"):$PATH"; export PATH
 key="${BQ_SA_KEY_FILE:-/etc/datasets/gcp-crux-key.json}"
 billing="${BQ_BILLING_PROJECT:-}"
 bucket="${GCS_STAGING_BUCKET:-}"
@@ -53,12 +64,16 @@ if [ "$check" = 1 ]; then
     "$GCLOUD" auth print-access-token >/dev/null 2>&1 && ok "gcloud can mint a token" \
         || fail "gcloud has no usable credentials" "lib/bigquery-credentials.sh (without --check)"
     # The permission that is actually usually missing. A dry-run query is the cheapest job.
-    if "$BQ" --project_id="$billing" query --nouse_legacy_sql --dry_run \
-            'SELECT 1' >/dev/null 2>&1; then
-        ok "the service account can create BigQuery jobs"
+    # The error is kept and reported: "bq cannot run" and "bq ran and was refused" need different
+    # fixes, and reporting the first as the second is how an afternoon disappears.
+    if bqerr="$("$BQ" --project_id="$billing" query --nouse_legacy_sql --dry_run 'SELECT 1' 2>&1)"; then
+        ok "the service account can create BigQuery jobs in $billing"
+    elif [[ "$bqerr" == *"not found but is required"* ]]; then
+        fail "bq cannot authenticate: $(head -1 <<<"$bqerr")" \
+             "put $(dirname "$GCLOUD") on PATH before running bq"
     else
-        fail "cannot create a BigQuery job in $billing" \
-             "gcloud projects add-iam-policy-binding $billing --member serviceAccount:$(sa_email) --role roles/bigquery.user"
+        fail "cannot create a BigQuery job in $billing: $(head -2 <<<"$bqerr" | tr '\n' ' ')" \
+             "gcloud projects add-iam-policy-binding $billing --member serviceAccount:$(sa_email) --role roles/bigquery.jobUser"
     fi
     if echo probe | "$GCLOUD" storage cp - "gs://$bucket/.credcheck" >/dev/null 2>&1 \
        && "$GCLOUD" storage rm "gs://$bucket/.credcheck" >/dev/null 2>&1; then

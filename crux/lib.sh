@@ -25,10 +25,13 @@
 #
 # Egress is billed to the service account's project, and the user has approved it.
 #
-# Credentials are split, and not by choice: ClickHouse reads the exported Parquet as a service
-# account (lib/bigquery-credentials.sh keeps the key out of every query, and the GCS HMAC secret
-# is endpoint-scoped in the same place), while `bq` runs as the logged-in gcloud user, because
-# the service account has no bigquery.jobs.create in this project and so cannot run an extract.
+# Everything here is the same service account: ClickHouse reads the exported Parquet as it
+# (lib/bigquery-credentials.sh keeps the key out of every query, and the GCS HMAC secret is
+# endpoint-scoped in the same place) and `bq` runs the extract as it too. That took a second
+# project to arrange - clickhouse-public-datasets is Terraform-managed and nobody interactive can
+# call setIamPolicy on it - so the jobs are created in BQ_BILLING_PROJECT, which is
+# support-services-377714 here, while the data and the bucket stay put. An interactive gcloud user
+# was in this path for a while and its token expired daily; see docs/bigquery-credentials.md.
 
 CRUX_BQ_PROJECT="${CRUX_BQ_PROJECT:-chrome-ux-report}"
 CRUX_BQ_DATASET="${CRUX_BQ_DATASET:-all}"
@@ -70,7 +73,8 @@ CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 #   GCS_HMAC_ACCESS_KEY_ID, GCS_HMAC_SECRET
 #
 # then `lib/bigquery-credentials.sh` installs them and `--check` verifies them. The service
-# account needs roles/bigquery.user: an extract is a job, and jobs are created in your project.
+# account needs roles/bigquery.jobUser on BQ_BILLING_PROJECT: an extract is a job, and jobs are
+# created in the project that pays for them, not in the one that owns the data.
 CRUX_GCP_PROJECT="${CRUX_GCP_PROJECT:-${BQ_BILLING_PROJECT:-}}"
 CRUX_BUCKET="${CRUX_BUCKET:-gs://${GCS_STAGING_BUCKET:-}}"
 CRUX_BUCKET_HTTP="${CRUX_BUCKET_HTTP:-https://storage.googleapis.com/${GCS_STAGING_BUCKET:-}}"
