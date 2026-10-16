@@ -167,6 +167,7 @@ this project writes to the bucket.
 | [discogs](discogs/) | Discogs | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
+| [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
@@ -216,6 +217,7 @@ this project writes to the bucket.
 | [peeringdb](peeringdb/) | PeeringDB | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
 | [photos](photos/) | Photos | `photos` | static |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords | `pwned_passwords` | cron `0 2 5 * *` |
+| [rbn](rbn/) | Reverse Beacon Network — who was on the air, heard by whom, since 2009 | `rbn_files`, `rbn_spots` | cron `50 6 * * *` |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
 | [ripe_atlas](ripe_atlas/) | RIPE Atlas | `atlas_anchor_measurements`, `atlas_anchors`, `atlas_connections`, `atlas_files`, `atlas_measurements`, `atlas_probes` | cron `10 11 * * *` |
@@ -240,6 +242,7 @@ this project writes to the bucket.
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
 | [wikistat](wikistat/) | Wikipedia pageviews (WikiStat) | `wikistat` | cron `15 * * * *` |
+| [wspr](wspr/) | WSPR — eighteen years of measured radio propagation | `wspr_files`, `wspr_spots` | cron `20 6 * * *` |
 | [youtube_dislikes](youtube_dislikes/) | YouTube dislikes | `youtube` | static |
 
 The `datasets.monitoring` table records the result of every dataset's quality monitor (`lib/monitor-all.sh --record`),
