@@ -55,38 +55,80 @@ wspr_index() {
     cat "$f"
 }
 
-# wspr_select <url> - the projection. Every output column is aliased to its target name: a
-# server-side INSERT ... SELECT matches by position, but naming them is what makes the statement
-# readable and what makes a column added to the table in the wrong place fail loudly.
-wspr_select() {
-    cat <<SQL
-SELECT
-    c1 AS spot_id,
-    toDateTime(c2) AS time,
-    c13 AS band,
+# The projection, written once against placeholders and rendered two ways.
+#
+# The fast way is ClickHouse's own CSV reader, straight off the URL. The slow way splits the line
+# in SQL, and it exists because WSPRnet escapes a comma inside a field with a backslash and the
+# CSV reader does not honour that. Two rows in the whole archive do it - the transmitter
+# "WH2XGP\,81" in 2015-11 and the reporter "GM3RXU\," in 2010-10, one line each out of 8.4 and
+# 2.6 million - and each one shifts every field after it by one, so the month dies on
+# `text "DN07,40,0," is not like Int16` rather than on anything that names the real problem.
+#
+# Rather than slow down twelve billion rows for two of them, wspr_load_month tries the fast reader
+# and falls back to the exact one for a month that will not parse. The fallback also covers a
+# transient read, which is the other reason a month fails.
+WSPR_PROJECTION='SELECT
+    __C1__ AS spot_id,
+    toDateTime(__C2__) AS time,
+    __C13__ AS band,
     -- The file gives megahertz with six decimals, which is hertz. round() on the Float64 is exact
     -- here - 10.140227 MHz needs eight significant digits and a Float64 carries fifteen - and the
     -- clamp is not paranoia: 2026-02 contains nine rows whose frequency is -2 MHz, and the first
     -- version of this expression converted them with toUInt64 and aborted a 3.2 GB insert with
     -- DECIMAL_OVERFLOW 185 million rows in. The column is Int64 so that those rows arrive as the
     -- file wrote them rather than as a zero we invented.
-    toInt64(least(9.2e18, greatest(-9.2e18, round(c6 * 1000000)))) AS frequency_hz,
-    c7 AS tx_sign,
-    c8 AS tx_grid,
-    c3 AS rx_sign,
-    c4 AS rx_grid,
+    toInt64(least(9.2e18, greatest(-9.2e18, round(__C6__ * 1000000)))) AS frequency_hz,
+    __C7__ AS tx_sign,
+    __C8__ AS tx_grid,
+    __C3__ AS rx_sign,
+    __C4__ AS rx_grid,
     -- Int8 columns from Int16 sources. Measured over 2015-06: SNR -42..38, power -23..60, drift
     -- well inside a byte. The clamp is not expected to fire; it is here so that one impossible row
     -- out of twelve billion cannot abort a three-gigabyte insert.
-    toInt8(greatest(-128, least(127, c5))) AS snr_db,
-    toInt8(greatest(-128, least(127, c9))) AS power_dbm,
-    toInt8(greatest(-128, least(127, c10))) AS drift_hz,
-    toUInt16(least(65535, c11)) AS distance_km,
-    toUInt16(least(65535, c12)) AS azimuth,
-    c14 AS version,
-    c15 AS code
-FROM url('$1', CSV, '$WSPR_STRUCTURE')
-SQL
+    toInt8(greatest(-128, least(127, __C5__))) AS snr_db,
+    toInt8(greatest(-128, least(127, __C9__))) AS power_dbm,
+    toInt8(greatest(-128, least(127, __C10__))) AS drift_hz,
+    toUInt16(least(65535, __C11__)) AS distance_km,
+    toUInt16(least(65535, __C12__)) AS azimuth,
+    __C14__ AS version,
+    __C15__ AS code
+FROM __FROM__'
+
+# wspr_select <url> - the fast path: ClickHouse reads the gzipped CSV itself.
+wspr_select() {
+    local sel="$WSPR_PROJECTION" i
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        sel="${sel//__C${i}__/c$i}"
+    done
+    printf '%s' "${sel//__FROM__/url(\'$1\', CSV, \'$WSPR_STRUCTURE\')}"
+}
+
+# wspr_select_escaped <url> - the exact path: split the line in SQL, honouring the backslash.
+#
+# \, is turned into \x01 before the split and back again after it, which is the only way to split
+# on "a comma that is not escaped" in ClickHouse: RE2 has no lookbehind, so splitByRegexp cannot
+# express it. The typed columns become OrZero conversions, because a field that reaches here is a
+# string rather than something the CSV reader has already validated.
+wspr_select_escaped() {
+    local sel="$WSPR_PROJECTION"
+    # The integer and float columns need explicit conversion; the string ones do not.
+    sel="${sel//__C1__/toUInt64OrZero(f[1])}"
+    sel="${sel//__C2__/toUInt32OrZero(f[2])}"
+    sel="${sel//__C5__/toInt16OrZero(f[5])}"
+    sel="${sel//__C6__/toFloat64OrZero(f[6])}"
+    sel="${sel//__C9__/toInt16OrZero(f[9])}"
+    sel="${sel//__C10__/toInt16OrZero(f[10])}"
+    sel="${sel//__C11__/toUInt32OrZero(f[11])}"
+    sel="${sel//__C12__/toUInt32OrZero(f[12])}"
+    sel="${sel//__C13__/toInt16OrZero(f[13])}"
+    sel="${sel//__C15__/toInt8OrZero(f[15])}"
+    local i
+    for i in 3 4 7 8 14; do sel="${sel//__C${i}__/f[$i]}"; done
+    sel="WITH arrayMap(x -> replaceAll(x, '\x01', ','), splitByChar(',', replaceAll(line, '\\,', '\x01'))) AS f
+$sel"
+    # 15 fields exactly: a line that is still the wrong shape after the unescaping is not a row we
+    # know how to read, and silently keeping a shifted one is worse than losing it loudly.
+    printf '%s' "${sel//__FROM__/url(\'$1\', LineAsString) WHERE length(f) = 15}"
 }
 
 # wspr_load_month <YYYY-MM>
@@ -104,15 +146,27 @@ wspr_load_month() {
         log "$m: not published"; return 0
     fi
 
+    local settings=(--max_insert_threads 4 --max_threads 4
+                    --min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 1000000000
+                    --max_memory_usage 20000000000)
     qid="wspr-$m-$(date -u +%s)"
     log "$m: loading $(numfmt --to=iec "$bytes")"
     if ! ch_query "INSERT INTO \`$DB\`.wspr_spots $(wspr_select "$url")" \
-            --query_id "$qid" --max_insert_threads 4 --max_threads 4 \
-            --min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 1000000000 \
-            --max_memory_usage 20000000000; then
-        warn "$m: insert failed"
+            --query_id "$qid" "${settings[@]}"; then
+        # Whatever went wrong, the rows already committed have to go before anything is tried
+        # again - the partition is the month, so this is exact. See wspr_spots.sql.
         ch_query "ALTER TABLE \`$DB\`.wspr_spots DROP PARTITION ${m:0:4}${m:5:2}" >/dev/null 2>&1 || true
-        return 1
+        # One retry, with the parser that honours a backslash-escaped comma. Two months of the
+        # archive need it and nothing says which until the fast reader trips over them; the same
+        # retry also covers a read that simply dropped.
+        log "$m: the CSV reader would not take this month; re-reading with the escape-aware parser"
+        qid="wspr-$m-esc-$(date -u +%s)"
+        if ! ch_query "INSERT INTO \`$DB\`.wspr_spots $(wspr_select_escaped "$url")" \
+                --query_id "$qid" "${settings[@]}"; then
+            warn "$m: insert failed"
+            ch_query "ALTER TABLE \`$DB\`.wspr_spots DROP PARTITION ${m:0:4}${m:5:2}" >/dev/null 2>&1 || true
+            return 1
+        fi
     fi
     rows="$(inserted_rows "$qid")"
 
