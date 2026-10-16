@@ -1,8 +1,9 @@
 # WSPR — eighteen years of measured radio propagation
 
-Every radio path the Weak Signal Propagation Reporter network has measured since March 2008: twelve
-billion of them, each one a transmitter heard by a receiver at a known instant, with both ends
-located and the signal-to-noise ratio recorded.
+Every radio path the Weak Signal Propagation Reporter network has measured since March 2008:
+**11,355,243,459** of them, from 3.88 million distinct transmitting callsigns, each one a
+transmitter heard by a receiver at a known instant, with both ends located and the
+signal-to-noise ratio recorded.
 
 - Source: the monthly archive at <https://www.wsprnet.org/archive/> — 219 files, 195 GB compressed
 - Coverage: **2008-03-11 22:02 UTC to 2026-05-01 03:00 UTC**, and then it stops; see *The archive
@@ -14,8 +15,12 @@ located and the signal-to-noise ratio recorded.
 
 | Table | Rows | Description |
 |---|---|---|
-| `wspr_spots` | ~12.3 billion | one report: this transmitter was heard by that receiver, then, at that SNR |
+| `wspr_spots` | **11,355,243,459** | one report: this transmitter was heard by that receiver, then, at that SNR |
 | `wspr_files` | 219 | the load ledger, one row per monthly file, with its size and row count |
+
+83.24 GiB on disk at 7.87 bytes a row, from 194.41 GiB of compressed source. The spot ids run to
+12,309,645,039, so about 950 million ids in the sequence were never published or were withdrawn —
+the count is the count, not the last id.
 
 ## Why this dataset is unusual
 
@@ -105,8 +110,9 @@ coordinates at all.
 
 ## Loading
 
-195 GB downloads in about half an hour — the origin served a 137 MB month at 113 MB/s — and the
-whole table is about 87 GB on disk, measured at 7.6 bytes per row. The files are read by the
+194.41 GiB downloaded in about three hours, two months at a time — the origin served a 137 MB
+month at 113 MB/s, so the limit is how fast ClickHouse sorts and writes rather than the network —
+and the whole table is 83.24 GiB on disk at 7.87 bytes a row. The files are read by the
 ClickHouse server straight from the URL rather than downloaded first, so nothing lands on local
 disk and the insert's own `written_rows` is the row count the ledger records.
 

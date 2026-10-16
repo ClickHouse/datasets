@@ -1,7 +1,9 @@
 # Open amateur radio datasets we don't have yet
 
 **Status: the three recommended in *What I would build* were added on 2026-10-16** — see
-[`wspr`](../wspr/), [`rbn`](../rbn/) and [`fcc_amateur`](../fcc_amateur/). The FCC tables carry no
+[`wspr`](../wspr/) (11,355,243,459 rows), [`rbn`](../rbn/) (2,329,849,024) and
+[`fcc_amateur`](../fcc_amateur/) (1,697,931 licences and 5,168,198 history rows). All three
+backfilled completely and all three monitors pass. The FCC tables carry no
 names and no street addresses; that decision and the checks enforcing it are in
 [`fcc_amateur/README.md`](../fcc_amateur/README.md). The contest logs are still a candidate.
 
@@ -36,7 +38,7 @@ agent needed:
 | files | 219 `.csv.gz` (plus `.zip` duplicates of each — take the gz) |
 | coverage | `2008-03` → `2026-05` |
 | compressed | **195.3 GB** |
-| rows | **~12.3 billion** (the last id in `2026-05` is 12,309,645,039, and ids are sequential) |
+| rows | **11,355,243,459** as loaded. The last id in `2026-05` is 12,309,645,039 and the ids are sequential, so roughly 950 million of them were never published or were withdrawn. |
 | download rate | 143 MB in **1.3 s** measured, ~113 MB/s — the whole archive is ~30 min of wire time |
 
 Headerless CSV, 15 columns, and **the schema has not changed since 2008** (verified on 2008-03,
@@ -102,7 +104,7 @@ Daily `YYYYMMDD.zip`, each containing one CSV **with a header**:
 | coverage | **2009-02-21** → yesterday (2026-10-15 fetched fine) — binary-searched, 02-20 is 404 |
 | layouts | **two**: 11 fields and no header until 2010-12-31, 13 with a header from 2011-01-01 |
 | compressed | **~22 GB** estimated from 3 sampled days per year × 18 years |
-| rows | ~1.5–2 billion, from 526,744 rows in a 5.34 MB zip (2024-01-15) |
+| rows | **2,329,849,024** as loaded; the estimate below was from 526,744 rows in a 5.34 MB zip (2024-01-15) and came out low |
 | columns | 13: `callsign, de_pfx, de_cont, freq, band, dx, dx_pfx, dx_cont, mode, db, date, speed, tx_mode` |
 
 ```
