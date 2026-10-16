@@ -5,7 +5,7 @@ RTTY or PSK signal they hear, and report the callsign. One row is a real station
 real receiver somewhere else hearing it.
 
 - Source: <https://data.reversebeacon.net/rbn_history/> — one zip per day
-- Coverage: **2009-02-21 to yesterday**, about 6,400 daily files, 22 GB compressed
+- Coverage: **2009-02-21 00:00:02 to 2026-10-15 23:59:59**, 6,431 daily files, 22.42 GiB compressed
 - Updates: daily
 - License: not stated. The archive is served openly and anonymously and has been the basis of
   propagation research and contest analysis for fifteen years; RBN asks that the network be
@@ -15,8 +15,11 @@ real receiver somewhere else hearing it.
 
 | Table | Rows | Description |
 |---|---|---|
-| `rbn_spots` | ~1.5–2 billion | one decode: this station was heard by that skimmer, then, at that SNR |
-| `rbn_files` | ~213 | the load ledger, one row per month, naming the days loaded |
+| `rbn_spots` | **2,329,849,024** | one decode: this station was heard by that skimmer, then, at that SNR |
+| `rbn_files` | 213 | the load ledger, one row per month, naming the days loaded |
+
+19.03 GiB on disk at 8.77 bytes a row — smaller than the 22.42 GiB of compressed source it came
+from, because a zip of CSV repeats every callsign and continent code in full on every line.
 
 ## What makes it different from WSPR
 
