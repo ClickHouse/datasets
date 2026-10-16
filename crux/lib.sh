@@ -155,9 +155,20 @@ crux_load_month() {
 
     gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
     log "$m: exporting $(printf "%'d" "${bq_rows:-0}") rows to $gs"
-    if ! bq --project_id="$CRUX_GCP_PROJECT" extract --destination_format=PARQUET \
-            --compression=SNAPPY "chrome-ux-report:all.$m" "$gs/*.parquet" >/dev/null 2>&1; then
-        warn "$m: extract failed"; return 1
+    # The error is kept and printed. It used to go to /dev/null, and on 2026-10-16 that cost 77
+    # months: gcloud's active account reverted to the interactive user, whose token had expired,
+    # and every extract failed with "Your current active account does not have any valid
+    # credentials" while the log said only "extract failed". A cause that is not in the log is a
+    # cause somebody has to reproduce by hand.
+    local bqerr
+    if ! bqerr="$(bq --project_id="$CRUX_GCP_PROJECT" extract --destination_format=PARQUET \
+            --compression=SNAPPY "chrome-ux-report:all.$m" "$gs/*.parquet" 2>&1)"; then
+        warn "$m: extract failed: $(printf '%s' "$bqerr" | grep -viE '^$|^waiting on' | head -2 | tr '\n' ' ')"
+        case "$bqerr" in
+            *"valid credentials"*|*"not found but is required"*|*"Reauthentication"*)
+                warn "$m: this is an authentication failure, not a data problem - run lib/bigquery-credentials.sh" ;;
+        esac
+        return 1
     fi
     bytes="$(gcloud storage du -s "$gs" 2>/dev/null | awk '{print $1+0}')"
 
