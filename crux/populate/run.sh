@@ -2,17 +2,24 @@
 # runner: inline
 # mode: once
 # timeout: 720h
-# All 107 months of CrUX, newest first. 2.19 billion rows, ~23 TB over the wire, ~78 hours of
-# BigQuery REST reads single-threaded. Safe to interrupt: crux_months remembers what landed.
+# All 107 months of CrUX, newest first. 2.19 billion rows. Safe to interrupt: crux_months
+# remembers what landed, and a month that fails drops its own partition on the way out.
 #
-#   CRUX_JOBS=4           months to read at once (default 4)
+#   CRUX_JOBS=3           months to read at once (default 3)
 #   CRUX_ORDER=asc        oldest first instead
 #   CRUX_MONTHS=12        stop after this many months
 #   CRUX_ONLY=202608,...  only these months
 #
-# This dataset costs money to load. BigQuery charges nothing for tabledata.list itself, but the
-# bytes leave Google's network and egress is billed to the service account's project. Check the
-# billing console after the first month rather than after the hundredth.
+# This dataset costs money to load, and the number worth knowing is the egress. Each month is
+# exported to GCS as Parquet by `bq extract`, which runs server-side and is free, and ClickHouse
+# then reads that back out of the bucket: 61 GB for 202509, so roughly 6.5 TB for the full
+# history. (Reading through the bigquery() table function instead would be 23 TB and three
+# thousand years - see lib.sh.) BigQuery charges nothing for the extract and nothing for storing
+# a few hours of staged Parquet, so what lands on the bill is the bytes leaving Google's network.
+# Measured 2026-10-16: a month is about half an hour of reading at max_threads 2, so three at a
+# time finishes the history in roughly eighteen hours.
+#
+# Check the billing console after the first month rather than after the hundredth.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"

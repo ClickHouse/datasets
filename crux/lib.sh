@@ -45,25 +45,35 @@ CRUX_COLLECTION="${CRUX_COLLECTION:-crux_bq}"
 # census, openintel and rum_archive on the same machine. The ceiling here is memory, not network
 # - inbound was 365 MB/s of a 1,553 MB/s link when this went wrong.
 CRUX_JOBS_DEFAULT=3
-# Three settings, each for a measured reason.
+# Four settings, each for a measured reason. Measured 2026-10-16 against the 202509 export
+# (10,761 Parquet files, 61 GB, 25.7 million rows) by loading slices of it into a scratch table
+# on the local disk and reading memory_usage back out of query_log.
 #
+#   max_threads        The one that matters, and not for the reason you would guess. At 8 the
+#                      memory a single INSERT needs *grows with the number of files in the glob*:
+#                      8.93 GiB over 100 files, 12.22 GiB over 300, and 18.63 GiB - the cap - at
+#                      some point inside the 10,761 of a whole month, which is how the first run
+#                      against this export died. At 2 it is flat: 4.68 GiB over 100 files, 4.45
+#                      over 300, 4.65 over 1,000. So no setting makes 8 safe for a full month,
+#                      and 2 is safe for any month. It costs 1.6x on a 300-file slice and far
+#                      less than that over a month, because the limit is the GCS read, not the
+#                      CPU: 1,000 files took 164 s, so a month is about half an hour.
 #   max_memory_usage   A belt-and-braces cap so one pathological month cannot take the server down
-#                      with it. Well above what a month needs, low enough that three cannot
-#                      exhaust the box.
-#   max_threads        Holding this down is most of why a month's insert went from 13-15 GB to
-#                      about 5 GB.
-#   min_insert_block_* A month's export is ten thousand Parquet files of ~2,900 rows, and without
+#                      with it. 20 GB against a measured 4.65 is 4.3x of headroom, which is the
+#                      point - it is a backstop, not a budget.
+#   min_insert_block_* A month's export is ten thousand Parquet files of ~2,400 rows, and without
 #                      coalescing each block became its own part: 3,762 parts of 17 MiB for one
 #                      month, so three concurrent months put 11,000 parts against a
 #                      parts_to_throw_insert of 3,000 and the run died of TOO_MANY_PARTS.
 #
 #                      But 200,000 rows a block then blew the other way: a CrUX row carries up to
-#                      eleven histograms of 600-1,200 bins, so a block reached 29.94 GiB and hit
-#                      the memory cap. 50,000 is the balance - about 600 parts a month (1,800
-#                      across three concurrent months, comfortably under the limit) at roughly
-#                      7 GB a block. Both failure modes are one setting apart, so change it only
-#                      with part_log and the memory ceiling in front of you.
-CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 20000000000 --max_threads 8 --min_insert_block_size_rows 50000 --min_insert_block_size_bytes 1000000000}"
+#                      eleven histograms of 600-1,200 bins - 26 KB a row in memory - so a block
+#                      reached 29.94 GiB and hit the memory cap. 50,000 is the balance: 31 parts
+#                      per 1,000 files, so about 330 a month and 1,000 across three concurrent
+#                      months, comfortably under the limit. Lowering it further trades parts for
+#                      memory one-for-one (10,000 rows gives 3.85 GiB at max_threads 8) and is
+#                      not needed now that max_threads does the work.
+CRUX_INSERT_SETTINGS="${CRUX_INSERT_SETTINGS:---max_memory_usage 20000000000 --max_threads 2 --min_insert_block_size_rows 50000 --min_insert_block_size_bytes 1000000000}"
 CRUX_ORDER="${CRUX_ORDER:-desc}"
 CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 # Credentials and the staging bucket come from config.env - see docs/bigquery-credentials.md for
@@ -167,7 +177,12 @@ crux_load_month() {
     for attempt in 1 2 3 4 5 6; do
         out="$(ch --query_id "$qid" $CRUX_INSERT_SETTINGS \
                --query "INSERT INTO \`$DB\`.\`$t\` $sel" 2>&1)" && break
-        drop_parts_of "$t" "$qid"
+        # DROP PARTITION, not drop_parts_of. A failed month leaves committed rows behind, and
+        # drop_parts_of can only drop the parts the query id wrote - a background merge takes
+        # those away within minutes and the rows survive it, un-droppable, in a part written by
+        # nobody. That is how 9.5 million rows of four months nobody asked for ended up in this
+        # table. The partition is the month, so this is exact whatever the merges have done.
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION toDate('${m:0:4}-${m:4:2}-01')" >/dev/null 2>&1 || true
         case "$out" in
             *TOO_MANY_PARTS*)
                 log "$m: crux_origins is behind on merges; waiting $((attempt * 180))s"

@@ -78,6 +78,15 @@ ATTACH TABLE datasets.crux_origins UUID 'fa2180d1-838b-5d43-b195-073e8ad4641c'
     -- One origin across 107 months is the query the month-first sort key cannot serve.
     INDEX origin_bf origin TYPE bloom_filter(0.01) GRANULARITY 4
 )
+-- PARTITION BY month, which is unusual here - most tables in this repo have no partitioning at
+-- all, because on an object-storage disk every partition is another set of objects to create,
+-- merge and delete. This one earns it: a month is 25 million rows and 61 GB of staged Parquet,
+-- and when an insert dies halfway through (TOO_MANY_PARTS, the memory cap, a killed process) the
+-- rows it already committed have to go. drop_parts_of cannot do it - it drops the parts a query
+-- id wrote, and a background merge takes them away minutes later - and a mutation is not an
+-- option on a plain_rewritable disk. DROP PARTITION is exact, cheap and always works. 107
+-- partitions, one per month, is also a reasonable number of them.
 ENGINE = ReplacingMergeTree(retrieved_at)
+PARTITION BY month
 ORDER BY (month, origin, form_factor, effective_connection_type)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
