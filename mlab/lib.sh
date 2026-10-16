@@ -27,7 +27,12 @@
 
 MLAB_BUCKET="${MLAB_BUCKET:-statistics-mlab-oti}"
 MLAB_BUCKET_HTTP="${MLAB_BUCKET_HTTP:-https://storage.googleapis.com/$MLAB_BUCKET}"
-MLAB_JOBS="${MLAB_JOBS:-8}"
+MLAB_JOBS="${MLAB_JOBS:-4}"
+# Objects per batch, and connections per batch. Four batches of 500 with sixteen connections each
+# is 64 in flight against a Google Cloud Storage bucket, which is nothing to it - the old setting
+# was eight objects at a time because each one was its own process, insert and query_log lookup.
+MLAB_BATCH="${MLAB_BATCH:-500}"
+MLAB_FETCH="${MLAB_FETCH:-16}"
 # Which aggregations to load, coarsest first. The bucket is 8.19 million objects and they are not
 # evenly distributed:
 #
@@ -135,66 +140,145 @@ mlab_asn_of() {
     echo 0
 }
 
-# mlab_load_unit <key>
-#
-# The file is one JSON array, so it is read as a single string and exploded with arrayJoin - the
-# alternative, inferring a schema, would differ between a 2020 file and a 2024 one. Every output
-# column is aliased to its target name: ch_insert_local moves rows as FORMAT Native, which matches
-# by *name*, and an unaliased expression matches nothing while exiting zero.
-mlab_load_unit() {
-    local key="$1"
-    local scope scope_id year
-    read -r scope scope_id year < <(mlab_scope_of "$key")
-    local f="$WORK_DIR/$(echo "$key" | tr / _)"
-    "${MLAB_CURL[@]}" "$MLAB_BUCKET_HTTP/$key" -o "$f" 2>/dev/null \
-        || { warn "$key: not fetched"; return 1; }
+# Each object is one JSON array, so it is read as a single string and exploded with arrayJoin -
+# the alternative, inferring a schema, would differ between a 2020 file and a 2024 one.
 
-    local qid; qid="mlab-$(echo "$key" | tr -c 'a-zA-Z0-9' '-')"
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local mlab_daily_stats "
-        SELECT '$scope' AS scope, '$scope_id' AS scope_id,
-               toDate(JSONExtractString(r, 'date')) AS date,
-               toFloat32(JSONExtractFloat(r, 'bucket_min')) AS bucket_min,
-               toFloat32(JSONExtractFloat(r, 'bucket_max')) AS bucket_max,
-               toUInt32(JSONExtractUInt(r, 'asn')) AS asn,
-               JSONExtractString(r, 'continent_code') AS continent_code,
-               JSONExtractString(r, 'country_code') AS country_code,
-               JSONExtractString(r, 'ISO3166_2region1') AS region_code,
-               JSONExtractString(r, 'city') AS city,
-               toFloat32(JSONExtractFloat(r, 'download_MIN')) AS download_MIN,
-               toFloat32(JSONExtractFloat(r, 'download_Q25')) AS download_Q25,
-               toFloat32(JSONExtractFloat(r, 'download_MED')) AS download_MED,
-               toFloat32(JSONExtractFloat(r, 'download_AVG')) AS download_AVG,
-               toFloat32(JSONExtractFloat(r, 'download_Q75')) AS download_Q75,
-               toFloat32(JSONExtractFloat(r, 'download_MAX')) AS download_MAX,
-               toFloat32(JSONExtractFloat(r, 'download_minRTT_MED')) AS download_minRTT_MED,
-               toFloat32(JSONExtractFloat(r, 'upload_MIN')) AS upload_MIN,
-               toFloat32(JSONExtractFloat(r, 'upload_Q25')) AS upload_Q25,
-               toFloat32(JSONExtractFloat(r, 'upload_MED')) AS upload_MED,
-               toFloat32(JSONExtractFloat(r, 'upload_AVG')) AS upload_AVG,
-               toFloat32(JSONExtractFloat(r, 'upload_Q75')) AS upload_Q75,
-               toFloat32(JSONExtractFloat(r, 'upload_MAX')) AS upload_MAX,
-               toFloat32(JSONExtractFloat(r, 'upload_minRTT_MED')) AS upload_minRTT_MED,
-               toUInt32(JSONExtractUInt(r, 'dl_samples_bucket')) AS dl_samples_bucket,
-               toUInt32(JSONExtractUInt(r, 'dl_samples_day')) AS dl_samples_day,
-               toFloat32(JSONExtractFloat(r, 'dl_frac_bucket')) AS dl_frac_bucket,
-               toFloat32(JSONExtractFloat(r, 'dl_LOG_AVG_rnd1')) AS dl_LOG_AVG_rnd1,
-               toFloat32(JSONExtractFloat(r, 'dl_LOG_AVG_rnd2')) AS dl_LOG_AVG_rnd2,
-               toFloat32(JSONExtractFloat(r, 'dl_minRTT_LOG_AVG_rnd1')) AS dl_minRTT_LOG_AVG_rnd1,
-               toFloat32(JSONExtractFloat(r, 'dl_minRTT_LOG_AVG_rnd2')) AS dl_minRTT_LOG_AVG_rnd2,
-               toUInt32(JSONExtractUInt(r, 'ul_samples_bucket')) AS ul_samples_bucket,
-               toUInt32(JSONExtractUInt(r, 'ul_samples_day')) AS ul_samples_day,
-               toFloat32(JSONExtractFloat(r, 'ul_frac_bucket')) AS ul_frac_bucket,
-               toFloat32(JSONExtractFloat(r, 'ul_LOG_AVG_rnd1')) AS ul_LOG_AVG_rnd1,
-               toFloat32(JSONExtractFloat(r, 'ul_LOG_AVG_rnd2')) AS ul_LOG_AVG_rnd2,
-               toFloat32(JSONExtractFloat(r, 'ul_minRTT_LOG_AVG_rnd1')) AS ul_minRTT_LOG_AVG_rnd1,
-               toFloat32(JSONExtractFloat(r, 'ul_minRTT_LOG_AVG_rnd2')) AS ul_minRTT_LOG_AVG_rnd2
-        FROM (SELECT arrayJoin(JSONExtractArrayRaw(line)) AS r FROM file('$f', LineAsString))
-        WHERE JSONExtractString(r, 'date') != ''"; then
-        warn "$key: insert failed"; drop_parts_of mlab_daily_stats "$qid"; rm -f "$f"; return 1
+# The fields of a statistics row, as they come out of the JSON. Shared by the data insert and the
+# per-key count below so that the two cannot drift: the ledger is only a check on the table if
+# both sides count the same rows.
+MLAB_ROW_FILTER="JSONExtractString(r, 'date') != ''"
+
+# mlab_load_batch <file of keys>
+# Loads every key named in the file in one pass: one parallel fetch, one INSERT into the data
+# table, one INSERT into the ledger. Nothing is per-object except the GET.
+#
+# It used to be one object per invocation, and that is why this exists. Each object costs about
+# 0.9 s of ClickHouse - a clickhouse-local start, the insert, a SYSTEM FLUSH LOGS and a query_log
+# lookup to find out how many rows went in, and a one-row ledger insert - against 0.16 s to fetch
+# it. Measured on this machine under load that came to 1.75 objects a second across eight workers,
+# and the bucket holds 8.19 million of them: fifty-four days. Batched, the fixed cost is paid once
+# per few hundred objects and the fetch becomes the limit, which is where it belongs.
+#
+# The per-key row count no longer comes from written_rows, because asking query_log once per
+# object was a third of the cost. It is a second, much cheaper pass over the same local files -
+# the JSON array is split but its forty fields are not - and it is still an independent check on
+# the table: if the insert silently dropped rows, the ledger total would not match.
+mlab_load_batch() {
+    local list="$1" dir map cfg n=0 fetched qid
+    dir="$WORK_DIR/batch-$BASHPID"; rm -rf "$dir"; mkdir -p "$dir"
+    map="$dir/map.tsv"; cfg="$dir/urls.conf"
+
+    # Files are numbered, not named after the key. A city scope id is "US/Chicago" and a city name
+    # is whatever the geolocation database says it is, so encoding one in a file name needs an
+    # escaping scheme and a way to undo it in SQL. An index and a side-car TSV need neither.
+    : > "$map.all"; : > "$cfg"
+    local key scope scope_id year idx
+    while read -r key; do
+        [ -n "$key" ] || continue
+        n=$((n + 1)); printf -v idx '%06d' "$n"
+        read -r scope scope_id year < <(mlab_scope_of "$key")
+        printf '%s\t%s\t%s\t%s\t%s\n' "$idx" "$key" "$scope" "$scope_id" "$year" >> "$map.all"
+        printf 'url = "%s/%s"\noutput = "%s/%s.json"\n' "$MLAB_BUCKET_HTTP" "$key" "$dir" "$idx" >> "$cfg"
+    done < "$list"
+
+    # One curl, many connections. A batch of several hundred objects fetched one at a time is
+    # 0.16 s each and dwarfs everything else; --parallel multiplexes them over a handful of
+    # connections to the same host, which is both faster and gentler than a process per object.
+    curl -sS --fail --remove-on-error --retry 5 --retry-delay 3 --max-time 600 -L \
+         --parallel --parallel-max "$MLAB_FETCH" -K "$cfg" 2>/dev/null || true
+
+    # Whatever did not arrive is simply left out of the map, so it is absent from the ledger too
+    # and the next run picks it up again. A 404 here is normal: the listing is cached for a week.
+    awk -F'\t' -v d="$dir" '{ f = d "/" $1 ".json"; if ((getline line < f) > 0) print; close(f) }' \
+        "$map.all" > "$map"
+    fetched="$(wc -l < "$map")"
+    [ "$fetched" -gt 0 ] || { rm -rf "$dir"; return 0; }
+
+    qid="mlab-batch-$(basename "$list")-$(date -u +%s)"
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local mlab_daily_stats "$(mlab_select "$dir")"; then
+        warn "$(basename "$list"): insert failed"
+        drop_parts_of mlab_daily_stats "$qid"
+        rm -rf "$dir"; return 1
     fi
-    local rows; rows="$(inserted_rows "$qid")"
-    ch_query "INSERT INTO \`$DB\`.mlab_files (key, scope, scope_id, year, rows_loaded)
-              VALUES ('$key', '$scope', '$scope_id', $year, $rows)" >/dev/null
-    rm -f "$f"
-    log "$scope $scope_id $year: $(printf "%'d" "$rows") rows"
+    # Only now, and only for the keys whose rows are in: a ledger row is a promise that the data
+    # table holds that object, so it is written after the insert has returned and never before.
+    if ! ch_insert_local mlab_files "$(mlab_ledger_select "$dir")"; then
+        warn "$(basename "$list"): ledger insert failed, $fetched object(s) will be loaded again"
+        drop_parts_of mlab_daily_stats "$qid"
+        rm -rf "$dir"; return 1
+    fi
+    rm -rf "$dir"
+    log "$(basename "$list"): $fetched object(s)"
+}
+
+# mlab_join <dir> - the join every statement below starts from: each JSON row beside the scope,
+# scope id and year of the object it came from, which exist only in that object's path.
+mlab_join() {
+    cat <<SQL
+FROM (
+    SELECT splitByChar('.', _file)[1] AS idx, arrayJoin(JSONExtractArrayRaw(line)) AS r
+    FROM file('$1/*.json', LineAsString)
+) AS d
+INNER JOIN (
+    SELECT * FROM file('$1/map.tsv', TSV,
+                       'idx String, key String, scope String, scope_id String, year UInt16')
+) AS m USING (idx)
+WHERE $MLAB_ROW_FILTER
+SQL
+}
+
+# mlab_ledger_select <dir> - one row per object, counting exactly the rows the data insert took.
+mlab_ledger_select() {
+    cat <<SQL
+SELECT any(m.key) AS key, any(m.scope) AS scope, any(m.scope_id) AS scope_id,
+       any(m.year) AS year, count() AS rows_loaded
+$(mlab_join "$1")
+GROUP BY idx
+SQL
+}
+
+# mlab_select <dir>
+# Every output column is aliased to its target name: ch_insert_local moves rows as FORMAT Native,
+# which matches by *name*, and an unaliased expression matches nothing and inserts silently.
+mlab_select() {
+    cat <<SQL
+SELECT m.scope AS scope, m.scope_id AS scope_id,
+       toDate(JSONExtractString(r, 'date')) AS date,
+       toFloat32(JSONExtractFloat(r, 'bucket_min')) AS bucket_min,
+       toFloat32(JSONExtractFloat(r, 'bucket_max')) AS bucket_max,
+       toUInt32(JSONExtractUInt(r, 'asn')) AS asn,
+       JSONExtractString(r, 'continent_code') AS continent_code,
+       JSONExtractString(r, 'country_code') AS country_code,
+       JSONExtractString(r, 'ISO3166_2region1') AS region_code,
+       JSONExtractString(r, 'city') AS city,
+       toFloat32(JSONExtractFloat(r, 'download_MIN')) AS download_MIN,
+       toFloat32(JSONExtractFloat(r, 'download_Q25')) AS download_Q25,
+       toFloat32(JSONExtractFloat(r, 'download_MED')) AS download_MED,
+       toFloat32(JSONExtractFloat(r, 'download_AVG')) AS download_AVG,
+       toFloat32(JSONExtractFloat(r, 'download_Q75')) AS download_Q75,
+       toFloat32(JSONExtractFloat(r, 'download_MAX')) AS download_MAX,
+       toFloat32(JSONExtractFloat(r, 'download_minRTT_MED')) AS download_minRTT_MED,
+       toFloat32(JSONExtractFloat(r, 'upload_MIN')) AS upload_MIN,
+       toFloat32(JSONExtractFloat(r, 'upload_Q25')) AS upload_Q25,
+       toFloat32(JSONExtractFloat(r, 'upload_MED')) AS upload_MED,
+       toFloat32(JSONExtractFloat(r, 'upload_AVG')) AS upload_AVG,
+       toFloat32(JSONExtractFloat(r, 'upload_Q75')) AS upload_Q75,
+       toFloat32(JSONExtractFloat(r, 'upload_MAX')) AS upload_MAX,
+       toFloat32(JSONExtractFloat(r, 'upload_minRTT_MED')) AS upload_minRTT_MED,
+       toUInt32(JSONExtractUInt(r, 'dl_samples_bucket')) AS dl_samples_bucket,
+       toUInt32(JSONExtractUInt(r, 'dl_samples_day')) AS dl_samples_day,
+       toFloat32(JSONExtractFloat(r, 'dl_frac_bucket')) AS dl_frac_bucket,
+       toFloat32(JSONExtractFloat(r, 'dl_LOG_AVG_rnd1')) AS dl_LOG_AVG_rnd1,
+       toFloat32(JSONExtractFloat(r, 'dl_LOG_AVG_rnd2')) AS dl_LOG_AVG_rnd2,
+       toFloat32(JSONExtractFloat(r, 'dl_minRTT_LOG_AVG_rnd1')) AS dl_minRTT_LOG_AVG_rnd1,
+       toFloat32(JSONExtractFloat(r, 'dl_minRTT_LOG_AVG_rnd2')) AS dl_minRTT_LOG_AVG_rnd2,
+       toUInt32(JSONExtractUInt(r, 'ul_samples_bucket')) AS ul_samples_bucket,
+       toUInt32(JSONExtractUInt(r, 'ul_samples_day')) AS ul_samples_day,
+       toFloat32(JSONExtractFloat(r, 'ul_frac_bucket')) AS ul_frac_bucket,
+       toFloat32(JSONExtractFloat(r, 'ul_LOG_AVG_rnd1')) AS ul_LOG_AVG_rnd1,
+       toFloat32(JSONExtractFloat(r, 'ul_LOG_AVG_rnd2')) AS ul_LOG_AVG_rnd2,
+       toFloat32(JSONExtractFloat(r, 'ul_minRTT_LOG_AVG_rnd1')) AS ul_minRTT_LOG_AVG_rnd1,
+       toFloat32(JSONExtractFloat(r, 'ul_minRTT_LOG_AVG_rnd2')) AS ul_minRTT_LOG_AVG_rnd2
+$(mlab_join "$1")
+SQL
 }
