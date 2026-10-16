@@ -78,7 +78,11 @@ SELECT
     toUInt32OrZero(replaceOne(asn_raw, 'AS', '')) AS asn,
     toDate(parseDateTimeBestEffortOrZero(extract(_file, '[0-9]{8}'))) AS snapshot_date,
     extract(_file, '^([a-z-]+)-') AS tal,
-    toUInt8OrZero(max_length) AS max_length,
+    -- An empty Max Length is not zero. RFC 6482 makes maxLength optional, and a ROA without one
+    -- authorises the prefix at exactly its own length - so the right value is prefix_length, and
+    -- 0 would make "does this ROA cover a /24 announcement" answer no for 3.4 million rows.
+    -- RIPE's validator left the field empty until 2021-09-30 and has filled it in since.
+    if(max_length = '', toUInt8OrZero(p[2]), toUInt8OrZero(max_length)) AS max_length,
     prefix,
     parseDateTimeBestEffortOrNull(not_before_raw) AS not_before,
     parseDateTimeBestEffortOrNull(not_after_raw) AS not_after,
