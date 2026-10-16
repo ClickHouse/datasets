@@ -82,6 +82,11 @@ arrived:
   kilowatt, which is not a WSPR power level, and it occurs.
 - `distance_km` and `azimuth` are computed by WSPRnet from the two grid squares, so they inherit
   every wrong grid square.
+- Nine rows of February 2026 report a **negative** frequency, between −1.5 and −2.0 MHz, and all
+  nine are on band −1 — the 2200 m allocation at 137 kHz. Somebody's software subtracted a dial
+  frequency the wrong way round. `frequency_hz` is `Int64` so that they arrive as written; the
+  first version of the loader used `UInt64` and the conversion aborted a 3.2 GB insert 185 million
+  rows in.
 
 Filter before you conclude. `snr_db BETWEEN -34 AND 10` and a sanity bound on `distance_km` removes
 nearly all of it.
