@@ -12,14 +12,18 @@ assert_min_rows rbn_files 200
 assert_query "the table holds what the ledger says was inserted" "
     SELECT (SELECT count() FROM \`$DB\`.rbn_spots)
          = (SELECT sum(rows_loaded) FROM \`$DB\`.rbn_files FINAL)"
-# Not equality: the earliest files carry no footer line - February 2009 has none, December 2010
-# does - so source_rows is 0 for those months and the total is short by them. What would be wrong
-# is the source claiming *more* than we loaded.
+# Not equality over the whole table: the footer line arrived part way through June 2010. Before it
+# there is none at all, so source_rows is 0 and the total is short by those months; June 2010 has
+# it on some days and not others; from July 2010 every single month agrees to the row. So the
+# global claim is an inequality and the exact one is scoped to where the footer is universal.
 assert_query "we loaded at least as many rows as the files claimed to contain" "
     SELECT sum(rows_loaded) >= sum(source_rows) FROM \`$DB\`.rbn_files FINAL"
-assert_query "every month that has a footer count matches it exactly" "
-    SELECT countIf(source_rows != 0 AND source_rows != rows_loaded) = 0
-    FROM \`$DB\`.rbn_files FINAL"
+assert_query "every month since July 2010 matches the count the files state" "
+    SELECT countIf(source_rows != rows_loaded) = 0
+    FROM \`$DB\`.rbn_files FINAL WHERE month >= toDate('2010-07-01')"
+assert_query "no month before July 2010 claims more rows than we loaded" "
+    SELECT countIf(source_rows > rows_loaded) = 0
+    FROM \`$DB\`.rbn_files FINAL WHERE month < toDate('2010-07-01')"
 assert_query "a month appears once in the ledger" "
     SELECT count() = uniqExact(month) FROM \`$DB\`.rbn_files FINAL"
 assert_query "no day is claimed twice within a month" "
@@ -37,11 +41,14 @@ assert_query "the partitions are exactly the months the ledger loaded" "
 assert_query "spot types are the four RBN publishes" "
     SELECT countIf(spot_type NOT IN ('CQ', 'DX', 'BEACON', 'NCDXF B')) / count() < 0.001
     FROM \`$DB\`.rbn_spots"
-# '' is in the list because the 2009-2010 files have no mode column at all - see the two layouts
-# in lib.sh. Those years were CW skimmers and nothing else, but the file did not say so and the
-# loader does not pretend it did.
+# The full set, and it took the whole archive to find it rather than one recent day: RBN labelled
+# phase-shift keying BPSK and QPSK in 2012-2013 (734,588 and 3,292 rows) before settling on PSK31
+# and PSK63, and there are four rows of 'OTHER'. '' is in the list because the 2009-2010 files have
+# no mode column at all - see the two layouts in lib.sh. Those years were CW skimmers and nothing
+# else, but the file did not say so and the loader does not pretend it did.
 assert_query "modes are the ones a skimmer can decode" "
-    SELECT countIf(tx_mode NOT IN ('', 'CW', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'FM', 'FT8', 'FT4')) / count() < 0.001
+    SELECT countIf(tx_mode NOT IN ('', 'CW', 'RTTY', 'BPSK', 'QPSK', 'PSK31', 'PSK63', 'PSK125',
+                                   'FM', 'FT8', 'FT4', 'OTHER')) / count() < 0.0001
     FROM \`$DB\`.rbn_spots"
 assert_query "the mode is only ever missing before 2011" "
     SELECT max(time) < toDateTime('2011-01-01 00:00:00') FROM \`$DB\`.rbn_spots WHERE tx_mode = ''"

@@ -63,6 +63,10 @@ old one and 2011-01-01 the new:
 | timestamps | sometimes `2009-02-25 00:00:23+00` | `2024-01-15 23:59:59` |
 | added | — | `speed`, `tx_mode` |
 
+`tx_mode` has had more values than a recent day suggests: RBN labelled phase-shift keying `BPSK`
+and `QPSK` through 2012-2013 before settling on `PSK31` and `PSK63`, and there are four rows of
+`OTHER`. The full set is `CW`, `RTTY`, `BPSK`, `QPSK`, `PSK31`, `PSK63`, `FM`, `OTHER` and `''`.
+
 The first eleven fields are identical in both, so the loader branches only on the two that were
 added. For the older era `tx_mode` is `''` and `speed_wpm` is `0`. Those years were CW skimmers and
 nothing else, but the file did not say so and the loader does not pretend it did — the monitor
@@ -75,7 +79,13 @@ the source states how many rows it sent, the ledger states how many we inserted,
 states how many are there. All three agreeing is a much stronger claim than any two, and the
 monitor checks it. January 2024: 22,997,299 rows claimed, 22,997,299 inserted.
 
-The earliest files have no footer, so `source_rows` is 0 for those months rather than wrong.
+The footer arrived part way through **June 2010**: before it there is none at all, June 2010 has it
+on some days and not others, and from July 2010 every month agrees to the row. So the monitor makes
+the exact claim only from July 2010 and an inequality before it.
+
+June 2010 is also missing two days — 2010-06-12 and 2010-06-14 are not in the archive. RBN has
+genuine gaps where the collector was down, which is why the loader treats a 404 as "not published"
+rather than as an error.
 
 ## Access
 
