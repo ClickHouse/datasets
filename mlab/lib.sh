@@ -169,22 +169,45 @@ mlab_load_batch() {
     dir="$WORK_DIR/batch-$BASHPID"; rm -rf "$dir"; mkdir -p "$dir"
     map="$dir/map.tsv"; cfg="$dir/urls.conf"
 
+    # Skip what the ledger already has. The runner filters the whole todo list before splitting it
+    # into batches, so this should normally find nothing - but a loader that silently doubles its
+    # data when the same batch is handed to it twice is a trap, and this costs one query. The
+    # keys go in the query rather than being read from the file by the server, which cannot see
+    # the working directory, and single quotes are doubled because a city can be N'Djamena.
+    local have="$dir/have.txt"
+    ch_query "SELECT key FROM \`$DB\`.mlab_files FINAL WHERE key IN ($(
+        awk '{ gsub(/\x27/, "\x27\x27"); printf "%s\x27%s\x27", (NR > 1 ? "," : ""), $0 }' "$list"
+    ))" 2>/dev/null | sort > "$have" || : > "$have"
+
     # Files are numbered, not named after the key. A city scope id is "US/Chicago" and a city name
     # is whatever the geolocation database says it is, so encoding one in a file name needs an
     # escaping scheme and a way to undo it in SQL. An index and a side-car TSV need neither.
-    : > "$map.all"; : > "$cfg"
+    : > "$map.all"
     local key scope scope_id year idx
     while read -r key; do
         [ -n "$key" ] || continue
         n=$((n + 1)); printf -v idx '%06d' "$n"
         read -r scope scope_id year < <(mlab_scope_of "$key")
         printf '%s\t%s\t%s\t%s\t%s\n' "$idx" "$key" "$scope" "$scope_id" "$year" >> "$map.all"
-        printf 'url = "%s/%s"\noutput = "%s/%s.json"\n' "$MLAB_BUCKET_HTTP" "$key" "$dir" "$idx" >> "$cfg"
-    done < "$list"
+    done < <(comm -23 <(sort -u "$list") "$have")
 
     # One curl, many connections. A batch of several hundred objects fetched one at a time is
     # 0.16 s each and dwarfs everything else; --parallel multiplexes them over a handful of
     # connections to the same host, which is both faster and gentler than a process per object.
+    #
+    # The config is written by python because the keys need percent-encoding: 1,039,680 of the
+    # 8.19 million carry a space or an accent, because a key contains a city name as the
+    # geolocation database spells it - "AO-LUA/Kilamba Kiaxi" - and curl sends what it is given.
+    python3 -c "
+import sys, urllib.parse
+base, d = sys.argv[1], sys.argv[2]
+with open(sys.argv[3]) as m, open(sys.argv[4], 'w') as cfg:
+    for line in m:
+        idx, key = line.split('\t')[:2]
+        cfg.write('url = \"%s/%s\"\noutput = \"%s/%s.json\"\n'
+                  % (base, urllib.parse.quote(key, safe='/'), d, idx))
+" "$MLAB_BUCKET_HTTP" "$dir" "$map.all" "$cfg"
+
     curl -sS --fail --remove-on-error --retry 5 --retry-delay 3 --max-time 600 -L \
          --parallel --parallel-max "$MLAB_FETCH" -K "$cfg" 2>/dev/null || true
 
