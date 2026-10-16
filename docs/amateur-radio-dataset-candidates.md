@@ -1,9 +1,13 @@
 # Open amateur radio datasets we don't have yet
 
+**Status: the three recommended in *What I would build* were added on 2026-10-16** — see
+[`wspr`](../wspr/), [`rbn`](../rbn/) and [`fcc_amateur`](../fcc_amateur/). The FCC tables carry no
+names and no street addresses; that decision and the checks enforcing it are in
+[`fcc_amateur/README.md`](../fcc_amateur/README.md). The contest logs are still a candidate.
+
 A survey, probed on 2026-10-16. Every endpoint below was fetched anonymously from this machine;
 sizes, row counts and schemas are measured, not quoted from documentation. Anything listed as open
-returned `200` without credentials. Nothing here has been added yet — this is the survey, not a
-changelog.
+returned `200` without credentials.
 
 What the collection already holds nearby: `celestrak` (orbital elements for everything in orbit,
 including the amateur satellites), `adsb` and `ais` (the other two hobbyist-receiver networks),
@@ -84,8 +88,10 @@ station propagate over the cycle", `(timestamp, band_mhz)` answers "what was the
 
 ### Reverse Beacon Network — `https://data.reversebeacon.net/rbn_history/`
 
-The same idea as WSPR but for real operators rather than beacons: automated CW/RTTY/FT8 skimmers
-listen across each band and report every callsign they decode calling CQ. Where WSPR measures a
+The same idea as WSPR but for real operators rather than beacons: automated CW, RTTY and PSK
+skimmers listen across each band and report every callsign they decode calling CQ. (Not FT8 — the
+modes actually present in a recent day are CW, RTTY, PSK31, PSK63 and FM. PSK Reporter is where the
+FT8 traffic goes, and it is in Tier 3.) Where WSPR measures a
 designed beacon path, RBN measures *actual operating* — which is why contest weekends are visible
 in it as step changes.
 
@@ -94,6 +100,7 @@ Daily `YYYYMMDD.zip`, each containing one CSV **with a header**:
 | | |
 |---|---|
 | coverage | **2009-02-21** → yesterday (2026-10-15 fetched fine) — binary-searched, 02-20 is 404 |
+| layouts | **two**: 11 fields and no header until 2010-12-31, 13 with a header from 2011-01-01 |
 | compressed | **~22 GB** estimated from 3 sampled days per year × 18 years |
 | rows | ~1.5–2 billion, from 526,744 rows in a 5.34 MB zip (2024-01-15) |
 | columns | 13: `callsign, de_pfx, de_cont, freq, band, dx, dx_pfx, dx_cont, mode, db, date, speed, tx_mode` |
