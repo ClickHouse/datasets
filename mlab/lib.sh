@@ -79,7 +79,11 @@ PY
     cat "$f"
 }
 
-# mlab_scope_of <key> - "<scope> <scope_id> <year>" for an object path.
+# mlab_scope_of <key> - "<scope>\t<scope_id>\t<year>" for an object path.
+#
+# Tab separated, and read back with IFS=$'\t'. A city scope id is "AO-LUA/Kilamba Kiaxi" and a
+# city_asn one is "AO-LUA/Kilamba Kiaxi/36907": splitting those on whitespace gives a scope id of
+# "AO-LUA/Kilamba" and a year of "Kiaxi/36907", and the year is a UInt16.
 #
 # The bucket is a full cross product, which is not obvious from the documentation and is most of
 # its two million objects:
@@ -106,7 +110,7 @@ mlab_scope_of() {
         [ "${p[$i]}" = asn ] && { asn_at=$i; break; }
     done
     if [ "$asn_at" = 1 ]; then
-        printf 'asn %s %s\n' "${p[2]}" "$year"; return
+        printf 'asn\t%s\t%s\n' "${p[2]}" "$year"; return
     fi
     # Geographic components, skipping the leading 'v0' and the continent code, which is implied by
     # the country and would make every id ambiguous between 'NA/US' and 'US'.
@@ -123,9 +127,9 @@ mlab_scope_of() {
         *) base=city;      id="${p[3]}/${p[4]}" ;;
     esac
     if [ "$asn_at" -gt 0 ]; then
-        printf '%s_asn %s/%s %s\n' "$base" "$id" "${p[$(( asn_at + 1 ))]}" "$year"
+        printf '%s_asn\t%s/%s\t%s\n' "$base" "$id" "${p[$(( asn_at + 1 ))]}" "$year"
     else
-        printf '%s %s %s\n' "$base" "$id" "$year"
+        printf '%s\t%s\t%s\n' "$base" "$id" "$year"
     fi
 }
 
@@ -187,7 +191,7 @@ mlab_load_batch() {
     while read -r key; do
         [ -n "$key" ] || continue
         n=$((n + 1)); printf -v idx '%06d' "$n"
-        read -r scope scope_id year < <(mlab_scope_of "$key")
+        IFS=$'\t' read -r scope scope_id year < <(mlab_scope_of "$key")
         printf '%s\t%s\t%s\t%s\t%s\n' "$idx" "$key" "$scope" "$scope_id" "$year" >> "$map.all"
     done < <(comm -23 <(sort -u "$list") "$have")
 
