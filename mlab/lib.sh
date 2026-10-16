@@ -28,6 +28,17 @@
 MLAB_BUCKET="${MLAB_BUCKET:-statistics-mlab-oti}"
 MLAB_BUCKET_HTTP="${MLAB_BUCKET_HTTP:-https://storage.googleapis.com/$MLAB_BUCKET}"
 MLAB_JOBS="${MLAB_JOBS:-8}"
+# Which aggregations to load, coarsest first. The bucket is 8.19 million objects and they are not
+# evenly distributed:
+#
+#   continent 35   country 1,229   region 16,198   asn 259,057
+#   continent_asn 271,851   country_asn 300,570   region_asn 491,509
+#   city 980,157   city_asn 5,873,695
+#
+# The four coarse scopes are 276,519 objects and answer nearly every question of this data; city x
+# AS is 72% of the bucket, for slices that are often a handful of tests. All of it is loaded, in
+# that order, so that an interrupted backfill has the useful part of it.
+MLAB_SCOPES="${MLAB_SCOPES:-continent country region asn continent_asn country_asn region_asn city city_asn}"
 MLAB_CURL=(curl -sS --fail --retry 5 --retry-delay 3 --max-time 600 -L)
 
 # mlab_keys - every object in the bucket, cached for a week.
@@ -64,24 +75,64 @@ PY
 
 # mlab_scope_of <key> - "<scope> <scope_id> <year>" for an object path.
 #
-#   v0/NA/2021/...            -> continent NA 2021
-#   v0/NA/US/2021/...         -> country   US 2021
-#   v0/NA/US/US-AK/2021/...   -> region    US-AK 2021
-#   v0/asn/13335/2021/...     -> asn       13335 2021
+# The bucket is a full cross product, which is not obvious from the documentation and is most of
+# its two million objects:
+#
+#   v0/NA/2021/                        continent       NA
+#   v0/NA/US/2021/                     country         US
+#   v0/NA/US/US-AK/2021/               region          US-AK
+#   v0/NA/US/US-AK/Juneau/2021/        city            US-AK/Juneau
+#   v0/asn/13335/2021/                 asn             13335
+#   v0/NA/US/asn/13335/2021/           country_asn     US/13335
+#   v0/NA/US/US-AK/asn/13335/2021/     region_asn      US-AK/13335
+#   v0/NA/US/US-AK/Juneau/asn/13335/   city_asn        US-AK/Juneau/13335
+#
+# The cross-product slices are two thirds of the objects and are mostly tiny sample counts - a
+# single ISP in a single town - so they are loaded last. MLAB_SCOPES narrows the set.
 mlab_scope_of() {
     local key="$1"
     local -a p
     IFS='/' read -r -a p <<<"$key"
-    local year="${p[$(( ${#p[@]} - 2 ))]}"
-    if [ "${p[1]}" = asn ]; then
-        printf 'asn %s %s\n' "${p[2]}" "$year"
-    else
-        case $(( ${#p[@]} - 2 )) in
-            2) printf 'continent %s %s\n' "${p[1]}" "$year" ;;
-            3) printf 'country %s %s\n'   "${p[2]}" "$year" ;;
-            *) printf 'region %s %s\n'    "${p[3]}" "$year" ;;
-        esac
+    local n=${#p[@]}
+    local year="${p[$(( n - 2 ))]}"
+    local asn_at=-1 i
+    for (( i = 1; i < n - 2; i++ )); do
+        [ "${p[$i]}" = asn ] && { asn_at=$i; break; }
+    done
+    if [ "$asn_at" = 1 ]; then
+        printf 'asn %s %s\n' "${p[2]}" "$year"; return
     fi
+    # Geographic components, skipping the leading 'v0' and the continent code, which is implied by
+    # the country and would make every id ambiguous between 'NA/US' and 'US'.
+    # The geographic components run from index 1 up to the year, or up to 'asn' if this is a
+    # cross-product path. The continent is dropped from the id: it is implied by the country, and
+    # keeping it would make 'NA/US' and 'US' two names for the same thing.
+    local gend=$(( asn_at > 0 ? asn_at : n - 2 ))
+    local gcount=$(( gend - 1 ))
+    local base id
+    case "$gcount" in
+        1) base=continent; id="${p[1]}" ;;
+        2) base=country;   id="${p[2]}" ;;
+        3) base=region;    id="${p[3]}" ;;
+        *) base=city;      id="${p[3]}/${p[4]}" ;;
+    esac
+    if [ "$asn_at" -gt 0 ]; then
+        printf '%s_asn %s/%s %s\n' "$base" "$id" "${p[$(( asn_at + 1 ))]}" "$year"
+    else
+        printf '%s %s %s\n' "$base" "$id" "$year"
+    fi
+}
+
+# mlab_asn_of <key> - the AS number in a cross-product path, or 0.
+mlab_asn_of() {
+    local key="$1"
+    local -a p
+    IFS='/' read -r -a p <<<"$key"
+    local i
+    for (( i = 1; i < ${#p[@]} - 2; i++ )); do
+        [ "${p[$i]}" = asn ] && { echo "${p[$(( i + 1 ))]}"; return; }
+    done
+    echo 0
 }
 
 # mlab_load_unit <key>
@@ -108,6 +159,7 @@ mlab_load_unit() {
                JSONExtractString(r, 'continent_code') AS continent_code,
                JSONExtractString(r, 'country_code') AS country_code,
                JSONExtractString(r, 'ISO3166_2region1') AS region_code,
+               JSONExtractString(r, 'city') AS city,
                toFloat32(JSONExtractFloat(r, 'download_MIN')) AS download_MIN,
                toFloat32(JSONExtractFloat(r, 'download_Q25')) AS download_Q25,
                toFloat32(JSONExtractFloat(r, 'download_MED')) AS download_MED,

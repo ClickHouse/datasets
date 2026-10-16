@@ -17,13 +17,17 @@
 -- averaging the same number eight times, and summing *_samples_day is counting the day eight
 -- times.
 --
--- 'scope' says which of the four aggregations a row belongs to, and mixing them double-counts:
--- a test in Texas is in the 'asn' rows for its ISP, and in the 'region' rows for Texas, and in the
--- 'country' rows for the US, and in the 'continent' rows for North America.
+-- 'scope' says which aggregation a row belongs to, and mixing them double-counts: a test in
+-- Austin is in the 'asn' rows for its ISP, the 'city' rows for Austin, the 'region' rows for
+-- Texas, the 'country' rows for the US, the 'continent' rows for North America, *and* in each of
+-- the four cross-product scopes that pair a geography with that ISP. The bucket is a full cross
+-- product and the '*_asn' scopes are two thirds of it.
 ATTACH TABLE datasets.mlab_daily_stats UUID '0dd14d90-2f61-59ba-840e-2baccb970835'
 (
-    scope LowCardinality(String),               -- continent, country, region or asn
-    scope_id LowCardinality(String),            -- 'NA', 'US', 'US-AK', or the AS number
+    scope LowCardinality(String),               -- continent, country, region, city, asn,
+                                                -- country_asn, region_asn, city_asn
+    scope_id LowCardinality(String),            -- 'NA', 'US', 'US-AK', 'US-AK/Juneau', '13335',
+                                                -- 'US/13335', 'US-AK/Juneau/36907'
     date Date,
     bucket_min Float32,                         -- Mbit/s; eight buckets, half a decade apart
     bucket_max Float32,
@@ -31,6 +35,7 @@ ATTACH TABLE datasets.mlab_daily_stats UUID '0dd14d90-2f61-59ba-840e-2baccb97083
     continent_code LowCardinality(String),
     country_code LowCardinality(String),
     region_code LowCardinality(String),         -- ISO 3166-2, e.g. 'US-AK'
+    city String,
     download_MIN Float32,                       -- these seven are the whole day, not the bucket
     download_Q25 Float32,
     download_MED Float32,

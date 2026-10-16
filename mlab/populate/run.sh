@@ -22,7 +22,30 @@ done_f="$WORK_DIR/done.txt"
 ch_query "SELECT key FROM \`$DB\`.mlab_files FINAL" 2>/dev/null | sort -u > "$done_f" || : > "$done_f"
 keys_f="$WORK_DIR/keys.txt"
 mlab_keys | sort -u > "$keys_f"
-comm -23 "$keys_f" "$done_f" > "$WORK_DIR/todo.txt"
+comm -23 "$keys_f" "$done_f" > "$WORK_DIR/remaining.txt"
+
+# Ordered coarsest scope first, and filtered to MLAB_SCOPES. The bucket is a full cross product of
+# geography and AS - the city x AS slices alone are 1.37 million of its 2.1 million objects, for
+# samples that are often a handful of tests - so the aggregations people actually ask for land
+# first and the long tail follows.
+: > "$WORK_DIR/todo.txt"
+for scope in $MLAB_SCOPES; do
+    # Fields are 1-indexed here: $1 is 'v0', $NF the file name, $(NF-1) the year. The geographic
+    # components run from $2 up to the year, or up to 'asn' in a cross-product path.
+    awk -v want="$scope" -F/ '
+        {
+            asn_at = 0
+            for (i = 2; i <= NF - 2; i++) if ($i == "asn") { asn_at = i; break }
+            gend = (asn_at ? asn_at : NF - 1)
+            gcount = gend - 2
+            if (asn_at == 2) s = "asn"
+            else {
+                base = (gcount == 1 ? "continent" : gcount == 2 ? "country" : gcount == 3 ? "region" : "city")
+                s = asn_at ? base "_asn" : base
+            }
+            if (s == want) print
+        }' "$WORK_DIR/remaining.txt" >> "$WORK_DIR/todo.txt"
+done
 n="$(wc -l < "$WORK_DIR/todo.txt")"
 [ "$n" -gt 0 ] || { log "every object is already loaded"; exit 0; }
 

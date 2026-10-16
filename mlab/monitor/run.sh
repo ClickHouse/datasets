@@ -10,12 +10,24 @@ assert_query "the table holds what the ledger says was inserted" "
          = (SELECT sum(rows_loaded) FROM \`$DB\`.mlab_files FINAL)"
 assert_query "an object appears once in the ledger" "
     SELECT count() = uniqExact(key) FROM \`$DB\`.mlab_files FINAL"
-assert_query "all four scopes are loaded" "
-    SELECT uniqExact(scope) = 4 FROM \`$DB\`.mlab_files FINAL"
+assert_query "the coarse scopes are all loaded" "
+    SELECT countIf(scope NOT IN (SELECT DISTINCT scope FROM \`$DB\`.mlab_files FINAL)) = 0 FROM (
+        SELECT arrayJoin(['continent','country','region','asn']) AS scope)"
+# The bucket is a full cross product of geography and AS, so 'scope' is derived from the object
+# path. These assert that the derivation agrees with the identity fields inside the JSON - if the
+# path parsing ever slips by one component, every row still looks plausible on its own.
 assert_query "the scope derived from the path matches the row's own fields" "
-    SELECT countIf(scope = 'asn' AND asn = 0) = 0
-       AND countIf(scope = 'country' AND country_code = '') = 0
-       AND countIf(scope != 'asn' AND asn != 0) = 0
+    SELECT countIf(scope LIKE '%asn%' AND asn = 0) = 0
+       AND countIf(scope NOT LIKE '%asn%' AND asn != 0) = 0
+       AND countIf(scope IN ('country','country_asn') AND country_code = '') = 0
+       AND countIf(scope IN ('region','region_asn') AND region_code = '') = 0
+       AND countIf(scope IN ('city','city_asn') AND city = '') = 0
+    FROM \`$DB\`.mlab_daily_stats"
+assert_query "the scope id matches the fields it was built from" "
+    SELECT countIf(scope = 'country' AND scope_id != country_code) = 0
+       AND countIf(scope = 'region' AND scope_id != region_code) = 0
+       AND countIf(scope = 'asn' AND scope_id != toString(asn)) = 0
+       AND countIf(scope = 'city' AND scope_id != region_code || '/' || city) = 0
     FROM \`$DB\`.mlab_daily_stats"
 assert_query "a scope, day and bucket appear once" "
     SELECT count() = uniqExact((scope_id, date, bucket_min)) FROM \`$DB\`.mlab_daily_stats
