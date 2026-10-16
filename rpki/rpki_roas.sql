@@ -33,4 +33,4 @@ ATTACH TABLE datasets.rpki_roas UUID 'cab947c4-0b91-52ed-97ad-a0f29dba86dc'
 )
 ENGINE = MergeTree
 ORDER BY (prefix_ip, prefix_length, asn, snapshot_date, tal)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

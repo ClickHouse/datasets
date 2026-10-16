@@ -11,4 +11,4 @@ ATTACH TABLE datasets.mawi_packet_sizes UUID '28c35dcc-035f-5421-9aee-d05a79c9c4
 )
 ENGINE = MergeTree
 ORDER BY (samplepoint, trace_id, size_min)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

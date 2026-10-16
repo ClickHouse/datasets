@@ -33,4 +33,4 @@ ATTACH TABLE datasets.mawi_traces UUID '17a236cb-60df-5dcd-b54c-31df76f089f8'
 )
 ENGINE = MergeTree
 ORDER BY (samplepoint, trace_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

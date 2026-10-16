@@ -24,4 +24,4 @@ ATTACH TABLE datasets.caida_as_relationships UUID 'a5532e88-a80b-5015-8713-f04dd
 )
 ENGINE = MergeTree
 ORDER BY (as1, as2, snapshot_date, serial)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

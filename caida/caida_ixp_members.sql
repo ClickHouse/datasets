@@ -11,4 +11,4 @@ ATTACH TABLE datasets.caida_ixp_members UUID 'f8b63a51-eb65-555b-80f6-c4fb5410e5
 )
 ENGINE = MergeTree
 ORDER BY (asn, ix_id, snapshot)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

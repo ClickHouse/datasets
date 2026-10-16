@@ -20,4 +20,4 @@ ATTACH TABLE datasets.rir_delegation_files UUID '65df76cd-d042-54a2-aa2d-ecaba61
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (registry, month)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

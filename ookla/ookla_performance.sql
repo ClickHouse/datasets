@@ -38,4 +38,4 @@ ATTACH TABLE datasets.ookla_performance UUID 'b8deb987-3aa7-55a8-bbc5-fbd325df11
 )
 ENGINE = MergeTree
 ORDER BY (type, quarter_start, quadkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

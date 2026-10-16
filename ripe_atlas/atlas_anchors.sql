@@ -20,4 +20,4 @@ ATTACH TABLE datasets.atlas_anchors UUID 'aa445765-b609-52a7-be3c-027f5e0186a4'
 )
 ENGINE = MergeTree
 ORDER BY (probe_id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

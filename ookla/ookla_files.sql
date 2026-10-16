@@ -11,4 +11,4 @@ ATTACH TABLE datasets.ookla_files UUID '1a362743-e6a0-5970-b2dd-97f709fa8a47'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (type, quarter_start)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

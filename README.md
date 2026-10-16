@@ -144,11 +144,14 @@ this project writes to the bucket.
 | [ais](ais/) | Ship positions (AIS, MarineCadastre) | `ais_positions` | cron `0 13 * * *` |
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
+| [arxiv](arxiv/) | arXiv | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
 | [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
+| [bgp](bgp/) | BGP | `bgp_collectors`, `bgp_files`, `bgp_ribs`, `bgp_updates` | cron `15 2 * * *` |
 | [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
 | [bluesky](bluesky/) | Bluesky firehose | `bluesky` | continuous |
 | [bluesky_car](bluesky_car/) | Bluesky repositories (CAR) | `bluesky_car_records`, `bluesky_car_repos` | static |
+| [caida](caida/) | CAIDA | `caida_as_organizations`, `caida_as_relationships`, `caida_facilities`, `caida_facility_organizations`, `caida_files`, `caida_ixp_facilities`, `caida_ixp_members`, `caida_ixps`, `caida_locations`, `caida_organizations`, `caida_prefix2as` | cron `20 9 * * *` |
 | [celestrak](celestrak/) | CelesTrak orbital elements | `celestrak_gp`, `celestrak_satcat` | cron `10 */6 * * *` |
 | [cell_towers](cell_towers/) | Cell towers (OpenCelliD) | `cell_towers` | static |
 | [census2012](census2012/) | Internet Census 2012 | `census2012_files`, `census2012_hostprobes`, `census2012_icmp_ping`, `census2012_ip_id_sequence`, `census2012_rdns`, `census2012_serviceprobes`, `census2012_syncscan`, `census2012_tcpip_fingerprints`, `census2012_traceroute` | static |
@@ -159,6 +162,7 @@ this project writes to the bucket.
 | [covid19](covid19/) | COVID-19 Open Data | `covid19` | static |
 | [criteo](criteo/) | Criteo 1 TB click logs | `criteo` | static |
 | [crossref](crossref/) | Crossref | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
+| [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
 | [discogs](discogs/) | Discogs | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
@@ -166,14 +170,17 @@ this project writes to the bucket.
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
+| [gdelt](gdelt/) | GDELT | `gdelt_events`, `gdelt_files`, `gdelt_gkg`, `gdelt_gkg_v1`, `gdelt_mentions` | cron `25 * * * *` |
 | [github_api](github_api/) | GitHub repository and user metadata (REST API snapshots) | `github_repos`, `github_users` | cron `0 2 * * *` |
 | [github_events](github_events/) | GitHub events (GH Archive) | `github_events` | cron `20 * * * *` |
 | [github_repositories](github_repositories/) | GitHub repository archives | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
+| [glam](glam/) | GLAM — aggregated Firefox telemetry | `glam_metrics`, `glam_requests` | cron `40 7 * * *` |
 | [goes_glm](goes_glm/) | GOES GLM lightning | `glm_lightning` | cron `10 * * * *` |
 | [gtfs](gtfs/) | GTFS-Realtime vehicle positions | `gtfs_vehicle_positions` | continuous |
 | [gutenberg](gutenberg/) | Project Gutenberg | `gutenberg_books` | cron `0 4 * * 2` |
 | [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
+| [ip2asn](ip2asn/) | IP to AS | `ip2asn_dbip`, `ip2asn_files`, `ip2asn_prefixes`, `ip2asn_ranges` | cron `30 6 * * *` |
 | [job](job/) | Join Order Benchmark (JOB) | `job_aka_name`, `job_aka_title`, `job_cast_info`, `job_char_name`, `job_comp_cast_type`, `job_company_name`, `job_company_type`, `job_complete_cast`, `job_info_type`, `job_keyword`, `job_kind_type`, `job_link_type`, `job_movie_companies`, `job_movie_info`, `job_movie_info_idx`, `job_movie_keyword`, `job_movie_link`, `job_name`, `job_person_info`, `job_role_type`, `job_title` | static |
 | [jpl_horizons](jpl_horizons/) | JPL Horizons spacecraft trajectories | `jpl_horizons_spacecraft`, `jpl_horizons_vectors` | cron `30 5 * * *` |
 | [jpl_sbdb](jpl_sbdb/) | JPL Small-Body Database | `jpl_sbdb_bodies` | cron `40 3 * * 1` |
@@ -181,11 +188,13 @@ this project writes to the bucket.
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M | `laion_400m` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) | `laion_5b_100m` | static |
+| [mawi](mawi/) | MAWI | `mawi_files`, `mawi_packet_sizes`, `mawi_protocols`, `mawi_traces` | cron `50 12 * * *` |
 | [mediawiki_history](mediawiki_history/) | MediaWiki history | `mediawiki_history`, `mediawiki_history_files` | cron `0 3 10 * *` |
 | [menus](menus/) | New York Public Library "What's on the Menu?" | `menus_dish`, `menus_menu`, `menus_menu_item`, `menus_menu_item_denorm`, `menus_menu_page` | static |
 | [metrica](metrica/) | Anonymized web analytics (Yandex.Metrica) | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench (Brown University Benchmark) | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
 | [minicrawl](minicrawl/) | Mini-crawl of the top million websites | `minicrawl`, `minicrawl_processed` | cron `30 0 * * *` |
+| [mlab](mlab/) | M-Lab | `mlab_daily_stats`, `mlab_files` | cron `0 13 * * 1` |
 | [mongodb_samples](mongodb_samples/) | MongoDB sample databases | `mongodb_samples` | static |
 | [movebank](movebank/) | Movebank animal tracking | `movebank_events`, `movebank_studies` | cron `0 4 20 * *` |
 | [musicbrainz](musicbrainz/) | MusicBrainz | `musicbrainz_area`, `musicbrainz_area_type`, `musicbrainz_artist`, `musicbrainz_artist_alias`, `musicbrainz_artist_credit`, `musicbrainz_artist_credit_name`, `musicbrainz_artist_tag`, `musicbrainz_artist_type`, `musicbrainz_gender`, `musicbrainz_l_artist_artist`, `musicbrainz_l_artist_release_group`, `musicbrainz_l_recording_work`, `musicbrainz_label`, `musicbrainz_label_tag`, `musicbrainz_label_type`, `musicbrainz_language`, `musicbrainz_link`, `musicbrainz_link_type`, `musicbrainz_medium`, `musicbrainz_medium_format`, `musicbrainz_recording`, `musicbrainz_recording_tag`, `musicbrainz_release`, `musicbrainz_release_country`, `musicbrainz_release_group`, `musicbrainz_release_group_primary_type`, `musicbrainz_release_group_secondary_type`, `musicbrainz_release_group_secondary_type_join`, `musicbrainz_release_group_tag`, `musicbrainz_release_label`, `musicbrainz_release_packaging`, `musicbrainz_release_status`, `musicbrainz_release_unknown_country`, `musicbrainz_script`, `musicbrainz_tag`, `musicbrainz_track`, `musicbrainz_work`, `musicbrainz_work_type` | cron `0 6 * * 4` |
@@ -200,13 +209,19 @@ this project writes to the bucket.
 | [nypd_complaints](nypd_complaints/) | NYPD complaint data | `nypd_complaints` | cron `0 6 * * 1` |
 | [omdb](omdb/) | OMDB | `omdb_album_relation`, `omdb_albums`, `omdb_artist_album`, `omdb_artist_track`, `omdb_artists`, `omdb_features_track`, `omdb_playbacks`, `omdb_tracks` | static |
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
+| [ookla](ookla/) | Ookla Speedtest open data | `ookla_files`, `ookla_performance` | cron `0 9 20 1,4,7,10 *` |
 | [openintel](openintel/) | OpenINTEL | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
 | [osm](osm/) | OpenStreetMap nodes | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
 | [overture](overture/) | Overture Maps buildings | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
+| [peeringdb](peeringdb/) | PeeringDB | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
 | [photos](photos/) | Photos | `photos` | static |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords | `pwned_passwords` | cron `0 2 5 * *` |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
+| [ripe_atlas](ripe_atlas/) | RIPE Atlas | `atlas_anchor_measurements`, `atlas_anchors`, `atlas_connections`, `atlas_files`, `atlas_measurements`, `atlas_probes` | cron `10 11 * * *` |
+| [rir_delegations](rir_delegations/) | RIR delegated statistics | `rir_delegation_files`, `rir_delegations` | cron `40 7 * * *` |
+| [rpki](rpki/) | RPKI | `rpki_files`, `rpki_roas` | cron `50 8 * * *` |
+| [rum_archive](rum_archive/) | RUM Archive | `rum_archive_days`, `rum_archive_page_loads`, `rum_archive_resources` | cron `20 6 * * *` |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |

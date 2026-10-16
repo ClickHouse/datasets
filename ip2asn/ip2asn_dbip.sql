@@ -14,4 +14,4 @@ ATTACH TABLE datasets.ip2asn_dbip UUID 'd6f0ed76-958c-58f6-a1d4-70a290b3a34f'
 )
 ENGINE = MergeTree
 ORDER BY (range_start, snapshot_month)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

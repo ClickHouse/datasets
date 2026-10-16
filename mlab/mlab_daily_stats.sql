@@ -62,4 +62,4 @@ ATTACH TABLE datasets.mlab_daily_stats UUID '0dd14d90-2f61-59ba-840e-2baccb97083
 )
 ENGINE = MergeTree
 ORDER BY (scope, scope_id, date, bucket_min)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

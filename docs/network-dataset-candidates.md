@@ -1,5 +1,15 @@
 # Open BGP, network-infrastructure and traffic datasets we don't have yet
 
+**Status: all of these were added on 2026-10-16.** See
+[`bgp`](../bgp/), [`rir_delegations`](../rir_delegations/), [`rpki`](../rpki/),
+[`caida`](../caida/), [`peeringdb`](../peeringdb/), [`ookla`](../ookla/),
+[`ip2asn`](../ip2asn/), [`mawi`](../mawi/), [`ripe_atlas`](../ripe_atlas/) and
+[`mlab`](../mlab/). Two of the scopes below were narrowed on measurement rather than on
+preference, and each dataset's README says exactly how and why: Atlas measurement *results* are
+API-only at ~83 KB/s, and MAWI's pcap is tens of terabytes of 96-byte-truncated packets. M-Lab's
+raw NDT tests are blocked on the same BigQuery grant as CrUX; its published daily statistics are
+loaded instead.
+
 A survey, probed on 2026-10-15. Every endpoint below was fetched anonymously from this machine;
 sizes and row counts are measured, not quoted from documentation. Anything listed as open returned
 `200` without credentials.

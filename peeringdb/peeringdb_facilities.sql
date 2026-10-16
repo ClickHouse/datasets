@@ -30,4 +30,4 @@ ATTACH TABLE datasets.peeringdb_facilities UUID 'fe5a5904-c153-52b4-9811-4e7e3f4
 )
 ENGINE = MergeTree
 ORDER BY (id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

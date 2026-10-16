@@ -47,4 +47,4 @@ ATTACH TABLE datasets.rir_delegations UUID '7955c400-85a6-52cc-a241-84f35f4ff79b
 )
 ENGINE = MergeTree
 ORDER BY (resource_type, start_ip, start_asn, snapshot_date, registry)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -14,4 +14,4 @@ ATTACH TABLE datasets.peeringdb_ix_facilities UUID '98e251c6-7871-5417-8243-38de
 )
 ENGINE = MergeTree
 ORDER BY (ix_id, fac_id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

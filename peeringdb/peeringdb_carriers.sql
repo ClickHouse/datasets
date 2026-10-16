@@ -16,4 +16,4 @@ ATTACH TABLE datasets.peeringdb_carriers UUID 'fbf15a5f-4b47-5368-bcb7-b6192b7c0
 )
 ENGINE = MergeTree
 ORDER BY (id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

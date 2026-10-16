@@ -31,4 +31,4 @@ ATTACH TABLE datasets.peeringdb_ixps UUID 'fcc2dd5f-1782-58b3-8495-c1fe34906c06'
 )
 ENGINE = MergeTree
 ORDER BY (id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

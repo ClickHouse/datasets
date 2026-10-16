@@ -8,4 +8,4 @@ ATTACH TABLE datasets.atlas_files UUID '6ad41fd7-fc4e-5b49-a571-5032623cd571'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (kind, stem)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

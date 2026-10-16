@@ -26,4 +26,4 @@ ATTACH TABLE datasets.peeringdb_net_ixlans UUID '69f27f41-183f-57e8-a293-9edab2a
 )
 ENGINE = MergeTree
 ORDER BY (asn, ix_id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

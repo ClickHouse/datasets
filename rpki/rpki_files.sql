@@ -14,4 +14,4 @@ ATTACH TABLE datasets.rpki_files UUID '597a57a8-ebdf-534c-be00-d080e6380577'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (tal, month)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

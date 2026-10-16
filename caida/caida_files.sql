@@ -15,4 +15,4 @@ ATTACH TABLE datasets.caida_files UUID '32bcf9b2-fd77-5cf7-b620-7e569139e65b'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (kind, stem)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

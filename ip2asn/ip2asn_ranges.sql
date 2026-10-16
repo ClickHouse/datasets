@@ -23,4 +23,4 @@ ATTACH TABLE datasets.ip2asn_ranges UUID 'b2704810-ffb2-5437-87f7-39efce6c0a5f'
 )
 ENGINE = MergeTree
 ORDER BY (range_start, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

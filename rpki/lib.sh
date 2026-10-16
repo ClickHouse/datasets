@@ -21,7 +21,11 @@ RPKI_CURL=(curl -sS --fail --retry 5 --retry-delay 3 --max-time 600 -L)
 
 # rpki_months <tal> - every YYYYMM the archive has a directory for.
 rpki_months() {
-    local t="$1" f="$STATE_DIR/months-$t.txt" y m
+    local t="$1" y m
+    # Separate statements, deliberately: with `set -u` bash expands every word of a `local`
+    # before it performs any of its assignments, so `local a="$1" b="$a"` is an
+    # unbound-variable error - or worse, silently picks up a global of the same name.
+    local f="$STATE_DIR/months-$t.txt"
     if [ ! -s "$f" ] || [ "$(( $(date +%s) - $(stat -c %Y "$f") ))" -gt 86400 ]; then
         : > "$f.tmp"
         for y in $("${RPKI_CURL[@]}" "$RPKI_BASE/$t.tal/" 2>/dev/null | grep -oE 'href="[0-9]{4}/"' | grep -oE '[0-9]{4}'); do
@@ -40,7 +44,8 @@ rpki_months() {
 # to 2017. Only the current month is re-listed, which keeps the daily update to one listing per
 # TAL instead of the hundreds that rebuilding the whole index would cost.
 rpki_days() {
-    local t="$1" ym="$2" f="$STATE_DIR/days/$t-$ym.txt" cur
+    local t="$1" ym="$2" cur
+    local f="$STATE_DIR/days/$t-$ym.txt"
     cur="$(date -u +%Y%m)"
     mkdir -p "$STATE_DIR/days"
     if [ ! -s "$f" ] || { [ "$ym" = "$cur" ] && [ "$(( $(date +%s) - $(stat -c %Y "$f") ))" -gt 3600 ]; }; then

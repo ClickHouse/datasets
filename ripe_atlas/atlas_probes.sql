@@ -36,4 +36,4 @@ ATTACH TABLE datasets.atlas_probes UUID '754d72fb-6e77-543b-a7fc-2203e0be1995'
 )
 ENGINE = MergeTree
 ORDER BY (id, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

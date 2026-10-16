@@ -9,4 +9,4 @@ ATTACH TABLE datasets.peeringdb_files UUID 'd306c2ab-0eb8-5d6f-9398-715adb3f82e3
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY snapshot_date
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

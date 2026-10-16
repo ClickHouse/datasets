@@ -27,4 +27,4 @@ ATTACH TABLE datasets.mawi_protocols UUID 'ac3a18c1-5328-5ee1-ac08-130e0f57928a'
 )
 ENGINE = MergeTree
 ORDER BY (samplepoint, trace_id, depth, parent, protocol)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

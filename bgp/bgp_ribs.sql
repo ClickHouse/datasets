@@ -35,4 +35,4 @@ ATTACH TABLE datasets.bgp_ribs UUID '57ac9cfd-6ac5-58a9-86e8-d78f15afd1b6'
 )
 ENGINE = MergeTree
 ORDER BY (prefix_ip, prefix_length, snapshot_time, collector, peer_asn)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

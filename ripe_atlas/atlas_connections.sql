@@ -18,4 +18,4 @@ ATTACH TABLE datasets.atlas_connections UUID '4742f86b-db23-59dc-9c3e-6924c2dc38
 )
 ENGINE = MergeTree
 ORDER BY (timestamp, prb_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -9,4 +9,4 @@ ATTACH TABLE datasets.mawi_files UUID '199ef184-b2d4-5fc9-82f1-d843d8ed412d'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (samplepoint, month)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

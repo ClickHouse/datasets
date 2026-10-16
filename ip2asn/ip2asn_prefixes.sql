@@ -17,4 +17,4 @@ ATTACH TABLE datasets.ip2asn_prefixes UUID '5a536b84-bf4c-5018-843f-096fc3960365
 )
 ENGINE = MergeTree
 ORDER BY (prefix_ip, prefix_length, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

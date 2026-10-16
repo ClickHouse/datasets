@@ -10,4 +10,4 @@ ATTACH TABLE datasets.mlab_files UUID '04717a41-f5a8-5097-8079-da86b28f0492'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY key
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

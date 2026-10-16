@@ -16,4 +16,4 @@ ATTACH TABLE datasets.caida_locations UUID '21bf49f0-817d-5a27-8ec9-093e18553715
 )
 ENGINE = MergeTree
 ORDER BY (geo_id, snapshot)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -22,4 +22,4 @@ ATTACH TABLE datasets.caida_prefix2as UUID '9a6615c8-31f9-5321-b1b5-deffbe4f9fb9
 )
 ENGINE = MergeTree
 ORDER BY (prefix_ip, prefix_length, snapshot_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

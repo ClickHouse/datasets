@@ -37,7 +37,11 @@ rir_dirs() {
 # rir_index <registry> - "<YYYYMMDD><TAB><extended 0|1><TAB><url>" for every day the registry
 # published, newest listing wins. Cached for a day; building it is ~25 directory listings.
 rir_index() {
-    local r="$1" f="$STATE_DIR/index-$r.tsv" d
+    local r="$1" d
+    # Separate statements, deliberately: with `set -u` bash expands every word of a `local`
+    # before it performs any of its assignments, so `local a="$1" b="$a"` is an
+    # unbound-variable error - or worse, silently picks up a global of the same name.
+    local f="$STATE_DIR/index-$r.tsv"
     if [ -s "$f" ] && [ "$(( $(date +%s) - $(stat -c %Y "$f") ))" -lt 86400 ]; then
         echo "$f"; return 0
     fi

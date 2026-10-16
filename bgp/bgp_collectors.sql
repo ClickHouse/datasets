@@ -13,4 +13,4 @@ ATTACH TABLE datasets.bgp_collectors UUID '02fb4d7a-9641-5ba3-834e-8614bb0f26f4'
 )
 ENGINE = ReplacingMergeTree(discovered_at)
 ORDER BY collector
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
