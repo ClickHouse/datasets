@@ -54,6 +54,11 @@ assert_query "nearly every spot is on a band WSPR uses" "
 assert_query "the frequency agrees with the band it is labelled with" "
     SELECT countIf(abs(frequency_hz / 1000000 - band) > 1) / count() < 0.01
     FROM \`$DB\`.wspr_spots WHERE band >= 1"
+# Negative frequencies exist - nine rows of February 2026 say -2 MHz - and the column is Int64 so
+# that they survive as published. What would be a parse failure rather than a source quirk is a
+# lot of them.
+assert_query "negative frequencies are vanishingly rare" "
+    SELECT countIf(frequency_hz < 0) / count() < 0.000001 FROM \`$DB\`.wspr_spots"
 
 # Shape of the history: WSPR started in March 2008, and participation has only grown.
 assert_query "the archive starts in March 2008" "

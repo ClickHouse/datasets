@@ -64,10 +64,13 @@ SELECT
     c1 AS spot_id,
     toDateTime(c2) AS time,
     c13 AS band,
-    -- The file gives megahertz with six decimals, which is hertz. Going through the decimal keeps
-    -- it exact: toUInt64(c6 * 1000000) on a Float64 of 10.140227 is 10140226 often enough to
-    -- matter across twelve billion rows.
-    toUInt64(round(toDecimal64(c6, 6) * 1000000)) AS frequency_hz,
+    -- The file gives megahertz with six decimals, which is hertz. round() on the Float64 is exact
+    -- here - 10.140227 MHz needs eight significant digits and a Float64 carries fifteen - and the
+    -- clamp is not paranoia: 2026-02 contains nine rows whose frequency is -2 MHz, and the first
+    -- version of this expression converted them with toUInt64 and aborted a 3.2 GB insert with
+    -- DECIMAL_OVERFLOW 185 million rows in. The column is Int64 so that those rows arrive as the
+    -- file wrote them rather than as a zero we invented.
+    toInt64(least(9.2e18, greatest(-9.2e18, round(c6 * 1000000)))) AS frequency_hz,
     c7 AS tx_sign,
     c8 AS tx_grid,
     c3 AS rx_sign,

@@ -42,7 +42,11 @@ ATTACH TABLE datasets.wspr_spots UUID 'a91a2ef6-6834-5e8d-902d-1db0be750c2a'
     -- -1 for 2200 m (137 kHz). Not derived here - it is a column in the file, and keeping the
     -- source's own labelling is what lets a row be traced back to the line it came from.
     band Int16,
-    frequency_hz UInt64,                        -- the published MHz, exactly, as integer hertz
+    -- The published MHz as integer hertz. Int64, not UInt64, because the source contains negative
+    -- frequencies: nine rows of February 2026 say -2 MHz. They are nonsense, and they are what the
+    -- file says; storing them faithfully costs nothing and inventing a zero for them would hide
+    -- the one thing that makes them findable.
+    frequency_hz Int64,
     tx_sign LowCardinality(String),             -- the transmitting station
     tx_grid LowCardinality(String),             -- its Maidenhead locator, 4 or 6 characters
     rx_sign LowCardinality(String),             -- the receiving station that decoded it
