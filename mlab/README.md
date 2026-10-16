@@ -21,10 +21,11 @@ M-Lab runs NDT — the speed test behind a great many "test my connection" butto
 every result since 2009. **Those raw results are not here.** They exist in two places and neither
 is loadable as things stand:
 
-- **BigQuery** (`measurement-lab.ndt.*`), which is the route M-Lab recommends. Reaching it needs
-  `roles/bigquery.user` on our own project — the same grant CrUX is waiting on, see
-  [`docs/bigquery-credentials.md`](../docs/bigquery-credentials.md) — and then whatever M-Lab
-  grants on their own datasets, which a service account here cannot currently even list.
+- **BigQuery** (`measurement-lab.ndt.*`), which is the route M-Lab recommends. Creating jobs is no
+  longer the obstacle — `roles/bigquery.jobUser` landed on 2026-10-16, see
+  [`docs/bigquery-credentials.md`](../docs/bigquery-credentials.md), and `chrome-ux-report` reads
+  fine with it — but `measurement-lab:ndt.unified_downloads` still answers *"User does not have
+  permission to query table"*. That grant is M-Lab's to make, not ours.
 - **The public GCS archive**, as millions of small `.tgz` of gzipped JSON. One day of `ndt7` alone
   is over a thousand tarballs and ~2 GB, and the series runs back to 2009.
 

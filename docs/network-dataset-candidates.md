@@ -6,9 +6,14 @@
 [`ip2asn`](../ip2asn/), [`mawi`](../mawi/), [`ripe_atlas`](../ripe_atlas/) and
 [`mlab`](../mlab/). Two of the scopes below were narrowed on measurement rather than on
 preference, and each dataset's README says exactly how and why: Atlas measurement *results* are
-API-only at ~83 KB/s, and MAWI's pcap is tens of terabytes of 96-byte-truncated packets. M-Lab's
-raw NDT tests are blocked on the same BigQuery grant as CrUX; its published daily statistics are
-loaded instead.
+API-only at ~83 KB/s, and MAWI's pcap is tens of terabytes of 96-byte-truncated packets.
+
+M-Lab's raw NDT tests are still not loadable, but no longer for the reason given below. The
+BigQuery grant CrUX was waiting on arrived on 2026-10-16 - `roles/bigquery.jobUser` on
+`support-services-377714`, see [`bigquery-credentials.md`](bigquery-credentials.md) - and with it
+`chrome-ux-report` reads fine while `measurement-lab:ndt.unified_downloads` answers *"User does
+not have permission to query table"*. That is M-Lab's grant to make, not ours. Its published
+daily statistics are loaded instead.
 
 A survey, probed on 2026-10-15. Every endpoint below was fetched anonymously from this machine;
 sizes and row counts are measured, not quoted from documentation. Anything listed as open returned
