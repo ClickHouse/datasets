@@ -24,6 +24,11 @@ FROM datasets.one_billion_row_challenge
 GROUP BY station ORDER BY station;
 ```
 
+The table is **1.14 GiB** — 1.229 bytes per row, exactly the figure the 50-million-row codec
+measurement predicted. The query above takes **37 seconds** here, reading all of it out of object
+storage on a machine running six other backfills; published single-node figures on local NVMe are
+around a second. Both numbers are about where the bytes live, not about the engine.
+
 ## There is no file
 
 1BRC ships a *generator*, not a dataset. Everyone who takes part runs `CreateMeasurements.java` and

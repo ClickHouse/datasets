@@ -3,7 +3,12 @@
 -- Gunnar Morling's 1BRC asked how fast Java could compute the min, mean and max temperature per
 -- station over a billion rows of `station;temperature` text. The answer went from 290 seconds to
 -- under two, and the challenge became the standard toy benchmark for anything that reads a lot of
--- rows quickly. ClickHouse does it in about a second.
+-- rows quickly.
+--
+-- Measured here: 37 seconds, reading the whole billion rows out of object storage on a machine
+-- running six other backfills. That is a number about R2 and about contention, not about
+-- ClickHouse - the published single-node figures on local NVMe are around a second - and it is
+-- quoted because it is what this table actually does rather than what the engine can do.
 --
 --     -- The challenge itself.
 --     SELECT station, min(temperature), round(avg(temperature), 1), max(temperature)
