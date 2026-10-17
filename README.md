@@ -209,6 +209,8 @@ this project writes to the bucket.
 | [nyc_taxi](nyc_taxi/) | New York City taxi and for-hire vehicle trips | `nyc_taxi_fhvhv`, `nyc_taxi_green`, `nyc_taxi_trips`, `nyc_taxi_yellow`, `nyc_taxi_zones` | cron `0 8 * * *` |
 | [nypd_complaints](nypd_complaints/) | NYPD complaint data | `nypd_complaints` | cron `0 6 * * 1` |
 | [omdb](omdb/) | OMDB | `omdb_album_relation`, `omdb_albums`, `omdb_artist_album`, `omdb_artist_track`, `omdb_artists`, `omdb_features_track`, `omdb_playbacks`, `omdb_tracks` | static |
+| [one_billion_row_challenge](one_billion_row_challenge/) | The One Billion Row Challenge | `one_billion_row_challenge`, `one_billion_row_challenge_stations` | static |
+| [one_trillion_row_challenge](one_trillion_row_challenge/) | The One Trillion Row Challenge | `one_trillion_row_challenge`, `one_trillion_row_challenge_stations` | static |
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
 | [ookla](ookla/) | Ookla Speedtest open data | `ookla_files`, `ookla_performance` | cron `0 9 20 1,4,7,10 *` |
 | [openalex](openalex/) | OpenAlex — the scholarly record as a graph | `openalex_abstracts`, `openalex_authors`, `openalex_authorships`, `openalex_files`, `openalex_funders`, `openalex_institutions`, `openalex_publishers`, `openalex_references`, `openalex_sources`, `openalex_topics`, `openalex_works` | cron `30 5 * * 2` |
