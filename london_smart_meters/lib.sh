@@ -5,9 +5,14 @@
 # two zips of the same 167 million readings - one 11 GB CSV, or 168 files of a million rows each.
 # This loader takes the partitioned one, because 168 units of work are resumable and one is not.
 #
-# THE ARCHIVE IS PARTITIONED BY HOUSEHOLD, not by time. Each file holds 38 consecutive household
-# ids and their entire history, and no household appears in two files - so a file is a clean unit
-# of work, the load is an append, and the ledger never has to reconcile overlapping ranges.
+# THE ARCHIVE IS PARTITIONED BY HOUSEHOLD, not by time: each file holds about 35 consecutive
+# household ids in ascending order, so a file is a clean unit of work and the load is an append.
+#
+# Not quite perfectly, though - the split is on a round million rows rather than on a household,
+# so ONE HOUSEHOLD STRADDLES EACH of the 167 boundaries, part of its history in one file and the
+# rest in the next. They are split by time rather than duplicated (the monitor checks the whole
+# table and finds no household-timestamp twice), but it is why the ledger's household counts sum
+# to 5,733 against the table's 5,566.
 #
 # THE CSVs ARE AWKWARD IN THREE WAYS and all three are handled positionally rather than by name:
 #

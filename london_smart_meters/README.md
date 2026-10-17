@@ -103,11 +103,17 @@ built with `makeDateTime` from fixed offsets rather than `parseDateTimeBestEffor
 a `DateTime32` and therefore *saturates* — the trap that cost this collection a 59-row correction
 in [`rir_delegations`](../rir_delegations/).
 
-## Partitioned by household, not by time
+## Partitioned by household, mostly
 
-The archive's 168 files hold 38 consecutive household ids each, with each household's whole
-history and no household in two files. That makes a file a clean unit of work, the load an append
-rather than a replace, and an interrupted run resumable from the ledger.
+The archive's 168 files hold about 35 consecutive household ids each, in ascending order. That
+makes a file a clean unit of work, the load an append rather than a replace, and an interrupted
+run resumable from the ledger.
+
+*Mostly*, because the split is on a round million rows rather than on a household: **one household
+straddles each of the 167 boundaries**, with part of its history in one file and the rest in the
+next. They are split by time, not duplicated — the monitor checks the whole table and finds no
+household-timestamp twice — but it does mean the ledger's household counts sum to 5,733 against
+the table's 5,566, and the reconciliation allows for exactly that.
 
 ## Loading
 

@@ -14,17 +14,27 @@ assert_query "the ledger and the table agree on how many readings there are" "
     SELECT claimed > 0 AND actual = claimed"
 assert_query "every member of the archive was loaded exactly once" "
     SELECT count() = 168 AND count() = uniqExact(file) FROM \`$DB\`.london_smart_meters_files FINAL"
+# The archive splits on a row count, not on a household, so one household straddles each of the
+# 167 boundaries between the 168 files and is counted once in each ledger row. The ledger's sum
+# is therefore the table's count plus at most one per boundary - and never less, which is what
+# would happen if a file had been loaded and then lost.
 assert_query "the ledger and the table agree on how many households there are" "
     WITH (SELECT sum(households) FROM \`$DB\`.london_smart_meters_files FINAL) AS claimed,
          (SELECT uniqExact(household) FROM \`$DB\`.london_smart_meters) AS actual
-    SELECT abs(actual - claimed) <= 1"
+    SELECT claimed - actual BETWEEN 0 AND 167"
 
 # DEDUPLICATION. The publisher's export seams put one identical reading per household per 31 days
 # in twice; SELECT DISTINCT removes those. What DISTINCT cannot remove is a household-timestamp
 # with two DIFFERENT values, and that is not something a loader should resolve by guessing - so it
 # would survive the load and be caught here.
+# Grouped by household rather than uniqExact over the pair: the table is sorted on
+# (household, time), so with optimize_aggregation_in_order ClickHouse keeps one household's state
+# at a time instead of a hash set of 167 million tuples, which does not fit in 8 GB.
 assert_query "no household has two readings for the same half hour" "
-    SELECT count() = uniqExact((household, time)) FROM \`$DB\`.london_smart_meters"
+    SELECT countIf(c != u) = 0
+    FROM (SELECT household, count() AS c, uniqExact(time) AS u
+          FROM \`$DB\`.london_smart_meters GROUP BY household)
+    SETTINGS optimize_aggregation_in_order = 1"
 # And the seams really were there, so the DISTINCT is doing work rather than hiding a bug
 # elsewhere: about 0.07% of the published lines are duplicates.
 assert_query "the duplicates removed are a fraction of a percent" "
@@ -90,7 +100,8 @@ assert_query "the time-of-use households responded to the price signal" "
         INNER JOIN \`$DB\`.london_smart_meters_tariff t ON t.time = m.time
         WHERE m.kwh IS NOT NULL
     )
-    SELECT avgIf(kwh, arm = 'ToU' AND level = 'High') < avgIf(kwh, arm = 'Std' AND level = 'High')"
+    SELECT avgIf(kwh, arm = 'ToU' AND level = 'High') < avgIf(kwh, arm = 'Std' AND level = 'High')
+    FROM joined"
 
 assert_query "the readings run from late 2011 to early 2014" "
     SELECT min(time) < toDateTime('2012-01-01 00:00:00')
