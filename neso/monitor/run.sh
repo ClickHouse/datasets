@@ -42,6 +42,17 @@ assert_query "the long day really is an hour longer than the short one" "
 
 # The series vocabulary. A column the loader does not know fails the load; this is the other half
 # of that check, asserting the ones that should be here are.
+# NESO's current-year file is a live feed: it carries settlement periods it has not metered yet,
+# flagged F, and replaces them with the outturn later. They are kept and labelled rather than
+# dropped, because a demand series that silently ended three weeks ago is worse than one that
+# says which of its last rows are still estimates - but everything older than the current year
+# must be an outturn, or the flag has been read from the wrong column.
+assert_query "only the current year contains forecasts" "
+    SELECT countIf(is_forecast = 1 AND toYear(time) < toYear(today())) = 0 FROM \`$DB\`.neso_demand"
+assert_query "most of the current year has been metered" "
+    SELECT countIf(is_forecast = 1) / count() < 0.2
+    FROM \`$DB\`.neso_demand WHERE toYear(time) = toYear(today())"
+
 assert_query "the demand series are the ones the source publishes" "
     SELECT countIf(series NOT IN (
         'ND','TSD','ENGLAND_WALES_DEMAND','EMBEDDED_WIND_GENERATION','EMBEDDED_WIND_CAPACITY',
@@ -59,7 +70,7 @@ assert_query "the oldest interconnector is there from the start" "
 # Physics. GB national demand runs 17-55 GW; it peaked around 2005 and has fallen by a third.
 assert_query "national demand is tens of gigawatts" "
     SELECT median(value) BETWEEN 25000 AND 40000 AND max(value) < 70000 AND min(value) > 10000
-    FROM \`$DB\`.neso_demand WHERE series = 'ND'"
+    FROM \`$DB\`.neso_demand WHERE series = 'ND' AND is_forecast = 0"
 assert_query "demand has fallen since the middle of the 2000s" "
     WITH (SELECT avg(value) FROM \`$DB\`.neso_demand WHERE series = 'ND' AND toYear(time) = 2005) AS then,
          (SELECT avg(value) FROM \`$DB\`.neso_demand WHERE series = 'ND' AND toYear(time) = 2024) AS now
@@ -103,10 +114,13 @@ assert_query "coal went from half the grid to nothing" "
 assert_query "no generation-mix series was dropped" "
     SELECT uniqExact(series) = 17 FROM \`$DB\`.neso_generation_mix"
 
-assert_query "the demand history starts in 2001 and reaches this week" "
+# NESO settles before it publishes: the demand file was three weeks behind when this was written
+# (data to 2026-09-25 on 2026-10-17), so the freshness window is six weeks rather than a week.
+# The generation mix is close to live.
+assert_query "the demand history starts in 2001 and reaches the last month or so" "
     SELECT min(time) < toDateTime('2002-01-01 00:00:00')
-       AND max(time) >= now() - INTERVAL 7 DAY
+       AND max(time) >= now() - INTERVAL 42 DAY
     FROM \`$DB\`.neso_demand"
-assert_fresh neso_demand time '7 DAY'
+assert_fresh neso_demand time '42 DAY'
 assert_fresh neso_generation_mix time '7 DAY'
 monitor_finish

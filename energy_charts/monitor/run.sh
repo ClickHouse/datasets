@@ -3,7 +3,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 assert_min_rows energy_charts 50000000
-assert_min_rows energy_charts_price 2000000
+# Fifteen bidding zones of the fifty-seven the API serves, because the rest are licensed for
+# private use only; see energy_charts_price.sql. Eleven mostly-hourly years and one quarter-hourly
+# one is about 2.2 million rows.
+assert_min_rows energy_charts_price 1500000
 assert_min_rows energy_charts_cross_border 10000000
 assert_min_rows energy_charts_installed 5000
 assert_min_rows energy_charts_series 500

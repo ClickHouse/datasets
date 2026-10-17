@@ -29,6 +29,11 @@ EMBEDDED_SOLAR_GENERATION EMBEDDED_SOLAR_CAPACITY NON_BM_STOR PUMP_STORAGE_PUMPI
 SCOTTISH_TRANSFER IFA_FLOW IFA2_FLOW BRITNED_FLOW MOYLE_FLOW EAST_WEST_FLOW NEMO_FLOW NSL_FLOW \
 ELECLINK_FLOW VIKING_FLOW GREENLINK_FLOW"
 
+# Not a measurement: a flag, present only in the current-year file, saying whether a settlement
+# period has been metered yet or is still NESO's forecast. It becomes the is_forecast column
+# rather than a series of its own.
+NESO_DEMAND_FLAGS="FORECAST_ACTUAL_INDICATOR"
+
 # The generation mix, by what each column actually is. The source puts fuels, its own sums of
 # those fuels, and a carbon intensity in grams per kilowatt hour all in one row; `kind` is what
 # keeps a GROUP BY from adding them together.
@@ -79,7 +84,7 @@ print('\n'.join(str(y) for y in sorted(years)))
 neso_check_header() {
     local csv="$1" col unknown=""
     for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
-        case " SETTLEMENT_DATE SETTLEMENT_PERIOD $NESO_DEMAND_SERIES " in
+        case " SETTLEMENT_DATE SETTLEMENT_PERIOD $NESO_DEMAND_FLAGS $NESO_DEMAND_SERIES " in
             *" $col "*) ;;
             *) unknown="$unknown $col" ;;
         esac
@@ -103,7 +108,12 @@ neso_check_header() {
 # `NA` is dropped rather than stored. There was no Viking Link in 2001 and a flow of zero would
 # be a claim that there was one and it carried nothing.
 neso_demand_select() {
-    local csv="$1" col first=1
+    local csv="$1"
+    local col first=1 flag='0'
+    # The flag column only exists in the current-year file; everything older is an outturn.
+    if head -1 "$csv" | grep -q 'FORECAST_ACTUAL_INDICATOR'; then
+        flag="toUInt8(toString(FORECAST_ACTUAL_INDICATOR) = 'F')"
+    fi
     {
         # toString first: CSVWithNames infers the column's type from the file, and it comes out
         # as a String in the older files and a DateTime in the newer ones - which makes
@@ -111,18 +121,19 @@ neso_demand_select() {
         printf 'WITH toDate(parseDateTimeBestEffortOrNull(toString(SETTLEMENT_DATE))) AS d,\n'
         printf '     toDateTime(d, %s) + (SETTLEMENT_PERIOD - 1) * 1800 AS t\n' "'Europe/London'"
         printf 'SELECT t AS time, d AS settlement_date, toUInt8(SETTLEMENT_PERIOD) AS settlement_period,\n'
-        printf '       series, toInt32(value) AS value\n'
-        printf 'FROM (\n    SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, series, value FROM (\n'
-        printf '        SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, ['
+        printf '       is_forecast, series, toInt32(value) AS value\n'
+        printf 'FROM (\n    SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, is_forecast, series, value FROM (\n'
+        printf '        SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, %s AS is_forecast, [' "$flag"
+
         for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
-            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD) continue ;; esac
+            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD|FORECAST_ACTUAL_INDICATOR) continue ;; esac
             [ "$first" = 1 ] || printf ', '
             printf "'%s'" "$col"; first=0
         done
         printf '] AS names, ['
         first=1
         for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
-            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD) continue ;; esac
+            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD|FORECAST_ACTUAL_INDICATOR) continue ;; esac
             [ "$first" = 1 ] || printf ', '
             printf 'toFloat64OrNull(toString(`%s`))' "$col"; first=0
         done

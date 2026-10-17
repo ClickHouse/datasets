@@ -65,6 +65,19 @@ days wrong, and the monitor asserts the long day really is an hour longer than t
 `neso_generation_mix` is different: its timestamps are plain UTC, confirmed by the solar peak
 landing at 12:00–13:00 UTC in June, which is solar noon in Britain.
 
+## The current year is a live feed, and it says so
+
+The current year's demand CSV is published as a *forecast* for periods NESO has not settled yet,
+with a `FORECAST_ACTUAL_INDICATOR` column the historical files do not have. That column becomes
+`is_forecast`, and every row from a historical file is `0` — because it is.
+
+It matters. A loader that ignored the flag would put NESO's own forecasts into a table of
+measurements with nothing downstream able to tell them apart. The monitor asserts that no year
+before the current one contains a forecast.
+
+NESO settles before it publishes, so the demand data runs a few weeks behind — it reached
+2026-09-25 on 2026-10-17. The generation mix is close to live.
+
 ## Long, not wide, because Britain keeps plugging in cables
 
 IFA2 and NSL opened in 2021, ElecLink in 2022, Viking in 2023, Greenlink in 2024. Each one is a

@@ -32,6 +32,12 @@ ATTACH TABLE datasets.neso_demand UUID 'ea263e1c-968e-5179-916b-3d22960a4d53'
     -- these two rather than the other way round. See the README.
     settlement_date Date,
     settlement_period UInt8,                    -- 1..50
+    -- NESO's current-year file is a live feed and it carries rows it has not metered yet, marked
+    -- `F` in a FORECAST_ACTUAL_INDICATOR column that the historical files do not have. A loader
+    -- that ignored it would put forecasts in a table of measurements and nothing downstream
+    -- would be able to tell. 0 is an actual, which is also what every row from a historical file
+    -- is; 1 is a forecast that has not been replaced by an outturn yet.
+    is_forecast UInt8,
     -- ND, TSD, ENGLAND_WALES_DEMAND, EMBEDDED_WIND_GENERATION, EMBEDDED_WIND_CAPACITY,
     -- EMBEDDED_SOLAR_GENERATION, EMBEDDED_SOLAR_CAPACITY, NON_BM_STOR, PUMP_STORAGE_PUMPING,
     -- SCOTTISH_TRANSFER, and one *_FLOW per interconnector.
