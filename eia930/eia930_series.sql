@@ -10,6 +10,7 @@ ATTACH TABLE datasets.eia930_series UUID 'f289b3c9-181f-55c4-a5d4-66146c4628f9'
     name String,                                -- EIA's own sentence-long description
     units LowCardinality(String),               -- megawatthours, or metric tons of CO2
     ba LowCardinality(String),
+    scope LowCardinality(String),                -- ba, region or country; see eia930.sql
     measure LowCardinality(String),
     fuel LowCardinality(String),
     subregion LowCardinality(String),

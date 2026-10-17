@@ -47,11 +47,29 @@ ATTACH TABLE datasets.eia930 UUID 'a5fc65f9-c1f7-53e7-a77d-2c65072b64ea'
 (
     time DateTime,                              -- start of the hour, UTC
     ba LowCardinality(String),                  -- balancing authority code: CISO, PJM, MISO, ERCO…
+    -- WHAT ba ACTUALLY IS, because EIA mixes three levels of aggregation into one field and says
+    -- so nowhere in the series id. 'ba' is a real balancing authority; 'region' is one of EIA's
+    -- thirteen groupings of them (MIDA, TEX, CAL, …); 'country' is US48, the entire Lower 48.
+    --
+    -- They overlap completely. MIDA *is* PJM - both reported 846-848 TWh of net generation in
+    -- 2024 - and US48 is all of it again, 4,170 TWh. A GROUP BY over this table without a filter
+    -- on scope triple-counts, which is how a perfectly reasonable "generation mix by year" query
+    -- returns more natural gas than the United States produces.
+    scope LowCardinality(String),
     measure LowCardinality(String),             -- D, DF, NG, TI, ID, CO2
     -- The fuel for a generation or emissions series, '' for a total. COL coal, NG natural gas,
-    -- NUC nuclear, OIL petroleum, SUN solar, WND wind, WAT hydro, OTH other, UNK unknown. The CO2
-    -- series use this field for their own vocabulary instead: EM emitted, CON consumed, IMPR
-    -- imported, EXPR exported.
+    -- NUC nuclear, OIL petroleum, SUN solar, WND wind, WAT hydro, OTH other, UNK unknown.
+    --
+    -- The CO2 series put a vocabulary of their own in this field. COL, NG, OIL and OTH mean
+    -- emissions GENERATED from that fuel; CON, IMPR and EXPR mean emissions consumed, imported
+    -- and exported, where consumed = generated + imported - exported. Adding all of them up
+    -- counts the same tonne three times. CER and GER are something else again: four series that
+    -- hold an emissions *intensity* in tonnes per megawatthour, which EIA nonetheless labels
+    -- "CO2 metric tons" in the units field - a sum over the CO2 measure that does not exclude
+    -- them is adding numbers between 0 and 1.6 to numbers in the millions.
+    --
+    -- Emissions generated is CON + EXPR - IMPR. The per-fuel series look like the obvious route
+    -- and are not: they are sparse, 361 hours of PJM's 2025 against 8,760 of CON.
     fuel LowCardinality(String),
     subregion LowCardinality(String),           -- a PJM/MISO zone, '' when the series is ALL
     counterparty LowCardinality(String),        -- the other BA, for measure = 'ID'
@@ -62,7 +80,9 @@ ENGINE = MergeTree
 -- and few enough to cost nothing on object storage. The load unit is the whole file, so the
 -- partition is not the unit of recovery here - drop_parts_of is.
 PARTITION BY toYear(time)
--- Demand for one balancing authority over time, and generation by fuel for one, are the two
--- queries this dataset exists for. Both are a seek on this key.
-ORDER BY (ba, measure, fuel, time)
+-- scope first, so that the overwhelmingly common "real balancing authorities only" filter is a
+-- prefix rather than a scan, and because getting it wrong is the one mistake this table invites.
+-- Then demand for one balancing authority over time, and generation by fuel for one, which are
+-- the two queries this dataset exists for.
+ORDER BY (scope, ba, measure, fuel, time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

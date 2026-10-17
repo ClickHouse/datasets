@@ -59,6 +59,14 @@ eia930_id_columns() {
     splitByChar('.', series_id) AS p,
     splitByChar('-', p[2]) AS loc,
     loc[1] AS ba,
+    -- EIA puts balancing authorities, its own thirteen regions and the whole Lower 48 in the same
+    -- field, with nothing in the series id to tell them apart. They overlap completely - MIDA is
+    -- PJM, TEX is ERCO, US48 is everything - so a sum over the table without this filter counts
+    -- the same megawatthour three times. The list is closed and short; it is written out rather
+    -- than inferred because there is nothing in the data to infer it from.
+    multiIf(ba = 'US48', 'country',
+            ba IN ('CAL','CAR','CENT','FLA','MIDA','MIDW','NE','NW','NY','SE','SW','TEN','TEX'), 'region',
+            'ba') AS scope,
     p[3] AS measure,
     -- The CO2 series put 'EM' in field 4 and the fuel in field 5; everything else that has a fuel
     -- puts it in field 4. Taking the last field before the frequency suffix handles both without
@@ -87,7 +95,7 @@ $(eia930_id_columns),
                  toUInt8OrZero(substring(ts, 7, 2)), toUInt8OrZero(substring(ts, 10, 2)), 0, 0, 'UTC') AS t
 SELECT
     t AS time,
-    ba, measure, fuel, subregion, counterparty,
+    ba, scope, measure, fuel, subregion, counterparty,
     -- '' is EIA publishing a gap, and a gap is not a zero. toFloat64OrNull keeps the two apart.
     toFloat64OrNull(d[2]) AS value
 FROM file('$1', JSONEachRow, '$EIA930_STRUCTURE')
@@ -103,7 +111,7 @@ eia930_select_series() {
 WITH
 $(eia930_id_columns)
 SELECT
-    series_id, name, units, ba, measure, fuel, subregion, counterparty,
+    series_id, name, units, ba, scope, measure, fuel, subregion, counterparty,
     parseDateTimeBestEffortOrZero(start) AS period_start,
     parseDateTimeBestEffortOrZero(end) AS period_end,
     toUInt32(length(data)) AS points,
