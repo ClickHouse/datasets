@@ -15,6 +15,8 @@ one row per term.
 | `oeis` | 17,807,561 | one term: sequence, index, value |
 | `oeis_sequences` | 400,379 | one sequence: name, offset, term count, author |
 | `oeis_keywords` | 683,649 | one keyword of one sequence |
+| `oeis_bfiles` | ~1 billion | the b-files: every term OEIS publishes, not just the ~60 on screen |
+| `oeis_bfiles_loaded` | 401 | the b-file crawl ledger: one row per slice |
 
 ## Why this one
 
@@ -87,15 +89,65 @@ back with:
 concat('A', leftPad(toString(a_number), 6, '0'))
 ```
 
-## What is not here: the b-files
+## The b-files: the rest of the encyclopedia
 
-Many entries have a **b-file** extending them from the ~45 terms the entry itself shows to
-thousands. The git export references them but keeps their contents in Git LFS, excluded from a
-clone by default and running to many gigabytes on the OEIS Foundation's own servers. Fetching
-400,000 of them individually is not a thing to do to a volunteer-funded project.
+An entry stores its terms in three lines (`%S`, `%T`, `%U`) capped at about 260 characters,
+because the format was designed for 80-column terminals in the 1970s. For A000040, the primes,
+that is **58 terms**. The b-file `b000040.txt` has **10,000**.
 
-So this holds the terms the entries publish — 44.5 per sequence on average. For more terms of a
-particular sequence, fetch its b-file from `oeis.org` directly.
+**218,086 of the 400,379 sequences have one, 29 GB between them** — about a hundred times the
+terms in the entries themselves. They live in `oeis_bfiles`.
+
+### Which table should I use?
+
+If the sequence has a b-file, `oeis_bfiles`: it is a **strict superset** of `oeis` for that
+sequence — same indices, same values, more of them. If it does not, `oeis` is all there is.
+
+```sql
+-- All the terms of a sequence, whichever table has them.
+SELECT n, value_str FROM datasets.oeis_bfiles WHERE a_number = 45
+UNION DISTINCT
+SELECT n, value_str FROM datasets.oeis WHERE a_number = 45
+  AND a_number NOT IN (SELECT a_number FROM datasets.oeis_bfiles);
+```
+
+The monitor asserts the two **agree exactly everywhere they overlap**, and that the b-files
+genuinely extend the entries rather than repeating them. Without those two checks there would be
+no reason to trust a query that picks between the tables.
+
+### Why it is a crawl, and why it takes five weeks
+
+There is **no bulk download** for the b-files. The git export carries only Git LFS pointers, and
+`git lfs fetch` against `oeis.org` enumerated for ten minutes without transferring a single
+object. So every one of the 218,086 files is an HTTP request to a server run by a volunteer
+foundation — and that server states its terms:
+
+```
+User-Agent: *
+Crawl-Delay: 10
+```
+
+**Ten seconds between requests**, in total rather than per connection. 218,086 × 10 s is
+**twenty-five days** of crawling; on the six-hourly schedule with a five-hour budget per run, the
+first full pass takes about **five weeks**.
+
+That is not a problem engineered around. It is the price of the data, set by the people who pay
+for the server. The concurrency is **fixed at one in the library** and cannot be configured up,
+and the delay is read from `robots.txt` at run time so it follows the Foundation's wishes rather
+than this loader's assumptions. `OEIS_BFILE_PAUSE` can only raise it.
+
+> **This was learned the hard way.** The first version ran two workers a third of a second apart
+> — sixty times faster than permitted — and `oeis.org` answered with HTTP 429. Worse, it treated
+> the 429 as "file unavailable", skipped it and carried on, which would have written slices to
+> the ledger with sequences silently missing. A rate limit is now a reason to wait and retry, and
+> a persistent one **abandons the slice** rather than recording a hole as data.
+
+### The manifest comes from the pointers, not from guessing
+
+Every b-file in the git export has an LFS pointer recording its **exact size**, so the loader
+knows which sequences have one and how big it is before asking for anything. No 404s — and a
+download shorter than its pointer says is treated as a truncated transfer rather than a short
+sequence, which is the failure that would otherwise silently lose terms off the end.
 
 ## Loading
 

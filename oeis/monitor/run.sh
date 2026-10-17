@@ -97,4 +97,66 @@ assert_query "every sequence has a name" "
     SELECT countIf(name = '') / count() < 0.001 FROM \`$DB\`.oeis_sequences"
 assert_query "the A-numbers are dense and start at one" "
     SELECT min(a_number) = 1 AND max(a_number) > 390000 FROM \`$DB\`.oeis_sequences"
+# ----------------------------------------------------------------------------------------
+# THE B-FILES. Crawled slowly rather than downloaded in bulk, so a partial crawl is a normal
+# state and these checks are written to hold at any point in it - except the last one, which
+# only fires once it has finished.
+# ----------------------------------------------------------------------------------------
+if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/null || echo 0)" != 0 ]; then
+    assert_query "the b-file ledger and table agree on how many terms there are" "
+        WITH (SELECT sum(terms_loaded) FROM \`$DB\`.oeis_bfiles_loaded FINAL) AS claimed,
+             (SELECT count() FROM \`$DB\`.oeis_bfiles) AS actual
+        SELECT actual = claimed"
+    assert_query "a b-file slice was loaded once" "
+        SELECT count() = uniqExact(prefix) FROM \`$DB\`.oeis_bfiles_loaded FINAL"
+    assert_query "no slice loaded only part of what it parsed" "
+        SELECT countIf(terms_loaded != terms) = 0 FROM \`$DB\`.oeis_bfiles_loaded FINAL"
+    assert_query "a b-file term appears once" "
+        SELECT count() = uniqExact((a_number, n)) FROM \`$DB\`.oeis_bfiles"
+    assert_query "every b-file term has an exact string" "
+        SELECT countIf(value_str = '') = 0
+           AND countIf(NOT match(value_str, '^-?[0-9]+\$')) = 0
+        FROM \`$DB\`.oeis_bfiles"
+    assert_query "a b-file term that fits agrees with its string" "
+        SELECT countIf(toString(value) != value_str) = 0
+        FROM \`$DB\`.oeis_bfiles WHERE value IS NOT NULL"
+
+    # THE CHECK THAT MAKES THE TWO TABLES TRUSTWORTHY TOGETHER. A b-file is supposed to be a
+    # strict superset of the entry's terms: same sequence, same indices, same values, just more
+    # of them. Where they overlap they must agree exactly - if they ever disagree, one of the
+    # two is stale or the index arithmetic is wrong, and every query that picks between them is
+    # quietly wrong too.
+    assert_query "the b-files agree with the entries everywhere they overlap" "
+        SELECT countIf(b.value_str != e.value_str) = 0
+        FROM \`$DB\`.oeis_bfiles b
+        INNER JOIN \`$DB\`.oeis e ON e.a_number = b.a_number AND e.n = b.n"
+    # And they really do go further out, which is the entire point of loading them.
+    assert_query "the b-files extend the entries rather than repeating them" "
+        WITH per AS (
+            SELECT b.a_number AS a,
+                   max(b.n) AS b_max,
+                   (SELECT max(n) FROM \`$DB\`.oeis WHERE a_number = b.a_number) AS e_max
+            FROM \`$DB\`.oeis_bfiles b GROUP BY b.a_number)
+        SELECT countIf(b_max < e_max) = 0 AND avg(b_max - e_max) > 100 FROM per"
+
+    # A b-file reaches much further out than an entry, so it overflows an Int256 far more often -
+    # and the NULL path has to be exercised rather than theoretical.
+    assert_query "b-file terms overflow an Int256 more often than entry terms do" "
+        WITH (SELECT countIf(value IS NULL) / count() FROM \`$DB\`.oeis_bfiles) AS bf,
+             (SELECT countIf(value IS NULL) / count() FROM \`$DB\`.oeis) AS entry
+        SELECT bf > entry"
+    assert_query "every b-file NULL is a number too large for an Int256" "
+        SELECT countIf(length(replaceAll(value_str, '-', '')) < 77) = 0
+        FROM \`$DB\`.oeis_bfiles WHERE value IS NULL"
+
+    # Only once the crawl is complete: all 401 slices in, and the ten-thousandth prime where it
+    # should be. 104729 is a fact about arithmetic and cannot drift.
+    if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/null)" -ge 400 ]; then
+        assert_query "the crawl covers every slice the export lists" "
+            SELECT count() >= 400 FROM \`$DB\`.oeis_bfiles_loaded FINAL WHERE files > 0"
+        assert_query "the ten-thousandth prime is 104729" "
+            SELECT value_str = '104729' FROM \`$DB\`.oeis_bfiles WHERE a_number = 40 AND n = 10000"
+    fi
+fi
+
 monitor_finish
