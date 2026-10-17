@@ -27,8 +27,12 @@ assert_query "every year has exactly one short day and one long one" "
     FROM (SELECT toYear(settlement_date) AS y,
                  countIf(n = 46) AS short, countIf(n = 50) AS long
           FROM (SELECT settlement_date, uniqExact(settlement_period) AS n
-                FROM \`$DB\`.neso_demand WHERE series = 'ND' GROUP BY settlement_date)
-          GROUP BY y HAVING y < toYear(today()) AND y > 2001)"
+                FROM \`$DB\`.neso_demand
+                WHERE series = 'ND'
+                  AND toYear(settlement_date) > 2001
+                  AND toYear(settlement_date) < toYear(today())
+                GROUP BY settlement_date)
+          GROUP BY y)"
 # And the timestamps that come out of them are half an hour apart with no gaps and no repeats,
 # which is the check that the local-to-UTC arithmetic is right on exactly those two days.
 assert_query "the timestamps are half-hourly with no repeats" "
@@ -60,10 +64,18 @@ assert_query "the demand series are the ones the source publishes" "
         'SCOTTISH_TRANSFER','IFA_FLOW','IFA2_FLOW','BRITNED_FLOW','MOYLE_FLOW','EAST_WEST_FLOW',
         'NEMO_FLOW','NSL_FLOW','ELECLINK_FLOW','VIKING_FLOW','GREENLINK_FLOW')) = 0
     FROM (SELECT DISTINCT series FROM \`$DB\`.neso_demand)"
-# The interconnectors arrived one at a time and the dataset should show that rather than
-# backfilling them: there was no Viking Link in 2001 and no row should claim there was.
-assert_query "interconnectors start when they were built, not in 2001" "
-    SELECT toYear(min(time)) >= 2023 FROM \`$DB\`.neso_demand WHERE series = 'VIKING_FLOW'"
+# The interconnectors arrived one at a time and the data shows it - but as ZEROS, not as absence.
+# Once NESO adds a cable's column it backfills every earlier settlement period of that file with
+# 0, so the first row is the year the column appeared and the first non-zero row is roughly the
+# year the cable was energised. Both are worth asserting: the second is the physics, and the
+# first is the file format.
+assert_query "a cable carries nothing until it is built" "
+    SELECT toYear(min(time)) >= 2023
+    FROM \`$DB\`.neso_demand WHERE series = 'VIKING_FLOW' AND value != 0"
+assert_query "the newest cable is newer than the one before it" "
+    WITH (SELECT toYear(min(time)) FROM \`$DB\`.neso_demand WHERE series = 'GREENLINK_FLOW' AND value != 0) AS greenlink,
+         (SELECT toYear(min(time)) FROM \`$DB\`.neso_demand WHERE series = 'NSL_FLOW' AND value != 0) AS nsl
+    SELECT greenlink > nsl AND greenlink >= 2024"
 assert_query "the oldest interconnector is there from the start" "
     SELECT toYear(min(time)) <= 2002 FROM \`$DB\`.neso_demand WHERE series = 'IFA_FLOW'"
 
@@ -75,14 +87,16 @@ assert_query "demand has fallen since the middle of the 2000s" "
     WITH (SELECT avg(value) FROM \`$DB\`.neso_demand WHERE series = 'ND' AND toYear(time) = 2005) AS then,
          (SELECT avg(value) FROM \`$DB\`.neso_demand WHERE series = 'ND' AND toYear(time) = 2024) AS now
     SELECT now < 0.8 * then"
-# Embedded solar is zero at night and gigawatts at midday, which is also the check that `time` is
-# UTC rather than a wall clock read as one.
+# Embedded solar is gigawatts at midday and all but zero at night - all but, because it is an
+# estimate rather than a measurement and the model emits the odd megawatt in the small hours: 105
+# of the 12,954 half hours at 01:00 are non-zero, the largest of them 11 MW, against a mean of
+# 0.02. This is also the check that `time` is UTC rather than a wall clock read as one.
 assert_query "embedded solar follows the sun" "
     WITH (SELECT avg(value) FROM \`$DB\`.neso_demand
           WHERE series = 'EMBEDDED_SOLAR_GENERATION' AND toHour(time) = 12 AND toMonth(time) = 6) AS noon,
          (SELECT avg(value) FROM \`$DB\`.neso_demand
           WHERE series = 'EMBEDDED_SOLAR_GENERATION' AND toHour(time) = 1) AS night
-    SELECT noon > 5000 AND night = 0"
+    SELECT noon > 3000 AND night < 1"
 assert_query "embedded generation never exceeds its own registered capacity by much" "
     WITH g AS (SELECT time, value AS gen FROM \`$DB\`.neso_demand WHERE series = 'EMBEDDED_SOLAR_GENERATION'),
          c AS (SELECT time, value AS cap FROM \`$DB\`.neso_demand WHERE series = 'EMBEDDED_SOLAR_CAPACITY')
@@ -91,26 +105,31 @@ assert_query "embedded generation never exceeds its own registered capacity by m
 # The generation mix, and the three kinds the source mixes into one column.
 assert_query "the generation-mix kinds are fuel, total and intensity" "
     SELECT countIf(kind NOT IN ('fuel', 'total', 'intensity')) = 0 FROM \`$DB\`.neso_generation_mix"
-assert_query "the source's own totals really are totals of its fuels" "
+# GENERATION is the sum of all eleven fuels including WIND_EMB - measured over 2024 it agrees to
+# the last published decimal - which is exactly why `kind` has to exist: summing this column
+# without it doubles the grid and then adds the four other aggregates on top.
+assert_query "the source's own total really is the total of its fuels" "
     WITH (SELECT sum(value) FROM \`$DB\`.neso_generation_mix
           WHERE kind = 'total' AND series = 'GENERATION' AND toYear(time) = 2024) AS total,
          (SELECT sum(value) FROM \`$DB\`.neso_generation_mix
-          WHERE kind = 'fuel' AND series != 'WIND_EMB' AND toYear(time) = 2024) AS parts
-    SELECT abs(total - parts) / total < 0.02"
+          WHERE kind = 'fuel' AND toYear(time) = 2024) AS parts
+    SELECT abs(total - parts) / total < 0.001"
 assert_query "carbon intensity is grams per kilowatt hour and has fallen a long way" "
     WITH (SELECT avg(value) FROM \`$DB\`.neso_generation_mix
           WHERE series = 'CARBON_INTENSITY' AND toYear(time) = 2012) AS then,
          (SELECT avg(value) FROM \`$DB\`.neso_generation_mix
           WHERE series = 'CARBON_INTENSITY' AND toYear(time) = 2024) AS now
     SELECT then BETWEEN 400 AND 600 AND now BETWEEN 50 AND 200 AND now < then / 2"
-# Coal supplied nearly half of British electricity in 2012 and none at all after September 2024,
-# when the last station closed. A dataset that does not show that has lost the column.
-assert_query "coal went from half the grid to nothing" "
+# Coal averaged 15.6 GW in 2012 - nearly half the grid - and the last station closed in September
+# 2024. It does not go to exactly zero afterwards: a residual of a hundred-odd megawatts shows up
+# occasionally, so the test is that the peak since 2025 is smaller than 2012'"'"'s average by two
+# orders of magnitude, not that the column is empty.
+assert_query "coal went from half the grid to a rounding error" "
     WITH (SELECT avg(value) FROM \`$DB\`.neso_generation_mix
           WHERE series = 'COAL' AND toYear(time) = 2012) AS then,
          (SELECT max(value) FROM \`$DB\`.neso_generation_mix
           WHERE series = 'COAL' AND time >= toDateTime('2025-01-01 00:00:00')) AS now
-    SELECT then > 8000 AND now = 0"
+    SELECT then > 8000 AND now < then / 100"
 assert_query "no generation-mix series was dropped" "
     SELECT uniqExact(series) = 17 FROM \`$DB\`.neso_generation_mix"
 

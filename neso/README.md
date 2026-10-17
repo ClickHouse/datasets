@@ -28,6 +28,9 @@ it — it appears as demand that did not happen — so NESO estimates it, and th
 `EMBEDDED_SOLAR_GENERATION` and `EMBEDDED_WIND_GENERATION`. They are the reason British midday
 demand now dips on a sunny Sunday, and nothing else in this collection has them.
 
+They are an *estimate*, and it shows at the edges: 105 of the 12,954 half hours at one in the
+morning report non-zero embedded solar, the largest of them 11 MW. That is a model, not a panel.
+
 **Depth.** The demand series start in **2001**, eight years before anything else here.
 
 ```sql
@@ -81,10 +84,28 @@ NESO settles before it publishes, so the demand data runs a few weeks behind —
 ## Long, not wide, because Britain keeps plugging in cables
 
 IFA2 and NSL opened in 2021, ElecLink in 2022, Viking in 2023, Greenlink in 2024. Each one is a
-new column in the published CSV, backfilled with `NA` for the previous twenty years. A wide table
-would be a schema change every time, so this is one row per (time, series) — and `NA` is stored as
-**nothing at all** rather than as zero. There was no Viking Link in 2001, and a flow of zero would
-be a claim that there was one and it carried nothing.
+new column in the published CSV. A wide table would be a schema change every time, so this is one
+row per (time, series).
+
+**Two different absences, and they are not the same.** A column that does not exist in a year's
+file produces *no rows* for that year — `NA` is dropped rather than stored, because a flow of zero
+would be a claim that a cable existed and carried nothing. But once the column does exist, NESO
+backfills every earlier settlement period of that file with a real `0`. So Viking Link has rows
+from 2019 and carried nothing until 2023:
+
+| cable | first row | first non-zero flow |
+|---|---|---|
+| IFA | 2001 | 2001 |
+| BritNed | 2009 | 2011 |
+| East-West | 2009 | 2012 |
+| Nemo | 2009 | 2019 |
+| IFA2 | 2009 | 2020 |
+| NSL / ElecLink | 2019 | 2021 |
+| Viking | 2019 | 2023 |
+| Greenlink | 2019 | 2024 |
+
+The right-hand column is the real commissioning history. **Filter on `value != 0` if you want
+when a cable started working**, not on `min(time)`.
 
 The loader knows the full list of measurement columns, and a column in the file that is not in the
 list **fails the load**. That is the point of the list: the next interconnector should stop the
@@ -100,9 +121,10 @@ loader and be looked at, not be silently dropped.
 | `total` | GENERATION, FOSSIL, RENEWABLE, LOW_CARBON, ZERO_CARBON | MW |
 | `intensity` | CARBON_INTENSITY | gCO2/kWh |
 
-The totals are sums of the fuels beside them, so a `GROUP BY series` without a filter on `kind`
-counts the same megawatt three times and then adds a number of grams to it — the same trap
-`scope` guards in [`eia930`](../eia930/) and `energy_charts`.
+The totals are sums of the fuels beside them — `GENERATION` is the sum of all eleven, including
+`WIND_EMB`, and over 2024 it agrees to the last published decimal. So a `GROUP BY series` without
+a filter on `kind` counts the same megawatt three times and then adds a number of grams to it —
+the same trap `scope` guards in [`eia930`](../eia930/) and `energy_charts`.
 
 The source also publishes a percentage for every series. Those are **dropped**: they are the
 series beside them divided by `GENERATION`, exactly, and a third unit in the same column buys

@@ -115,12 +115,13 @@ neso_demand_select() {
         flag="toUInt8(toString(FORECAST_ACTUAL_INDICATOR) = 'F')"
     fi
     {
-        # toString first: CSVWithNames infers the column's type from the file, and it comes out
-        # as a String in the older files and a DateTime in the newer ones - which makes
-        # parseDateTimeBestEffortOrNull refuse the argument half the time.
+        # Every column arrives as a String - see neso_csv_structure - and is converted here,
+        # explicitly. The date is published two ways, "2001-01-01" in the older files and
+        # "01-JAN-2024" in the newer ones, and parseDateTimeBestEffort reads both.
         printf 'WITH toDate(parseDateTimeBestEffortOrNull(toString(SETTLEMENT_DATE))) AS d,\n'
-        printf '     toDateTime(d, %s) + (SETTLEMENT_PERIOD - 1) * 1800 AS t\n' "'Europe/London'"
-        printf 'SELECT t AS time, d AS settlement_date, toUInt8(SETTLEMENT_PERIOD) AS settlement_period,\n'
+        printf '     toUInt8OrZero(SETTLEMENT_PERIOD) AS p,\n'
+        printf '     toDateTime(d, %s) + (p - 1) * 1800 AS t\n' "'Europe/London'"
+        printf 'SELECT t AS time, d AS settlement_date, p AS settlement_period,\n'
         printf '       is_forecast, series, toInt32(value) AS value\n'
         printf 'FROM (\n    SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, is_forecast, series, value FROM (\n'
         printf '        SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, %s AS is_forecast, [' "$flag"
@@ -138,12 +139,41 @@ neso_demand_select() {
             printf 'toFloat64OrNull(toString(`%s`))' "$col"; first=0
         done
         printf "] AS values\n"
-        printf "        FROM file('%s', CSVWithNames)\n" "$csv"
+        printf "        FROM file('%s', CSVWithNames, '%s')\n" "$csv" "$(neso_csv_structure "$csv")"
         printf '    ) ARRAY JOIN names AS series, values AS value\n)\n'
         printf 'WHERE value IS NOT NULL AND d IS NOT NULL\n'
-        printf '  AND SETTLEMENT_PERIOD BETWEEN 1 AND 50\n'
+        printf '  AND p BETWEEN 1 AND 50\n'
         printf '  AND toYear(d) BETWEEN 2000 AND toYear(today()) + 1\n'
     }
+}
+
+# neso_csv_structure <csv> - every column of the file as a String.
+#
+# Schema inference reads a sample and gets this file wrong: HYDRO is `246` in the first rows and
+# `4910.0` later, so it is inferred as Nullable(Int64) and then fails on the first float - 130,000
+# rows in, having already looked like it was working. Declaring everything as String and
+# converting explicitly is immune to that, and to whatever the next column does.
+neso_csv_structure() {
+    local col first=1
+    for col in $(head -1 "$1" | tr -d '"\r' | tr ',' ' '); do
+        [ "$first" = 1 ] || printf ', '
+        printf '`%s` String' "$col"; first=0
+    done
+}
+
+# neso_check_mix_header <csv> - every column must be a series this loader knows, or that series'
+# percentage, which is dropped. Same discipline as the demand file: a new fuel should stop the
+# load rather than vanish.
+neso_check_mix_header() {
+    local csv="$1" col base unknown=""
+    for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
+        base="${col%_perc}"
+        case " DATETIME $NESO_MIX_FUELS $NESO_MIX_TOTALS $NESO_MIX_INTENSITY " in
+            *" $base "*) ;;
+            *) unknown="$unknown $col" ;;
+        esac
+    done
+    [ -z "$unknown" ] || die "the generation mix has columns this loader does not know:$unknown"
 }
 
 # neso_mix_select <csv> - one row per (half hour, series), with the percentage columns dropped and
@@ -151,7 +181,7 @@ neso_demand_select() {
 neso_mix_select() {
     local csv="$1" col first=1
     {
-        printf 'SELECT DATETIME AS time, series,\n'
+        printf 'SELECT parseDateTimeBestEffortOrNull(DATETIME) AS time, series,\n'
         printf "       multiIf(series = 'CARBON_INTENSITY', 'intensity',\n"
         printf "               series IN ("
         for col in $NESO_MIX_TOTALS; do [ "$first" = 1 ] || printf ', '; printf "'%s'" "$col"; first=0; done
@@ -169,8 +199,8 @@ neso_mix_select() {
             [ "$first" = 1 ] || printf ', '
             printf 'toFloat64OrNull(toString(`%s`))' "$col"; first=0
         done
-        printf "] AS values\n    FROM file('%s', CSVWithNames)\n) ARRAY JOIN names AS series, values AS value\n" "$csv"
-        printf 'WHERE value IS NOT NULL AND toYear(time) BETWEEN 2008 AND toYear(today()) + 1\n'
+        printf "] AS values\n    FROM file('%s', CSVWithNames, '%s')\n) ARRAY JOIN names AS series, values AS value\n" "$csv" "$(neso_csv_structure "$csv")"
+        printf 'WHERE value IS NOT NULL AND time IS NOT NULL\n  AND toYear(time) BETWEEN 2008 AND toYear(today()) + 1\n'
     }
 }
 
@@ -237,6 +267,7 @@ neso_load_mix() {
     FETCH_FORCE=1 fetch "$url" "$csv" || die "the generation mix could not be downloaded"
     bytes="$(stat -c %s "$csv")"
     source_rows=$(( $(wc -l < "$csv") - 1 ))
+    neso_check_mix_header "$csv"
 
     local s; s="$(create_staging neso_generation_mix)"
     qid="neso-mix-$(date -u +%s)"
