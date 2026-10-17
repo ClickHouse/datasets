@@ -1,0 +1,243 @@
+# NESO (National Energy System Operator), Great Britain. https://www.neso.energy/data-portal
+#
+# The GB system operator's own metering: half-hourly national demand since 2001, the generation
+# mix and carbon intensity since 2009. A CKAN portal, no key and no registration.
+#
+# LICENCE. The NESO Open Data Licence permits copying, publishing, distributing, adapting and
+# commercial use, with one condition: acknowledge the source as "Supported by National Energy SO
+# Open Data". It also reserves NESO's right to throttle a client that degrades the service, which
+# is reason enough to fetch twenty-six small files slowly rather than in parallel.
+#
+# WHY THIS AND NOT energy_charts. Great Britain is in energy_charts as country 'uk', with its
+# transmission-level generation mix. What is only here is EMBEDDED generation - the ~17 GW of
+# solar and ~6 GW of wind connected to distribution networks, which the operator cannot meter and
+# has to estimate, and which is the whole reason British midday demand now dips on a sunny Sunday.
+# And the demand series reach back to 2001, eight years before anything else in this collection.
+
+NESO_API="${NESO_API:-https://api.neso.energy/api/3/action}"
+NESO_DEMAND_PACKAGE="${NESO_DEMAND_PACKAGE:-historic-demand-data}"
+NESO_MIX_PACKAGE="${NESO_MIX_PACKAGE:-historic-generation-mix}"
+NESO_FROM_YEAR="${NESO_FROM_YEAR:-2001}"
+
+# The measurement columns of the demand CSV. Listed rather than inferred because the point of
+# listing them is to notice when the source adds one: a new interconnector arrives as a new
+# column, and a loader that silently ignored it would quietly stop being complete. neso_columns
+# compares this list against the file's own header and FAILS if the file has something it does
+# not know about.
+NESO_DEMAND_SERIES="ND TSD ENGLAND_WALES_DEMAND EMBEDDED_WIND_GENERATION EMBEDDED_WIND_CAPACITY \
+EMBEDDED_SOLAR_GENERATION EMBEDDED_SOLAR_CAPACITY NON_BM_STOR PUMP_STORAGE_PUMPING \
+SCOTTISH_TRANSFER IFA_FLOW IFA2_FLOW BRITNED_FLOW MOYLE_FLOW EAST_WEST_FLOW NEMO_FLOW NSL_FLOW \
+ELECLINK_FLOW VIKING_FLOW GREENLINK_FLOW"
+
+# The generation mix, by what each column actually is. The source puts fuels, its own sums of
+# those fuels, and a carbon intensity in grams per kilowatt hour all in one row; `kind` is what
+# keeps a GROUP BY from adding them together.
+NESO_MIX_FUELS="GAS COAL NUCLEAR WIND WIND_EMB HYDRO IMPORTS BIOMASS OTHER SOLAR STORAGE"
+NESO_MIX_TOTALS="GENERATION LOW_CARBON ZERO_CARBON RENEWABLE FOSSIL"
+NESO_MIX_INTENSITY="CARBON_INTENSITY"
+
+# neso_resource <package> <name match> - the download URL of one CKAN resource.
+neso_resource() {
+    # Separate statements: bash expands the whole `local` command line before assigning any of
+    # it, so `local a="$1" b="$a"` reads the caller's `a` - or, under set -u, dies.
+    local pkg="$1" want="$2"
+    local f="$WORK_DIR/pkg-$pkg.json"
+    [ -s "$f" ] || { fetch "$NESO_API/package_show?id=$pkg" "$f" || die "could not read package $pkg"; }
+    python3 -c "
+import json, sys
+d = json.load(open(sys.argv[1]))['result']
+want = sys.argv[2]
+for r in d.get('resources', []):
+    if r.get('format', '').upper() == 'CSV' and want in (r.get('name') or ''):
+        print(r['url']); break
+" "$f" "$want"
+}
+
+# neso_years - the years the demand package publishes, ascending.
+neso_years() {
+    local f="$WORK_DIR/pkg-$NESO_DEMAND_PACKAGE.json"
+    [ -s "$f" ] || { fetch "$NESO_API/package_show?id=$NESO_DEMAND_PACKAGE" "$f" || die "could not read the demand package"; }
+    python3 -c "
+import json, re, sys
+d = json.load(open(sys.argv[1]))['result']
+years = set()
+for r in d.get('resources', []):
+    if r.get('format', '').upper() != 'CSV':
+        continue
+    m = re.search(r'(20[0-9]{2})', r.get('name') or '')
+    if m:
+        years.add(int(m.group(1)))
+print('\n'.join(str(y) for y in sorted(years)))
+" "$f"
+}
+
+# neso_check_header <csv> - every measurement column in the file must be one this loader knows.
+#
+# The whole reason the series are written out above. A column the list does not have is a new
+# interconnector or a new estimate, and the right response is to stop and add it, not to load a
+# year that is quietly missing a cable.
+neso_check_header() {
+    local csv="$1" col unknown=""
+    for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
+        case " SETTLEMENT_DATE SETTLEMENT_PERIOD $NESO_DEMAND_SERIES " in
+            *" $col "*) ;;
+            *) unknown="$unknown $col" ;;
+        esac
+    done
+    [ -z "$unknown" ] || die "the demand file has columns this loader does not know:$unknown"
+}
+
+# neso_demand_select <csv> - one row per (settlement period, series).
+#
+# THE TIMESTAMP. A settlement day is the LOCAL day and a settlement period is thirty real minutes,
+# so the day has 46 periods when the clocks go forward and 50 when they go back. Midnight London
+# plus (period - 1) half hours is therefore exact on every day of the year, including both of
+# those - which is not true of any arithmetic that starts from a wall clock. Verified against
+# 2024-03-31, where period 2 is 00:30 and period 3 is 02:00, and 2024-10-27, where periods 4 and
+# 6 are both half past one.
+#
+# The dates are published two ways - "2001-01-01" in the older files and "01-JAN-2024" in the
+# newer ones - and parseDateTimeBestEffort reads both, which is what it is good at; the result is
+# a Date here rather than a DateTime, so there is no saturation to worry about.
+#
+# `NA` is dropped rather than stored. There was no Viking Link in 2001 and a flow of zero would
+# be a claim that there was one and it carried nothing.
+neso_demand_select() {
+    local csv="$1" col first=1
+    {
+        # toString first: CSVWithNames infers the column's type from the file, and it comes out
+        # as a String in the older files and a DateTime in the newer ones - which makes
+        # parseDateTimeBestEffortOrNull refuse the argument half the time.
+        printf 'WITH toDate(parseDateTimeBestEffortOrNull(toString(SETTLEMENT_DATE))) AS d,\n'
+        printf '     toDateTime(d, %s) + (SETTLEMENT_PERIOD - 1) * 1800 AS t\n' "'Europe/London'"
+        printf 'SELECT t AS time, d AS settlement_date, toUInt8(SETTLEMENT_PERIOD) AS settlement_period,\n'
+        printf '       series, toInt32(value) AS value\n'
+        printf 'FROM (\n    SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, series, value FROM (\n'
+        printf '        SELECT SETTLEMENT_DATE, SETTLEMENT_PERIOD, ['
+        for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
+            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD) continue ;; esac
+            [ "$first" = 1 ] || printf ', '
+            printf "'%s'" "$col"; first=0
+        done
+        printf '] AS names, ['
+        first=1
+        for col in $(head -1 "$csv" | tr -d '"\r' | tr ',' ' '); do
+            case "$col" in SETTLEMENT_DATE|SETTLEMENT_PERIOD) continue ;; esac
+            [ "$first" = 1 ] || printf ', '
+            printf 'toFloat64OrNull(toString(`%s`))' "$col"; first=0
+        done
+        printf "] AS values\n"
+        printf "        FROM file('%s', CSVWithNames)\n" "$csv"
+        printf '    ) ARRAY JOIN names AS series, values AS value\n)\n'
+        printf 'WHERE value IS NOT NULL AND d IS NOT NULL\n'
+        printf '  AND SETTLEMENT_PERIOD BETWEEN 1 AND 50\n'
+        printf '  AND toYear(d) BETWEEN 2000 AND toYear(today()) + 1\n'
+    }
+}
+
+# neso_mix_select <csv> - one row per (half hour, series), with the percentage columns dropped and
+# everything else labelled by what it is.
+neso_mix_select() {
+    local csv="$1" col first=1
+    {
+        printf 'SELECT DATETIME AS time, series,\n'
+        printf "       multiIf(series = 'CARBON_INTENSITY', 'intensity',\n"
+        printf "               series IN ("
+        for col in $NESO_MIX_TOTALS; do [ "$first" = 1 ] || printf ', '; printf "'%s'" "$col"; first=0; done
+        printf "), 'total', 'fuel') AS kind,\n"
+        printf "       if(series = 'CARBON_INTENSITY', 'gCO2/kWh', 'MW') AS unit,\n"
+        printf '       toFloat32(value) AS value\n'
+        printf 'FROM (\n    SELECT DATETIME, ['
+        first=1
+        for col in $NESO_MIX_FUELS $NESO_MIX_TOTALS $NESO_MIX_INTENSITY; do
+            [ "$first" = 1 ] || printf ', '; printf "'%s'" "$col"; first=0
+        done
+        printf '] AS names, ['
+        first=1
+        for col in $NESO_MIX_FUELS $NESO_MIX_TOTALS $NESO_MIX_INTENSITY; do
+            [ "$first" = 1 ] || printf ', '
+            printf 'toFloat64OrNull(toString(`%s`))' "$col"; first=0
+        done
+        printf "] AS values\n    FROM file('%s', CSVWithNames)\n) ARRAY JOIN names AS series, values AS value\n" "$csv"
+        printf 'WHERE value IS NOT NULL AND toYear(time) BETWEEN 2008 AND toYear(today()) + 1\n'
+    }
+}
+
+# neso_note <resource> <year> <rows> <source_rows> <bytes>
+neso_note() {
+    ch_query "INSERT INTO \`$DB\`.neso_loaded (resource, year, rows, source_rows, bytes)
+              VALUES ('$1', $2, $3, $4, $5)" >/dev/null
+}
+
+# neso_swap_year <table> <staging>  - replace only the partitions the staging table holds.
+# A unit of work is one year and the tables partition by year, so this touches exactly the year
+# just loaded and leaves every other one alone. It refuses if a unit produced more than one.
+neso_swap_year() {
+    local t="$1" s="$2" p parts
+    compact_staging "$s"
+    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
+    if [ -z "$parts" ]; then ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; fi
+    for p in $parts; do
+        if ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$t'
+                     AND active AND partition_id = '$p'" | grep -qv '^0$'; then
+            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
+        else
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        fi
+    done
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+}
+
+# neso_load_demand <year>
+neso_load_demand() {
+    local year="$1" url csv rows source_rows bytes s qid
+    url="$(neso_resource "$NESO_DEMAND_PACKAGE" "Historic Demand Data $year")"
+    [ -n "$url" ] || { warn "$year: the package lists no demand CSV"; return 1; }
+    csv="$WORK_DIR/demand-$year.csv"
+    FETCH_FORCE=1 fetch "$url" "$csv" || { warn "$year: could not be downloaded"; return 1; }
+    bytes="$(stat -c %s "$csv")"
+    source_rows=$(( $(wc -l < "$csv") - 1 ))
+    neso_check_header "$csv"
+
+    s="$(create_staging neso_demand)"
+    qid="neso-demand-$year-$(date -u +%s)"
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(neso_demand_select "$csv")"; then
+        warn "$year: the insert failed"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -f "$csv"; return 1
+    fi
+    rm -f "$csv"
+    rows="$(inserted_rows "$qid")"
+    if [ "${rows:-0}" -lt "$source_rows" ]; then
+        warn "$year: only ${rows:-0} rows from $source_rows settlement periods; not swapping it in"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; return 1
+    fi
+    neso_swap_year neso_demand "$s" || { warn "$year: the swap found nothing to swap"; return 1; }
+    neso_note demand "$year" "$rows" "$source_rows" "$bytes"
+    log "demand $year: $(printf "%'d" "$rows") rows from $(printf "%'d" "$source_rows") settlement periods"
+}
+
+# neso_load_mix - the whole generation mix, one file, replaced whole.
+neso_load_mix() {
+    local url csv rows source_rows bytes qid
+    url="$(neso_resource "$NESO_MIX_PACKAGE" "Generation Mix")"
+    [ -n "$url" ] || die "the package lists no generation mix CSV"
+    csv="$WORK_DIR/mix.csv"
+    FETCH_FORCE=1 fetch "$url" "$csv" || die "the generation mix could not be downloaded"
+    bytes="$(stat -c %s "$csv")"
+    source_rows=$(( $(wc -l < "$csv") - 1 ))
+
+    local s; s="$(create_staging neso_generation_mix)"
+    qid="neso-mix-$(date -u +%s)"
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(neso_mix_select "$csv")"; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -f "$csv"; die "the generation mix insert failed"
+    fi
+    rm -f "$csv"
+    rows="$(inserted_rows "$qid")"
+    [ "${rows:-0}" -gt "$((source_rows * 10))" ] || {
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+        die "only ${rows:-0} rows from $source_rows half hours; expected about seventeen a row"; }
+    replace_from_staging neso_generation_mix "$s"
+    neso_note generation_mix 0 "$rows" "$source_rows" "$bytes"
+    log "generation mix: $(printf "%'d" "$rows") rows from $(printf "%'d" "$source_rows") half hours"
+}

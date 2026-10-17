@@ -206,6 +206,7 @@ this project writes to the bucket.
 | [nasa_firms](nasa_firms/) | NASA FIRMS active fires | `firms` | cron `0 11 * * 0` |
 | [ncbi_genomes](ncbi_genomes/) | NCBI genomes | `ncbi_ani`, `ncbi_assemblies`, `ncbi_checkm`, `ncbi_fcs`, `ncbi_species_genome_size`, `ncbi_taxonomy` | cron `40 5 * * *` |
 | [ndbc_buoys](ndbc_buoys/) | NOAA buoys | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
+| [neso](neso/) | NESO — Great Britain's grid, half hour by half hour since 2001 | `neso_demand`, `neso_generation_mix`, `neso_loaded` | cron `50 7 * * *` |
 | [noaa](noaa/) | NOAA Global Historical Climatology Network Daily (GHCN-D) | `noaa`, `noaa_stations` | cron `0 5 * * *` |
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh` | cron `0 4 * * *` |
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |

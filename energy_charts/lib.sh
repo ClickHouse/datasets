@@ -131,7 +131,10 @@ with open(sys.argv[4], 'w') as out:
 
 # ec_map_file <endpoint> <key> - name -> (id, unit) for convert.py, out of energy_charts_series.
 ec_map_file() {
-    local endpoint="$1" key="$2" f="$WORK_DIR/map-$endpoint-$key.tsv"
+    # Separate statements: bash expands the whole `local` command line before assigning any of
+    # it, so `local a="$1" b="$a"` silently reads the caller's `a` instead of this one's.
+    local endpoint="$1" key="$2"
+    local f="$WORK_DIR/map-$endpoint-$key.tsv"
     ch_query "SELECT name, series, unit FROM \`$DB\`.energy_charts_series FINAL
               WHERE endpoint = '$endpoint' AND country = '$key' FORMAT TSV" > "$f"
     [ -s "$f" ] || die "$endpoint/$key: no series metadata; refresh it first"
