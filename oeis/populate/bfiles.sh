@@ -66,7 +66,9 @@ if [ -n "${OEIS_BFILE_SLICES:-}" ]; then
     mv "$slices.run" "$slices"
     n="$(wc -l < "$slices")"
 fi
-log "$n slice(s) this run, $OEIS_BFILE_JOBS at a time, ${OEIS_BFILE_PAUSE}s between requests"
+# The effective delay, not the override: OEIS_BFILE_PAUSE is 0 by default, meaning "whatever
+# robots.txt asks for", and logging the 0 makes it look as though there is no delay at all.
+log "$n slice(s) this run, $OEIS_BFILE_JOBS at a time, $(oeis_crawl_delay)s between requests (from robots.txt)"
 
 export DATASETS_NO_LOCK=1
 xargs -P "$OEIS_BFILE_JOBS" -L1 "$DATASET_DIR/populate/bfiles.sh" --slice < "$slices" || true

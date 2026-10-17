@@ -196,12 +196,16 @@ oeis_load_bfile_slice() {
     local tsv="$dir/terms.tsv"
     : > "$tsv"
 
+    # The slice's own share of the manifest, cut out once with awk. Re-reading all 218,086 lines
+    # in a bash while-loop for each of 396 slices is eighty-six million iterations of shell.
+    local slice_man="$dir/manifest.tsv"
+    awk -F'\t' -v lo="$lo" -v hi="$hi" '$1 >= lo && $1 <= hi' "$man" > "$slice_man"
+
     local delay; delay="$(oeis_crawl_delay)"
     local deadline=$(( $(date +%s) + ${OEIS_BFILE_SECONDS:-18000} ))
 
     local files=0 bytes=0 missing=0 a sz got rc
     while IFS=$'\t' read -r a sz; do
-        [ "$a" -ge "$lo" ] && [ "$a" -le "$hi" ] || continue
         # A run has a time budget so that a cron invocation stops politely rather than
         # overlapping the next one. An unfinished slice is simply not recorded, and the next run
         # starts it again from the beginning.
@@ -238,7 +242,7 @@ oeis_load_bfile_slice() {
                 print a "\t" $1 "\t" (length(d) > 77 ? "\\N" : v) "\t" v
             }' "$out" >> "$tsv"
         rm -f "$out"
-    done < "$man"
+    done < "$slice_man"
 
     if [ "$files" = 0 ]; then
         ch_query "INSERT INTO \`$DB\`.oeis_bfiles_loaded
