@@ -191,6 +191,7 @@ this project writes to the bucket.
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M | `laion_400m` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) | `laion_5b_100m` | static |
+| [london_smart_meters](london_smart_meters/) | Low Carbon London — 167 million half hours of what London households actually did | `london_smart_meters`, `london_smart_meters_files`, `london_smart_meters_tariff` | cron `15 6 * * 1` |
 | [mawi](mawi/) | MAWI | `mawi_files`, `mawi_packet_sizes`, `mawi_protocols`, `mawi_traces` | cron `50 12 * * *` |
 | [mediawiki_history](mediawiki_history/) | MediaWiki history | `mediawiki_history`, `mediawiki_history_files` | cron `0 3 10 * *` |
 | [menus](menus/) | New York Public Library "What's on the Menu?" | `menus_dish`, `menus_menu`, `menus_menu_item`, `menus_menu_item_denorm`, `menus_menu_page` | static |
