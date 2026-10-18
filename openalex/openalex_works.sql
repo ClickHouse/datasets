@@ -26,7 +26,7 @@
 -- 2741809807. The prefix letter is the entity type and is the same for every row of a table, so
 -- storing the URL would be thirty bytes a row to repeat a constant - and on a five billion row
 -- citation table that is the difference between a join that fits in memory and one that does not.
-ATTACH TABLE datasets.openalex_works UUID '682c1417-ac83-5794-abc8-70c26a9882dc'
+ATTACH TABLE datasets.openalex_works UUID 'fbdfd264-6bc8-4e8f-8ae2-3f7b952d2a53'
 (
     id UInt64,                                  -- W-number; prepend https://openalex.org/W to link
     doi String,                                 -- bare DOI, '' where the work has none (10% of them)
