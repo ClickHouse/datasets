@@ -170,6 +170,7 @@ this project writes to the bucket.
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
 | [eia930](eia930/) | EIA-930 — how the US grid actually ran, hour by hour | `eia930`, `eia930_series` | cron `20 11 * * *` |
 | [energy_charts](energy_charts/) | Energy-Charts — European electricity, and the continent's heartbeat | `energy_charts`, `energy_charts_cross_border`, `energy_charts_frequency`, `energy_charts_installed`, `energy_charts_loaded`, `energy_charts_price`, `energy_charts_series` | cron `35 5 * * *` |
+| [enron](enron/) | Enron — half a million real corporate emails | `enron_emails`, `enron_files` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
