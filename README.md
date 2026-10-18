@@ -253,6 +253,7 @@ this project writes to the bucket.
 | [tpch_sf100](tpch_sf100/) | TPC-H, scale factor 100 | `tpch_sf100_customer`, `tpch_sf100_lineitem`, `tpch_sf100_nation`, `tpch_sf100_orders`, `tpch_sf100_part`, `tpch_sf100_partsupp`, `tpch_sf100_region`, `tpch_sf100_supplier` | static |
 | [tranco](tranco/) | Tranco top sites ranking | `tranco` | cron `30 * * * *` |
 | [tw_weather](tw_weather/) | Taiwan historical weather | `tw_weather` | static |
+| [uk_postcodes](uk_postcodes/) | UK postcodes — the ONS Postcode Directory | `uk_postcodes` | cron `15 5 8 * *` |
 | [uk_price_paid](uk_price_paid/) | UK property prices (HM Land Registry Price Paid Data) | `uk_price_paid` | cron `0 4 * * 2` |
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
