@@ -355,8 +355,18 @@ create_tables() {
 # under one. A merge reads and writes the data once but does it in parallel, so it is far cheaper.
 compact_staging() {
     local s="$1" parts
+    # Merges first, because this function stops them at the end and is called more than once: a
+    # loader may compact to check what it staged, and append_from_staging compacts again before
+    # the move. OPTIMIZE against a table whose merges are stopped does not wait and does not
+    # no-op - it fails with "Cancelled merging parts" (code 236), which killed three CrUX months
+    # on 2026-10-18 after they had staged thirteen million rows each. Starting them first makes
+    # the function idempotent; if they were already running this is a no-op.
+    ch_query "SYSTEM START MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
     parts="$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")"
-    [ "${parts:-0}" -gt 1 ] || return 0
+    if [ "${parts:-0}" -le 1 ]; then
+        ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
+        return 0
+    fi
     log "compacting $s ($parts parts) before the swap"
     ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL"
     # Then keep it still. A background merge starting on the staging table after the compaction makes
