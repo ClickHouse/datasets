@@ -176,6 +176,7 @@ this project writes to the bucket.
 | [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
 | [gbif](gbif/) | GBIF species occurrences | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
 | [gdelt](gdelt/) | GDELT | `gdelt_events`, `gdelt_files`, `gdelt_gkg`, `gdelt_gkg_v1`, `gdelt_mentions` | cron `25 * * * *` |
+| [geonames](geonames/) | GeoNames — 13.5 million named places on Earth | `geonames`, `geonames_admin_divisions`, `geonames_alternate_names`, `geonames_countries`, `geonames_feature_codes`, `geonames_hierarchy` | cron `50 4 * * 3` |
 | [github_api](github_api/) | GitHub repository and user metadata (REST API snapshots) | `github_repos`, `github_users` | cron `0 2 * * *` |
 | [github_events](github_events/) | GitHub events (GH Archive) | `github_events` | cron `20 * * * *` |
 | [github_repositories](github_repositories/) | GitHub repository archives | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
