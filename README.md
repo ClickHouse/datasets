@@ -147,6 +147,7 @@ this project writes to the bucket.
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [arxiv](arxiv/) | arXiv | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
+| [baci](baci/) | BACI — reconciled bilateral trade, every country pair and every product | `baci`, `baci_countries`, `baci_products`, `baci_years` | cron `20 6 1 * *` |
 | [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
 | [bgp](bgp/) | BGP | `bgp_collectors`, `bgp_files`, `bgp_ribs`, `bgp_updates` | cron `15 2 * * *` |
 | [birds](birds/) | Birds | `birds`, `birds_sample10`, `birds_vernacular_names` | cron `0 5 15 * *` |
