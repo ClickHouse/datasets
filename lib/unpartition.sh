@@ -23,17 +23,22 @@ table="${2:?usage: lib/unpartition.sh <dataset> <table>}"
 sql="$REPO_ROOT/$dataset/$table.sql"
 [ -f "$sql" ] || die "no such table definition: $sql"
 
-grep -q "^PARTITION BY tuple()" "$sql" || die "$table.sql still has a real PARTITION BY; edit it first"
+# The .sql is the target state, so it must already describe an unpartitioned table. No table here
+# writes PARTITION BY at all - an omitted clause and PARTITION BY tuple() build the same thing -
+# so any PARTITION BY line left in the file means it has not been edited yet.
+grep -q "^PARTITION BY" "$sql" && die "$table.sql still has a PARTITION BY; remove it first"
 
 existing="$(ch_query "SELECT partition_key FROM system.tables WHERE database = '$DB' AND name = '$table'")"
 if [ -z "$existing" ]; then
     log "$table does not exist; nothing to migrate"
     exit 0
 fi
-if [ -z "$(printf '%s' "$existing" | tr -d '[:space:]')" ]; then
-    log "$table is already unpartitioned"
-    exit 0
-fi
+# Both spellings mean unpartitioned: system.tables reports '' for a table created without the
+# clause and 'tuple()' for one created with it. Testing only for '' calls the second one
+# partitioned and copies sixteen billion rows to no purpose.
+case "$(printf '%s' "$existing" | tr -d '[:space:]')" in
+    ""|"tuple()") log "$table is already unpartitioned"; exit 0 ;;
+esac
 
 rows_before="$(ch_query "SELECT count() FROM \`$DB\`.\`$table\`")"
 log "$table: $(printf "%'d" "$rows_before") rows, partitioned by $existing"
