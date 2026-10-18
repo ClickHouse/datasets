@@ -95,6 +95,15 @@ sec_check_header() {
   found:    $(tr '\t' ',' <<<"$got")"
 }
 
+# qtrs, with a guard. The column is UInt8 and the source genuinely reaches 240 - a
+# development-stage company reporting inception-to-date over sixty years - so the width is real
+# but the headroom is 15. toUInt8OrZero on 256 would return 0, which does not mean "too big", it
+# means "an instant": a cumulative figure would silently become a balance-sheet snapshot. throwIf
+# costs nothing and turns that into a failed quarter with an explanation.
+sec_qtrs() {
+    printf "toUInt8(toUInt32OrZero(qtrs) + throwIf(toUInt32OrZero(qtrs) > 255, 'qtrs exceeds 255: widen sec_financials.qtrs to UInt16'))"
+}
+
 # A YYYYMMDD string to a Date, or NULL. Written out rather than left to parseDateTimeBestEffort,
 # which will cheerfully read '20231' or '0' as some date rather than refusing.
 sec_date() {
@@ -133,7 +142,7 @@ sec_select_num() {
     if [ "${has_segments:-0}" -gt 0 ]; then
         cat <<SQL
 SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate('1970-01-01')) AS ddate,
-       toUInt8OrZero(qtrs) AS qtrs, uom, segments, coreg,
+       $(sec_qtrs) AS qtrs, uom, segments, coreg,
        if(trim(value) = '', NULL, toFloat64OrNull(value)) AS value, footnote
 FROM file('$f', CustomSeparatedWithNames,
     'adsh String, tag String, version String, ddate String, qtrs String, uom String,
@@ -143,7 +152,7 @@ SQL
     else
         cat <<SQL
 SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate('1970-01-01')) AS ddate,
-       toUInt8OrZero(qtrs) AS qtrs, uom, '' AS segments, coreg,
+       $(sec_qtrs) AS qtrs, uom, '' AS segments, coreg,
        if(trim(value) = '', NULL, toFloat64OrNull(value)) AS value, footnote
 FROM file('$f', CustomSeparatedWithNames,
     'adsh String, tag String, version String, ddate String, qtrs String, uom String,
@@ -175,9 +184,16 @@ WHERE tag != ''
 SQL
 }
 
-# sec_insert <table> <select> <query id> -> prints rows inserted, or empty on failure
+# sec_insert <table> <select> <query id> <expected rows> -> prints rows inserted, empty on failure
+#
+# An expected count of zero skips the insert. 2009Q1 is a real quarter of this publication and
+# every one of its four files is a header and nothing else - the XBRL mandate had not started -
+# and an INSERT that selects no rows fails with NO_DATA_TO_INSERT rather than doing nothing. Left
+# unhandled, the quarter fails on every run forever and never reaches the ledger, so the loader
+# retries it each week for the rest of time.
 sec_insert() {
-    local t="$1" sel="$2" qid="$3"
+    local t="$1" sel="$2" qid="$3" expected="${4:-1}"
+    if [ "${expected:-0}" = 0 ]; then echo 0; return 0; fi
     if ! INSERT_QUERY_ID="$qid" ch_insert_local "$t" "$sel" "${SEC_FMT[@]}" --max_memory_usage 20000000000; then
         drop_parts_of "$t" "$qid"
         return 1
@@ -219,15 +235,15 @@ sec_load_quarter() {
     log "$q: $(numfmt --to=iec "$bytes") - $(printf "%'d" "$n_sub") filings, $(printf "%'d" "$n_num") facts"
 
     local l_sub l_num l_pre l_tag
-    l_sub="$(sec_insert sec_financials_submissions  "$(sec_select_sub "$dir/sub.txt")" "sec-sub-$q-$stamp")" \
+    l_sub="$(sec_insert sec_financials_submissions  "$(sec_select_sub "$dir/sub.txt")" "sec-sub-$q-$stamp" "$n_sub")" \
         || { warn "$q: the submissions insert failed"; rm -rf "$dir"; return 1; }
-    l_tag="$(sec_insert sec_financials_tags         "$(sec_select_tag "$dir/tag.txt")" "sec-tag-$q-$stamp")" \
+    l_tag="$(sec_insert sec_financials_tags         "$(sec_select_tag "$dir/tag.txt")" "sec-tag-$q-$stamp" "$n_tag")" \
         || { warn "$q: the tags insert failed"; drop_parts_of sec_financials_submissions "sec-sub-$q-$stamp"; rm -rf "$dir"; return 1; }
-    l_pre="$(sec_insert sec_financials_presentation "$(sec_select_pre "$dir/pre.txt")" "sec-pre-$q-$stamp")" \
+    l_pre="$(sec_insert sec_financials_presentation "$(sec_select_pre "$dir/pre.txt")" "sec-pre-$q-$stamp" "$n_pre")" \
         || { warn "$q: the presentation insert failed"
              drop_parts_of sec_financials_submissions "sec-sub-$q-$stamp"
              drop_parts_of sec_financials_tags "sec-tag-$q-$stamp"; rm -rf "$dir"; return 1; }
-    l_num="$(sec_insert sec_financials              "$(sec_select_num "$dir/num.txt")" "sec-num-$q-$stamp")" \
+    l_num="$(sec_insert sec_financials              "$(sec_select_num "$dir/num.txt")" "sec-num-$q-$stamp" "$n_num")" \
         || { warn "$q: the numbers insert failed"
              drop_parts_of sec_financials_submissions "sec-sub-$q-$stamp"
              drop_parts_of sec_financials_tags "sec-tag-$q-$stamp"

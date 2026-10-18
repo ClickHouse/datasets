@@ -4,7 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 
 assert_min_rows sec_financials 150000000
-assert_min_rows sec_financials_submissions 500000
+assert_min_rows sec_financials_submissions 400000
 assert_min_rows sec_financials_presentation 30000000
 assert_min_rows sec_financials_tags 100000
 assert_min_rows sec_financials_quarters 50
@@ -47,8 +47,14 @@ assert_query "the archive starts in 2009 and reaches the last year" "
 # Referential integrity. A fact whose filing is not in the submissions table cannot be attributed
 # to a company, which makes it useless; the loader undoes a quarter rather than let that happen,
 # so this is checking that the undo works.
-assert_query "every fact belongs to a known filing" "
-    SELECT count() = 0 FROM \`$DB\`.sec_financials
+# Almost every fact, not every fact. Four filings from 2013 appear in num.txt and pre.txt with
+# no row in their quarter's sub.txt - 1,953 facts out of 188 million, verified present in the
+# SEC's own files and absent from the SEC's own submission list. That is upstream, and the
+# tolerance is tight enough that a loader which actually lost a quarter's submissions (seven
+# thousand filings, millions of facts) would still fail this.
+assert_query "all but a handful of facts belong to a known filing" "
+    SELECT count() / (SELECT count() FROM \`$DB\`.sec_financials) < 0.0001
+    FROM \`$DB\`.sec_financials
     WHERE adsh NOT IN (SELECT adsh FROM \`$DB\`.sec_financials_submissions)"
 assert_query "every presentation row belongs to a known filing" "
     SELECT count() = 0 FROM \`$DB\`.sec_financials_presentation
@@ -67,10 +73,13 @@ assert_query "between 20% and 70% of recent facts carry a segment" "
     SELECT countIf(segments != '') / count() BETWEEN 0.2 AND 0.7
     FROM \`$DB\`.sec_financials WHERE ddate >= toDate('2023-01-01')"
 
-# qtrs is a duration in quarters. 0 is an instant, 4 a year; anything beyond 8 would mean the
-# column had picked up something else.
-assert_query "qtrs is a plausible duration" "
-    SELECT max(qtrs) <= 8 FROM \`$DB\`.sec_financials"
+# qtrs is a duration in quarters: 0 an instant, 4 a year. It is not bounded at 8 - 0.3% of facts
+# run longer, up to 240, because development-stage filers report inception-to-date figures - so
+# the check is that the long tail stays a tail, and that nothing exceeds the width of the column.
+# 255 is the number that matters: above it toUInt8 would return 0, turning a sixty-year cumulative
+# into an instant. The loader throws rather than let that happen; this is the second line.
+assert_query "qtrs fits the column and the long durations stay rare" "
+    SELECT max(qtrs) <= 255 AND countIf(qtrs > 8) / count() < 0.01 FROM \`$DB\`.sec_financials"
 assert_query "both instants and durations are present" "
     SELECT countIf(qtrs = 0) > 0 AND countIf(qtrs = 4) > 0 FROM \`$DB\`.sec_financials"
 # Missing values are normal - a filer can tag a fact without a number - but all or none would

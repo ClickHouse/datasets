@@ -237,6 +237,7 @@ this project writes to the bucket.
 | [rir_delegations](rir_delegations/) | RIR delegated statistics | `rir_delegation_files`, `rir_delegations` | cron `40 7 * * *` |
 | [rpki](rpki/) | RPKI | `rpki_files`, `rpki_roas` | cron `50 8 * * *` |
 | [rum_archive](rum_archive/) | RUM Archive | `rum_archive_days`, `rum_archive_page_loads`, `rum_archive_resources` | cron `20 6 * * *` |
+| [sec_financials](sec_financials/) | SEC Financial Statement Data Sets — every number in every US public company's filings | `sec_financials`, `sec_financials_presentation`, `sec_financials_quarters`, `sec_financials_submissions`, `sec_financials_tags` | cron `10 7 * * 2` |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
