@@ -31,7 +31,7 @@ they would be loaded again as part of 2024 and counted twice.
 
 Prints the number of points seen (before nulls were dropped) to stderr as `points=<n>`.
 """
-import json
+import json, re
 import sys
 from datetime import datetime, timezone
 
@@ -209,10 +209,24 @@ def main():
                 points += 1
                 if v is None:
                     continue
-                # '2024' for a year, '2024-01' for a month. The value is the state at the END of
-                # the period; `period` is its first day so that it sorts and joins.
+                # THE MONTHLY LABEL IS 'MM.YYYY', NOT ISO. The API sends '2024' for a yearly
+                # step and '01.2002' - German order, dot separated - for a monthly one. Appending
+                # '-01' to that produced '01.2002-01', which ClickHouse rejected outright; the
+                # value of this being a hard parse rather than a concatenation is that a third
+                # format shows up as a failed load rather than as a silently wrong date.
+                #
+                # The value is the state at the END of the period; `period` is its first day so
+                # that it sorts and joins.
                 label = str(label)
-                period = label + "-01-01" if len(label) == 4 else label + "-01"
+                if re.fullmatch(r"\d{4}", label):
+                    period = label + "-01-01"
+                elif re.fullmatch(r"\d{2}\.\d{4}", label):
+                    mm, yyyy = label.split(".")
+                    period = "%s-%s-01" % (yyyy, mm)
+                elif re.fullmatch(r"\d{4}-\d{2}", label):
+                    period = label + "-01"
+                else:
+                    die("unrecognised period label %r for %s/%s" % (label, country, step))
                 out.write("%s\t%s\t%s\t%s\t%s\t%s\n"
                           % (esc(country), step, period, sid, unit, v))
     else:

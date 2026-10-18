@@ -208,7 +208,17 @@ pums_load() {
     bytes="$(stat -c %s "$zip")"
     rm -rf "$dir"; mkdir -p "$dir"
     if ! unzip -o -q -j "$zip" '*.csv' -d "$dir" 2>/dev/null; then
-        warn "$tag: did not unzip"; rm -rf "$dir" "$zip"; return 1
+        # Distinguish a corrupt archive from the Census Bureau's web application firewall
+        # handing back an HTML page with HTTP 200, which is what it does for at least one file
+        # (2018/1-Year/csv_hil.zip - "Request Rejected ... your support ID is"). Both end up
+        # here as "did not unzip", and they need completely different responses: retry the one,
+        # wait for them to fix the other.
+        if head -c 512 "$zip" | grep -qi '<html'; then
+            warn "$tag: the server returned a web page instead of a zip ($(stat -c %s "$zip") bytes) - this URL is being rejected upstream, not corrupted in transit"
+        else
+            warn "$tag: did not unzip ($(stat -c %s "$zip") bytes)"
+        fi
+        rm -rf "$dir" "$zip"; return 1
     fi
     rm -f "$zip"
     csv="$(find "$dir" -name '*.csv' | head -1)"
