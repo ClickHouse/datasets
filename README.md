@@ -215,7 +215,7 @@ this project writes to the bucket.
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |
 | [nyc_taxi](nyc_taxi/) | New York City taxi and for-hire vehicle trips | `nyc_taxi_fhvhv`, `nyc_taxi_green`, `nyc_taxi_trips`, `nyc_taxi_yellow`, `nyc_taxi_zones` | cron `0 8 * * *` |
 | [nypd_complaints](nypd_complaints/) | NYPD complaint data | `nypd_complaints` | cron `0 6 * * 1` |
-| [oeis](oeis/) | OEIS — the Online Encyclopedia of Integer Sequences | `oeis`, `oeis_keywords`, `oeis_sequences` | cron `30 6 * * *` |
+| [oeis](oeis/) | OEIS — the Online Encyclopedia of Integer Sequences | `oeis`, `oeis_bfiles`, `oeis_bfiles_loaded`, `oeis_keywords`, `oeis_sequences` | cron `30 6 * * *` |
 | [omdb](omdb/) | OMDB | `omdb_album_relation`, `omdb_albums`, `omdb_artist_album`, `omdb_artist_track`, `omdb_artists`, `omdb_features_track`, `omdb_playbacks`, `omdb_tracks` | static |
 | [one_billion_row_challenge](one_billion_row_challenge/) | The One Billion Row Challenge | `one_billion_row_challenge`, `one_billion_row_challenge_stations` | static |
 | [one_trillion_row_challenge](one_trillion_row_challenge/) | The One Trillion Row Challenge | `one_trillion_row_challenge`, `one_trillion_row_challenge_stations` | static |
@@ -254,6 +254,7 @@ this project writes to the bucket.
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
 | [wikistat](wikistat/) | Wikipedia pageviews (WikiStat) | `wikistat` | cron `15 * * * *` |
+| [world_bank_wdi](world_bank_wdi/) | World Development Indicators — the World Bank's cross-country panel | `world_bank_wdi`, `world_bank_wdi_countries`, `world_bank_wdi_notes`, `world_bank_wdi_series` | cron `40 5 * * 1` |
 | [wspr](wspr/) | WSPR — eighteen years of measured radio propagation | `wspr_files`, `wspr_spots` | cron `20 6 * * *` |
 | [youtube_dislikes](youtube_dislikes/) | YouTube dislikes | `youtube` | static |
 
