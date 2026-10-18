@@ -21,9 +21,6 @@ ATTACH TABLE datasets.openintel_rir_rdns UUID 'b4186957-d982-5650-a315-0590bbd6f
     records Array(Array(String))             -- and their values, aligned with record_types
 )
 ENGINE = MergeTree
--- By the file's own day, not by `time`: the records in a snapshot carry a timestamp of their own
--- that does not always fall in the month the file is filed under, and a month has to be one
--- partition for a failed load to be cleanly redone.
 -- No PARTITION BY; `date` - the day of the snapshot file, which is not always the month the records
 -- inside it claim - leads the sort key instead, because these tables are read as "the registry as it
 -- stood on this day".

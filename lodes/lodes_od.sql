@@ -53,8 +53,8 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
--- Workplace first: "who works here and where do they come from" is the question this file is
--- published to answer, and the reverse is answered by lodes_rac or by a scan.
+-- Year first, since a vintage is the unit this is loaded and queried in. Then the workplace
+-- block: "who works here and where do they come from" is the question this file is published to
+-- answer, and the reverse is answered by lodes_rac or by a scan.
 ORDER BY (year, w_geocode, h_geocode)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

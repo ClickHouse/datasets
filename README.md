@@ -426,7 +426,12 @@ no role, but an extract is a **job**, and jobs are created in your project.
    load, and a partition per measurement-month left openintel_fdns with 30,000 parts for the first
    1% of its data. The sort key is what makes queries fast; put the column you would have
    partitioned on at the front of it. If a loader needs to undo a half-finished insert, `drop_parts_of`
-   removes that insert's parts by name.
+   removes that insert's parts by name. It loses that race when the insert is long: over the half
+   hour a month of CrUX takes, the parts it committed first have already been merged into parts no
+   query id owns, and nine and a half million rows of four months nobody asked for are what that
+   looks like. A unit of work that runs for more than a few minutes belongs in a staging table of
+   its own, where failure is undone by dropping it and only a complete unit is moved into the table
+   readers see (`create_staging` and `append_from_staging`).
 5. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
 
 Throwing a dataset away costs more than loading it. ClickHouse deletes objects one at a time while

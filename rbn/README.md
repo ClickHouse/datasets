@@ -106,5 +106,6 @@ RBN_ONLY=202401 rbn/populate/run.sh  # one month
 ```
 
 A month of daily files is the unit of work: a day is ~400,000 rows and 6,400 inserts of that size
-would spend most of their time on round trips. `PARTITION BY toYYYYMM(time)` matches that unit, so a
-failed month can be undone exactly — each daily file was checked to hold only its own day.
+would spend most of their time on round trips. A failed month is undone by `drop_parts_of`, which
+removes the parts that insert wrote by name — each daily file was checked to hold only its own day,
+and the monitor asserts that the months in the table are exactly the months the ledger loaded.

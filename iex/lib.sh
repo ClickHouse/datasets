@@ -78,11 +78,9 @@ iex_note() {
               VALUES (toDate('$1'), '$IEX_FEED', '$2', $3, $4, $5, $6, $7, $8, $9)" >/dev/null
 }
 
-# iex_swap <table> <staging> - replace only the partitions the staging table holds.
-#
-# A day is the unit of work and the tables partition by month, so a day is NOT a partition: the
-# swap would take out the other nineteen days of the month. So this appends, and a failed insert
-# undoes its own parts by name - the same arrangement rbn uses.
+# There is no staging-and-swap here. No table in this collection is partitioned, so there is no
+# partition to replace: a day's insert appends, and a failed one undoes its own parts by name -
+# the same arrangement rbn uses.
 
 # iex_load_day <YYYYMMDD>
 # One capture: fetched, parsed, inserted, recorded. The gzip and the TSVs are deleted as soon as

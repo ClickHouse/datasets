@@ -12,16 +12,15 @@ assert_query "the table holds what the ledger says was inserted" "
          = (SELECT sum(rows_loaded) FROM \`$DB\`.wspr_files FINAL)"
 assert_query "a month is loaded once" "
     SELECT count() = uniqExact(month) FROM \`$DB\`.wspr_files FINAL"
-# A partition is a file, and the loader relies on that to undo a failed month with DROP PARTITION.
-# If a monthly file ever did contain a neighbouring month's timestamps the partition would stop
-# being the unit of recovery, and a retry would delete rows it had not written.
-#
-# Read from system.parts rather than from the table: the partition list is metadata, so this is
-# exact and free, where grouping twelve billion timestamps to answer the same question is neither.
-assert_query "the partitions are exactly the months the ledger loaded" "
-    SELECT (SELECT arraySort(groupUniqArray(partition)) FROM system.parts
-            WHERE database = '$DB' AND table = 'wspr_spots' AND active)
-         = (SELECT arraySort(groupUniqArray(formatDateTime(month, '%Y%m'))) FROM \`$DB\`.wspr_files FINAL)"
+# The months in the table are exactly the months the ledger says were loaded: nothing missing,
+# and no month present that no file brought. This used to read the partition list out of
+# system.parts, which was free; the table is not partitioned any more, so it reads the timestamps
+# instead. Twelve billion of them, but `time` leads the sort key and the column compresses to
+# about two gigabytes, which is a fair price once a day for the check that would catch a monthly
+# file carrying a neighbouring month's rows.
+assert_query "the months in the table are exactly the months the ledger loaded" "
+    SELECT (SELECT arraySort(groupUniqArray(toYYYYMM(time))) FROM \`$DB\`.wspr_spots)
+         = (SELECT arraySort(groupUniqArray(toUInt32(formatDateTime(month, '%Y%m')))) FROM \`$DB\`.wspr_files FINAL)"
 
 # The physics. WSPR's own decoder limits are about -34 dB SNR at the bottom; anything claiming to
 # have heard a signal at +60 dB over two thousand kilometres of ionosphere is a broken receiver,

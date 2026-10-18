@@ -3,15 +3,15 @@
 # mode: once
 # timeout: 72h
 # Every monthly file WSPRnet has published: 219 of them, 195 GB compressed, about twelve billion
-# rows. Safe to interrupt - the ledger records whole months and a half-loaded month drops its own
-# partition on the way out.
+# rows. Safe to interrupt - the ledger records whole months and a half-loaded month drops the parts
+# its own insert wrote on the way out.
 #
 #   WSPR_JOBS=2            months in flight (default 2)
 #   WSPR_ONLY=2015-06,...  only these months
 #
 # Newest first, so that the months anyone is likely to ask for arrive in the first hour rather than
-# after the 2008-2015 tail. The order only matters while the backfill is running; the table is
-# partitioned by month either way.
+# after the 2008-2015 tail. The order only matters while the backfill is running; `time` leads the
+# sort key either way, so the finished table reads the same whichever end it was filled from.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"

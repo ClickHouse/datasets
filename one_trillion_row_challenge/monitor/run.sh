@@ -9,10 +9,6 @@ assert_query "there are exactly one trillion rows" "
     SELECT count() = 1000000000000 FROM \`$DB\`.one_trillion_row_challenge"
 assert_query "every station in the data is one of the 413" "
     SELECT uniqExact(station) = 413 FROM \`$DB\`.one_trillion_row_challenge"
-assert_query "the partitions are the 27 distinct first letters" "
-    SELECT (SELECT uniqExact(partition) FROM system.parts
-            WHERE database = '$DB' AND table = 'one_trillion_row_challenge' AND active)
-         = (SELECT uniqExact(substring(station, 1, 1)) FROM \`$DB\`.one_trillion_row_challenge_stations)"
 
 # The generator against its own definition. At a trillion rows each station holds about 2.42
 # billion, so the sample statistics are tight enough that these bands are enormous - which is the

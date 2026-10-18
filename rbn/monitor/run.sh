@@ -29,13 +29,14 @@ assert_query "a month appears once in the ledger" "
 assert_query "no day is claimed twice within a month" "
     SELECT countIf(length(days) != length(arrayDistinct(days))) = 0 FROM \`$DB\`.rbn_files FINAL"
 
-# A partition is a month of files, and the loader relies on that. Read from system.parts: the
-# partition list is metadata, so this is exact and free where grouping two billion timestamps is
-# neither.
-assert_query "the partitions are exactly the months the ledger loaded" "
-    SELECT (SELECT arraySort(groupUniqArray(partition)) FROM system.parts
-            WHERE database = '$DB' AND table = 'rbn_spots' AND active)
-         = (SELECT arraySort(groupUniqArray(formatDateTime(month, '%Y%m'))) FROM \`$DB\`.rbn_files FINAL)"
+# The months in the table are exactly the months the ledger says were loaded. This used to read
+# the partition list out of system.parts, which was free; the table is not partitioned any more,
+# so it reads the timestamps instead. That is a scan of one column - `time` leads the sort key and
+# compresses to a few gigabytes - which is a fair price once a day for the check that catches both
+# a month that silently failed to load and rows landing in a month nobody asked for.
+assert_query "the months in the table are exactly the months the ledger loaded" "
+    SELECT (SELECT arraySort(groupUniqArray(toYYYYMM(time))) FROM \`$DB\`.rbn_spots)
+         = (SELECT arraySort(groupUniqArray(toUInt32(formatDateTime(month, '%Y%m')))) FROM \`$DB\`.rbn_files FINAL)"
 
 # What a skimmer reports. These are wide bounds that catch a shifted column, not a quiet day.
 assert_query "spot types are the four RBN publishes" "

@@ -96,13 +96,12 @@ country's borders at once, is stored with an empty `neighbour`. Filter it out be
 
 The API reads `start=2025-01-01` in the **country's own timezone**, so a German year begins at
 23:00 UTC on 31 December and a year's response spills eighty-four quarter-hours into the previous
-one. The time-series tables partition by (country, year) because that is exactly the loader's unit
-of work — one request, one atomic `REPLACE PARTITION`, no mutations, which `plain_rewritable` does
-not support anyway — so that spill would have made loading 2025 replace the 2024 partition with
-eighty-four rows.
+one. A country-year is the loader's unit of work, and rows from the wrong year would be counted
+against the wrong unit — silently, since nothing downstream would object to them.
 
-Requests are therefore made in ISO 8601 with a `Z`, the converter filters to the year as well, and
-the loader refuses to swap if a single unit ever produces more than one partition.
+Requests are therefore made in ISO 8601 with a `Z`, and the converter filters to the year as well —
+`ts()` in `convert.py` returns nothing for a timestamp outside it — so a row from the wrong year
+never reaches the table in the first place.
 
 ## Absence, not zero
 

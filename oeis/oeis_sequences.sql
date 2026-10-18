@@ -25,6 +25,5 @@ ATTACH TABLE datasets.oeis_sequences UUID 'ab6ea6f6-1724-594c-ad81-b94c79b3c606'
     author String                               -- the %A line, as published
 )
 ENGINE = MergeTree
-PARTITION BY tuple()
 ORDER BY a_number
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

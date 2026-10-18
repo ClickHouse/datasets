@@ -50,7 +50,6 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 -- scope first so that "real countries only" is a prefix rather than a scan, then country and
 -- series, because every question here is about one country's one technology over time.
 ORDER BY (scope, country, series, time)

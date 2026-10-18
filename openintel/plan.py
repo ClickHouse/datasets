@@ -4,8 +4,8 @@
 A unit is one month of one measurement. The exception is the month that is still being written: it
 gains a day every night, and re-reading a 60 GB month of .se to pick up one of them is exactly the
 undue load OpenINTEL's terms ask us not to cause, so the current month is loaded a day at a time.
-When the month is complete it is read once more as a whole - which drops the partition and replaces
-those days - so a day that failed halfway cannot leave anything behind for longer than a month.
+A month that has been started a day at a time is finished the same way, because there is no
+partition to wipe and so no way to replace those days wholesale: see the note further down.
 """
 import argparse, collections, datetime, re, sys
 

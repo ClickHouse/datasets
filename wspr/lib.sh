@@ -132,8 +132,9 @@ $sel"
 }
 
 # wspr_load_month <YYYY-MM>
-# One file, one INSERT, one ledger row. The partition is the month, so a failed load is undone
-# exactly - see the DROP PARTITION below and the note in wspr_spots.sql.
+# One file, one INSERT, one ledger row. A failed load undoes itself with drop_parts_of, which
+# removes the parts that INSERT created by name - the table is not partitioned, so there is no
+# month to drop. See the note in lib/common.sh for the one case it cannot undo.
 wspr_load_month() {
     local m="$1" url bytes qid rows month_start="$1-01"
     url="$WSPR_BASE/wsprspots-$m.csv.gz"
@@ -154,8 +155,8 @@ wspr_load_month() {
     if ! ch_query "INSERT INTO \`$DB\`.wspr_spots $(wspr_select "$url")" \
             --query_id "$qid" "${settings[@]}"; then
         # Whatever went wrong, the rows already committed have to go before anything is tried
-        # again - the partition is the month, so this is exact. See wspr_spots.sql.
-        ch_query "ALTER TABLE \`$DB\`.wspr_spots DROP PARTITION ${m:0:4}${m:5:2}" >/dev/null 2>&1 || true
+        # again. By part name, from this query_id, so it touches nothing else.
+        drop_parts_of wspr_spots "$qid"
         # One retry, with the parser that honours a backslash-escaped comma. Two months of the
         # archive need it and nothing says which until the fast reader trips over them; the same
         # retry also covers a read that simply dropped.
@@ -164,7 +165,7 @@ wspr_load_month() {
         if ! ch_query "INSERT INTO \`$DB\`.wspr_spots $(wspr_select_escaped "$url")" \
                 --query_id "$qid" "${settings[@]}"; then
             warn "$m: insert failed"
-            ch_query "ALTER TABLE \`$DB\`.wspr_spots DROP PARTITION ${m:0:4}${m:5:2}" >/dev/null 2>&1 || true
+            drop_parts_of wspr_spots "$qid"
             return 1
         fi
     fi
@@ -174,7 +175,7 @@ wspr_load_month() {
     # writing a ledger row for it would hide it forever. Undo and let the next run try again.
     if [ "${rows:-0}" = 0 ]; then
         warn "$m: the insert wrote no rows; not recording it"
-        ch_query "ALTER TABLE \`$DB\`.wspr_spots DROP PARTITION ${m:0:4}${m:5:2}" >/dev/null 2>&1 || true
+        drop_parts_of wspr_spots "$qid"
         return 1
     fi
 

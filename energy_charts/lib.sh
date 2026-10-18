@@ -188,15 +188,15 @@ ec_note() {
 }
 
 # ec_load_unit <endpoint> <key> <year>
-# One request, one conversion, one atomic partition swap, one ledger row. Everything the populate
-# and update scripts do is this in a loop.
+# One request, one conversion, one append, one ledger row. Everything the populate and update
+# scripts do is this in a loop.
 #
 # THE YEAR IS A UTC YEAR, and the request says so in ISO 8601 with a Z. Asked for `start=2025-01-01`
 # the API reads the date in the country's own timezone, so a German year begins at 23:00 UTC on
-# 31 December and the response spills eighty-four quarter-hours into the previous year - which,
-# with a partition per country-year, would mean loading 2025 REPLACED the 2024 partition with
-# those eighty-four rows. convert.py then filters to the year as well, so that a unit of work can
-# only ever touch the one partition it is named after.
+# 31 December and the response spills eighty-four quarter-hours into the previous year - which
+# would have them loaded once as the tail of 2025 and again as the head of 2024. convert.py then
+# filters to the year as well, so a unit of work can only ever write rows inside the year it is
+# named after.
 ec_load_unit() {
     local endpoint="$1" key="$2" year="$3"
     local table query kind step scope map=/dev/null

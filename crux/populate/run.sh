@@ -3,7 +3,7 @@
 # mode: once
 # timeout: 720h
 # All 107 months of CrUX, newest first. 2.19 billion rows. Safe to interrupt: crux_months
-# remembers what landed, and a month that fails drops its own partition on the way out.
+# remembers what landed, and a month that fails drops its own staging table on the way out.
 #
 #   CRUX_JOBS=3           months to read at once (default 3)
 #   CRUX_ORDER=asc        oldest first instead

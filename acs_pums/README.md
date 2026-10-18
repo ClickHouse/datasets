@@ -140,5 +140,6 @@ will take earlier vintages if someone supplies the types.
 acs_pums/populate/run.sh       # ~830 zips, 40 GB, 40 M person rows
 ```
 
-Each unit of work is one (vintage, period, record type, state), which is exactly one partition,
-so a reload is atomic and an interrupted run resumes from the ledger.
+Each unit of work is one (vintage, period, record type, state). The tables are not partitioned, so
+a unit is appended rather than swapped: a failed insert undoes its own parts by name and the ledger
+is what says whether a unit is in, so an interrupted run resumes from it.

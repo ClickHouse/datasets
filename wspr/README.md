@@ -121,11 +121,11 @@ WSPR_JOBS=2 wspr/populate/run.sh          # all 219 months, newest first
 WSPR_ONLY=2015-06 wspr/populate/run.sh    # one month
 ```
 
-`PARTITION BY toYYYYMM(time)`, which is unusual in this collection and earns it here: a partition is
-exactly one file, so an insert that dies halfway through three gigabytes can be undone with `DROP
-PARTITION` whatever the background merges have done to its parts. Every monthly file checked holds
-timestamps from its own month and no other, which is what makes that true, and the monitor asserts
-it on every run.
+No partitioning — `time` leads the sort key instead, so a date range reads only the granules it
+needs. An insert that dies halfway through three gigabytes is undone by `drop_parts_of`, which
+removes the parts that insert wrote by name. Every monthly file checked holds timestamps from its
+own month and no other, and the monitor asserts on every run that the months in the table are
+exactly the months the ledger loaded.
 
 One thing to expect while the backfill runs: a bare `SELECT count()` on `wspr_spots` takes
 *minutes* rather than milliseconds, and the monitor with it. Measured on 2026-10-16 with two

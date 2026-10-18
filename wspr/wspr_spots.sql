@@ -14,10 +14,10 @@
 --     SELECT toStartOfMonth(time) AS m, median(distance_km), count()
 --     FROM datasets.wspr_spots WHERE band = 14 GROUP BY m ORDER BY m
 --
--- The sort key puts one station's whole history on one band next to itself, which is the query
--- people actually arrive with ("how did my beacon do over the cycle"), and the month partition
--- means a time range never touches a file it does not need. Finding a *receiver* instead needs the
--- bloom filter; see below.
+-- The sort key leads with time, so a date range - which is how almost everyone arrives here -
+-- reads only the granules it needs. Band and transmitter follow, which keeps one beacon's spots
+-- on one band close together within any range. Finding a *receiver* instead needs the bloom
+-- filter; see below.
 --
 -- Coordinates are NOT stored, on purpose. `tx_grid` and `rx_grid` are Maidenhead locators and the
 -- centre of a square is an exact function of them, so four more Float32 columns on twelve billion
@@ -69,6 +69,5 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 ORDER BY (time, band, tx_sign)
 SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

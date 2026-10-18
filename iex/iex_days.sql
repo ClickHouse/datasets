@@ -1,8 +1,9 @@
 -- The load ledger: one row per trading day, and what the capture for it contained.
 --
--- A unit of work is one day's TOPS file, which is also one atomic swap of the day's partitions.
--- The counts come from the parser and from query_log separately - what the capture held against
--- what reached the table - so the monitor has two independent numbers to reconcile.
+-- A unit of work is one day's TOPS file. The insert appends, and a failed one undoes its own
+-- parts by name, so this ledger is what says whether a day is actually in. The counts come from
+-- the parser and from query_log separately - what the capture held against what reached the
+-- table - so the monitor has two independent numbers to reconcile.
 --
 -- `duplicate_segments` is worth watching on its own. IEX retransmits: the same stream offset
 -- arrives more than once in a capture, and a parser that took the packets at face value would

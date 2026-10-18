@@ -366,21 +366,36 @@ compact_staging() {
 }
 
 # append_from_staging <table> [<staging>]
-# Atomically appends everything in the staging table to <table> (all parts move at once; on plain_rewritable
-# disks a move is a rename, no data is copied), then drops the staging table. This is how chunked loads
-# (a month of files, a day of traces) become all-or-nothing without partition keys.
+# Atomically appends everything in the staging table to <table>, then drops the staging table. This
+# is how a chunked load (a month of files, a day of traces) becomes all-or-nothing: the long, flaky
+# part of the work writes into a table of its own, where a failure is undone by dropping it, and
+# only a complete unit is moved into the table readers see.
+#
+# The partition ids come from system.parts rather than being assumed to be 'all'. An unpartitioned
+# table has exactly one, 'all', which is the case everything here uses; a table that still has a
+# partition key - during a migration, say - has one per partition, and each moves in turn. Reading
+# the list costs nothing and makes the helper correct either way.
+#
+# Not free: MOVE PARTITION TO TABLE clones every file of every part (see replace_from_staging), so
+# compact_staging merges the staging table into one part first and the cost becomes one part's
+# worth of CopyObject calls rather than every part's.
 append_from_staging() {
-    local t="$1" s="${2:-$1_staging}"
+    local t="$1" s="${2:-$1_staging}" p
     compact_staging "$s"
-    if [ "$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")" != 0 ]; then
-        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID 'all' TO TABLE \`$DB\`.\`$t\`"
-    fi
+    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                         WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1"); do
+        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+    done
     ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
 
-# create_staging <table> -> creates <table>_staging with the same structure (empty), prints its name
+# create_staging <table> [<name>] -> creates an empty table with the same structure, prints its name
+#
+# The default name is <table>_staging, which is fine for a loader that does one unit at a time and
+# wrong for one that runs several in parallel: three workers sharing a staging table drop each
+# other's half-finished inserts. Pass a name that includes the unit when the loader is concurrent.
 create_staging() {
-    local t="$1" s="$1_staging"
+    local t="$1" s="${2:-$1_staging}"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
     ch_query "CREATE TABLE \`$DB\`.\`$s\` AS \`$DB\`.\`$t\`"
     echo "$s"

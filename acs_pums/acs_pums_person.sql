@@ -31,7 +31,7 @@ ATTACH TABLE datasets.acs_pums_person UUID '9ce82b03-96ea-50a9-a7c8-3dabc1d385ef
     period LowCardinality(String),              -- '1-Year' or '5-Year'; never mix them, see the README
     -- Two-digit state FIPS, derived: the column was called ST through 2022 and STATE from
     -- 2023, a pure rename with identical codes. Both are kept below as published; this is
-    -- the one that is always there, and it is the partition and sort key.
+    -- the one that is always there, and it is part of the sort key.
     state LowCardinality(String),
     ADJINC LowCardinality(String),               -- Adjustment factor for income and earnings dollar amounts (6 implied decimal places)
     AGEP Nullable(Int32),                        -- Age
@@ -339,6 +339,5 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 ORDER BY (vintage, period, state, SERIALNO)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

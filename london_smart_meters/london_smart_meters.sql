@@ -36,7 +36,6 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 -- A household's own history is the query this dataset exists for: its daily shape, its response
 -- to a price signal, its load factor. Everything else is an aggregate over all of them, which
 -- reads the table whatever the sort key says.

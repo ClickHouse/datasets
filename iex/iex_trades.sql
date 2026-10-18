@@ -28,8 +28,8 @@
 ATTACH TABLE datasets.iex_trades UUID '33d4b543-8ab8-5851-8922-54560d9df38f'
 (
     -- The trading day, from the file name rather than the timestamp: a handful of messages carry
-    -- clocks a few microseconds either side of midnight UTC and would otherwise land in the
-    -- wrong partition.
+    -- clocks a few microseconds either side of midnight UTC and would otherwise be filed under
+    -- the wrong day.
     date Date,
     -- Nanoseconds since the epoch, UTC, as the matching engine stamped it. US market hours are
     -- 14:30-21:00 UTC in summer and 14:30-21:00 EST shifted an hour in winter, so the regular
@@ -51,7 +51,8 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
--- Symbol first, because almost every question here is about one security over time.
+-- Date first: a query for one day or one range skips the rest through the sparse index, and a
+-- day is also the unit this table is loaded in. Symbol next, because within a day almost every
+-- question is about one security.
 ORDER BY (date, symbol, time)
 SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

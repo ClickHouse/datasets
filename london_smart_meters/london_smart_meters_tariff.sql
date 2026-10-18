@@ -21,6 +21,5 @@ ATTACH TABLE datasets.london_smart_meters_tariff UUID 'be063490-2db9-5df9-8e7d-3
     level LowCardinality(String)                -- 'Low', 'Normal' or 'High'
 )
 ENGINE = MergeTree
-PARTITION BY tuple()
 ORDER BY time
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

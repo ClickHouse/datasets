@@ -21,9 +21,6 @@ ATTACH TABLE datasets.openintel_rir_whois UUID 'daf43b04-62b6-578c-abf4-3c38d985
     use_route Bool
 )
 ENGINE = MergeTree
--- By the file's own day, not by `time`: the records in a snapshot carry a timestamp of their own
--- that does not always fall in the month the file is filed under, and a month has to be one
--- partition for a failed load to be cleanly redone.
 -- No PARTITION BY; `date` - the day of the snapshot file, which is not always the month the records
 -- inside it claim - leads the sort key instead, because these tables are read as "the registry as it
 -- stood on this day".

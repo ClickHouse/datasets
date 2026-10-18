@@ -141,8 +141,9 @@ print(d.get("numRows", 0), d.get("numBytes", 0))
 PY
 }
 
-# crux_load_month <yyyymm> - export one month to GCS, read it in, record it, delete the staging
-# copy. The projection is generated from the *Parquet* schema rather than the BigQuery one; the
+# crux_load_month <yyyymm> - export one month to GCS, read it into a staging table of its own,
+# move it in once it is complete, record it, and delete both staging copies - the Parquet in GCS
+# and the table. The projection is generated from the *Parquet* schema rather than the BigQuery one; the
 # column names and the struct member names survive the export, so projection.py needs no changes,
 # but the types differ slightly (histogram structs come back non-Nullable) and it is the exported
 # shape that has to be mapped.
@@ -178,25 +179,41 @@ crux_load_month() {
     cols="$(cut -f1 "$d" | paste -sd,)"
     log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
 
+    # THE MONTH IS BUILT IN A TABLE OF ITS OWN AND MOVED IN WHEN IT IS COMPLETE.
+    #
+    # A month is 25 million rows read from Parquet over the network and takes half an hour, and an
+    # insert that dies at minute twenty has still committed most of it. Those rows have to go
+    # before a retry, or the month is counted twice. drop_parts_of cannot do it here: it drops the
+    # parts one query id wrote, and over half an hour the earliest of them are long since merged
+    # into parts written by nobody. That is how 9.5 million rows of four months nobody asked for
+    # ended up in this table. DROP PARTITION could do it when the month was a partition; no table
+    # in this collection is partitioned any more, and a mutation is not an option on a
+    # plain_rewritable disk.
+    #
+    # So the long, flaky half of the work writes into crux_origins_stage_<month>, where failure is
+    # undone by dropping the table - exact, cheap, and true whatever the merges have done. Only a
+    # month whose row count matches BigQuery's own is moved into crux_origins, in one atomic
+    # MOVE PARTITION. Readers never see a partial month and the ledger never records one.
+    #
+    # The staging table also starts with no parts, so the long insert no longer competes with
+    # crux_origins' merge backlog - which is what TOO_MANY_PARTS below was mostly about.
+    local sel attempt out stage
+    stage="${t}_stage_$m"
+    sel="$(python3 "$DATASET_DIR/projection.py" "$m" "$d" \
+          | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"
     # TOO_MANY_PARTS is not a bad month, it is a table behind on merges - and failing the month
     # for it means failing every month for as long as the backlog lasts, which is how the first
     # full run died after 177 million rows. Wait for the merges and try again; anything else is a
     # real failure. Same shape as openintel's oi_insert.
-    local sel attempt out
-    sel="$(python3 "$DATASET_DIR/projection.py" "$m" "$d" \
-          | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"
     for attempt in 1 2 3 4 5 6; do
+        create_staging "$t" "$stage" >/dev/null
         out="$(ch --query_id "$qid" $CRUX_INSERT_SETTINGS \
-               --query "INSERT INTO \`$DB\`.\`$t\` $sel" 2>&1)" && break
-        # DROP PARTITION, not drop_parts_of. A failed month leaves committed rows behind, and
-        # drop_parts_of can only drop the parts the query id wrote - a background merge takes
-        # those away within minutes and the rows survive it, un-droppable, in a part written by
-        # nobody. That is how 9.5 million rows of four months nobody asked for ended up in this
-        # table. The partition is the month, so this is exact whatever the merges have done.
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION toDate('${m:0:4}-${m:4:2}-01')" >/dev/null 2>&1 || true
+               --query "INSERT INTO \`$DB\`.\`$stage\` $sel" 2>&1)" && break
+        # Everything the failed attempt wrote is in this table and nowhere else.
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null 2>&1 || true
         case "$out" in
             *TOO_MANY_PARTS*)
-                log "$m: crux_origins is behind on merges; waiting $((attempt * 180))s"
+                log "$m: behind on merges; waiting $((attempt * 180))s"
                 sleep $((attempt * 180)) ;;
             *)  warn "$m: insert failed"; printf '%s\n' "$out" | head -3 >&2
                 gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
@@ -208,8 +225,27 @@ crux_load_month() {
             rm -f "$d"; return 1
         fi
     done
-    ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
-    rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id='$qid' AND type='QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
+
+    # Compact first, then count. crux_origins is a ReplacingMergeTree and so is its staging table,
+    # so the OPTIMIZE FINAL inside compact_staging is the point at which two rows sharing a key
+    # would collapse into one. Counting before it would record a number in the ledger that the move
+    # then fails to deliver. CrUX has never produced such a pair - the monitor's count equality has
+    # held for every month - and if it ever does, this fails the month instead of hiding it.
+    compact_staging "$stage"
+
+    # Count the rows themselves, not query_log: this is the number that decides whether the month
+    # is published. BigQuery's own count for the month is what it has to match - the same equality
+    # the monitor asserts for every loaded month, checked here before anything reaches crux_origins
+    # rather than a day later.
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`" 2>/dev/null)"
+    if [ "${rows:-0}" = 0 ] || { [ "${bq_rows:-0}" != 0 ] && [ "${rows:-0}" != "${bq_rows}" ]; }; then
+        warn "$m: staged $(printf "%'d" "${rows:-0}") rows, BigQuery reported $(printf "%'d" "${bq_rows:-0}"); not publishing this month"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null 2>&1 || true
+        gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+        rm -f "$d"; return 1
+    fi
+    # Atomic, and the only point at which crux_origins changes.
+    append_from_staging "$t" "$stage"
     gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
     ch_query "INSERT INTO \`$DB\`.crux_months VALUES (
         toDate('${m:0:4}-${m:4:2}-01'), '$m', ${bq_rows:-0}, ${bq_bytes:-0}, ${rows:-0},

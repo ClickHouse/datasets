@@ -16,7 +16,6 @@ ATTACH TABLE datasets.oeis_keywords UUID 'd6975f22-da24-5f3c-b47d-fdd9cb2bf189'
     a_number UInt32
 )
 ENGINE = MergeTree
-PARTITION BY tuple()
 -- Keyword first: the question is almost always "which sequences are `core`", not "what is
 -- A000040 tagged with".
 ORDER BY (keyword, a_number)

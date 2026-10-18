@@ -24,10 +24,10 @@ times. Absence means "not reported", which is what the source means.
 
 A trailing `year` keeps only the rows inside that UTC year, and `--after <unix seconds>` drops
 rows at or before a timestamp already in the table - which is how the current year is topped up
-daily without re-inserting everything that is already there. The tables that carry a year partition
-by (key, year), so a unit of work must land in exactly one partition: the API reads an unqualified
-`start=2025-01-01` in the country's own timezone, which puts the first eighty-four quarter-hours of
-a German year into 2024 UTC and would have the 2025 load replace the 2024 partition with them.
+daily without re-inserting everything that is already there. A unit of work is one (key, year) and
+has to stay inside it: the API reads an unqualified `start=2025-01-01` in the country's own
+timezone, which puts the first eighty-four quarter-hours of a German year into 2024 UTC, where
+they would be loaded again as part of 2024 and counted twice.
 
 Prints the number of points seen (before nulls were dropped) to stderr as `points=<n>`.
 """

@@ -122,11 +122,10 @@ The unit of work is one (file, target table) pair, which is also how the ledger 
 abstracts pass over a works file moves five times the bytes of the references pass, and losing one
 should not mean redoing the other. About 3,000 pairs in total, of which 7,592 are works.
 
-`openalex_works` is partitioned by decade of publication rather than by the source's
-`updated_date`, which is an artefact of OpenAlex's pipeline and useless to a reader. A decade
-rather than a year because the corpus starts in the 1500s, and because the load unit is a file that
-spans every decade, so the partition cannot be the unit of recovery anyway — `drop_parts_of`
-handles that.
+`openalex_works` is not partitioned — no table here is — and `publication_year` leads its sort key
+rather than the source's `updated_date`, which is an artefact of OpenAlex's pipeline and useless to
+a reader. The load unit is a file spanning every decade, so a partition could never have been the
+unit of recovery anyway; `drop_parts_of` handles that.
 
 Nothing is mirrored to R2. The source is a public S3 bucket in us-east-1 with no egress conditions,
 which is already a better mirror than ours would be.

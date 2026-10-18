@@ -76,12 +76,11 @@ Identical to the billion-row table, chosen the same way and for the same measure
 comparison, the smallest. The full table of measurements is in
 [`one_billion_row_challenge/README.md`](../one_billion_row_challenge/README.md#not-stored-as-the-original-text).
 
-One difference: this table is **partitioned by the station's first letter**, 27 partitions, where
-the billion-row one has no partitioning at all. Nothing about the data wants partitioning — a row
-is a station and a number. But a trillion rows in a single partition is one merge tree that every
-background merge has to walk, and the load runs for days. Twenty-seven independent ones make the
-merges independent and let a generation run that goes wrong be undone in pieces. It costs a
-partition key no query will ever filter on, which is the cheapest thing here.
+No partitioning either, which is the rule for every table in this collection: on an object-storage
+disk each partition is another set of objects to create, merge and delete, and parts never merge
+across a partition boundary. `station` leads the sort key, which is the only column a query here
+filters or groups on, so it prunes exactly as a partition key would have. A generation run that
+goes wrong is undone with `drop_parts_of` rather than in letter-sized pieces.
 
 ## No ledger
 

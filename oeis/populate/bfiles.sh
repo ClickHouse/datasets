@@ -51,7 +51,7 @@ ch_query "SELECT prefix FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/null | sor
 [ "${OEIS_BFILE_REDO:-0}" = 1 ] && : > "$done_f"
 
 # One slice per thousand A-numbers, which is how the export groups its supporting files and how
-# this table partitions.
+# the ledger records what has been fetched.
 slices="$WORK_DIR/bfile-slices.txt"; : > "$slices"
 awk -F'\t' '{printf "A%03d\n", int($1/1000)}' "$man" | sort -u | while read -r p; do
     [ -z "${OEIS_BFILE_ONLY:-}" ] || [ "$p" = "$OEIS_BFILE_ONLY" ] || continue

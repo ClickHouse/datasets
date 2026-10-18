@@ -46,6 +46,5 @@ ATTACH TABLE datasets.oeis UUID '24963fb8-fd92-5a5a-8b7a-6ab26415f1cc'
 ENGINE = MergeTree
 -- Eighteen million rows is one small table and the A-number range is dense, so no partitioning:
 -- the sort key alone puts a sequence's terms next to each other, which is every query.
-PARTITION BY tuple()
 ORDER BY (a_number, n)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

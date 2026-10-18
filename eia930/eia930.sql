@@ -80,7 +80,6 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 -- scope first, so that the overwhelmingly common "real balancing authorities only" filter is a
 -- prefix rather than a scan, and because getting it wrong is the one mistake this table invites.
 -- Then demand for one balancing authority over time, and generation by fuel for one, which are

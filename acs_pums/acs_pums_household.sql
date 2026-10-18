@@ -21,7 +21,7 @@ ATTACH TABLE datasets.acs_pums_household UUID '79a18c3e-1d06-566a-998a-e3d204cca
     period LowCardinality(String),              -- '1-Year' or '5-Year'; never mix them, see the README
     -- Two-digit state FIPS, derived: the column was called ST through 2022 and STATE from
     -- 2023, a pure rename with identical codes. Both are kept below as published; this is
-    -- the one that is always there, and it is the partition and sort key.
+    -- the one that is always there, and it is part of the sort key.
     state LowCardinality(String),
     ACCESS LowCardinality(String),               -- Access to the Internet  [2017 2018 2019 only]
     ACCESSINET LowCardinality(String),           -- Access to the Internet  [2021 2022 2023 2024 5yr only]
@@ -278,6 +278,5 @@ ENGINE = MergeTree
 -- disk that manages a few object operations a second, and parts never merge across a partition
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
-PARTITION BY tuple()
 ORDER BY (vintage, period, state, SERIALNO)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

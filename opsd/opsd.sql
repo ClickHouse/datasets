@@ -50,7 +50,6 @@ ATTACH TABLE datasets.opsd UUID 'b5967303-a697-5328-8337-71094d365382'
 ENGINE = MergeTree
 -- No PARTITION BY. Fifteen million rows over six years is one small table, and a partition per
 -- year would be six sets of objects to manage for a dataset that is never written to again.
-PARTITION BY tuple()
 -- Country first: almost every question about this data is about one country or a few, and the
 -- variable next because asking for load without also reading prices is the common case.
 ORDER BY (country, zone, variable, time)
