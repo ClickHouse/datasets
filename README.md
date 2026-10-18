@@ -255,6 +255,7 @@ this project writes to the bucket.
 | [tw_weather](tw_weather/) | Taiwan historical weather | `tw_weather` | static |
 | [uk_postcodes](uk_postcodes/) | UK postcodes — the ONS Postcode Directory | `uk_postcodes` | cron `15 5 8 * *` |
 | [uk_price_paid](uk_price_paid/) | UK property prices (HM Land Registry Price Paid Data) | `uk_price_paid` | cron `0 4 * * 2` |
+| [us_wind_turbines](us_wind_turbines/) | US wind turbines — every utility-scale turbine in the United States | `us_wind_turbines` | cron `30 5 12 * *` |
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
 | [wikistat](wikistat/) | Wikipedia pageviews (WikiStat) | `wikistat` | cron `15 * * * *` |
