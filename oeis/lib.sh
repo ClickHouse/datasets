@@ -176,10 +176,33 @@ PY
 # oeis_bfile_parse - stdin is a b-file, stdout is TSV. Pure text, so it goes through awk.
 #
 # A b-file is two columns, `n a(n)`, one pair per line, with `#` comments and occasional blank
-# lines. Nothing else is legal and anything else is skipped. The Int256 test cannot be done in
-# awk - the numbers are far too large for a double - so it is done by digit count first and
-# refined in ClickHouse: a value of more than 77 digits certainly does not fit, and the loader
-# re-checks the 77-digit boundary cases when it inserts.
+# lines. Nothing else is legal and anything else is skipped.
+#
+# THE Int256 TEST CANNOT BE DONE IN awk and must not be done by digit count. awk has only
+# doubles, so the parse below prejudges on length - anything over 77 digits certainly does not
+# fit - and that is a filter, not the test. Int256 holds up to 5.79e76, which is a 77-digit
+# number, so SOME 77-digit values fit and some do not. 2,838 terms that do not were loaded as
+# wrapped negatives before this was caught, because the insert was a plain FORMAT TSV and the
+# refinement this comment used to promise did not exist.
+#
+# The exact test is the round trip in oeis_insert_bfiles below. It has to be a round trip:
+# toInt256OrNull does NOT return NULL on overflow, it silently wraps, so comparing the formatted
+# result against the original digits is the only thing that can tell a fit from a wrap.
+
+# oeis_bfile_select <tsv> - the insert, with the exact Int256 test.
+#
+# Column 3 of the TSV is awk's length-based guess and is deliberately ignored here; `value` is
+# derived from the digits themselves. The round trip is the whole point: toInt256OrNull wraps
+# rather than failing on an out-of-range value, so toString(toInt256OrNull(x)) = x is what
+# separates a number that fits from one that silently became negative.
+oeis_bfile_select() {
+    cat <<SQL
+SELECT a_number, n,
+       if(toString(toInt256OrNull(value_str)) = value_str, toInt256OrNull(value_str), NULL) AS value,
+       value_str
+FROM file('$1', TSV, 'a_number UInt32, n Int32, awk_guess String, value_str String')
+SQL
+}
 
 # oeis_load_bfile_slice <prefix>
 # One directory of the export - a thousand A-numbers, about six hundred b-files - fetched,
@@ -258,7 +281,7 @@ oeis_load_bfile_slice() {
     local qid loaded
     qid="oeis-bf-$prefix-$(date -u +%s)"
     if ! ch --input_format_null_as_default 0 --query_id "$qid" \
-            --query "INSERT INTO \`$DB\`.oeis_bfiles FORMAT TSV" < "$tsv"; then
+            --query "INSERT INTO \`$DB\`.oeis_bfiles $(oeis_bfile_select "$tsv")"; then
         warn "$prefix: the insert failed"
         drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
     fi
