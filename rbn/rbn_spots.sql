@@ -21,7 +21,7 @@
 -- There are no coordinates and no distances here, because RBN does not publish grid squares - only
 -- the DXCC prefix and continent of each end. Joining `tx_prefix` to a prefix-to-entity list is the
 -- usual way to get further, and `fcc_amateur` resolves the US callsigns to a state.
-ATTACH TABLE datasets.rbn_spots UUID 'c0f076f3-497a-5324-b1d4-1568a4c5b2c9'
+ATTACH TABLE datasets.rbn_spots UUID 'b23c9fdb-566a-4ebf-a299-a06bd73cca57'
 (
     time DateTime,                              -- when the skimmer decoded it, UTC, second resolution
     -- The band as RBN labels it, a string: '40m', '20m', '472kHz'. Kept as published rather than
