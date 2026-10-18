@@ -202,6 +202,7 @@ this project writes to the bucket.
 | [menus](menus/) | New York Public Library "What's on the Menu?" | `menus_dish`, `menus_menu`, `menus_menu_item`, `menus_menu_item_denorm`, `menus_menu_page` | static |
 | [metrica](metrica/) | Anonymized web analytics (Yandex.Metrica) | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench (Brown University Benchmark) | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
+| [microsoft_buildings](microsoft_buildings/) | Microsoft building footprints — ~1.4 billion buildings, as polygons | `microsoft_buildings`, `microsoft_buildings_files` | cron `40 3 * * 6` |
 | [minicrawl](minicrawl/) | Mini-crawl of the top million websites | `minicrawl`, `minicrawl_processed` | cron `30 0 * * *` |
 | [mlab](mlab/) | M-Lab | `mlab_daily_stats`, `mlab_files` | cron `0 13 * * 1` |
 | [mongodb_samples](mongodb_samples/) | MongoDB sample databases | `mongodb_samples` | static |
