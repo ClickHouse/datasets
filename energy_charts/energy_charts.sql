@@ -54,4 +54,4 @@ PARTITION BY tuple()
 -- scope first so that "real countries only" is a prefix rather than a scan, then country and
 -- series, because every question here is about one country's one technology over time.
 ORDER BY (scope, country, series, time)
-SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

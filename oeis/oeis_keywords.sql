@@ -20,4 +20,4 @@ PARTITION BY tuple()
 -- Keyword first: the question is almost always "which sequences are `core`", not "what is
 -- A000040 tagged with".
 ORDER BY (keyword, a_number)
-SETTINGS disk = 'oeis', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

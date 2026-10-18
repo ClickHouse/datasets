@@ -39,4 +39,4 @@ ENGINE = MergeTree
 -- key instead, where it prunes just as well and costs nothing.
 PARTITION BY tuple()
 ORDER BY (a_number, n)
-SETTINGS disk = 'oeis', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

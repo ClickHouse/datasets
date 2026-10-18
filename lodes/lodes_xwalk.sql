@@ -73,4 +73,4 @@ ATTACH TABLE datasets.lodes_xwalk UUID '59ff876d-285b-59e8-b9cf-57766b285bc5'
 ENGINE = MergeTree
 PARTITION BY tuple()
 ORDER BY tabblk2020
-SETTINGS disk = 'lodes', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -45,10 +45,10 @@ ATTACH TABLE datasets.rbn_spots UUID 'c0f076f3-497a-5324-b1d4-1568a4c5b2c9'
     INDEX rx_call_bf rx_call TYPE bloom_filter(0.01) GRANULARITY 4
 )
 ENGINE = MergeTree
--- A month, not a day. The load unit is a month of daily files, and a partition per day would be
--- 6,400 of them on a disk that manages a handful of object operations a second; a partition per
--- month is 213 and still lets a failed month be undone exactly with DROP PARTITION. Each daily file
--- was checked to hold only its own day, so a month's files are exactly one partition.
-PARTITION BY toYYYYMM(time)
-ORDER BY (band, tx_call, time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
+ORDER BY (time, band, tx_call)
 SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

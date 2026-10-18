@@ -73,12 +73,10 @@ ATTACH TABLE datasets.openalex_works UUID '682c1417-ac83-5794-abc8-70c26a9882dc'
     INDEX doi_bf doi TYPE bloom_filter(0.01) GRANULARITY 4
 )
 ENGINE = MergeTree
--- PARTITION BY the decade of publication, not by updated_date. The snapshot is partitioned by when
--- OpenAlex last touched a record, which is an artefact of their pipeline and useless to a reader;
--- publication year is what every query filters on. A decade rather than a year because the corpus
--- runs from the 1500s and a partition per year would be five hundred of them, most holding a
--- handful of rows - and because the load unit here is a source file, which spans all of them, so
--- the partition cannot be the unit of recovery anyway. drop_parts_of handles that.
-PARTITION BY intDiv(toInt32(publication_year), 10)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (publication_year, source_id, id)
 SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -87,6 +87,10 @@ ATTACH TABLE datasets.crux_origins UUID 'fa2180d1-838b-5d43-b195-073e8ad4641c'
 -- option on a plain_rewritable disk. DROP PARTITION is exact, cheap and always works. 107
 -- partitions, one per month, is also a reasonable number of them.
 ENGINE = ReplacingMergeTree(retrieved_at)
-PARTITION BY month
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (month, origin, form_factor, effective_connection_type)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

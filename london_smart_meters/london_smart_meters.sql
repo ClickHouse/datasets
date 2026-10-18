@@ -41,4 +41,4 @@ PARTITION BY tuple()
 -- to a price signal, its load factor. Everything else is an aggregate over all of them, which
 -- reads the table whatever the sort key says.
 ORDER BY (household, time)
-SETTINGS disk = 'london_smart_meters', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

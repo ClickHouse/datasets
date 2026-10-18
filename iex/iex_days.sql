@@ -24,4 +24,4 @@ ATTACH TABLE datasets.iex_days UUID '0b7fbd8a-52c7-5742-b3b8-a485b5236990'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (date, feed)
-SETTINGS disk = 'iex', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

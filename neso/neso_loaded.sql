@@ -15,4 +15,4 @@ ATTACH TABLE datasets.neso_loaded UUID '6ef8b42c-028c-53d7-8ba9-e82ade16ab76'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (resource, year)
-SETTINGS disk = 'neso', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

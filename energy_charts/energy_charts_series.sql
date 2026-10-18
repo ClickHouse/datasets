@@ -28,4 +28,4 @@ ATTACH TABLE datasets.energy_charts_series UUID '3eebfb49-7f1a-5aa3-b69c-3f99ae2
 )
 ENGINE = ReplacingMergeTree(checked_at)
 ORDER BY (endpoint, country, series)
-SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

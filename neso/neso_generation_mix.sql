@@ -37,4 +37,4 @@ ENGINE = MergeTree
 -- key instead, where it prunes just as well and costs nothing.
 PARTITION BY tuple()
 ORDER BY (kind, series, time)
-SETTINGS disk = 'neso', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

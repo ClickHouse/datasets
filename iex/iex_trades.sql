@@ -54,4 +54,4 @@ ENGINE = MergeTree
 PARTITION BY tuple()
 -- Symbol first, because almost every question here is about one security over time.
 ORDER BY (date, symbol, time)
-SETTINGS disk = 'iex', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

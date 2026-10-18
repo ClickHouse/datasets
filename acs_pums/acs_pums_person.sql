@@ -341,4 +341,4 @@ ENGINE = MergeTree
 -- key instead, where it prunes just as well and costs nothing.
 PARTITION BY tuple()
 ORDER BY (vintage, period, state, SERIALNO)
-SETTINGS disk = 'acs_pums', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

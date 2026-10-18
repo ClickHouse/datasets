@@ -36,4 +36,4 @@ ENGINE = MergeTree
 -- key instead, where it prunes just as well and costs nothing.
 PARTITION BY tuple()
 ORDER BY (date, kind, symbol, time)
-SETTINGS disk = 'iex', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

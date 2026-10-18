@@ -25,12 +25,10 @@ ATTACH TABLE datasets.one_trillion_row_challenge UUID '3f241bd4-6eba-50d8-9949-6
     temperature Decimal32(1) CODEC(T64, ZSTD(1))   -- degrees Celsius, exactly one fractional digit
 )
 ENGINE = MergeTree
--- PARTITION BY the station's first letter, unlike the billion-row table which has no partitioning
--- at all. Nothing about the data wants partitioning - a row is a station and a number - but a
--- trillion rows in one partition is a single merge tree that every background merge has to walk,
--- and the load runs for days. Twenty-odd partitions keyed on something constant per row make the
--- merges independent and let a generation run that goes wrong be undone in pieces. It costs a
--- partition key that no query will ever filter on, which is the cheapest thing here.
-PARTITION BY substring(station, 1, 1)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY station
 SETTINGS disk = 'datasets';

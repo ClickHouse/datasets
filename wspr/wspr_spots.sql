@@ -65,12 +65,10 @@ ATTACH TABLE datasets.wspr_spots UUID 'a91a2ef6-6834-5e8d-902d-1db0be750c2a'
     INDEX rx_sign_bf rx_sign TYPE bloom_filter(0.01) GRANULARITY 4
 )
 ENGINE = MergeTree
--- PARTITION BY the load unit, deliberately. A month is one file and one insert, and when an insert
--- of three billion compressed bytes dies halfway the rows it already committed have to go. The
--- parts a query id wrote can be dropped only until a merge folds them into parts written by
--- nobody, which takes minutes; DROP PARTITION is exact whatever the merges have done. Verified
--- that this is safe: every monthly file checked (2008-03, 2012-06, 2015-06, 2026-05) holds
--- timestamps from that month and no other, so a partition is exactly a file.
-PARTITION BY toYYYYMM(time)
-ORDER BY (band, tx_sign, time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
+ORDER BY (time, band, tx_sign)
 SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

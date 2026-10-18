@@ -57,4 +57,4 @@ PARTITION BY tuple()
 -- Workplace first: "who works here and where do they come from" is the question this file is
 -- published to answer, and the reverse is answered by lodes_rac or by a scan.
 ORDER BY (year, w_geocode, h_geocode)
-SETTINGS disk = 'lodes', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -37,4 +37,4 @@ ENGINE = MergeTree
 -- key instead, where it prunes just as well and costs nothing.
 PARTITION BY tuple()
 ORDER BY time
-SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

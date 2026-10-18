@@ -17,4 +17,4 @@ ATTACH TABLE datasets.london_smart_meters_files UUID 'c444c48f-a1da-569c-a226-8c
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY file
-SETTINGS disk = 'london_smart_meters', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
