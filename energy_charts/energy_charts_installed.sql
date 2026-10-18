@@ -27,9 +27,10 @@ ATTACH TABLE datasets.energy_charts_installed UUID '771dd2d6-b4f0-5107-a4a6-377a
     value Float64
 )
 ENGINE = MergeTree
--- The unit of work is one country at one time step - the whole history arrives in a single
--- request - so that is the partition. Without time_step in the key, loading the monthly series
--- would replace the yearly ones.
-PARTITION BY (country, time_step)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (country, time_step, series, period)
 SETTINGS disk = 'energy_charts', refresh_parts_interval = 21600;

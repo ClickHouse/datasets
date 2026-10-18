@@ -108,7 +108,7 @@ neso_check_header() {
 # `NA` is dropped rather than stored. There was no Viking Link in 2001 and a flow of zero would
 # be a claim that there was one and it carried nothing.
 neso_demand_select() {
-    local csv="$1"
+    local csv="$1" after="${2:-1970-01-01 00:00:00}"
     local col first=1 flag='0'
     # The flag column only exists in the current-year file; everything older is an outturn.
     if head -1 "$csv" | grep -q 'FORECAST_ACTUAL_INDICATOR'; then
@@ -144,6 +144,8 @@ neso_demand_select() {
         printf 'WHERE value IS NOT NULL AND d IS NOT NULL\n'
         printf '  AND p BETWEEN 1 AND 50\n'
         printf '  AND toYear(d) BETWEEN 2000 AND toYear(today()) + 1\n'
+        # Only what is not already in the table; see neso_high_water.
+        printf "  AND t > toDateTime('%s')\n" "$after"
     }
 }
 
@@ -210,24 +212,19 @@ neso_note() {
               VALUES ('$1', $2, $3, $4, $5)" >/dev/null
 }
 
-# neso_swap_year <table> <staging>  - replace only the partitions the staging table holds.
-# A unit of work is one year and the tables partition by year, so this touches exactly the year
-# just loaded and leaves every other one alone. It refuses if a unit produced more than one.
-neso_swap_year() {
-    local t="$1" s="$2" p parts
-    compact_staging "$s"
-    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
-                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
-    if [ -z "$parts" ]; then ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; fi
-    for p in $parts; do
-        if ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$t'
-                     AND active AND partition_id = '$p'" | grep -qv '^0$'; then
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
-        else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
-        fi
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+# NO PARTITION SWAP, AND THEREFORE A HIGH-WATER MARK. neso_demand is unpartitioned, so a year
+# cannot be replaced atomically - it is appended. That is fine for a finished year, which is
+# fetched once and never again, but the CURRENT year's file is republished every day with another
+# day of settlement periods in it, and appending the whole file daily would duplicate everything
+# already loaded.
+#
+# So the loader asks the table what it already has and the select drops anything at or before it.
+# The cost is that a restatement of an already-loaded settlement period is not picked up; NESO
+# does restate, and the remedy is a reload of the year with the table dropped first. That is a
+# decision rather than a guess, which is why neso_loaded records the vintage stamp.
+neso_high_water() {
+    ch_query "SELECT ifNull(toString(max(time)), '1970-01-01 00:00:00')
+              FROM \`$DB\`.neso_demand WHERE toYear(time) = $1" 2>/dev/null || echo '1970-01-01 00:00:00'
 }
 
 # neso_load_demand <year>
@@ -241,19 +238,20 @@ neso_load_demand() {
     source_rows=$(( $(wc -l < "$csv") - 1 ))
     neso_check_header "$csv"
 
-    s="$(create_staging neso_demand)"
+    local after; after="$(neso_high_water "$year")"
     qid="neso-demand-$year-$(date -u +%s)"
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(neso_demand_select "$csv")"; then
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local neso_demand "$(neso_demand_select "$csv" "$after")"; then
         warn "$year: the insert failed"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -f "$csv"; return 1
+        drop_parts_of neso_demand "$qid"; rm -f "$csv"; return 1
     fi
     rm -f "$csv"
     rows="$(inserted_rows "$qid")"
-    if [ "${rows:-0}" -lt "$source_rows" ]; then
-        warn "$year: only ${rows:-0} rows from $source_rows settlement periods; not swapping it in"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; return 1
+    # Nothing new is the normal answer for a year already loaded, not a failure.
+    if [ "${rows:-0}" = 0 ]; then
+        log "demand $year: nothing newer than $after"
+        neso_note demand "$year" 0 "$source_rows" "$bytes"
+        return 0
     fi
-    neso_swap_year neso_demand "$s" || { warn "$year: the swap found nothing to swap"; return 1; }
     neso_note demand "$year" "$rows" "$source_rows" "$bytes"
     log "demand $year: $(printf "%'d" "$rows") rows from $(printf "%'d" "$source_rows") settlement periods"
 }

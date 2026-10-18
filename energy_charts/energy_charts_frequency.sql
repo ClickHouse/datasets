@@ -31,6 +31,10 @@ ATTACH TABLE datasets.energy_charts_frequency UUID '8c157cbb-11fd-5987-aadf-18c9
     hz Float32 CODEC(Gorilla, ZSTD(1))
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY time
 SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;

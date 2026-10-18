@@ -33,9 +33,10 @@ ATTACH TABLE datasets.oeis_bfiles UUID '50e2ed08-ac53-59fb-badb-adb76b0dbbce'
     value_str String                            -- always exact
 )
 ENGINE = MergeTree
--- A partition per thousand A-numbers, which is also the loader's unit of work: the export groups
--- supporting files into directories of a thousand, so a slice is a partition and re-loading one
--- is an atomic swap.
-PARTITION BY intDiv(a_number, 1000)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (a_number, n)
 SETTINGS disk = 'oeis', refresh_parts_interval = 86400;

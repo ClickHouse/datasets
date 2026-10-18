@@ -57,6 +57,13 @@ assert_query "the five-year sample really is about five times the one-year sampl
 assert_query "the eighty replicate weights are there and centred on the main one" "
     SELECT abs(avg((PWGTP1 + PWGTP20 + PWGTP40 + PWGTP60 + PWGTP80) / 5) - avg(PWGTP)) / avg(PWGTP) < 0.05
     FROM \`$DB\`.acs_pums_person WHERE vintage = 2024 AND period = '1-Year'"
+# AND THEY GO NEGATIVE, which is the whole reason they are signed. Successive-difference
+# replication produces the odd negative weight - Alaska 2017 has three, the lowest -8 - while the
+# main weight never does. A load that typed these unsigned fails outright; one that clamped them
+# at zero would silently corrupt every standard error computed from them. Both halves asserted.
+assert_query "replicate weights go negative and main weights do not" "
+    SELECT countIf(PWGTP1 < 0 OR PWGTP4 < 0 OR PWGTP40 < 0) > 0 AND min(PWGTP) >= 0
+    FROM \`$DB\`.acs_pums_person"
 
 # Coverage: fifty states, DC and Puerto Rico, in every vintage loaded.
 assert_query "every vintage covers all fifty states, DC and Puerto Rico" "

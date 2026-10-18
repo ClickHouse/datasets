@@ -181,50 +181,22 @@ pums_note() {
               VALUES ($1, '$2', '$3', '$4', $5, $6, $7, $8)" >/dev/null
 }
 
-# pums_staging <table> <tag> - a staging table whose name nobody else will use.
+# NO PARTITION SWAP. The tables are unpartitioned - see acs_pums_person.sql - so a unit of work is
+# no longer a partition and cannot be replaced atomically. It is appended instead, and a failed
+# insert undoes its own parts by name through drop_parts_of.
 #
-# lib/common.sh's create_staging names it `<table>_staging`, which is exactly one name per table -
-# fine for a loader that runs one worker per table, and a collision for this one, which runs
-# three. Two workers loading two states of the same vintage would drop each other's staging table
-# halfway through, which is what four simultaneous "the insert failed" warnings turned out to be.
-pums_staging() {
-    local t="$1" tag="$2"
-    local s="${t}_staging_$(printf '%s' "$tag" | tr -c 'a-zA-Z0-9' '_')"
-    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-    ch_query "CREATE TABLE \`$DB\`.\`$s\` AS \`$DB\`.\`$t\`"
-    echo "$s"
-}
-
-# pums_swap <table> <staging> - replace only the partitions the staging table holds.
-# A unit of work is one (vintage, period, state) and the tables partition by exactly that, so this
-# touches the one partition just loaded. It refuses if a unit ever produced more than one.
-pums_swap() {
-    local t="$1" s="$2" p parts
-    compact_staging "$s"
-    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
-                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
-    [ -n "$parts" ] || { ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; }
-    if [ "$(wc -l <<<"$parts")" != 1 ]; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-        die "$t: one file produced $(wc -l <<<"$parts") partitions; refusing to swap"
-    fi
-    for p in $parts; do
-        if ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$t'
-                     AND active AND partition_id = '$p'" | grep -qv '^0$'; then
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
-        else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
-        fi
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
-}
+# WHICH MEANS A RE-LOAD WOULD DOUBLE A FILE. The ledger is what prevents that: a (vintage, period,
+# record type, state) already in acs_pums_files is never fetched again, and PUMS_REDO=1 is only
+# safe after dropping the tables. That is an acceptable trade here because the Census Bureau does
+# not revise a PUMS file once it is published - a vintage is immutable, unlike the energy feeds
+# next door, which is why those got a high-water mark and this did not.
 
 # pums_load <vintage> <period> <record type> <state>
 pums_load() {
     local vintage="$1" period="$2" rt="$3" st="$4"
     local tag="$vintage/$period/$rt/$st"
     local table="acs_pums_$rt"
-    local url zip dir csv rows source_rows ncol bytes qid s
+    local url zip dir csv rows source_rows ncol bytes qid
     url="$(pums_url "$vintage" "$period" "$rt" "$st")"
     zip="$WORK_DIR/$vintage-$period-$rt-$st.zip"
     dir="$WORK_DIR/$vintage-$period-$rt-$st"
@@ -248,21 +220,19 @@ pums_load() {
         rm -rf "$dir"; return 0
     fi
 
-    s="$(pums_staging "$table" "$vintage-$period-$st")"
     qid="pums-$vintage-$period-$rt-$st-$(date -u +%s)"
     if ! clickhouse local --query "$(pums_select "$vintage" "$period" "$rt" "$csv") FORMAT Native" \
          | ch --query_id "$qid" --query \
-             "INSERT INTO \`$DB\`.\`$s\` ($(pums_columns "$vintage" "$period" "$rt" "$csv")) FORMAT Native"; then
+             "INSERT INTO \`$DB\`.\`$table\` ($(pums_columns "$vintage" "$period" "$rt" "$csv")) FORMAT Native"; then
         warn "$tag: the insert failed"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -rf "$dir"; return 1
+        drop_parts_of "$table" "$qid"; rm -rf "$dir"; return 1
     fi
     rm -rf "$dir"
     rows="$(inserted_rows "$qid")"
     if [ "${rows:-0}" != "$source_rows" ]; then
-        warn "$tag: $rows rows from $source_rows lines; not swapping it in"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; return 1
+        warn "$tag: $rows rows from $source_rows lines; undoing"
+        drop_parts_of "$table" "$qid"; return 1
     fi
-    pums_swap "$table" "$s"
     pums_note "$vintage" "$period" "$rt" "$st" "$rows" "$source_rows" "$ncol" "$bytes"
     log "$tag: $(printf "%'d" "$rows") rows, $ncol columns"
 }

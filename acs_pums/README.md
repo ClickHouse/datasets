@@ -63,6 +63,13 @@ For a **standard error**, the eighty replicate weights `PWGTP1`–`PWGTP80` are 
 provides: compute your statistic eighty-one times and combine. Without them a PUMS estimate has
 no confidence interval, which is why they are loaded rather than dropped as bulk.
 
+**The replicate weights are signed; the main weight is not.** Successive-difference replication
+produces the occasional negative — Alaska's 2017 file has three, the lowest −8 — so `PWGTP1`–`
+PWGTP80` and `WGTP1`–`WGTP80` are `Int32`. A loader that types them unsigned fails outright on
+those three rows in six thousand; one that clamps them at zero silently corrupts every standard
+error computed from them. The monitor asserts both that negatives exist in the replicates and
+that none exist in `PWGTP`.
+
 ## Never mix the periods, and never stack the 5-year files
 
 `period` is `1-Year` or `5-Year` and they are **different samples of different populations**.

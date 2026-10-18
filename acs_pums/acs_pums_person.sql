@@ -18,6 +18,11 @@
 -- Use sum(PWGTP) where you would count and avgWeighted(x, PWGTP) where you would average. For a
 -- standard error, the eighty replicate weights PWGTP1..PWGTP80 are what the Bureau provides.
 --
+-- PWGTP is unsigned and PWGTP1..PWGTP80 are NOT. Successive-difference replication produces the
+-- odd negative weight - Alaska 2017 has three, the lowest -8 - while the main weight, being a
+-- count of people, never does. Type them unsigned and the load fails; clamp them at zero and
+-- every standard error computed from them is quietly wrong.
+--
 -- JOIN TO acs_pums_household ON (vintage, period, SERIALNO), which is how a person is attached
 -- to where they live. SERIALNO is unique only within a vintage and period.
 ATTACH TABLE datasets.acs_pums_person UUID '9ce82b03-96ea-50a9-a7c8-3dabc1d385ef'
@@ -202,86 +207,86 @@ ATTACH TABLE datasets.acs_pums_person UUID '9ce82b03-96ea-50a9-a7c8-3dabc1d385ef
     PUBCOV LowCardinality(String),               -- Public health coverage recode
     PUMA String,                                 -- Public use microdata area code (PUMA) based on 2010 Census definition (areas with population
     PWGTP UInt32,                                -- Person's weight
-    PWGTP1 UInt32,                               -- Person's Weight replicate 1
-    PWGTP10 UInt32,                              -- Person's Weight replicate 10
-    PWGTP11 UInt32,                              -- Person's Weight replicate 11
-    PWGTP12 UInt32,                              -- Person's Weight replicate 12
-    PWGTP13 UInt32,                              -- Person's Weight replicate 13
-    PWGTP14 UInt32,                              -- Person's Weight replicate 14
-    PWGTP15 UInt32,                              -- Person's Weight replicate 15
-    PWGTP16 UInt32,                              -- Person's Weight replicate 16
-    PWGTP17 UInt32,                              -- Person's Weight replicate 17
-    PWGTP18 UInt32,                              -- Person's Weight replicate 18
-    PWGTP19 UInt32,                              -- Person's Weight replicate 19
-    PWGTP2 UInt32,                               -- Person's Weight replicate 2
-    PWGTP20 UInt32,                              -- Person's Weight replicate 20
-    PWGTP21 UInt32,                              -- Person's Weight replicate 21
-    PWGTP22 UInt32,                              -- Person's Weight replicate 22
-    PWGTP23 UInt32,                              -- Person's Weight replicate 23
-    PWGTP24 UInt32,                              -- Person's Weight replicate 24
-    PWGTP25 UInt32,                              -- Person's Weight replicate 25
-    PWGTP26 UInt32,                              -- Person's Weight replicate 26
-    PWGTP27 UInt32,                              -- Person's Weight replicate 27
-    PWGTP28 UInt32,                              -- Person's Weight replicate 28
-    PWGTP29 UInt32,                              -- Person's Weight replicate 29
-    PWGTP3 UInt32,                               -- Person's Weight replicate 3
-    PWGTP30 UInt32,                              -- Person's Weight replicate 30
-    PWGTP31 UInt32,                              -- Person's Weight replicate 31
-    PWGTP32 UInt32,                              -- Person's Weight replicate 32
-    PWGTP33 UInt32,                              -- Person's Weight replicate 33
-    PWGTP34 UInt32,                              -- Person's Weight replicate 34
-    PWGTP35 UInt32,                              -- Person's Weight replicate 35
-    PWGTP36 UInt32,                              -- Person's Weight replicate 36
-    PWGTP37 UInt32,                              -- Person's Weight replicate 37
-    PWGTP38 UInt32,                              -- Person's Weight replicate 38
-    PWGTP39 UInt32,                              -- Person's Weight replicate 39
-    PWGTP4 UInt32,                               -- Person's Weight replicate 4
-    PWGTP40 UInt32,                              -- Person's Weight replicate 40
-    PWGTP41 UInt32,                              -- Person's Weight replicate 41
-    PWGTP42 UInt32,                              -- Person's Weight replicate 42
-    PWGTP43 UInt32,                              -- Person's Weight replicate 43
-    PWGTP44 UInt32,                              -- Person's Weight replicate 44
-    PWGTP45 UInt32,                              -- Person's Weight replicate 45
-    PWGTP46 UInt32,                              -- Person's Weight replicate 46
-    PWGTP47 UInt32,                              -- Person's Weight replicate 47
-    PWGTP48 UInt32,                              -- Person's Weight replicate 48
-    PWGTP49 UInt32,                              -- Person's Weight replicate 49
-    PWGTP5 UInt32,                               -- Person's Weight replicate 5
-    PWGTP50 UInt32,                              -- Person's Weight replicate 50
-    PWGTP51 UInt32,                              -- Person's Weight replicate 51
-    PWGTP52 UInt32,                              -- Person's Weight replicate 52
-    PWGTP53 UInt32,                              -- Person's Weight replicate 53
-    PWGTP54 UInt32,                              -- Person's Weight replicate 54
-    PWGTP55 UInt32,                              -- Person's Weight replicate 55
-    PWGTP56 UInt32,                              -- Person's Weight replicate 56
-    PWGTP57 UInt32,                              -- Person's Weight replicate 57
-    PWGTP58 UInt32,                              -- Person's Weight replicate 58
-    PWGTP59 UInt32,                              -- Person's Weight replicate 59
-    PWGTP6 UInt32,                               -- Person's Weight replicate 6
-    PWGTP60 UInt32,                              -- Person's Weight replicate 60
-    PWGTP61 UInt32,                              -- Person's Weight replicate 61
-    PWGTP62 UInt32,                              -- Person's Weight replicate 62
-    PWGTP63 UInt32,                              -- Person's Weight replicate 63
-    PWGTP64 UInt32,                              -- Person's Weight replicate 64
-    PWGTP65 UInt32,                              -- Person's Weight replicate 65
-    PWGTP66 UInt32,                              -- Person's Weight replicate 66
-    PWGTP67 UInt32,                              -- Person's Weight replicate 67
-    PWGTP68 UInt32,                              -- Person's Weight replicate 68
-    PWGTP69 UInt32,                              -- Person's Weight replicate 69
-    PWGTP7 UInt32,                               -- Person's Weight replicate 7
-    PWGTP70 UInt32,                              -- Person's Weight replicate 70
-    PWGTP71 UInt32,                              -- Person's Weight replicate 71
-    PWGTP72 UInt32,                              -- Person's Weight replicate 72
-    PWGTP73 UInt32,                              -- Person's Weight replicate 73
-    PWGTP74 UInt32,                              -- Person's Weight replicate 74
-    PWGTP75 UInt32,                              -- Person's Weight replicate 75
-    PWGTP76 UInt32,                              -- Person's Weight replicate 76
-    PWGTP77 UInt32,                              -- Person's Weight replicate 77
-    PWGTP78 UInt32,                              -- Person's Weight replicate 78
-    PWGTP79 UInt32,                              -- Person's Weight replicate 79
-    PWGTP8 UInt32,                               -- Person's Weight replicate 8
-    PWGTP80 UInt32,                              -- Person's Weight replicate 80
-    PWGTP9 UInt32,                               -- Person's Weight replicate 9
+    PWGTP1 Int32,                                -- Person's Weight replicate 1 (SIGNED: replicate weights can be negative)
+    PWGTP10 Int32,                               -- Person's Weight replicate 10 (SIGNED: replicate weights can be negative)
+    PWGTP11 Int32,                               -- Person's Weight replicate 11 (SIGNED: replicate weights can be negative)
+    PWGTP12 Int32,                               -- Person's Weight replicate 12 (SIGNED: replicate weights can be negative)
+    PWGTP13 Int32,                               -- Person's Weight replicate 13 (SIGNED: replicate weights can be negative)
+    PWGTP14 Int32,                               -- Person's Weight replicate 14 (SIGNED: replicate weights can be negative)
+    PWGTP15 Int32,                               -- Person's Weight replicate 15 (SIGNED: replicate weights can be negative)
+    PWGTP16 Int32,                               -- Person's Weight replicate 16 (SIGNED: replicate weights can be negative)
+    PWGTP17 Int32,                               -- Person's Weight replicate 17 (SIGNED: replicate weights can be negative)
+    PWGTP18 Int32,                               -- Person's Weight replicate 18 (SIGNED: replicate weights can be negative)
+    PWGTP19 Int32,                               -- Person's Weight replicate 19 (SIGNED: replicate weights can be negative)
+    PWGTP2 Int32,                                -- Person's Weight replicate 2 (SIGNED: replicate weights can be negative)
+    PWGTP20 Int32,                               -- Person's Weight replicate 20 (SIGNED: replicate weights can be negative)
+    PWGTP21 Int32,                               -- Person's Weight replicate 21 (SIGNED: replicate weights can be negative)
+    PWGTP22 Int32,                               -- Person's Weight replicate 22 (SIGNED: replicate weights can be negative)
+    PWGTP23 Int32,                               -- Person's Weight replicate 23 (SIGNED: replicate weights can be negative)
+    PWGTP24 Int32,                               -- Person's Weight replicate 24 (SIGNED: replicate weights can be negative)
+    PWGTP25 Int32,                               -- Person's Weight replicate 25 (SIGNED: replicate weights can be negative)
+    PWGTP26 Int32,                               -- Person's Weight replicate 26 (SIGNED: replicate weights can be negative)
+    PWGTP27 Int32,                               -- Person's Weight replicate 27 (SIGNED: replicate weights can be negative)
+    PWGTP28 Int32,                               -- Person's Weight replicate 28 (SIGNED: replicate weights can be negative)
+    PWGTP29 Int32,                               -- Person's Weight replicate 29 (SIGNED: replicate weights can be negative)
+    PWGTP3 Int32,                                -- Person's Weight replicate 3 (SIGNED: replicate weights can be negative)
+    PWGTP30 Int32,                               -- Person's Weight replicate 30 (SIGNED: replicate weights can be negative)
+    PWGTP31 Int32,                               -- Person's Weight replicate 31 (SIGNED: replicate weights can be negative)
+    PWGTP32 Int32,                               -- Person's Weight replicate 32 (SIGNED: replicate weights can be negative)
+    PWGTP33 Int32,                               -- Person's Weight replicate 33 (SIGNED: replicate weights can be negative)
+    PWGTP34 Int32,                               -- Person's Weight replicate 34 (SIGNED: replicate weights can be negative)
+    PWGTP35 Int32,                               -- Person's Weight replicate 35 (SIGNED: replicate weights can be negative)
+    PWGTP36 Int32,                               -- Person's Weight replicate 36 (SIGNED: replicate weights can be negative)
+    PWGTP37 Int32,                               -- Person's Weight replicate 37 (SIGNED: replicate weights can be negative)
+    PWGTP38 Int32,                               -- Person's Weight replicate 38 (SIGNED: replicate weights can be negative)
+    PWGTP39 Int32,                               -- Person's Weight replicate 39 (SIGNED: replicate weights can be negative)
+    PWGTP4 Int32,                                -- Person's Weight replicate 4 (SIGNED: replicate weights can be negative)
+    PWGTP40 Int32,                               -- Person's Weight replicate 40 (SIGNED: replicate weights can be negative)
+    PWGTP41 Int32,                               -- Person's Weight replicate 41 (SIGNED: replicate weights can be negative)
+    PWGTP42 Int32,                               -- Person's Weight replicate 42 (SIGNED: replicate weights can be negative)
+    PWGTP43 Int32,                               -- Person's Weight replicate 43 (SIGNED: replicate weights can be negative)
+    PWGTP44 Int32,                               -- Person's Weight replicate 44 (SIGNED: replicate weights can be negative)
+    PWGTP45 Int32,                               -- Person's Weight replicate 45 (SIGNED: replicate weights can be negative)
+    PWGTP46 Int32,                               -- Person's Weight replicate 46 (SIGNED: replicate weights can be negative)
+    PWGTP47 Int32,                               -- Person's Weight replicate 47 (SIGNED: replicate weights can be negative)
+    PWGTP48 Int32,                               -- Person's Weight replicate 48 (SIGNED: replicate weights can be negative)
+    PWGTP49 Int32,                               -- Person's Weight replicate 49 (SIGNED: replicate weights can be negative)
+    PWGTP5 Int32,                                -- Person's Weight replicate 5 (SIGNED: replicate weights can be negative)
+    PWGTP50 Int32,                               -- Person's Weight replicate 50 (SIGNED: replicate weights can be negative)
+    PWGTP51 Int32,                               -- Person's Weight replicate 51 (SIGNED: replicate weights can be negative)
+    PWGTP52 Int32,                               -- Person's Weight replicate 52 (SIGNED: replicate weights can be negative)
+    PWGTP53 Int32,                               -- Person's Weight replicate 53 (SIGNED: replicate weights can be negative)
+    PWGTP54 Int32,                               -- Person's Weight replicate 54 (SIGNED: replicate weights can be negative)
+    PWGTP55 Int32,                               -- Person's Weight replicate 55 (SIGNED: replicate weights can be negative)
+    PWGTP56 Int32,                               -- Person's Weight replicate 56 (SIGNED: replicate weights can be negative)
+    PWGTP57 Int32,                               -- Person's Weight replicate 57 (SIGNED: replicate weights can be negative)
+    PWGTP58 Int32,                               -- Person's Weight replicate 58 (SIGNED: replicate weights can be negative)
+    PWGTP59 Int32,                               -- Person's Weight replicate 59 (SIGNED: replicate weights can be negative)
+    PWGTP6 Int32,                                -- Person's Weight replicate 6 (SIGNED: replicate weights can be negative)
+    PWGTP60 Int32,                               -- Person's Weight replicate 60 (SIGNED: replicate weights can be negative)
+    PWGTP61 Int32,                               -- Person's Weight replicate 61 (SIGNED: replicate weights can be negative)
+    PWGTP62 Int32,                               -- Person's Weight replicate 62 (SIGNED: replicate weights can be negative)
+    PWGTP63 Int32,                               -- Person's Weight replicate 63 (SIGNED: replicate weights can be negative)
+    PWGTP64 Int32,                               -- Person's Weight replicate 64 (SIGNED: replicate weights can be negative)
+    PWGTP65 Int32,                               -- Person's Weight replicate 65 (SIGNED: replicate weights can be negative)
+    PWGTP66 Int32,                               -- Person's Weight replicate 66 (SIGNED: replicate weights can be negative)
+    PWGTP67 Int32,                               -- Person's Weight replicate 67 (SIGNED: replicate weights can be negative)
+    PWGTP68 Int32,                               -- Person's Weight replicate 68 (SIGNED: replicate weights can be negative)
+    PWGTP69 Int32,                               -- Person's Weight replicate 69 (SIGNED: replicate weights can be negative)
+    PWGTP7 Int32,                                -- Person's Weight replicate 7 (SIGNED: replicate weights can be negative)
+    PWGTP70 Int32,                               -- Person's Weight replicate 70 (SIGNED: replicate weights can be negative)
+    PWGTP71 Int32,                               -- Person's Weight replicate 71 (SIGNED: replicate weights can be negative)
+    PWGTP72 Int32,                               -- Person's Weight replicate 72 (SIGNED: replicate weights can be negative)
+    PWGTP73 Int32,                               -- Person's Weight replicate 73 (SIGNED: replicate weights can be negative)
+    PWGTP74 Int32,                               -- Person's Weight replicate 74 (SIGNED: replicate weights can be negative)
+    PWGTP75 Int32,                               -- Person's Weight replicate 75 (SIGNED: replicate weights can be negative)
+    PWGTP76 Int32,                               -- Person's Weight replicate 76 (SIGNED: replicate weights can be negative)
+    PWGTP77 Int32,                               -- Person's Weight replicate 77 (SIGNED: replicate weights can be negative)
+    PWGTP78 Int32,                               -- Person's Weight replicate 78 (SIGNED: replicate weights can be negative)
+    PWGTP79 Int32,                               -- Person's Weight replicate 79 (SIGNED: replicate weights can be negative)
+    PWGTP8 Int32,                                -- Person's Weight replicate 8 (SIGNED: replicate weights can be negative)
+    PWGTP80 Int32,                               -- Person's Weight replicate 80 (SIGNED: replicate weights can be negative)
+    PWGTP9 Int32,                                -- Person's Weight replicate 9 (SIGNED: replicate weights can be negative)
     QTRBIR LowCardinality(String),               -- Quarter of birth
     RAC1P LowCardinality(String),                -- Recoded detailed race code
     RAC2P LowCardinality(String),                -- Recoded detailed race code  [2017 2018 2019 2021 2022 2023 2024 only]
@@ -330,10 +335,10 @@ ATTACH TABLE datasets.acs_pums_person UUID '9ce82b03-96ea-50a9-a7c8-3dabc1d385ef
     YOEP Nullable(Int32)   -- Year of entry
 )
 ENGINE = MergeTree
--- A partition per (vintage, period, state), which is exactly the loader's unit of work: one
--- published zip holds one state of one vintage, so re-loading it is one atomic partition swap.
--- Eight vintages times fifty-two states is a few hundred partitions, which is the right side of
--- the line for object storage.
-PARTITION BY (vintage, period, state)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (vintage, period, state, SERIALNO)
 SETTINGS disk = 'acs_pums', refresh_parts_interval = 86400;

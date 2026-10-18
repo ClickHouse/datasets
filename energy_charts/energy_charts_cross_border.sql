@@ -28,9 +28,10 @@ ATTACH TABLE datasets.energy_charts_cross_border UUID 'd3a37ba5-7898-5e59-aff6-9
     value Float64                               -- GW; + import, - export
 )
 ENGINE = MergeTree
--- kind as well as country and year, because the two kinds arrive from two different endpoints and
--- each is its own unit of work; without it, loading the physical flows would replace the
--- scheduled ones. See energy_charts.sql.
-PARTITION BY (kind, country, toYear(time))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (kind, country, neighbour, time)
 SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;

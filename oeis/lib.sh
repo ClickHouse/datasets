@@ -255,20 +255,18 @@ oeis_load_bfile_slice() {
     terms="$(wc -l < "$tsv")"
     big="$(awk -F'\t' '$3 == "\\N"' "$tsv" | wc -l)"
 
-    local s qid loaded
-    s="$(oeis_staging oeis_bfiles "$prefix")"
+    local qid loaded
     qid="oeis-bf-$prefix-$(date -u +%s)"
     if ! ch --input_format_null_as_default 0 --query_id "$qid" \
-            --query "INSERT INTO \`$DB\`.\`$s\` FORMAT TSV" < "$tsv"; then
+            --query "INSERT INTO \`$DB\`.oeis_bfiles FORMAT TSV" < "$tsv"; then
         warn "$prefix: the insert failed"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -rf "$dir"; return 1
+        drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
     fi
     loaded="$(inserted_rows "$qid")"
     if [ "${loaded:-0}" != "$terms" ]; then
-        warn "$prefix: $loaded of $terms terms reached the table; not swapping it in"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; rm -rf "$dir"; return 1
+        warn "$prefix: $loaded of $terms terms reached the table; undoing"
+        drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
     fi
-    oeis_swap oeis_bfiles "$s"
     rm -rf "$dir"
 
     ch_query "INSERT INTO \`$DB\`.oeis_bfiles_loaded
@@ -277,36 +275,7 @@ oeis_load_bfile_slice() {
     log "$prefix: $(printf "%'d" "$files") b-files, $(printf "%'d" "$terms") terms, $(numfmt --to=iec "$bytes")"
 }
 
-# oeis_staging <table> <tag> - a staging table nobody else will use. lib/common.sh names it
-# <table>_staging, which is one name per table and a collision under xargs -P.
-oeis_staging() {
-    local t="$1" tag="$2"
-    local s="${t}_staging_$(printf '%s' "$tag" | tr -c 'a-zA-Z0-9' '_')"
-    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-    ch_query "CREATE TABLE \`$DB\`.\`$s\` AS \`$DB\`.\`$t\`"
-    echo "$s"
-}
-
-# oeis_swap <table> <staging> - replace only the partitions the staging table holds.
-# A slice is a thousand A-numbers and the table partitions by exactly that, so a slice is one
-# partition and the swap is atomic. It refuses if a slice ever produced more than one.
-oeis_swap() {
-    local t="$1" s="$2" p parts
-    compact_staging "$s"
-    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
-                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
-    [ -n "$parts" ] || { ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; }
-    if [ "$(wc -l <<<"$parts")" != 1 ]; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-        die "$t: one slice produced $(wc -l <<<"$parts") partitions; refusing to swap"
-    fi
-    for p in $parts; do
-        if ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$t'
-                     AND active AND partition_id = '$p'" | grep -qv '^0$'; then
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
-        else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
-        fi
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
-}
+# NO PARTITION SWAP. oeis_bfiles is unpartitioned, so a slice is appended rather than swapped and
+# a failed insert undoes its own parts by name. The ledger is what stops a slice being counted
+# twice: a prefix in oeis_bfiles_loaded is never crawled again, and OEIS_BFILE_REDO=1 is only safe
+# after dropping the table.

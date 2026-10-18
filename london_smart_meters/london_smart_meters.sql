@@ -32,9 +32,11 @@ ATTACH TABLE datasets.london_smart_meters UUID 'f40bc1eb-8e93-5edb-9916-5f5e910b
     kwh Nullable(Float32)                       -- consumption over the half hour; NULL = no reading
 )
 ENGINE = MergeTree
--- Three years, three partitions. The load unit is a file of 38 households rather than a time
--- range, so the partition is not the unit of recovery here - drop_parts_of is.
-PARTITION BY toYear(time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 -- A household's own history is the query this dataset exists for: its daily shape, its response
 -- to a price signal, its load factor. Everything else is an aggregate over all of them, which
 -- reads the table whatever the sort key says.

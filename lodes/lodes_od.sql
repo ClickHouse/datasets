@@ -49,10 +49,11 @@ ATTACH TABLE datasets.lodes_od UUID 'be779e71-2194-51b1-9762-c08f15f2986f'
     SI03 UInt32                                 -- all other services
 )
 ENGINE = MergeTree
--- A partition per year, which is coarse enough to stay in the hundreds and fine enough that the
--- common "one year" query reads one. The loader's unit is a state-year-part, so a partition is
--- not the unit of recovery here - drop_parts_of is.
-PARTITION BY year
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 -- Workplace first: "who works here and where do they come from" is the question this file is
 -- published to answer, and the reverse is answered by lodes_rac or by a scan.
 ORDER BY (year, w_geocode, h_geocode)

@@ -25,7 +25,10 @@ ATTACH TABLE datasets.energy_charts_price UUID '93542dab-666a-595e-bbe6-8d54cc81
     price Float64                               -- EUR/MWh; negative is normal and is kept
 )
 ENGINE = MergeTree
--- One partition per zone-year: the loader's unit of work, see energy_charts.sql.
-PARTITION BY (bidding_zone, toYear(time))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (bidding_zone, time)
 SETTINGS disk = 'energy_charts', refresh_parts_interval = 3600;

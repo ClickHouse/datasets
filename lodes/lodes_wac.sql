@@ -82,6 +82,10 @@ ATTACH TABLE datasets.lodes_wac UUID '4f5c0158-fb50-50eb-b737-7bf2a6e6cdf4'
     CFS05 UInt32,                               -- 500 or more
 )
 ENGINE = MergeTree
-PARTITION BY year
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (year, w_geocode)
 SETTINGS disk = 'lodes', refresh_parts_interval = 86400;

@@ -76,10 +76,11 @@ ATTACH TABLE datasets.eia930 UUID 'a5fc65f9-c1f7-53e7-a77d-2c65072b64ea'
     value Nullable(Float64)                     -- MWh, or metric tons CO2; NULL = not reported
 )
 ENGINE = MergeTree
--- A year per partition: eight of them, which is enough to make a year-range query skip the rest
--- and few enough to cost nothing on object storage. The load unit is the whole file, so the
--- partition is not the unit of recovery here - drop_parts_of is.
-PARTITION BY toYear(time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 -- scope first, so that the overwhelmingly common "real balancing authorities only" filter is a
 -- prefix rather than a scan, and because getting it wrong is the one mistake this table invites.
 -- Then demand for one balancing authority over time, and generation by fuel for one, which are

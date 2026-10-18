@@ -22,7 +22,9 @@ times. Absence means "not reported", which is what the source means.
   convert.py installed_power <json> <map.tsv> <country> <step>         -> country step period series unit value
   convert.py frequency       <json> <map.tsv>                          -> time hz
 
-A trailing `year` keeps only the rows inside that UTC year. The tables that carry a year partition
+A trailing `year` keeps only the rows inside that UTC year, and `--after <unix seconds>` drops
+rows at or before a timestamp already in the table - which is how the current year is topped up
+daily without re-inserting everything that is already there. The tables that carry a year partition
 by (key, year), so a unit of work must land in exactly one partition: the API reads an unqualified
 `start=2025-01-01` in the country's own timezone, which puts the first eighty-four quarter-hours of
 a German year into 2024 UTC and would have the 2025 load replace the 2024 partition with them.
@@ -80,10 +82,13 @@ def load_map(path):
 
 
 YEAR = None
+AFTER = None   # unix seconds; rows at or before this are already in the table
 
 
 def ts(unix_seconds):
-    """Formatted UTC timestamp, or None if it falls outside the unit's year."""
+    """Formatted UTC timestamp, or None if the row is outside this unit's year or already loaded."""
+    if AFTER is not None and unix_seconds <= AFTER:
+        return None
     t = datetime.fromtimestamp(unix_seconds, timezone.utc)
     if YEAR is not None and t.year != YEAR:
         return None
@@ -122,7 +127,10 @@ def arg(i, default=None):
 
 
 def main():
-    global YEAR
+    global YEAR, AFTER
+    for i, a in enumerate(sys.argv):
+        if a == "--after" and i + 1 < len(sys.argv):
+            AFTER = int(sys.argv[i + 1])
     endpoint = sys.argv[1]
     doc = json.load(open(sys.argv[2]))
     out = sys.stdout

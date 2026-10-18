@@ -46,12 +46,11 @@ ATTACH TABLE datasets.energy_charts UUID 'f6e3cd15-3ee6-5c93-927a-96c47ca98725'
     value Float64
 )
 ENGINE = MergeTree
--- A partition per country-year, because that is exactly the loader's unit of work: one request
--- covers one country's one year, so re-loading it is one atomic REPLACE PARTITION and needs no
--- mutation - which plain_rewritable does not support. Thirty-nine countries over a dozen years is
--- a few hundred partitions, which is the right side of the line; a partition per request would be
--- thousands and object storage does five to ten operations a second.
-PARTITION BY (country, toYear(time))
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 -- scope first so that "real countries only" is a prefix rather than a scan, then country and
 -- series, because every question here is about one country's one technology over time.
 ORDER BY (scope, country, series, time)

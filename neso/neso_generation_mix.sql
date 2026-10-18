@@ -31,6 +31,10 @@ ATTACH TABLE datasets.neso_generation_mix UUID '0ec2e376-8a4d-5f55-9e75-af77fba7
     value Float32
 )
 ENGINE = MergeTree
-PARTITION BY toYear(time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (kind, series, time)
 SETTINGS disk = 'neso', refresh_parts_interval = 3600;

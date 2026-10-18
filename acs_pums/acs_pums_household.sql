@@ -187,86 +187,86 @@ ATTACH TABLE datasets.acs_pums_household UUID '79a18c3e-1d06-566a-998a-e3d204cca
     WATFP LowCardinality(String),                -- Water cost flag variable  [2018 2019 2021 2022 2023 2024 5yr only]
     WATP Nullable(Int32),                        -- Water (yearly cost, use ADJHSG to adjust WATP values 3 and over to constant dollars)
     WGTP UInt32,                                 -- Housing Unit Weight
-    WGTP1 UInt32,                                -- Housing Weight replicate 1
-    WGTP10 UInt32,                               -- Housing Weight replicate 10
-    WGTP11 UInt32,                               -- Housing Weight replicate 11
-    WGTP12 UInt32,                               -- Housing Weight replicate 12
-    WGTP13 UInt32,                               -- Housing Weight replicate 13
-    WGTP14 UInt32,                               -- Housing Weight replicate 14
-    WGTP15 UInt32,                               -- Housing Weight replicate 15
-    WGTP16 UInt32,                               -- Housing Weight replicate 16
-    WGTP17 UInt32,                               -- Housing Weight replicate 17
-    WGTP18 UInt32,                               -- Housing Weight replicate 18
-    WGTP19 UInt32,                               -- Housing Weight replicate 19
-    WGTP2 UInt32,                                -- Housing Weight replicate 2
-    WGTP20 UInt32,                               -- Housing Weight replicate 20
-    WGTP21 UInt32,                               -- Housing Weight replicate 21
-    WGTP22 UInt32,                               -- Housing Weight replicate 22
-    WGTP23 UInt32,                               -- Housing Weight replicate 23
-    WGTP24 UInt32,                               -- Housing Weight replicate 24
-    WGTP25 UInt32,                               -- Housing Weight replicate 25
-    WGTP26 UInt32,                               -- Housing Weight replicate 26
-    WGTP27 UInt32,                               -- Housing Weight replicate 27
-    WGTP28 UInt32,                               -- Housing Weight replicate 28
-    WGTP29 UInt32,                               -- Housing Weight replicate 29
-    WGTP3 UInt32,                                -- Housing Weight replicate 3
-    WGTP30 UInt32,                               -- Housing Weight replicate 30
-    WGTP31 UInt32,                               -- Housing Weight replicate 31
-    WGTP32 UInt32,                               -- Housing Weight replicate 32
-    WGTP33 UInt32,                               -- Housing Weight replicate 33
-    WGTP34 UInt32,                               -- Housing Weight replicate 34
-    WGTP35 UInt32,                               -- Housing Weight replicate 35
-    WGTP36 UInt32,                               -- Housing Weight replicate 36
-    WGTP37 UInt32,                               -- Housing Weight replicate 37
-    WGTP38 UInt32,                               -- Housing Weight replicate 38
-    WGTP39 UInt32,                               -- Housing Weight replicate 39
-    WGTP4 UInt32,                                -- Housing Weight replicate 4
-    WGTP40 UInt32,                               -- Housing Weight replicate 40
-    WGTP41 UInt32,                               -- Housing Weight replicate 41
-    WGTP42 UInt32,                               -- Housing Weight replicate 42
-    WGTP43 UInt32,                               -- Housing Weight replicate 43
-    WGTP44 UInt32,                               -- Housing Weight replicate 44
-    WGTP45 UInt32,                               -- Housing Weight replicate 45
-    WGTP46 UInt32,                               -- Housing Weight replicate 46
-    WGTP47 UInt32,                               -- Housing Weight replicate 47
-    WGTP48 UInt32,                               -- Housing Weight replicate 48
-    WGTP49 UInt32,                               -- Housing Weight replicate 49
-    WGTP5 UInt32,                                -- Housing Weight replicate 5
-    WGTP50 UInt32,                               -- Housing Weight replicate 50
-    WGTP51 UInt32,                               -- Housing Weight replicate 51
-    WGTP52 UInt32,                               -- Housing Weight replicate 52
-    WGTP53 UInt32,                               -- Housing Weight replicate 53
-    WGTP54 UInt32,                               -- Housing Weight replicate 54
-    WGTP55 UInt32,                               -- Housing Weight replicate 55
-    WGTP56 UInt32,                               -- Housing Weight replicate 56
-    WGTP57 UInt32,                               -- Housing Weight replicate 57
-    WGTP58 UInt32,                               -- Housing Weight replicate 58
-    WGTP59 UInt32,                               -- Housing Weight replicate 59
-    WGTP6 UInt32,                                -- Housing Weight replicate 6
-    WGTP60 UInt32,                               -- Housing Weight replicate 60
-    WGTP61 UInt32,                               -- Housing Weight replicate 61
-    WGTP62 UInt32,                               -- Housing Weight replicate 62
-    WGTP63 UInt32,                               -- Housing Weight replicate 63
-    WGTP64 UInt32,                               -- Housing Weight replicate 64
-    WGTP65 UInt32,                               -- Housing Weight replicate 65
-    WGTP66 UInt32,                               -- Housing Weight replicate 66
-    WGTP67 UInt32,                               -- Housing Weight replicate 67
-    WGTP68 UInt32,                               -- Housing Weight replicate 68
-    WGTP69 UInt32,                               -- Housing Weight replicate 69
-    WGTP7 UInt32,                                -- Housing Weight replicate 7
-    WGTP70 UInt32,                               -- Housing Weight replicate 70
-    WGTP71 UInt32,                               -- Housing Weight replicate 71
-    WGTP72 UInt32,                               -- Housing Weight replicate 72
-    WGTP73 UInt32,                               -- Housing Weight replicate 73
-    WGTP74 UInt32,                               -- Housing Weight replicate 74
-    WGTP75 UInt32,                               -- Housing Weight replicate 75
-    WGTP76 UInt32,                               -- Housing Weight replicate 76
-    WGTP77 UInt32,                               -- Housing Weight replicate 77
-    WGTP78 UInt32,                               -- Housing Weight replicate 78
-    WGTP79 UInt32,                               -- Housing Weight replicate 79
-    WGTP8 UInt32,                                -- Housing Weight replicate 8
-    WGTP80 UInt32,                               -- Housing Weight replicate 80
-    WGTP9 UInt32,                                -- Housing Weight replicate 9
+    WGTP1 Int32,                                 -- Housing Weight replicate 1 (SIGNED: replicate weights can be negative)
+    WGTP10 Int32,                                -- Housing Weight replicate 10 (SIGNED: replicate weights can be negative)
+    WGTP11 Int32,                                -- Housing Weight replicate 11 (SIGNED: replicate weights can be negative)
+    WGTP12 Int32,                                -- Housing Weight replicate 12 (SIGNED: replicate weights can be negative)
+    WGTP13 Int32,                                -- Housing Weight replicate 13 (SIGNED: replicate weights can be negative)
+    WGTP14 Int32,                                -- Housing Weight replicate 14 (SIGNED: replicate weights can be negative)
+    WGTP15 Int32,                                -- Housing Weight replicate 15 (SIGNED: replicate weights can be negative)
+    WGTP16 Int32,                                -- Housing Weight replicate 16 (SIGNED: replicate weights can be negative)
+    WGTP17 Int32,                                -- Housing Weight replicate 17 (SIGNED: replicate weights can be negative)
+    WGTP18 Int32,                                -- Housing Weight replicate 18 (SIGNED: replicate weights can be negative)
+    WGTP19 Int32,                                -- Housing Weight replicate 19 (SIGNED: replicate weights can be negative)
+    WGTP2 Int32,                                 -- Housing Weight replicate 2 (SIGNED: replicate weights can be negative)
+    WGTP20 Int32,                                -- Housing Weight replicate 20 (SIGNED: replicate weights can be negative)
+    WGTP21 Int32,                                -- Housing Weight replicate 21 (SIGNED: replicate weights can be negative)
+    WGTP22 Int32,                                -- Housing Weight replicate 22 (SIGNED: replicate weights can be negative)
+    WGTP23 Int32,                                -- Housing Weight replicate 23 (SIGNED: replicate weights can be negative)
+    WGTP24 Int32,                                -- Housing Weight replicate 24 (SIGNED: replicate weights can be negative)
+    WGTP25 Int32,                                -- Housing Weight replicate 25 (SIGNED: replicate weights can be negative)
+    WGTP26 Int32,                                -- Housing Weight replicate 26 (SIGNED: replicate weights can be negative)
+    WGTP27 Int32,                                -- Housing Weight replicate 27 (SIGNED: replicate weights can be negative)
+    WGTP28 Int32,                                -- Housing Weight replicate 28 (SIGNED: replicate weights can be negative)
+    WGTP29 Int32,                                -- Housing Weight replicate 29 (SIGNED: replicate weights can be negative)
+    WGTP3 Int32,                                 -- Housing Weight replicate 3 (SIGNED: replicate weights can be negative)
+    WGTP30 Int32,                                -- Housing Weight replicate 30 (SIGNED: replicate weights can be negative)
+    WGTP31 Int32,                                -- Housing Weight replicate 31 (SIGNED: replicate weights can be negative)
+    WGTP32 Int32,                                -- Housing Weight replicate 32 (SIGNED: replicate weights can be negative)
+    WGTP33 Int32,                                -- Housing Weight replicate 33 (SIGNED: replicate weights can be negative)
+    WGTP34 Int32,                                -- Housing Weight replicate 34 (SIGNED: replicate weights can be negative)
+    WGTP35 Int32,                                -- Housing Weight replicate 35 (SIGNED: replicate weights can be negative)
+    WGTP36 Int32,                                -- Housing Weight replicate 36 (SIGNED: replicate weights can be negative)
+    WGTP37 Int32,                                -- Housing Weight replicate 37 (SIGNED: replicate weights can be negative)
+    WGTP38 Int32,                                -- Housing Weight replicate 38 (SIGNED: replicate weights can be negative)
+    WGTP39 Int32,                                -- Housing Weight replicate 39 (SIGNED: replicate weights can be negative)
+    WGTP4 Int32,                                 -- Housing Weight replicate 4 (SIGNED: replicate weights can be negative)
+    WGTP40 Int32,                                -- Housing Weight replicate 40 (SIGNED: replicate weights can be negative)
+    WGTP41 Int32,                                -- Housing Weight replicate 41 (SIGNED: replicate weights can be negative)
+    WGTP42 Int32,                                -- Housing Weight replicate 42 (SIGNED: replicate weights can be negative)
+    WGTP43 Int32,                                -- Housing Weight replicate 43 (SIGNED: replicate weights can be negative)
+    WGTP44 Int32,                                -- Housing Weight replicate 44 (SIGNED: replicate weights can be negative)
+    WGTP45 Int32,                                -- Housing Weight replicate 45 (SIGNED: replicate weights can be negative)
+    WGTP46 Int32,                                -- Housing Weight replicate 46 (SIGNED: replicate weights can be negative)
+    WGTP47 Int32,                                -- Housing Weight replicate 47 (SIGNED: replicate weights can be negative)
+    WGTP48 Int32,                                -- Housing Weight replicate 48 (SIGNED: replicate weights can be negative)
+    WGTP49 Int32,                                -- Housing Weight replicate 49 (SIGNED: replicate weights can be negative)
+    WGTP5 Int32,                                 -- Housing Weight replicate 5 (SIGNED: replicate weights can be negative)
+    WGTP50 Int32,                                -- Housing Weight replicate 50 (SIGNED: replicate weights can be negative)
+    WGTP51 Int32,                                -- Housing Weight replicate 51 (SIGNED: replicate weights can be negative)
+    WGTP52 Int32,                                -- Housing Weight replicate 52 (SIGNED: replicate weights can be negative)
+    WGTP53 Int32,                                -- Housing Weight replicate 53 (SIGNED: replicate weights can be negative)
+    WGTP54 Int32,                                -- Housing Weight replicate 54 (SIGNED: replicate weights can be negative)
+    WGTP55 Int32,                                -- Housing Weight replicate 55 (SIGNED: replicate weights can be negative)
+    WGTP56 Int32,                                -- Housing Weight replicate 56 (SIGNED: replicate weights can be negative)
+    WGTP57 Int32,                                -- Housing Weight replicate 57 (SIGNED: replicate weights can be negative)
+    WGTP58 Int32,                                -- Housing Weight replicate 58 (SIGNED: replicate weights can be negative)
+    WGTP59 Int32,                                -- Housing Weight replicate 59 (SIGNED: replicate weights can be negative)
+    WGTP6 Int32,                                 -- Housing Weight replicate 6 (SIGNED: replicate weights can be negative)
+    WGTP60 Int32,                                -- Housing Weight replicate 60 (SIGNED: replicate weights can be negative)
+    WGTP61 Int32,                                -- Housing Weight replicate 61 (SIGNED: replicate weights can be negative)
+    WGTP62 Int32,                                -- Housing Weight replicate 62 (SIGNED: replicate weights can be negative)
+    WGTP63 Int32,                                -- Housing Weight replicate 63 (SIGNED: replicate weights can be negative)
+    WGTP64 Int32,                                -- Housing Weight replicate 64 (SIGNED: replicate weights can be negative)
+    WGTP65 Int32,                                -- Housing Weight replicate 65 (SIGNED: replicate weights can be negative)
+    WGTP66 Int32,                                -- Housing Weight replicate 66 (SIGNED: replicate weights can be negative)
+    WGTP67 Int32,                                -- Housing Weight replicate 67 (SIGNED: replicate weights can be negative)
+    WGTP68 Int32,                                -- Housing Weight replicate 68 (SIGNED: replicate weights can be negative)
+    WGTP69 Int32,                                -- Housing Weight replicate 69 (SIGNED: replicate weights can be negative)
+    WGTP7 Int32,                                 -- Housing Weight replicate 7 (SIGNED: replicate weights can be negative)
+    WGTP70 Int32,                                -- Housing Weight replicate 70 (SIGNED: replicate weights can be negative)
+    WGTP71 Int32,                                -- Housing Weight replicate 71 (SIGNED: replicate weights can be negative)
+    WGTP72 Int32,                                -- Housing Weight replicate 72 (SIGNED: replicate weights can be negative)
+    WGTP73 Int32,                                -- Housing Weight replicate 73 (SIGNED: replicate weights can be negative)
+    WGTP74 Int32,                                -- Housing Weight replicate 74 (SIGNED: replicate weights can be negative)
+    WGTP75 Int32,                                -- Housing Weight replicate 75 (SIGNED: replicate weights can be negative)
+    WGTP76 Int32,                                -- Housing Weight replicate 76 (SIGNED: replicate weights can be negative)
+    WGTP77 Int32,                                -- Housing Weight replicate 77 (SIGNED: replicate weights can be negative)
+    WGTP78 Int32,                                -- Housing Weight replicate 78 (SIGNED: replicate weights can be negative)
+    WGTP79 Int32,                                -- Housing Weight replicate 79 (SIGNED: replicate weights can be negative)
+    WGTP8 Int32,                                 -- Housing Weight replicate 8 (SIGNED: replicate weights can be negative)
+    WGTP80 Int32,                                -- Housing Weight replicate 80 (SIGNED: replicate weights can be negative)
+    WGTP9 Int32,                                 -- Housing Weight replicate 9 (SIGNED: replicate weights can be negative)
     WIF LowCardinality(String),                  -- Workers in family during the past 12 months
     WKEXREL LowCardinality(String),              -- Work experience of householder and spouse
     WORKSTAT LowCardinality(String),             -- Work status of householder or spouse in family households
@@ -274,10 +274,10 @@ ATTACH TABLE datasets.acs_pums_household UUID '79a18c3e-1d06-566a-998a-e3d204cca
     YRBLT LowCardinality(String)   -- When structure first built  [2021 2022 2023 2024 5yr only]
 )
 ENGINE = MergeTree
--- A partition per (vintage, period, state), which is exactly the loader's unit of work: one
--- published zip holds one state of one vintage, so re-loading it is one atomic partition swap.
--- Eight vintages times fifty-two states is a few hundred partitions, which is the right side of
--- the line for object storage.
-PARTITION BY (vintage, period, state)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (vintage, period, state, SERIALNO)
 SETTINGS disk = 'acs_pums', refresh_parts_interval = 86400;

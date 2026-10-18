@@ -45,8 +45,10 @@ ATTACH TABLE datasets.neso_demand UUID 'ea263e1c-968e-5179-916b-3d22960a4d53'
     value Int32                                 -- MW; negative is an export or a reverse flow
 )
 ENGINE = MergeTree
--- A year per partition, which is also the loader's unit of work: the source publishes one CSV per
--- year, so re-loading a year is one atomic REPLACE PARTITION and needs no mutation.
-PARTITION BY toYear(time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 ORDER BY (series, time)
 SETTINGS disk = 'neso', refresh_parts_interval = 3600;

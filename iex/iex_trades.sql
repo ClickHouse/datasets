@@ -47,8 +47,11 @@ ATTACH TABLE datasets.iex_trades UUID '33d4b543-8ab8-5851-8922-54560d9df38f'
     flags UInt8
 )
 ENGINE = MergeTree
--- A month per partition: a decade is 120 of them, and the common query is a date range.
-PARTITION BY toYYYYMM(date)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
 -- Symbol first, because almost every question here is about one security over time.
-ORDER BY (symbol, time)
+ORDER BY (date, symbol, time)
 SETTINGS disk = 'iex', refresh_parts_interval = 3600;

@@ -30,6 +30,10 @@ ATTACH TABLE datasets.iex_events UUID '286ff02a-57ea-5631-a34f-350ab07d5f06'
     payload String                              -- the message exactly as published, hex encoded
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(date)
-ORDER BY (kind, symbol, time)
+-- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a
+-- disk that manages a few object operations a second, and parts never merge across a partition
+-- boundary - so the column that would have been the partition key goes at the front of the sort
+-- key instead, where it prunes just as well and costs nothing.
+PARTITION BY tuple()
+ORDER BY (date, kind, symbol, time)
 SETTINGS disk = 'iex', refresh_parts_interval = 3600;

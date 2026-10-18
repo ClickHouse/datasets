@@ -129,15 +129,27 @@ with open(sys.argv[4], 'w') as out:
     printf '%s\t%s\n' "$(ec_json "$f" "d.get('available_from')")" "$(ec_json "$f" "d.get('license')")"
 }
 
-# ec_map_file <endpoint> <key> - name -> (id, unit) for convert.py, out of energy_charts_series.
+# ec_map_file <endpoint> - name -> (id, unit) for convert.py, out of energy_charts_series.
+#
+# ACROSS ALL COUNTRIES, not one. The mapping from a human name to a stable id is a property of the
+# API, not of a country: "Fossil gas" is `fossil_gas` everywhere. Which countries have which
+# series is data, and it changes over time - Switzerland reported fossil gas in 2015 and does not
+# now, so a map built from Switzerland's metadata today cannot read Switzerland's 2015.
+#
+# If a name ever did map to two different ids the union would be ambiguous, so that fails rather
+# than picking one.
 ec_map_file() {
-    # Separate statements: bash expands the whole `local` command line before assigning any of
-    # it, so `local a="$1" b="$a"` silently reads the caller's `a` instead of this one's.
-    local endpoint="$1" key="$2"
-    local f="$WORK_DIR/map-$endpoint-$key.tsv"
-    ch_query "SELECT name, series, unit FROM \`$DB\`.energy_charts_series FINAL
-              WHERE endpoint = '$endpoint' AND country = '$key' FORMAT TSV" > "$f"
-    [ -s "$f" ] || die "$endpoint/$key: no series metadata; refresh it first"
+    local endpoint="$1"
+    local f="$WORK_DIR/map-$endpoint.tsv"
+    ch_query "SELECT name, any(series), any(unit) FROM \`$DB\`.energy_charts_series FINAL
+              WHERE endpoint = '$endpoint' GROUP BY name
+              HAVING uniqExact(series) = 1 FORMAT TSV" > "$f.tmp"
+    local ambiguous
+    ambiguous="$(ch_query "SELECT count() FROM (SELECT name FROM \`$DB\`.energy_charts_series FINAL
+                           WHERE endpoint = '$endpoint' GROUP BY name HAVING uniqExact(series) > 1)")"
+    [ "${ambiguous:-0}" = 0 ] || die "$endpoint: $ambiguous series name(s) map to more than one id"
+    [ -s "$f.tmp" ] || die "$endpoint: no series metadata; refresh it first"
+    mv -f "$f.tmp" "$f"
     echo "$f"
 }
 
@@ -145,57 +157,28 @@ ec_map_file() {
 # Loading one unit: a year of one country from one endpoint.
 ################################################################################
 
-# ec_swap_partitions <table> <staging>
-# Replaces only the partitions the staging table holds, leaving every other country and year
-# alone. This is why the time-series tables partition by (country, year): a unit of work is then
-# exactly a partition, so re-loading one is atomic and exact without mutations, which
-# plain_rewritable does not support anyway.
-ec_swap_partitions() {
-    local t="$1" s="$2" p parts
-    compact_staging "$s"
-    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
-                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")"
-    # A unit of work is one partition. If it is not, something has put a timestamp outside the
-    # requested year into the staging table and the swap would replace a partition this load has
-    # no business touching - so stop rather than overwrite a neighbouring year with a sliver.
-    if [ "$(wc -l <<<"$parts")" != 1 ]; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-        die "$t: a single unit produced $(wc -l <<<"$parts") partitions ($(tr '\n' ' ' <<<"$parts")); refusing to swap"
-    fi
-    for p in $parts; do
-        if ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$t'
-                     AND active AND partition_id = '$p'" | grep -qv '^0$'; then
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
-        else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
-        fi
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
-}
-
-# ec_unit_exists <endpoint> <key> <year> - does this unit already have rows in its table?
+# NO PARTITION SWAP, AND THEREFORE A HIGH-WATER MARK. The tables are unpartitioned - see
+# energy_charts.sql - so a country-year cannot be replaced atomically; it is appended, and a
+# failed insert undoes its own parts by name.
 #
-# Which decides how it is loaded. A unit that is not there yet is inserted straight into the
-# table: the partition key is the unit, so the rows land where they belong and nothing has to be
-# moved. A unit that IS there has to be replaced, which means a staging table and a swap - and
-# that costs a CREATE, an OPTIMIZE, a per-file server-side copy and a DROP on object storage,
-# about fifty seconds against ten. A backfill is almost entirely the first case and the daily
-# update almost entirely the second, so this is worth asking.
+# A finished year is fetched once and never again, which the ledger guarantees. The CURRENT year
+# is re-requested every day, and appending it whole would duplicate everything already loaded -
+# so the loader asks the table for the newest timestamp it holds for this unit and convert.py
+# drops anything at or before it.
 #
-# Asked of the table rather than of the ledger, because the case that matters is the one where
-# they disagree: an insert that committed and then died before its ledger row was written leaves
-# rows behind, and taking the direct path again would double them.
-ec_unit_exists() {
-    local endpoint="$1" key="$2" year="$3" q
+# The cost: a revision to an already-loaded interval is not picked up. ENTSO-E does revise, and
+# the remedy is EC_REDO=1 with the table dropped first rather than a silent daily rewrite.
+ec_high_water() {
+    local endpoint="$1" key="$2" year="$3"
+    local q
     case "$endpoint" in
-        public_power)    q="SELECT count() FROM \`$DB\`.energy_charts WHERE country = '$key' AND toYear(time) = $year" ;;
-        price)           q="SELECT count() FROM \`$DB\`.energy_charts_price WHERE bidding_zone = '$key' AND toYear(time) = $year" ;;
-        cbet)            q="SELECT count() FROM \`$DB\`.energy_charts_cross_border WHERE kind = 'scheduled' AND country = '$key' AND toYear(time) = $year" ;;
-        cbpf)            q="SELECT count() FROM \`$DB\`.energy_charts_cross_border WHERE kind = 'physical' AND country = '$key' AND toYear(time) = $year" ;;
-        installed_power) q="SELECT count() FROM \`$DB\`.energy_charts_installed WHERE country = '$key' AND time_step = '$year'" ;;
-        *) return 1 ;;   # frequency appends and never replaces
+        public_power) q="SELECT max(time) FROM \`$DB\`.energy_charts WHERE country = '$key' AND toYear(time) = $year" ;;
+        price)        q="SELECT max(time) FROM \`$DB\`.energy_charts_price WHERE bidding_zone = '$key' AND toYear(time) = $year" ;;
+        cbet)         q="SELECT max(time) FROM \`$DB\`.energy_charts_cross_border WHERE kind = 'scheduled' AND country = '$key' AND toYear(time) = $year" ;;
+        cbpf)         q="SELECT max(time) FROM \`$DB\`.energy_charts_cross_border WHERE kind = 'physical' AND country = '$key' AND toYear(time) = $year" ;;
+        *) echo 0; return ;;
     esac
-    [ "$(ch_query "$q" 2>/dev/null || echo 0)" != 0 ]
+    ch_query "SELECT ifNull(toUnixTimestamp(($q)), 0)" 2>/dev/null || echo 0
 }
 
 # ec_note <endpoint> <key> <year> <rows> <points> <bytes>
@@ -216,7 +199,7 @@ ec_note() {
 # only ever touch the one partition it is named after.
 ec_load_unit() {
     local endpoint="$1" key="$2" year="$3"
-    local table query kind step scope map=/dev/null mode=swap
+    local table query kind step scope map=/dev/null
     local endpoint_key="$endpoint"
     local tag="$endpoint/$key/$year"
     local json="$WORK_DIR/$endpoint-$key-$year.json"
@@ -240,19 +223,17 @@ ec_load_unit() {
         installed_power)
             # No years here - one request carries the whole history - so the unit is the time step
             # and the ledger records it as its own endpoint, there being no year to tell the two
-            # apart. `year` stays 0.
+            # apart. `year` stays 0. Re-running it would double the table, which is why the ledger
+            # is the only guard and EC_REDO needs the table dropped first.
             table=energy_charts_installed
             step="$year"
             query="installed_power?country=$key&time_step=$step"
             args=("$key" "$step"); endpoint_key="installed_power_$step"; year=0 ;;
         frequency)
-            # The one endpoint that appends rather than swapping: it is limited to three days a
-            # request, so a unit is a day, and a partition per day would be sixteen hundred of
-            # them. A second of grid frequency in 2023 is not going to be revised, so the ledger
-            # alone is enough to keep a day from being loaded twice; a failed insert is undone by
-            # name through drop_parts_of.
+            # A unit is one day: the endpoint refuses a wider interval. A second of grid frequency
+            # in 2023 is not going to be revised, so the ledger alone keeps a day from being
+            # loaded twice and no high-water mark is needed.
             table=energy_charts_frequency
-            mode=append
             query="frequency?start=$key&end=$key"   # the "key" of this unit is a date
             year=0; args=() ;;
         *) die "unknown endpoint $endpoint" ;;
@@ -280,10 +261,30 @@ ec_load_unit() {
         esac
     fi
 
-    [ "$endpoint" = frequency ] || [ "$endpoint" = price ] || map="$(ec_map_file "$endpoint" "$key")"
+    [ "$endpoint" = frequency ] || [ "$endpoint" = price ] || map="$(ec_map_file "$endpoint")"
+    local after=0
+    [ "$endpoint" = installed_power ] || [ "$endpoint" = frequency ] \
+        || after="$(ec_high_water "$endpoint" "$key" "$year")"
     local points
-    points="$(python3 "$DATASET_DIR/convert.py" "$endpoint" "$json" "$map" "${args[@]+"${args[@]}"}" \
+    points="$(python3 "$DATASET_DIR/convert.py" "$endpoint" "$json" "$map" "${args[@]+"${args[@]}"}" --after "${after:-0}" \
               > "$tsv" 2> "$tsv.err"; grep -o 'points=[0-9]*' "$tsv.err" | cut -d= -f2)" || true
+
+    # A name the map does not have is usually a series this country stopped reporting years ago,
+    # and the metadata request that built the map asked about today. So ask about THIS year once,
+    # add whatever comes back, and try again - the union is global, so a name learned from one
+    # country's history is available to every other country for free. If it still does not
+    # resolve, the load fails, which is the point: a production type nobody can name should stop
+    # the loader rather than vanish into a filter.
+    if [ -z "$points" ] && [ "$endpoint" != installed_power ] \
+       && grep -q 'is not in the series map' "$tsv.err" 2>/dev/null; then
+        log "$tag: an unknown series; asking the API what it published that year"
+        if ec_refresh_series "$endpoint" "country=$key&start=$year-06-01&end=$year-06-01" "$key" >/dev/null 2>&1; then
+            map="$(ec_map_file "$endpoint")"
+            points="$(python3 "$DATASET_DIR/convert.py" "$endpoint" "$json" "$map" "${args[@]+"${args[@]}"}" --after "${after:-0}" \
+                      > "$tsv" 2> "$tsv.err"; grep -o 'points=[0-9]*' "$tsv.err" | cut -d= -f2)" || true
+        fi
+    fi
+
     if [ -z "$points" ]; then
         warn "$tag: $(tail -2 "$tsv.err" | tr '\n' ' ')"
         rm -f "$json" "$tsv" "$tsv.err"; return 1
@@ -294,33 +295,23 @@ ec_load_unit() {
         ec_note "$endpoint_key" "$key" "$year" 0 "$points" "$bytes"; rm -f "$tsv"; return 0
     fi
 
-    local s qid rows target
+    local qid rows
     qid="ec-$endpoint-$key-$year-$(date -u +%s)"
-    # Nothing there yet - and in a backfill that is almost every unit - so skip the staging table
-    # and insert where the rows belong. See ec_unit_exists.
-    [ "$mode" = append ] || ec_unit_exists "$endpoint" "$key" "${step:-$year}" || mode=append
-    if [ "$mode" = append ]; then
-        target="$table"
-    else
-        s="$(create_staging "$table")"; target="$s"
-    fi
     # --query_id explicitly: ch_insert_file does not read INSERT_QUERY_ID, and without the id
     # inserted_rows finds nothing in query_log and every load looks like it wrote zero rows.
-    if ! ch_insert_file "$target" "$tsv" TSV --query_id "$qid"; then
+    if ! ch_insert_file "$table" "$tsv" TSV --query_id "$qid"; then
         warn "$tag: the insert failed"
-        if [ "$mode" = append ]; then drop_parts_of "$table" "$qid"
-        else ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; fi
+        drop_parts_of "$table" "$qid"
         rm -f "$tsv"; return 1
     fi
     rm -f "$tsv"
     rows="$(inserted_rows "$qid")"
     if [ "${rows:-0}" = 0 ]; then
-        warn "$tag: the insert wrote no rows from $points point(s); not recording it"
-        if [ "$mode" = append ]; then drop_parts_of "$table" "$qid"
-        else ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; fi
-        return 1
+        # For the current year this is the normal answer once the day's data is already in.
+        log "$tag: nothing newer than what is already loaded"
+        ec_note "$endpoint_key" "$key" "$year" 0 "$points" "$bytes"
+        return 0
     fi
-    [ "$mode" = append ] || ec_swap_partitions "$table" "$s"
     ec_note "$endpoint_key" "$key" "$year" "$rows" "$points" "$bytes"
     log "$tag: $(printf "%'d" "$rows") rows"
 }
