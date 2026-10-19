@@ -297,16 +297,31 @@ textusenet_load_hierarchy() {
 $bad"
                 failed=1; break
             fi
-            qid="tun-$hier-$batches-$(date -u +%s%N)"
-            printf '%s\n' "$qid" > "$ck/pending"
-            if ! ch_insert_file "$stage" "$tsv" TSV --query_id "$qid" --input_format_null_as_default 0; then
-                warn "$hier: batch $batches failed to insert"
-                drop_parts_of "$stage" "$qid"; : > "$ck/pending"; failed=1; break
-            fi
-            rows="$(inserted_rows "$qid")"
-            if [ "${rows:-0}" != "$lines" ]; then
-                warn "$hier: batch $batches parsed $lines articles but $rows rows arrived; undoing"
-                drop_parts_of "$stage" "$qid"; : > "$ck/pending"; failed=1; break
+            # A FAILED INSERT IS RETRIED; A WRONG COUNT IS NOT. Object storage throws transient
+            # errors, and over a hierarchy the size of rec it will: this load died on batch 12
+            # with "Multipart upload failed with a transient error (InvalidPart)" after three
+            # quarters of an hour. Abandoning a 408 GB hierarchy for that is wrong, so the batch
+            # is undone by query id and inserted again. A count mismatch is the opposite case -
+            # the rows are not what the parser produced, which is a bug in this code and not
+            # something a second attempt can fix - so that still stops the hierarchy at once.
+            local attempt=1 ok=0
+            while [ "$attempt" -le 4 ]; do
+                qid="tun-$hier-$batches-$attempt-$(date -u +%s%N)"
+                printf '%s\n' "$qid" > "$ck/pending"
+                if ch_insert_file "$stage" "$tsv" TSV --query_id "$qid" --input_format_null_as_default 0; then
+                    rows="$(inserted_rows "$qid")"
+                    if [ "${rows:-0}" = "$lines" ]; then ok=1; break; fi
+                    warn "$hier: batch $batches parsed $lines articles but $rows rows arrived; undoing"
+                    drop_parts_of "$stage" "$qid"
+                    break
+                fi
+                warn "$hier: batch $batches failed to insert (attempt $attempt of 4)"
+                drop_parts_of "$stage" "$qid"
+                attempt=$((attempt + 1))
+                [ "$attempt" -le 4 ] && sleep $((attempt * 20))
+            done
+            if [ "$ok" != 1 ]; then
+                : > "$ck/pending"; failed=1; break
             fi
             # Durable only now: counts, then the mark, then the all-clear.
             cat "$tsv.counts" >> "$ck/counts"
