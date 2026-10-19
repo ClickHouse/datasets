@@ -6,8 +6,11 @@ dataset_init
 assert_min_rows textusenet_articles 1000000
 assert_min_rows textusenet_groups 50
 
-# The ledger is the only thing that knows a group finished. A group is inserted and recorded in
-# one step and undone if the counts disagree, so these must match exactly.
+# The ledger is the only thing that knows a hierarchy finished. A hierarchy is staged in full,
+# moved into the table and recorded in one step, so these must match exactly. This is the check
+# that caught the one duplication this dataset has had: four articles of dumm-net.boxwerbung
+# loaded twice by the older group-at-a-time loader, visible here as four rows the ledger did not
+# account for.
 assert_query "the table holds what the ledger says was loaded" "
     SELECT (SELECT count() FROM \`$DB\`.textusenet_articles)
          = (SELECT sum(rows_loaded) FROM \`$DB\`.textusenet_groups FINAL)"

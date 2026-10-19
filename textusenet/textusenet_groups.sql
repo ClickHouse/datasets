@@ -1,14 +1,20 @@
 -- The load ledger, one row per (hierarchy, newsgroup) loaded.
 --
--- A UNIT IS A NEWSGROUP, NOT A TARBALL, and that is the whole point of this table. The archive
--- ships one tarball per hierarchy and `rec.tar.gz` alone is 408 GB; an all-or-nothing load of
--- that would mean a day's work thrown away by one network error. Instead the tar is streamed
--- and each newsgroup inside it is inserted and recorded as it completes, so a restart
--- re-streams the tar - gzip cannot be seeked - but skips every group already in, inserting
--- nothing twice.
+-- A UNIT IS A HIERARCHY, and a row here means that hierarchy is completely loaded. The
+-- newsgroup cannot be the unit however convenient that would be: the spool interleaves a parent
+-- group with its children, so no group can be declared finished before the tar ends. An earlier
+-- loader made the group the unit anyway, inserting and recording each one as it went, and the
+-- cost was exactly what that implies - interrupt it between the insert and the ledger row and
+-- the restart loads those articles again. It happened: dumm-net.boxwerbung held each of its
+-- four articles twice.
 --
--- `articles` is what the parser found and `rows_loaded` what query_log says arrived; they must
--- agree or the group is undone.
+-- So rows now go to a per-hierarchy staging table and are moved into textusenet_articles in one
+-- step, with every row of this table written in the same step. Nothing is ever published that
+-- this table does not describe, and there is no partial hierarchy to resume into.
+--
+-- `articles` IS WHAT THE PARSER COUNTED AND `rows_loaded` IS WHAT THE DATABASE HOLDS - counted
+-- by grouping the staged rows on the spool path, not by copying the parser's number across.
+-- Two columns filled from one counter would agree forever and check nothing.
 ATTACH TABLE datasets.textusenet_groups UUID '7ce86e4e-16a3-5d46-aef5-874468d3f411'
 (
     hierarchy LowCardinality(String),

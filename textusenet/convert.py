@@ -1,44 +1,56 @@
 #!/usr/bin/env python3
-"""Stream one hierarchy tarball from the Internet Archive and emit TSV, newsgroup by newsgroup.
+"""Parse one hierarchy tarball into bounded TSV batches, handing each to the loader as it fills.
 
-    convert.py <local tar.gz> <hierarchy> <out-dir> <done-list>
+    convert.py <local tar.gz> <hierarchy> <work-dir> <skip-members> <batch-bytes>
 
-READS A LOCAL FILE THAT HAS ALREADY BEEN SIZE-CHECKED, and that is a deliberate retreat from
-streaming. Reading the tarball straight off archive.org works until the connection drops, and
-on this collection it drops often: repeated `UNEXPECTED_EOF_WHILE_READING` from both urllib and
-curl while pulling the same file. The danger is that the failure is SILENT - a truncated gzip
-stream ends `tarfile` cleanly rather than raising - so a half-read hierarchy would look
-finished and its groups would be recorded as complete. The loader now downloads with
-`wget --continue`, checks the byte count against the size archive.org states in its item
-metadata, and only then parses. A short download is caught before a single row is inserted.
+INCREMENTAL, BECAUSE THE BIGGEST HIERARCHY DOES NOT FIT. An earlier version wrote one TSV per
+newsgroup and emitted them all once the tar had been read, which meant the whole hierarchy
+existed as TSV before a single row was inserted: dk's 8 GB tarball produced 17 GB of TSV, and
+`rec` at 408 GB would have wanted roughly 870 GB on top of the tarball itself. This version
+writes a fixed-size batch, hands it over, waits for it to be consumed, and reuses the file. Peak
+disk is the tarball plus two batches whatever the hierarchy's size.
 
-ONE OUTPUT FILE PER NEWSGROUP, written in APPEND mode and announced only once the whole tar has
-been read. The spool is a directory tree - `rec/arts/books/.art1234` is article 1234 of
-rec.arts.books - so the directory an article sits in is its group.
+A BATCH IS NOT A NEWSGROUP, and it cannot be. The spool interleaves a parent group with its
+children - `dk/edb/.art1` and `dk/edb/spil/.art1` alternate - so a group is visited, left and
+returned to, and there is no point in the stream at which any group can be declared finished
+before the tar ends. Trying to make a group the unit is what produced the bug this loader was
+born with: a converter that reopened each group's file on every visit reported 8 articles for
+dk.edb and delivered 5,041. So batches are cut on a byte budget, articles land in whatever batch
+they fall into, and per-group totals are only final at EOF.
 
-A GROUP IS NOT CONTIGUOUS IN THE STREAM. `dk/edb/.art1` and `dk/edb/spil/.art1` interleave, so
-dk.edb is visited, left, and returned to. An earlier version opened each group's file with "w"
-every time it was entered and announced it on the way out, which both truncated earlier work
-and raced the loader consuming it: dk.edb reported 8 articles and delivered 5,041. Files are
-now opened once in append mode, kept in a small LRU of handles so the descriptor count stays
-bounded, and every group is announced exactly once at the end with its true total.
+THE HANDOVER IS THE ABSENCE OF A FILE. Two slots, batch-0.tsv and batch-1.tsv, used alternately.
+After filling one this prints a BATCH line naming it and moves to the other; before reusing a
+slot it waits for the loader to delete that file, which is the loader's acknowledgement that the
+rows are in the staging table. Two slots rather than one so the parse of the next batch overlaps
+the insert of the previous - with a single slot each would idle while the other worked.
 
-ARTICLES ONLY. Beside the articles the spool keeps `.db` files, which are binary NOV overview
-indexes - a compact copy of the Subject, From, Date and Message-ID of every article in the
-group. They are skipped: everything here is parsed from the articles themselves, so no header
-is taken on the index's word.
+Beside each batch goes <slot>.counts, the per-group tallies for THAT BATCH ONLY. The loader
+appends them to a durable file after the insert succeeds, so the running total survives a crash
+without this process having to checkpoint anything itself. The deltas are what make that work:
+a snapshot of every group's running total would have to be rewritten on every batch.
 
-A FORWARD-ONLY TAR STREAM CANNOT BE REWOUND, so members must be consumed strictly in order and
-each one read exactly once. tarfile raises StreamError on any attempt to do otherwise, which is
-the failure this structure exists to avoid.
+SKIP-MEMBERS IS HOW A RESUME WORKS. gzip cannot be seeked, so resuming means reading the stream
+again from the start - but members below the mark are counted and dropped without being parsed,
+extracted or written. Every member is counted, including directories and the .db overview files,
+so the mark means the same thing on every pass.
+
+ARTICLES ONLY. The `.db` files beside the articles are binary NOV overview indexes - a compact
+copy of each article's Subject, From, Date and Message-ID. They are skipped: everything here is
+parsed from the articles themselves, so no header is taken on the index's word.
+
+READS A LOCAL FILE THAT HAS ALREADY BEEN SIZE-CHECKED. Reading the tarball straight off
+archive.org works until the connection drops, and on this collection it drops often: repeated
+UNEXPECTED_EOF_WHILE_READING from both urllib and curl on the same file. The danger is that the
+failure is SILENT - a truncated gzip stream ends `tarfile` cleanly rather than raising - so a
+half-read hierarchy would look finished. The loader downloads and verifies the byte count first.
 """
-import collections
 import email
 import email.utils
 import os
 import re
 import sys
 import tarfile
+import time
 from datetime import timezone
 
 ART = re.compile(r"^(?P<group>.+)/\.art\d+$")
@@ -100,69 +112,104 @@ def parse(raw, hierarchy, path):
 
 
 def main():
-    path, hierarchy, outdir, done_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-    done = set()
-    if os.path.exists(done_path):
-        with open(done_path) as fh:
-            done = {l.strip() for l in fh if l.strip()}
+    tar_path, hierarchy, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
+    skip = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    batch_bytes = int(sys.argv[5]) if len(sys.argv) > 5 else 2 * 1000 * 1000 * 1000
+
     os.makedirs(outdir, exist_ok=True)
+    slots = [os.path.join(outdir, "batch-0.tsv"), os.path.join(outdir, "batch-1.tsv")]
+    # A killed run can leave a slot behind; it was never acknowledged, so it is not in the
+    # staging table and waiting for the loader to remove it would hang forever.
+    for s in slots:
+        for p in (s, s + ".counts"):
+            if os.path.exists(p):
+                os.unlink(p)
 
-    # group -> [articles, undated, bytes], and a small LRU of open append handles so a
-    # hierarchy with thousands of groups does not need thousands of descriptors.
-    stats = {}
-    handles = collections.OrderedDict()
-    MAX_OPEN = 64
-    skipped = set()
+    parent = os.getppid()
+    state = {"fh": None, "path": None, "lines": 0, "tsv_bytes": 0, "delta": {}, "index": 0}
+    tallies = {}
+    members = emitted = 0
 
-    def handle(group):
-        fh = handles.get(group)
-        if fh is not None:
-            handles.move_to_end(group)
-            return fh
-        while len(handles) >= MAX_OPEN:
-            _, old = handles.popitem(last=False)
-            old.close()
-        fh = open(os.path.join(outdir, group + ".tsv"), "a", encoding="utf-8")
-        handles[group] = fh
-        return fh
+    def wait_for_slot(path):
+        while os.path.exists(path):
+            # If the loader died the file is never coming back; without this the parse of a
+            # 408 GB tarball would sit here until something noticed.
+            if os.getppid() != parent:
+                sys.exit("the loader went away; stopping")
+            time.sleep(0.1)
 
-    with tarfile.open(path, mode="r|gz") as tar:
+    def open_slot():
+        state["path"] = slots[state["index"] % 2]
+        wait_for_slot(state["path"])
+        state["fh"] = open(state["path"], "w", encoding="utf-8")
+        state["lines"] = 0
+        state["tsv_bytes"] = 0
+        state["delta"] = {}
+
+    def close_slot():
+        nonlocal emitted
+        state["fh"].close()
+        state["fh"] = None
+        path = state["path"]
+        tmp = path + ".counts.tmp"
+        with open(tmp, "w", encoding="utf-8") as cf:
+            for g, (n, u, b) in sorted(state["delta"].items()):
+                cf.write("%s\t%d\t%d\t%d\n" % (g, n, u, b))
+        os.replace(tmp, path + ".counts")          # named only once it is complete
+        emitted += state["lines"]
+        # members is the mark the loader checkpoints: every member up to here is accounted for.
+        print("BATCH\t%s\t%d\t%d" % (path, state["lines"], members), flush=True)
+        state["index"] += 1
+
+    open_slot()
+    with tarfile.open(tar_path, mode="r|gz") as tar:
         for member in tar:
+            members += 1
+            if members <= skip:
+                continue
             if not member.isfile():
                 continue
             m = ART.match(member.name)
             if not m:
                 continue                       # .db overview indexes and anything else
-            group = m.group("group").replace("/", ".")
-            if group in done:
-                skipped.add(group)
-                continue
-
             f = tar.extractfile(member)
             if f is None:
                 continue
             raw = f.read()
+            group = m.group("group").replace("/", ".")
             line, bad = parse(raw, hierarchy, member.name)
-            st = stats.setdefault(group, [0, 0, 0])
+
+            t = tallies.setdefault(group, [0, 0, 0])
+            d = state["delta"].setdefault(group, [0, 0, 0])
             if line is None:
-                st[1] += 1
+                t[1] += 1
+                d[1] += 1
                 continue
-            handle(group).write(line)
-            st[0] += 1
-            st[2] += len(raw)
+            state["fh"].write(line)
+            state["lines"] += 1
+            state["tsv_bytes"] += len(line)
+            t[0] += 1
+            t[2] += len(raw)
+            d[0] += 1
+            d[2] += len(raw)
             if bad:
-                st[1] += 1
+                t[1] += 1
+                d[1] += 1
 
-    for fh in handles.values():
-        fh.close()
+            # Cut on the size of the TSV, not of the articles: the TSV is what occupies disk.
+            if state["tsv_bytes"] >= batch_bytes:
+                close_slot()
+                open_slot()
 
-    # Announced only now, so every count is final and no file is still being written to.
-    for group, (n, undated, nbytes) in sorted(stats.items()):
-        if n:
-            print("%s\t%d\t%d\t%d" % (group, n, undated, nbytes), flush=True)
+    if state["lines"] or state["delta"]:
+        close_slot()
+    else:
+        state["fh"].close()
+        if os.path.exists(state["path"]):
+            os.unlink(state["path"])
 
-    print("__COMPLETE__", flush=True)
-    sys.stderr.write("skipped_groups=%d\n" % len(skipped))
+    print("DONE\t%d\t%d\t%d" % (emitted, members, len(tallies)), flush=True)
+    sys.stderr.write("groups=%d articles=%d\n" % (len(tallies), emitted))
 
 
 if __name__ == "__main__":

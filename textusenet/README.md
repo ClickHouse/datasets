@@ -75,22 +75,41 @@ true total. The loader refuses any group whose inserted count differs from the p
 ## Loading
 
 ```
-textusenet/populate/run.sh                      # days; resumable at (hierarchy, newsgroup)
+textusenet/populate/run.sh                        # days; resumable
 TEXTUSENET_ONLY=de,italia textusenet/populate/run.sh
 TEXTUSENET_MAX_GB=50 textusenet/populate/run.sh   # skip the giants
+TEXTUSENET_BATCH_MB=4096 textusenet/populate/run.sh
 ```
 
 Hierarchies are attempted **smallest first**, so a run produces usable data within minutes
-rather than after the 408 GB `rec` tarball. The ledger is keyed on `(hierarchy, newsgroup)`, so
-an interrupted run resumes without reloading anything.
+rather than after the 408 GB `rec` tarball.
 
-### `rec` needs more disk than the others combined
+### Peak disk is the tarball plus two batches, whatever the hierarchy
 
-Parsing writes one TSV per newsgroup before inserting, and `dk`'s 8 GB tarball produces 17 GB of
-TSV. Scaled up, `rec` at 408 GB would need roughly 870 GB of intermediate TSV **plus** the 408 GB
-tarball — about 1.3 TB, which is more free space than this machine has. It is excluded by
-default with `TEXTUSENET_MAX_GB` and wants either more disk or a converter that flushes groups
-incrementally.
+The first loader parsed a whole hierarchy to per-newsgroup TSVs before inserting anything, so
+the entire thing existed twice over: `dk`'s 8 GB tarball produced 17 GB of TSV, and `rec` at
+408 GB would have wanted around 870 GB on top of the tarball — more than this machine has free.
+
+The converter now cuts the parse into fixed-size batches and hands each one over as it fills,
+alternating between two files so the next batch is parsed while the last is being inserted.
+Loading `bit` with 64 MB batches holds 810,113 articles' worth of parsing in two files of 67 MB
+and 44 MB. `rec` needs about 412 GB rather than 1.3 TB, and the number does not grow with the
+hierarchy.
+
+### A hierarchy is all or nothing
+
+Rows go to a per-hierarchy staging table and move into `textusenet_articles` in a single step at
+the end, with the ledger written in the same step — so the table never holds a hierarchy the
+ledger does not describe. The older loader recorded each newsgroup as it went, which sounds
+safer and is not: interrupt it between an insert and its ledger row and the restart loads those
+articles again. That is a real bug this collection has already produced, with four articles of
+`dumm-net.boxwerbung` arriving twice.
+
+Interrupting is still cheap. A checkpoint records the tar member the last acknowledged batch
+reached, so a resume re-reads the stream — gzip cannot be seeked — but drops everything below
+the mark without parsing it and re-inserts nothing. An interrupted swap is repaired rather than
+restarted: `bit` was killed with 810,113 rows staged and the move half done, and the next run
+finished it.
 
 ## On copyright and content
 

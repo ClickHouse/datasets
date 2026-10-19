@@ -1,8 +1,8 @@
 # The text Usenet backup on the Internet Archive.
 # https://archive.org/details/textusenet-backup_r  (and 29 sibling items)
 #
-# A news spool dumped in 2022: 1,914 hierarchy tarballs across 30 items, 0.98 TB compressed,
-# roughly 1.6 billion articles. One file per article in a diablo/INN directory tree.
+# A news spool dumped in 2022: 1,914 hierarchy tarballs across 30 items, 0.98 TB compressed.
+# One file per article in a diablo/INN directory tree.
 #
 # DOWNLOAD, VERIFY THE SIZE, THEN PARSE - streaming was tried first and is wrong for this
 # source. Reading the tarball straight off archive.org through tarfile works until the
@@ -11,27 +11,30 @@
 # the failure is SILENT - a truncated gzip stream ends tarfile cleanly rather than raising - so
 # a half-read hierarchy would look finished and every group in it would be recorded complete.
 #
-# So each tarball is fetched with wget --continue (resumable across the drops), checked against
-# the size archive.org states in its item metadata, parsed locally, and deleted. A short file
-# fails before a row is inserted. The cost is disk: the largest hierarchy is 408 GB and has to
-# land somewhere, which is why populate declares the space it needs.
+# A UNIT IS A HIERARCHY, AND IT IS ALL OR NOTHING. The newsgroup cannot be the unit: the spool
+# interleaves a parent group with its children, so no group can be declared finished before the
+# tar ends (see convert.py). So rows go to a per-hierarchy staging table as they are parsed and
+# are moved into textusenet_articles in one step at the end, with the ledger written from the
+# same pass. The main table therefore never holds a hierarchy the ledger does not describe,
+# which is what the monitor checks.
 #
-# convert.py still emits one TSV per newsgroup and this loader consumes them as they appear, so
-# only one group's worth of TSV exists at a time on top of the tarball itself.
-#
-# A UNIT IS A NEWSGROUP, NOT A TARBALL. An all-or-nothing load of a 408 GB tarball would throw
-# away a day's work on one network error. The ledger is keyed on (hierarchy, newsgroup), and a
-# restart re-streams the tar - gzip cannot be seeked - but skips every group already recorded,
-# inserting nothing twice.
+# RESUMING IS BY TAR MEMBER, NOT BY GROUP. gzip cannot be seeked, so a restart reads the stream
+# again from the beginning - but the checkpoint in $STATE_DIR/ckpt/<hier> records how many
+# members were consumed by the last acknowledged batch, and the converter drops everything below
+# that mark without parsing it. The staged rows, the per-group tallies and the mark all advance
+# together, so a 408 GB hierarchy survives an interruption without re-inserting anything.
 #
 # WHAT IS MISSING. The 30 items are named for the first letter of the hierarchy and the ones for
 # a, c, e, g, h, n and u were never uploaded, so alt.*, comp.*, news.* and uk.* are absent
 # entirely. See textusenet_articles.sql.
 
 TEXTUSENET_ITEM_BASE="${TEXTUSENET_ITEM_BASE:-https://archive.org/download}"
-# One hierarchy at a time by default: the parse is CPU-bound and the stream is the Internet
+# One hierarchy at a time by default: the parse is CPU-bound and the source is the Internet
 # Archive, which is a donation-funded service and not a CDN to hammer.
 TEXTUSENET_JOBS="${TEXTUSENET_JOBS:-2}"
+# TSV per batch. Two batches can exist at once, so this is half the intermediate disk a load
+# needs on top of the tarball, whatever the size of the hierarchy.
+TEXTUSENET_BATCH_MB="${TEXTUSENET_BATCH_MB:-2048}"
 
 # textusenet_index <dest> - "<item> <hierarchy> <bytes>" for every tarball in the collection.
 textusenet_index() {
@@ -75,11 +78,6 @@ PY
     echo "$dest"
 }
 
-# textusenet_load_hierarchy <item> <hierarchy>
-#
-# Streams one tarball and loads it newsgroup by newsgroup. Returns 0 if the whole tarball was
-# consumed, 1 if it failed part way - in which case whatever groups completed stay loaded and
-# recorded, and the next run resumes from there.
 # textusenet_expected_size <item> <hierarchy> - the byte count archive.org states for the file.
 textusenet_expected_size() {
     curl -sS --fail --max-time 120 "https://archive.org/metadata/$1" 2>/dev/null \
@@ -95,67 +93,258 @@ else:
 ' "$2"
 }
 
+# textusenet_table_exists <table>
+textusenet_table_exists() {
+    [ "$(ch_query "SELECT count() FROM system.tables WHERE database = '$DB' AND name = '$1'" 2>/dev/null)" = 1 ]
+}
+
+# textusenet_stage_name <hierarchy> - deterministic, so a resume finds the table it left behind.
+textusenet_stage_name() {
+    printf 'textusenet_stage_%s' "$(printf '%s' "$1" | tr -c 'a-zA-Z0-9_' '_')"
+}
+
+# textusenet_download <url> <dest> <expected bytes> <hierarchy>
+#
+# NOT fetch(), AND NOT `wget -O`. The shared fetch() ends in `wget --continue ... -O "$dest"`,
+# and --continue does nothing when -O is given: wget reopens the output and starts again at byte
+# zero. Verified against this collection - a 1 MB partial file grew to 6.9 GB in three minutes,
+# which is a fresh download, not a resume. The result is correct, so it is invisible on a 40 MB
+# tarball; on rec.tar.gz, at 408 GB, it is the difference between resuming and never finishing.
+#
+# `wget -P <dir>` writes <dir>/<basename of url>, which is the name we want anyway, and resumes
+# properly: truncating a complete file to 12 MB and re-running restores it to a byte-identical
+# copy. Each attempt must make progress or there is no point in another.
+textusenet_download() {
+    local url="$1" dest="$2" expected="$3" hier="$4"
+    local attempt got before
+    for attempt in 1 2 3 4 5 6; do
+        got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
+        [ "$got" = "$expected" ] && return 0
+        [ "$attempt" = 1 ] || log "$hier: resuming at $(numfmt --to=iec "$got")/$(numfmt --to=iec "$expected") (attempt $attempt)"
+        before="$got"
+        wget -q --continue --tries=10 --waitretry=10 --timeout=60 -P "$(dirname "$dest")" "$url" || true
+        got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
+        if [ "$got" = "$before" ] && [ "$attempt" -gt 1 ]; then
+            warn "$hier: download stuck at $(numfmt --to=iec "$got") of $(numfmt --to=iec "$expected")"
+            return 1
+        fi
+    done
+    [ "$(stat -c%s "$dest" 2>/dev/null || echo 0)" = "$expected" ]
+}
+
+# textusenet_append_staging <table> <staging>
+#
+# Like common.sh's append_from_staging but WITHOUT the OPTIMIZE. That helper compacts the
+# staging table before moving it, which is right for a table of a few GB and wrong here: rec
+# stages a few hundred GB, and compacting it would rewrite every byte of that through R2 to save
+# a part count the destination's own background merges will fix for free. Merges are stopped on
+# the staging table from the moment it is created, so there is nothing running to wait on and
+# nothing that can merge away a part the loader may still need to drop by name.
+textusenet_append_staging() {
+    local t="$1" s="$2" p
+    ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
+    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                         WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1"); do
+        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+    done
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+}
+
+# textusenet_write_ledger <hierarchy> <ckpt dir> <db counts tsv>
+#
+# One ledger row per group, with `articles` from the parser's tallies and `rows_loaded` from the
+# database itself. Keeping the two columns independently sourced is the whole point of the
+# table: filling both from the same counter would make the monitor's "every group loaded what
+# the parser found" check agree with itself forever.
+textusenet_write_ledger() {
+    local hier="$1" ck="$2" dbcounts="$3"
+    local tally="$ck/tally.tsv" rows="$ck/ledger.tsv"
+    awk -F'\t' '{a[$1]+=$2; u[$1]+=$3; b[$1]+=$4}
+                END {for (g in a) printf "%s\t%d\t%d\t%d\n", g, a[g], u[g], b[g]}' "$ck/counts" \
+        | sort > "$tally"
+    # join on the group name; a group on one side only is a disagreement, not a row to write.
+    local only
+    only="$(join -t$'\t' -v1 -v2 -o 0 "$tally" "$dbcounts" | head -5)"
+    if [ -n "$only" ]; then
+        warn "$hier: these groups are in the parser's tallies or the table but not both: $(tr '\n' ' ' <<<"$only")"
+        return 1
+    fi
+    join -t$'\t' -j1 -o 1.1,1.2,2.2,1.3,1.4 "$tally" "$dbcounts" \
+        | awk -F'\t' -v h="$hier" -v ts="$(date -u +'%Y-%m-%d %H:%M:%S')" 'BEGIN {OFS="\t"}
+              {print h, $1, $2, $3, $4, $5, ts}' > "$rows"
+    [ -s "$rows" ] || { warn "$hier: no ledger rows to write"; return 1; }
+    ch_insert_file textusenet_groups "$rows" TSV
+}
+
+# textusenet_group_counts <staging> <dest tsv> - what the database holds, per spool group.
+#
+# The spool group is the directory the article was filed in, which is the front of `path`:
+# `dk/edb/.art1` is dk.edb. It is NOT the `newsgroup` column - that one comes from the article's
+# own Newsgroups header and names whatever the poster typed, including groups in hierarchies
+# this dataset does not contain. Only the path says where the spool actually put it.
+textusenet_group_counts() {
+    local s="$1" dest="$2"
+    ch_query "SELECT replaceAll(substring(path, 1, length(path) - position(reverse(path), '/')), '/', '.') AS g,
+                     count()
+              FROM \`$DB\`.\`$s\` GROUP BY g ORDER BY g FORMAT TSV" > "$dest"
+}
+
+# textusenet_finish <hierarchy> <staging> <ckpt dir> <tarball>
+#
+# The swap, and the one place where a crash could duplicate data. The marker is written BEFORE
+# the move: if this dies half way the next run sees it, finishes whatever is left and writes the
+# ledger, rather than concluding the hierarchy was never loaded and staging all 408 GB again.
+textusenet_finish() {
+    local hier="$1" stage="$2" ck="$3" tgz="$4"
+    : > "$ck/swapped"
+    if textusenet_table_exists "$stage"; then
+        textusenet_append_staging textusenet_articles "$stage"
+    fi
+    textusenet_write_ledger "$hier" "$ck" "$ck/dbcounts.tsv" || return 1
+    rm -f "$tgz"
+    rm -rf "$ck"
+}
+
 # textusenet_load_hierarchy <item> <hierarchy>
 textusenet_load_hierarchy() {
     local item="$1" hier="$2"
     local url="$TEXTUSENET_ITEM_BASE/$item/$hier.tar.gz"
     local tgz="$WORK_DIR/$hier.tar.gz"
-    local work="$WORK_DIR/h-$hier" done_f="$WORK_DIR/done-$hier.txt"
+    local work="$WORK_DIR/h-$hier"
+    local ck="$STATE_DIR/ckpt/$hier"
+    local stage; stage="$(textusenet_stage_name "$hier")"
 
-    local expected got
+    # An interrupted swap: the rows are committed, only the finishing is owed.
+    if [ -f "$ck/swapped" ]; then
+        log "$hier: finishing an interrupted swap"
+        textusenet_finish "$hier" "$stage" "$ck" "$tgz" || return 1
+        log "$hier: swap completed"
+        return 0
+    fi
+
+    # All or nothing, so a hierarchy already in the ledger is never touched again. Without
+    # mutations there is no way to take a duplicate back out.
+    if [ "$(ch_query "SELECT count() FROM \`$DB\`.textusenet_groups FINAL WHERE hierarchy = '$hier'")" != 0 ]; then
+        return 0
+    fi
+
+    local expected
     expected="$(textusenet_expected_size "$item" "$hier")"
     [ "${expected:-0}" -gt 0 ] || { warn "$hier: archive.org states no size for this file"; return 1; }
 
-    # wget --continue, so the repeated connection drops resume instead of restarting. fetch()
-    # already does exactly this and skips a file it has.
-    if ! fetch "$url" "$tgz" 2>/dev/null; then
-        warn "$hier: download failed"; rm -f "$tgz"; return 1
+    # The tarball plus two batches plus a margin, refused up front rather than part way through.
+    local need free
+    need=$(( expected + 2 * TEXTUSENET_BATCH_MB * 1024 * 1024 + 10 * 1000 * 1000 * 1000 ))
+    free="$(df -B1 --output=avail "$WORK_DIR" | tail -1)"
+    if [ "${free:-0}" -lt "$need" ]; then
+        warn "$hier: needs $(numfmt --to=iec "$need") free, have $(numfmt --to=iec "${free:-0}"); skipping"
+        return 1
     fi
-    got="$(stat -c%s "$tgz" 2>/dev/null || echo 0)"
+
+    textusenet_download "$url" "$tgz" "$expected" "$hier" || return 1
+    local got; got="$(stat -c%s "$tgz" 2>/dev/null || echo 0)"
     if [ "$got" != "$expected" ]; then
         warn "$hier: got $(numfmt --to=iec "$got") of $(numfmt --to=iec "$expected") - truncated, not parsing"
-        rm -f "$tgz"; return 1
+        return 1
     fi
+
+    # Checkpoint and staging table, either resumed together or started together.
+    local skip=0 staged=0
+    mkdir -p "$ck"
+    if [ -s "$ck/pos" ] && textusenet_table_exists "$stage"; then
+        # A batch that was inserted but never acknowledged. Merges are stopped on the staging
+        # table, so its parts are still there under their own names and can be dropped.
+        local qid
+        while read -r qid; do
+            [ -n "$qid" ] && drop_parts_of "$stage" "$qid"
+        done < "$ck/pending"
+        : > "$ck/pending"
+        read -r skip staged < "$ck/pos"
+        local have; have="$(table_rows "$stage")"
+        if [ "${have:-0}" != "$staged" ]; then
+            warn "$hier: staging holds $(printf "%'d" "${have:-0}") rows and the checkpoint says $(printf "%'d" "$staged"); starting the hierarchy over"
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null
+            rm -rf "$ck"; mkdir -p "$ck"; skip=0; staged=0
+        else
+            log "$hier: resuming after $(printf "%'d" "$skip") members, $(printf "%'d" "$staged") rows staged"
+        fi
+    fi
+    if [ "$skip" = 0 ]; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null
+        create_staging textusenet_articles "$stage" >/dev/null
+        rm -rf "$ck"; mkdir -p "$ck"
+        : > "$ck/counts"; : > "$ck/pending"; printf '0 0\n' > "$ck/pos"
+    fi
+    # Kept still for the whole load: nothing reads this table until the move, and a part that
+    # merges away cannot be dropped by the name the insert gave it.
+    ch_query "SYSTEM STOP MERGES \`$DB\`.\`$stage\`" >/dev/null 2>&1 || true
 
     rm -rf "$work"; mkdir -p "$work"
-    ch_query "SELECT newsgroup FROM \`$DB\`.textusenet_groups FINAL WHERE hierarchy = '$hier'" \
-        2>/dev/null | sort -u > "$done_f" || : > "$done_f"
-
-    local groups=0 articles=0 failed=0 complete=0
-    while IFS=$'\t' read -r group n undated nbytes; do
-        [ -n "$group" ] || continue
-        if [ "$group" = "__COMPLETE__" ]; then complete=1; continue; fi
-        local tsv="$work/$group.tsv"
-        [ -s "$tsv" ] || { rm -f "$tsv"; continue; }
-        local qid rows
-        qid="tun-$hier-$group-$(date -u +%s%N)"
-        if ! ch_insert_file textusenet_articles "$tsv" TSV \
-                --query_id "$qid" --input_format_null_as_default 0; then
-            warn "$hier/$group: the insert failed"
-            drop_parts_of textusenet_articles "$qid"; rm -f "$tsv"; failed=$((failed + 1)); continue
-        fi
-        rows="$(inserted_rows "$qid")"
-        rm -f "$tsv"
-        if [ "${rows:-0}" != "$n" ]; then
-            warn "$hier/$group: parsed $n articles but $rows rows arrived; undoing"
-            drop_parts_of textusenet_articles "$qid"; failed=$((failed + 1)); continue
-        fi
-        ch_query "INSERT INTO \`$DB\`.textusenet_groups
-                  (hierarchy, newsgroup, articles, rows_loaded, undated, bytes, loaded_at)
-                  VALUES ('$hier', '$group', $n, $rows, ${undated:-0}, ${nbytes:-0}, now())" >/dev/null
-        groups=$((groups + 1)); articles=$((articles + rows))
-    done < <(python3 "$DATASET_DIR/convert.py" "$tgz" "$hier" "$work" "$done_f" 2>"$work/.err")
+    local kind f1 f2 f3 batches=0 failed=0 complete=0
+    while IFS=$'\t' read -r kind f1 f2 f3; do
+        case "$kind" in
+        BATCH)
+            local tsv="$f1" lines="$f2" members="$f3" qid rows actual
+            actual="$(wc -l < "$tsv")"
+            if [ "$actual" != "$lines" ]; then
+                warn "$hier: batch $batches holds $actual lines but the parser counted $lines"
+                failed=1; break
+            fi
+            qid="tun-$hier-$batches-$(date -u +%s%N)"
+            printf '%s\n' "$qid" > "$ck/pending"
+            if ! ch_insert_file "$stage" "$tsv" TSV --query_id "$qid" --input_format_null_as_default 0; then
+                warn "$hier: batch $batches failed to insert"
+                drop_parts_of "$stage" "$qid"; : > "$ck/pending"; failed=1; break
+            fi
+            rows="$(inserted_rows "$qid")"
+            if [ "${rows:-0}" != "$lines" ]; then
+                warn "$hier: batch $batches parsed $lines articles but $rows rows arrived; undoing"
+                drop_parts_of "$stage" "$qid"; : > "$ck/pending"; failed=1; break
+            fi
+            # Durable only now: counts, then the mark, then the all-clear.
+            cat "$tsv.counts" >> "$ck/counts"
+            staged=$(( staged + rows ))
+            printf '%s %s\n' "$members" "$staged" > "$ck/pos"
+            : > "$ck/pending"
+            # The .tsv goes last - its absence is what releases the converter.
+            rm -f "$tsv.counts" "$tsv"
+            batches=$((batches + 1))
+            [ $((batches % 20)) = 0 ] && log "$hier: $(printf "%'d" "$staged") rows staged ($batches batches)"
+            ;;
+        DONE)
+            complete=1
+            ;;
+        esac
+    done < <(python3 "$DATASET_DIR/convert.py" "$tgz" "$hier" "$work" "$skip" \
+                     "$(( TEXTUSENET_BATCH_MB * 1024 * 1024 ))" 2>"$work/.err")
 
     # `|| true` is load-bearing: common.sh sets `set -o pipefail`, grep exits 1 when it matches
-    # nothing - the normal case - and that would take `set -e` with it one line before the
-    # function decides the hierarchy succeeded.
-    local err; err="$(grep -v '^skipped_groups=' "$work/.err" 2>/dev/null | tail -1 || true)"
-    rm -rf "$work" "$done_f" "$tgz"
+    # nothing - the normal case - and that would take `set -e` with it.
+    local err; err="$(grep -v '^groups=' "$work/.err" 2>/dev/null | tail -1 || true)"
+    rm -rf "$work"
 
-    if [ "$complete" = 1 ] && [ "$failed" = 0 ]; then
-        log "$hier: $(printf "%'d" "$groups") groups, $(printf "%'d" "$articles") articles"
-        return 0
+    if [ "$complete" != 1 ] || [ "$failed" != 0 ]; then
+        warn "$hier: incomplete${err:+ ($err)}; $(printf "%'d" "$staged") rows staged and resumable"
+        return 1
     fi
-    warn "$hier: incomplete${err:+ ($err)}"
-    return 1
+
+    # Three independent counts of the same thing before anything is published: what the loader
+    # believes it staged, what the staging table actually holds, and what the per-group tallies
+    # add up to.
+    local have summed
+    have="$(table_rows "$stage")"
+    summed="$(awk -F'\t' '{s += $2} END {print s + 0}' "$ck/counts")"
+    if [ "${have:-0}" != "$staged" ] || [ "$summed" != "$staged" ]; then
+        warn "$hier: staged $staged rows, the table holds ${have:-0}, the tallies sum to $summed; not publishing"
+        return 1
+    fi
+
+    textusenet_group_counts "$stage" "$ck/dbcounts.tsv"
+    local ngroups; ngroups="$(grep -c . "$ck/dbcounts.tsv" || true)"
+
+    # Counted before the swap: textusenet_finish removes the checkpoint directory.
+    textusenet_finish "$hier" "$stage" "$ck" "$tgz" || return 1
+
+    log "$hier: $(printf "%'d" "$staged") articles in $(printf "%'d" "${ngroups:-0}") groups"
+    return 0
 }
