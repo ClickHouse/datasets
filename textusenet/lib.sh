@@ -287,7 +287,14 @@ textusenet_load_hierarchy() {
             local tsv="$f1" lines="$f2" members="$f3" qid rows actual
             actual="$(wc -l < "$tsv")"
             if [ "$actual" != "$lines" ]; then
+                # More lines than articles means a value carried a raw newline and split its own
+                # row - the fragments are the rows with the wrong number of columns, so name
+                # them. This is how the folded-Newsgroups-header bug was found in rec.
                 warn "$hier: batch $batches holds $actual lines but the parser counted $lines"
+                local bad
+                bad="$(awk -F'\t' 'NF != 14 {printf "    line %d has %d fields: %.100s\n", NR, NF, $0; if (++n >= 3) exit}' "$tsv" || true)"
+                [ -z "$bad" ] || warn "$hier: fragments in batch $batches:
+$bad"
                 failed=1; break
             fi
             qid="tun-$hier-$batches-$(date -u +%s%N)"

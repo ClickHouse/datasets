@@ -64,7 +64,27 @@ def esc(s):
 
 
 def arr(items):
-    return "[" + ",".join("'" + i.replace("\\", "\\\\").replace("'", "\\'") + "'" for i in items) + "]"
+    """A ClickHouse array literal of group names or message ids.
+
+    WHITESPACE IS REMOVED FROM EVERY ELEMENT, and that is not tidying - it is what keeps a
+    malformed header from splitting a TSV row in half. Headers fold across lines, and a few
+    clients fold them in the middle of a token rather than at a comma:
+
+        Newsgroups: alt.politics.greens,...,rec.org.mensa,soc.
+        <TAB>retirement,us.military.army
+
+    Splitting that on commas leaves an element holding a literal CR LF TAB, because .strip()
+    only reaches the ends. esc() turns a newline into an escape; this never did, so the element
+    carried a real newline into the file and one article became two rows. Two of rec's first
+    224,037 articles do this. Neither a newsgroup name nor a message id may contain whitespace,
+    so joining the pieces back up is also the reading the author meant.
+    """
+    out = []
+    for i in items:
+        i = "".join(i.split())
+        if i:
+            out.append("'" + i.replace("\\", "\\\\").replace("'", "\\'") + "'")
+    return "[" + ",".join(out) + "]"
 
 
 def parse(raw, hierarchy, path):
