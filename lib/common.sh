@@ -251,6 +251,9 @@ ensure_prereqs() {
             bzip2)    command -v bzip2    >/dev/null || apt_pkgs+=(bzip2) ;;
             lbzip2)   command -v lbzip2   >/dev/null || apt_pkgs+=(lbzip2) ;;
             tar)      command -v tar      >/dev/null || apt_pkgs+=(tar) ;;
+            # squashfs-tools, for an archive distributed as a filesystem image rather
+            # than an archive format - the UTZOO Usenet tapes are a 1.65 GB squashfs.
+            unsquashfs) command -v unsquashfs >/dev/null || apt_pkgs+=(squashfs-tools) ;;
             make)     command -v make     >/dev/null || apt_pkgs+=(build-essential) ;;
             gcc)      command -v gcc      >/dev/null || apt_pkgs+=(build-essential) ;;
             rclone)   command -v rclone   >/dev/null || apt_pkgs+=(rclone) ;;
