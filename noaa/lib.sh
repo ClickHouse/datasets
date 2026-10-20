@@ -3,10 +3,16 @@
 NOAA_BUCKET="https://noaa-ghcn-pds.s3.amazonaws.com"
 
 load_stations() {
+    # EVERY FIELD IS READ AS A STRING AND TRIMMED, INCLUDING THE NUMBERS. ghcnd-stations.txt is
+    # fixed-width and right-aligns its numeric columns, so the capture for latitude is " 17.1167"
+    # with a leading space. Declaring it Float64 fails on the first row:
+    #     Code: 72. Cannot read floating point value here:  17.1167 (at row 1)
     full_load noaa_stations "
-        SELECT id, lat, lon, elevation, trim(state) AS state, trim(name) AS name, trim(gsn) AS gsn_flag, trim(hcn) AS hcn_crn_flag, trim(wmo) AS wmo_id
+        SELECT trim(id) AS id, toFloat64(trim(lat)) AS lat, toFloat64(trim(lon)) AS lon,
+               toFloat32OrZero(trim(elevation)) AS elevation,
+               trim(state) AS state, trim(name) AS name, trim(gsn) AS gsn_flag, trim(hcn) AS hcn_crn_flag, trim(wmo) AS wmo_id
         FROM url('$NOAA_BUCKET/ghcnd-stations.txt', Regexp,
-            'id String, lat Float64, lon Float64, elevation Float32, state String, name String, gsn String, hcn String, wmo String')
+            'id String, lat String, lon String, elevation String, state String, name String, gsn String, hcn String, wmo String')
         SETTINGS format_regexp = '^(.{11}) ?(.{8}) ?(.{9}) ?(.{6}) (.{2}) (.{30}) (.{3}) (.{3}) ?(.{0,5}).*\$', format_regexp_skip_unmatched = 1"
 }
 

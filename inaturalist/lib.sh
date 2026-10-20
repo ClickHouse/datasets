@@ -1,7 +1,10 @@
 INAT="https://inaturalist-open-data.s3.amazonaws.com"
 inat_source_version() { curl -fsSI "$INAT/observations.csv.gz" | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r'; }
 inat_rebuild() {
-    full_load inaturalist_taxa "SELECT taxon_id, name, rank, rank_level, ancestry, active = 't' AS active
+    # active is written 'true'/'false', not 't'/'f'. Comparing to 't' matched nothing, so all
+    # 1,668,467 taxa would have been loaded inactive - 1,433,587 of them wrongly, and silently,
+    # because a comparison that is simply always false raises nothing.
+    full_load inaturalist_taxa "SELECT taxon_id, name, rank, rank_level, ancestry, active = 'true' AS active
         FROM s3('$INAT/taxa.csv.gz', NOSIGN, 'TSVWithNames', 'taxon_id UInt64, ancestry String, rank_level Int32, rank String, name String, active String', 'gzip')"
     geo_rebuild inaturalist_observations "
         SELECT toUUIDOrZero(o.observation_uuid) AS observation_uuid, o.latitude AS lat, o.longitude AS lon, toUInt32OrZero(o.positional_accuracy) AS positional_accuracy,
