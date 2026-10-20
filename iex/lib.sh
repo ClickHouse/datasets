@@ -58,15 +58,30 @@ for day in sorted(d):
 }
 
 # iex_entry <date> - 'link<TAB>version<TAB>size' for that day's capture.
+#
+# THE BIGGEST ENTRY FOR THE FEED, NOT THE FIRST. A day can list the same feed twice, because
+# IEX published both versions through the TOPS 1.5 -> 1.6 changeover in late 2017 - and the 1.5
+# file for those days is a stub of about 245 bytes while the 1.6 file is the real capture:
+#
+#   20171101  TOPS 1.5            247 bytes
+#   20171101  TOPS 1.6    619,412,948 bytes
+#
+# Taking the first match took the stub, which parses cleanly to nothing, so twenty trading days
+# of November 2017 were recorded with zero quotes, zero trades and zero events and nothing
+# complained. Size is the unambiguous discriminator here - three orders of magnitude apart.
 iex_entry() {
     local idx; idx="$(iex_index "$WORK_DIR/hist.json")"
     python3 -c "
 import json, sys
 d = json.load(open(sys.argv[1]))
+best = None
 for e in d.get(sys.argv[2], []):
-    if e.get('feed') == sys.argv[3]:
-        print('%s\t%s\t%s' % (e['link'], e.get('version', ''), e.get('size', 0)))
-        break
+    if e.get('feed') != sys.argv[3]:
+        continue
+    if best is None or int(e.get('size', 0)) > int(best.get('size', 0)):
+        best = e
+if best is not None:
+    print('%s\t%s\t%s' % (best['link'], best.get('version', ''), best.get('size', 0)))
 " "$idx" "$1" "$IEX_FEED"
 }
 
