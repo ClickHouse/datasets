@@ -27,9 +27,16 @@ assert_query "there really are about twenty-five quotes per trade" "
 
 # Both capture formats parsed. The feed version changed from 1.5 to 1.6 in 2017 and the container
 # from pcap to pcapng somewhere after that; a run that only understood one would show up as a
-# long stretch of days with no trades.
-assert_query "no published day came back empty" "
-    SELECT countIf(trades = 0) = 0 FROM \`$DB\`.iex_days FINAL"
+# long stretch of days with no trades. This check earned its keep: it caught twenty consecutive
+# weekdays of November 2017 loaded from a 245-byte TOPS 1.5 stub while the real 1.6 capture sat
+# beside it in the index at 619 MB.
+#
+# ON A WEEKDAY, because IEX also publishes weekend captures and those legitimately hold no
+# trading: 2017-08-26 is 778 KB of session setup and 2019-03-30 carries 8,709 quote updates and
+# 26,155 system events without a single trade. Counting those as failures would mean either
+# living with a permanently red check or dropping the one that found a real twenty-day hole.
+assert_query "no published weekday came back empty" "
+    SELECT countIf(trades = 0 AND toDayOfWeek(date) <= 5) = 0 FROM \`$DB\`.iex_days FINAL"
 assert_query "both feed versions are present" "
     SELECT uniqExact(version) >= 2 FROM \`$DB\`.iex_days FINAL"
 
@@ -74,8 +81,12 @@ assert_query "SPY trades on every loaded day" "
     WITH (SELECT count() FROM \`$DB\`.iex_days FINAL WHERE trades > 0) AS days,
          (SELECT uniqExact(date) FROM \`$DB\`.iex_trades WHERE symbol = 'SPY') AS spy_days
     SELECT spy_days >= days * 0.99"
+# A ticker, plus the suffixes the Nasdaq Integrated symbology appends for corporate actions:
+# + warrants, = when-issued, ^ when-distributed, # , * and $ for the rest. All of them are real
+# and none are rare - 589 distinct symbols end in '+' across 829,074 trades - and leaving them
+# out of this pattern failed the check on a handful of ordinary days: TRAD^, KRSP=, CELG^.
 assert_query "symbols look like NMS tickers" "
-    SELECT countIf(NOT match(symbol, '^[A-Z][A-Z0-9.+-]{0,7}\$')) = 0
+    SELECT countIf(NOT match(symbol, '^[A-Z][A-Z0-9.+=^#*\$-]{0,7}\$')) = 0
     FROM (SELECT DISTINCT symbol FROM \`$DB\`.iex_trades
           WHERE date = (SELECT max(date) FROM \`$DB\`.iex_trades))"
 
