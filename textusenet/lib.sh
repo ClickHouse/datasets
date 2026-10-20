@@ -132,22 +132,49 @@ textusenet_download() {
     [ "$(stat -c%s "$dest" 2>/dev/null || echo 0)" = "$expected" ]
 }
 
-# textusenet_append_staging <table> <staging>
+# textusenet_append_staging <table> <staging>  - returns non-zero if anything failed.
 #
-# Like common.sh's append_from_staging but WITHOUT the OPTIMIZE. That helper compacts the
-# staging table before moving it, which is right for a table of a few GB and wrong here: rec
-# stages a few hundred GB, and compacting it would rewrite every byte of that through R2 to save
-# a part count the destination's own background merges will fix for free. Merges are stopped on
-# the staging table from the moment it is created, so there is nothing running to wait on and
-# nothing that can merge away a part the loader may still need to drop by name.
+# COMPACT FIRST, AND THE REASON IS A PART COUNT, NOT A BYTE COUNT. Merges are stopped on the
+# staging table for the whole load so that a failed batch can be undone by part name, which
+# means parts only ever accumulate: each 4 GB batch flushes roughly sixteen of them, because
+# min_insert_block_size_bytes cuts a block every 256 MB. rec reached 2,791 parts, and
+# MOVE PARTITION refuses more than max_parts_to_move at once:
+#
+#   Code: 252. Cannot move 2791 parts at once, the limit is 1000.
+#
+# The limit can simply be raised, and that was the first instinct - a move is metadata, so why
+# rewrite 426 GB to avoid it? Because on plain_rewritable a rename is a copy plus a delete, each
+# part carries about thirty objects, and R2 sustains a few object operations a second: 2,791
+# parts is eight to twelve hours of serial renames. Letting the merges run first collapses it to
+# a few dozen parts, and merges read and write in parallel. So: start them, wait for the count
+# to come down, stop them again, then move.
+#
+# Everything below is checked. An earlier version ignored the result of the move, so when rec's
+# failed the loader went on to write the ledger and delete the tarball and the checkpoint, and
+# logged success - leaving the ledger claiming 54,353,053 articles that were not in the table.
 textusenet_append_staging() {
-    local t="$1" s="$2" p
+    local t="$1" s="$2" p parts waited=0
+    ch_query "SYSTEM START MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
+    while :; do
+        parts="$(ch_query "SELECT count() FROM system.parts
+                           WHERE database = '$DB' AND table = '$s' AND active")"
+        [ "${parts:-0}" -le 400 ] && break
+        [ "$waited" -ge 21600 ] && { warn "$s: still $parts parts after six hours of merging"; break; }
+        [ $((waited % 600)) = 0 ] && log "$s: compacting before the move, $parts parts left"
+        sleep 60; waited=$((waited + 60))
+    done
+    # Still, then move: a merge starting underneath the move makes it wait and time out.
     ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
     for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
                          WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1"); do
-        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
+                  SETTINGS max_parts_to_move = 100000" \
+            || { warn "$s: moving partition $p into $t failed"; return 1; }
     done
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    # The staging table is larger than max_table_size_to_drop (50 GB by default) once a
+    # hierarchy of any size has been through it, and the server refuses the DROP without this.
+    ch_query "DROP TABLE \`$DB\`.\`$s\` SETTINGS max_table_size_to_drop = 0" \
+        || { warn "$s: could not be dropped after the move"; return 1; }
 }
 
 # textusenet_write_ledger <hierarchy> <ckpt dir> <db counts tsv>
@@ -198,7 +225,10 @@ textusenet_finish() {
     local hier="$1" stage="$2" ck="$3" tgz="$4"
     : > "$ck/swapped"
     if textusenet_table_exists "$stage"; then
-        textusenet_append_staging textusenet_articles "$stage"
+        textusenet_append_staging textusenet_articles "$stage" || {
+            warn "$hier: the swap failed; the staged rows are still in $stage and the checkpoint is kept"
+            return 1
+        }
     fi
     textusenet_write_ledger "$hier" "$ck" "$ck/dbcounts.tsv" || return 1
     rm -f "$tgz"
@@ -308,7 +338,12 @@ $bad"
             while [ "$attempt" -le 4 ]; do
                 qid="tun-$hier-$batches-$attempt-$(date -u +%s%N)"
                 printf '%s\n' "$qid" > "$ck/pending"
-                if ch_insert_file "$stage" "$tsv" TSV --query_id "$qid" --input_format_null_as_default 0; then
+                # One part per gigabyte rather than per 256 MB. Merges are stopped on the
+                # staging table while the load runs, so every part an insert flushes is a part
+                # that stays until the compaction before the swap; rec made 2,791 of them.
+                if ch_insert_file "$stage" "$tsv" TSV --query_id "$qid" \
+                        --input_format_null_as_default 0 \
+                        --min_insert_block_size_bytes 1000000000; then
                     rows="$(inserted_rows "$qid")"
                     if [ "${rows:-0}" = "$lines" ]; then ok=1; break; fi
                     warn "$hier: batch $batches parsed $lines articles but $rows rows arrived; undoing"
