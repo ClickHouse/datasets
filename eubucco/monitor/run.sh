@@ -45,8 +45,13 @@ assert_query "coordinates are degrees, not metres" "
 
 # Footprints. A building is a closed ring of at least four points; areas run from a shed to an
 # airport terminal.
+# footprint[1][1], not footprint[1]. Since the column became a MultiPolygon, footprint[1] is
+# the first POLYGON and its length is how many rings it has - one for most buildings - so
+# asking for four or more there rejects nearly every row. The outer ring, which is the thing
+# that needs at least four points to close, is one level further in.
 assert_query "every building has an outline" "
-    SELECT countIf(length(footprint) = 0 OR length(footprint[1]) < 4) = 0 FROM \`$DB\`.eubucco"
+    SELECT countIf(length(footprint) = 0 OR length(footprint[1]) = 0 OR length(footprint[1][1]) < 4) = 0
+    FROM \`$DB\`.eubucco"
 assert_query "courtyards survived the load" "
     SELECT countIf(length(footprint) > 1) > 0 FROM \`$DB\`.eubucco"
 assert_query "footprint areas are plausible" "
