@@ -28,8 +28,32 @@ emit() { # emit <disk name> <prefix>
     printf '      endpoint: %s/%s\n' "$R2_BUCKET_URL" "$2"
     printf '      access_key_id: %s\n      secret_access_key: %s\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY"
     printf '      region: auto\n'
-    # Cloudflare R2 rejects a multipart upload whose parts are not all the same size.
-    printf '      strict_upload_part_size: 16777216\n'
+    # NOTHING HERE PINS THE MULTIPART SIZE ANY MORE, and that is a finding rather than a
+    # removal. Cloudflare R2 rejects a multipart upload whose parts are not all the same size,
+    # and this disk carried `strict_upload_part_size: 16777216` to prevent that. 26.11 began
+    # validating disk configuration and refused to start:
+    #
+    #   Code: 137. Unknown element in the definition of the disk `datasets_db` of type
+    #   `object_storage`: strict_upload_part_size. Nothing reads it, so it has no effect.
+    #
+    # Older servers accepted the key in silence, so it had never been in force. min_upload_part
+    # _size, max_upload_part_size and upload_part_size_multiply_factor are rejected the same
+    # way - for `type: object_storage` there is no upload-sizing key the server reads at all.
+    # The equivalent profile setting in users.d/default.yaml (s3_strict_upload_part_size) still
+    # covers the INSERT INTO FUNCTION s3(...) writes the ETL scripts make; the disk's own
+    # client is on its defaults, which is what it has been doing all along.
+    # HARD LINKS, which is what makes ALTER and mutations possible on a plain_rewritable disk
+    # at all: without them every mutation and partition operation copies the blobs it touches,
+    # and with them the unchanged ones are shared between parts. ClickHouse 26.11 (PR #110939).
+    #
+    # It is off by default for one reason and it is the reason that matters to this
+    # collection: A DISK THAT HAS HARD LINKS CANNOT BE READ BY OLDER SERVERS. Nothing changes
+    # on disk until something actually mutates - the links appear when a directory is written
+    # in the explicit form - but once that happens, a reader on an older ClickHouse can no
+    # longer attach that table. Everything published here is meant to be attachable by anyone,
+    # so this is a deliberate trade: mutations on the writer, at the cost of requiring 26.11+
+    # on the reader for any table that has been mutated since.
+    printf '      enable_hard_links: 1\n'
     # Per disk, and there are dozens of disks and dozens of concurrent merges, so the default
     # multiplies into far more sockets than the host has ephemeral ports: measured at 42,652 live
     # connections. Note the s3_max_connections *profile* setting does not bound these - a disk's S3
