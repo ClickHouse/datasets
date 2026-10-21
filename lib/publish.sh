@@ -98,26 +98,34 @@ clickhouse local --path "$work/verify" --query "
     || die "the published database does not attach"
 
 # AND THAT EVERY TABLE WITH ROWS STILL HAS THEM, which attaching does not tell you. A published
-# definition that does not match the data on the disk produces a table that attaches cleanly and
+# definition that does not match the data on the disk gives a table that attaches cleanly and
 # reads as empty: every part is rejected as unparseable, and the only sign is a row count of
 # zero. wspr_spots was published that way - 11,355,243,459 rows on the writer, 0 to a reader -
-# because its .sql had been rewritten to the unpartitioned form while the table on disk was
+# because its .sql had been rewritten to the unpartitioned form while the table on the disk was
 # still partitioned by toYYYYMM(time), so no part name could be parsed.
 #
-# Counting is cheap: count() with no WHERE reads part metadata, not data.
+# ONE SESSION, NOT ONE PER TABLE. lazy_load_tables = false loads every table on attach and
+# system.parts then holds all the row counts at once; a count() per table would mean several
+# hundred process starts, each re-reading the database metadata out of the bucket.
 log "verifying the published row counts against the writer"
-mismatch=0
-while IFS=$'\t' read -r tbl writer_rows; do
-    [ -n "$tbl" ] || continue
-    [ "${writer_rows:-0}" -gt 0 ] || continue
-    reader_rows="$(clickhouse local --path "$work/verify2" --query "
-        ATTACH DATABASE \`$DB\` UUID '$db_uuid' ENGINE = Atomic SETTINGS disk = $(database_public_disk), lazy_load_tables = true;
-        SELECT count() FROM \`$DB\`.\`$tbl\`" 2>/dev/null | tail -1)"
-    rm -rf "$work/verify2"
-    if [ "${reader_rows:-0}" = 0 ]; then
-        warn "$tbl: the writer has $(printf "%'d" "$writer_rows") rows and a reader sees none"
-        mismatch=$((mismatch + 1))
-    fi
-done < <(ch_query "SELECT name, toString(coalesce(total_rows, 0)) FROM system.tables
-                   WHERE database = '$DB' AND engine LIKE '%MergeTree%' ORDER BY name FORMAT TSV" 2>/dev/null)
-[ "$mismatch" = 0 ] || die "$mismatch published table(s) read as empty; the definition does not match the data"
+# ONLY THE TABLES THIS RUN PUBLISHED. The writer carries more than the collection does:
+# staging tables a loader is using, the temporary copy an unpartition migration is filling,
+# and anything held back from this run's dataset list. All of those legitimately have rows on
+# the writer and no published table to compare against, so the set to check is the one named
+# in publish.sql, not everything in the database.
+sed -nE 's/^ATTACH TABLE `[^`]+`\.`?([a-zA-Z0-9_]+)`?.*/\1/p' "$work/publish.sql" | sort -u > "$work/published.txt"
+ch_query "SELECT name FROM system.tables
+          WHERE database = '$DB' AND engine LIKE '%MergeTree%' AND coalesce(total_rows, 0) > 0
+          ORDER BY name FORMAT TSV" 2>/dev/null | sort > "$work/writer-all.txt"
+comm -12 "$work/writer-all.txt" "$work/published.txt" > "$work/writer-nonempty.txt"
+clickhouse local --path "$work/verify2" --query "
+    ATTACH DATABASE \`$DB\` UUID '$db_uuid' ENGINE = Atomic SETTINGS disk = $(database_public_disk), lazy_load_tables = false;
+    SELECT table FROM system.parts WHERE database = '$DB' AND active GROUP BY table HAVING sum(rows) > 0 ORDER BY table FORMAT TSV" \
+    2>/dev/null | sort > "$work/reader-nonempty.txt"
+empty="$(comm -23 "$work/writer-nonempty.txt" "$work/reader-nonempty.txt")"
+if [ -n "$empty" ]; then
+    warn "these tables have rows on the writer and none to a reader:"
+    printf '  %s\n' $empty >&2
+    die "$(wc -w <<<"$empty") published table(s) read as empty; the definition does not match the data"
+fi
+log "every published table with rows reads back"
