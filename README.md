@@ -146,6 +146,7 @@ this project writes to the bucket.
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [arxiv](arxiv/) | arXiv | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
+| [asos](asos/) | US airfield weather observations since 1940 (ASOS/METAR) | `asos_observations`, `asos_stations` | static |
 | [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
 | [baci](baci/) | BACI — reconciled bilateral trade, every country pair and every product | `baci`, `baci_countries`, `baci_products`, `baci_years` | cron `20 6 1 * *` |
 | [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
@@ -172,6 +173,7 @@ this project writes to the bucket.
 | [energy_charts](energy_charts/) | Energy-Charts — European electricity, and the continent's heartbeat | `energy_charts`, `energy_charts_cross_border`, `energy_charts_frequency`, `energy_charts_installed`, `energy_charts_loaded`, `energy_charts_price`, `energy_charts_series` | cron `35 5 * * *` |
 | [enron](enron/) | Enron — half a million real corporate emails | `enron_emails`, `enron_files` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
+| [epc](epc/) | Energy Performance Certificates for England and Wales | `epc` | static |
 | [epstein_files](epstein_files/) | Epstein files — the DOJ production, OCR'd | `epstein_files`, `epstein_files_sources` | static |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
@@ -260,6 +262,7 @@ this project writes to the bucket.
 | [uk_postcodes](uk_postcodes/) | UK postcodes — the ONS Postcode Directory | `uk_postcodes` | cron `15 5 8 * *` |
 | [uk_price_paid](uk_price_paid/) | UK property prices (HM Land Registry Price Paid Data) | `uk_price_paid` | cron `0 4 * * 2` |
 | [us_wind_turbines](us_wind_turbines/) | US wind turbines — every utility-scale turbine in the United States | `us_wind_turbines` | cron `30 5 12 * *` |
+| [usa_structures](usa_structures/) | Every US building over 450 sq ft (ORNL/FEMA) | `usa_structures` | static |
 | [usenet](usenet/) | Usenet — the first decade, 1982–1991 | `usenet_articles`, `usenet_tapes` | static |
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |
