@@ -8,17 +8,29 @@
 # dimension this data is actually about - attribute coverage varies by national cadastre, not
 # by hexagon. So the country files are the source and the ISO code comes from the filename.
 #
-# THE STRUCTURE IS DECLARED, AND THIS IS NOT OPTIONAL HERE. `type` is a string in every file
-# that has values and all-NULL in the files that do not - Cyprus, Luxembourg, the Netherlands -
-# so inference reads it as Float64 in those and String elsewhere. Loading country by country
-# with inference would therefore give a different schema per country and silently drop `type`
-# wherever it guessed a number. Declaring it once fixes that.
+# THE GEOMETRY IS READ AS RAW BYTES AND DECODED PER ROW. This is the part that matters.
+# Italy's file mixes Polygon and MultiPolygon in one column; GeoParquet types that as the
+# catch-all `Geometry`, and ClickHouse then reads it as neither:
+#
+#   Code: 53. CAST AS Array can only be performed between same-dimensional array types
+#
+# Declaring `Polygon` fails on the multipolygons, declaring `MultiPolygon` fails on the
+# polygons, casting the variant fails, and accurateCastOrNull refuses the type outright. The
+# reader materialises the whole column before any WHERE can exclude the offenders, so there is
+# no filtering the problem away - 1,002 rows of Italy's 20,674,153 make the other twenty
+# million unreadable, and the H3 tree is no escape because its files are cut by hexagon rather
+# than country.
+#
+# Reading the column as `String` always works, whatever it holds, because WKB is just bytes.
+# The fifth byte onward is a little-endian type code - 3 for a polygon, 6 for a multipolygon -
+# and readWKBPolygon / readWKBMultiPolygon turn the bytes into shapes one row at a time. So
+# every country goes through the same path, and a file may hold any mixture of the two.
 EUBUCCO_MIRROR="${EUBUCCO_MIRROR:-https://data.source.coop/abry-tudelft/eubucco/parquet/country}"
 EUBUCCO_MIRROR_S3="${EUBUCCO_MIRROR_S3:-s3://us-west-2.opendata.source.coop/abry-tudelft/eubucco/parquet/country}"
-EUBUCCO_H3="${EUBUCCO_H3:-https://data.source.coop/abry-tudelft/eubucco/parquet/h3}"
 
+# The geometry is a String here on purpose; see above.
 EUBUCCO_STRUCTURE="id Nullable(String), height Nullable(Float64), age Nullable(Float64),
-    type Nullable(String), id_source Nullable(String), type_source Nullable(String), geometry Polygon"
+    type Nullable(String), id_source Nullable(String), type_source Nullable(String), geometry String"
 
 # eubucco_countries - the ISO3 codes the mirror carries, smallest file first so a run produces
 # usable data in a minute rather than after Germany's 47 GB.
@@ -33,77 +45,16 @@ eubucco_rows() {
     ch_query "SELECT count() FROM \`$DB\`.eubucco WHERE country = '$1'" 2>/dev/null || echo 0
 }
 
-# eubucco_load_from_h3 <ISO3> - the same country, taken out of the H3 tree, cell by cell.
-#
-# ONE COUNTRY FILE CANNOT BE READ AT ALL, and it is Italy. Its `geometry` column mixes Polygon
-# and MultiPolygon, so GeoParquet types it as the catch-all `Geometry`, and ClickHouse then
-# reads it as neither:
-#
-#   Code: 53. CAST AS Array can only be performed between same-dimensional array types
-#
-# Declaring Polygon fails, declaring MultiPolygon fails, casting the variant fails, and
-# accurateCastOrNull refuses the type outright. Reading the column as a raw WKB String does
-# work, and says how lopsided this is: of Italy's 20,674,153 buildings, 20,673,151 are WKB
-# polygons and 1,002 are multipolygons. A thousandth of a percent of the rows makes the other
-# twenty million unreadable.
-#
-# So Italy comes from the mirror's H3 tree instead, ONE CELL AT A TIME. A cell that happens to
-# contain one of those 1,002 fails and is skipped; the rest load. There is no country column in
-# that tree, but every EUBUCCO id begins with its ISO code - 'v0.1-ITA.' - which is an exact
-# filter needing no geometry test, and the cells holding a country are found by reading only
-# the id column, which is cheap.
-eubucco_load_from_h3() {
-    local c="$1" cells cell qid rows total=0 skipped=0
-    log "$c: the country file cannot be read; taking it from the H3 tree, cell by cell"
-
-    cells="$(ch_query "SELECT DISTINCT splitByChar('/', _path)[-1]
-                       FROM s3('$EUBUCCO_H3/**/*.parquet', NOSIGN, 'Parquet', 'id Nullable(String)')
-                       WHERE startsWith(ifNull(id, ''), 'v0.1-$c.')
-                       ORDER BY 1" 2>/dev/null)"
-    [ -n "$cells" ] || { warn "$c: no H3 cell holds it"; return 1; }
-    log "$c: in $(wc -l <<<"$cells") H3 cells"
-
-    for cell in $cells; do
-        qid="eubucco-h3-$c-${cell%%.*}-$(date -u +%s%N)"
-        if ! ch_query "INSERT INTO \`$DB\`.eubucco
-                (country, id, id_source, height, construction_year, type, type_source, area_m2, lat, lon, footprint)
-              WITH geometry[1] AS ring
-              SELECT '$c' AS country,
-                     ifNull(id, '') AS id, ifNull(id_source, '') AS id_source,
-                     toFloat32(height) AS height,
-                     if(age IS NULL OR age < -32768 OR age > 32767, NULL, toInt16(age)) AS construction_year,
-                     ifNull(type, '') AS type, ifNull(type_source, '') AS type_source,
-                     toFloat32(abs(polygonAreaCartesian([ring])) * pow(111320.0, 2) * cos(lat * pi() / 180)) AS area_m2,
-                     (arrayMin(arrayMap(p -> p.2, ring)) + arrayMax(arrayMap(p -> p.2, ring))) / 2 AS lat,
-                     (arrayMin(arrayMap(p -> p.1, ring)) + arrayMax(arrayMap(p -> p.1, ring))) / 2 AS lon,
-                     geometry AS footprint
-              FROM s3('$EUBUCCO_H3/h3_cell=${cell%%.*}/$cell', NOSIGN, 'Parquet',
-                      'id Nullable(String), height Nullable(Float64), age Nullable(Float64),
-                       type Nullable(String), id_source Nullable(String), type_source Nullable(String), geometry Polygon')
-              WHERE startsWith(ifNull(id, ''), 'v0.1-$c.')
-                AND length(geometry) > 0 AND length(ring) >= 4" \
-              --query_id "$qid" --max_memory_usage 40000000000 2>/dev/null; then
-            drop_parts_of eubucco "$qid"
-            skipped=$((skipped + 1))
-            continue
-        fi
-        rows="$(inserted_rows "$qid")"
-        total=$((total + ${rows:-0}))
-    done
-
-    [ "$total" -gt 0 ] || { warn "$c: the H3 tree yielded nothing"; return 1; }
-    log "$c: $(printf "%'d" "$total") buildings from the H3 tree${skipped:+, $skipped cell(s) skipped for mixed geometry}"
-}
-
 # eubucco_load_country <ISO3>
 #
 # AREA IS CARTESIAN AND SCALED BY LATITUDE, the same approximation microsoft_buildings uses:
 # the ring's area in square degrees times the length of a degree of longitude at this latitude.
 # Equirectangular, which at the size of a building is accurate to far better than the tracing
-# error, and it avoids reprojecting 200 million polygons to measure them.
+# error, and it avoids reprojecting 200 million polygons to measure them. It is taken over the
+# outer ring of the first part, so a building in several pieces is measured by its largest.
 #
-# The centre is the midpoint of the outer ring's bounding box rather than a true centroid -
-# it only has to order the table spatially, and for a building the two differ by metres.
+# The centre is the midpoint of that ring's bounding box rather than a true centroid - it only
+# has to order the table spatially, and for a building the two differ by metres.
 eubucco_load_country() {
     local c="$1" qid rows source_rows
     qid="eubucco-$c-$(date -u +%s%N)"
@@ -113,25 +64,45 @@ eubucco_load_country() {
 
     if ! ch_query "INSERT INTO \`$DB\`.eubucco
             (country, id, id_source, height, construction_year, type, type_source, area_m2, lat, lon, footprint)
-          WITH geometry[1] AS ring
-          SELECT '$c' AS country,
-                 ifNull(id, '') AS id,
-                 ifNull(id_source, '') AS id_source,
-                 toFloat32(height) AS height,
-                 if(age IS NULL OR age < -32768 OR age > 32767, NULL, toInt16(age)) AS construction_year,
-                 ifNull(type, '') AS type,
-                 ifNull(type_source, '') AS type_source,
+          SELECT country, id, id_source, height, construction_year, type, type_source,
                  toFloat32(abs(polygonAreaCartesian([ring])) * pow(111320.0, 2) * cos(lat * pi() / 180)) AS area_m2,
-                 (arrayMin(arrayMap(p -> p.2, ring)) + arrayMax(arrayMap(p -> p.2, ring))) / 2 AS lat,
-                 (arrayMin(arrayMap(p -> p.1, ring)) + arrayMax(arrayMap(p -> p.1, ring))) / 2 AS lon,
-                 geometry AS footprint
-          FROM s3('$EUBUCCO_MIRROR/$c.parquet', NOSIGN, 'Parquet', '$EUBUCCO_STRUCTURE')
-          WHERE length(geometry) > 0 AND length(ring) >= 4" \
+                 lat, lon, footprint
+          FROM (
+            WITH wkb(readWKTPolygon('POLYGON((0 0,1 0,1 1,0 0))')) AS safe_poly,
+                 wkb(readWKTMultiPolygon('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))')) AS safe_mp
+            SELECT '$c' AS country,
+                   ifNull(id, '') AS id,
+                   ifNull(id_source, '') AS id_source,
+                   toFloat32(height) AS height,
+                   if(age IS NULL OR age < -32768 OR age > 32767, NULL, toInt16(age)) AS construction_year,
+                   ifNull(type, '') AS type,
+                   ifNull(type_source, '') AS type_source,
+                   reinterpretAsUInt32(substring(geometry, 2, 4)) AS wkb_type,
+                   -- 3 is a WKB polygon, 6 a multipolygon; a polygon becomes a one-part
+                   -- multipolygon so every row has the same shape.
+                   --
+                   -- EACH READER IS FED A SHAPE IT CAN READ, which is why the condition
+                   -- appears twice. if() is not short-circuit: both branches are evaluated
+                   -- for every row, so readWKBMultiPolygon sees the polygons too and stops
+                   -- the query with: expected geometry type MultiPolygon, got variant index 3.
+                   -- Substituting a trivial valid shape for the rows the branch will discard
+                   -- keeps both readers happy and leaves one pass over the file instead of
+                   -- two, which on 106 GB is worth the awkwardness.
+                   if(wkb_type = 6,
+                      readWKBMultiPolygon(if(wkb_type = 6, geometry, safe_mp)),
+                      [readWKBPolygon(if(wkb_type = 3, geometry, safe_poly))]) AS footprint,
+                   footprint[1][1] AS ring,
+                   (arrayMin(arrayMap(p -> p.2, ring)) + arrayMax(arrayMap(p -> p.2, ring))) / 2 AS lat,
+                   (arrayMin(arrayMap(p -> p.1, ring)) + arrayMax(arrayMap(p -> p.1, ring))) / 2 AS lon
+            FROM s3('$EUBUCCO_MIRROR/$c.parquet', NOSIGN, 'Parquet', '$EUBUCCO_STRUCTURE')
+            WHERE length(geometry) > 5
+              AND reinterpretAsUInt32(substring(geometry, 2, 4)) IN (3, 6)
+          )
+          WHERE length(ring) >= 4" \
           --query_id "$qid" --max_insert_threads 4 --max_memory_usage 60000000000; then
-        warn "$c: the country file could not be loaded"
+        warn "$c: the insert failed"
         drop_parts_of eubucco "$qid"
-        eubucco_load_from_h3 "$c"
-        return $?
+        return 1
     fi
 
     rows="$(inserted_rows "$qid")"

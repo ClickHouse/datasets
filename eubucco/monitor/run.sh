@@ -3,20 +3,25 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 
-# 177.6 million across 26 countries. The headline figure for EUBUCCO is "200 million", which
-# includes Italy's 20.7 million that cannot be read - see the README.
-assert_min_rows eubucco 170000000
+# 198.3 million across 27 countries, against the headline figure of "200 million" the authors
+# quote - the remainder is rows the source drops for having no usable outline.
+assert_min_rows eubucco 195000000
 
-# TWENTY-SIX, AND BOTH ABSENCES ARE KNOWN. The source ships 26 EU member states plus
-# Switzerland - there is no Malta file at all - and Italy's file cannot be read by ClickHouse
-# (see the README). Asserting the exact number means a release that adds Malta, or a ClickHouse
-# that learns to read Italy, is noticed rather than quietly changing what "Europe" means here.
-assert_query "the 26 readable countries are loaded" "
-    SELECT uniqExact(country) = 26 FROM \`$DB\`.eubucco"
+# TWENTY-SEVEN: 26 EU member states plus Switzerland. There is no Malta file in the source at
+# all, so asserting the exact number means a release that adds it - or loses a country - is
+# noticed rather than quietly changing what "Europe" means in this table.
+assert_query "all 27 countries are loaded" "
+    SELECT uniqExact(country) = 27 FROM \`$DB\`.eubucco"
 assert_query "Malta is still absent from the source" "
     SELECT countIf(country = 'MLT') = 0 FROM \`$DB\`.eubucco"
-assert_query "Italy is still unreadable" "
-    SELECT countIf(country = 'ITA') = 0 FROM \`$DB\`.eubucco"
+# Italy is the country that forced the WKB decode: its file mixes Polygon and MultiPolygon and
+# no single declared geometry type can read it. All 20,674,153 of its buildings are here, and
+# 1,002 of them are the multipolygons that used to cost the other twenty million.
+assert_query "Italy is complete" "
+    SELECT countIf(country = 'ITA') = 20674153 FROM \`$DB\`.eubucco"
+assert_query "Italy's multipolygons survived the decode" "
+    SELECT countIf(length(footprint) > 1) BETWEEN 900 AND 1100
+    FROM \`$DB\`.eubucco WHERE country = 'ITA'"
 # FRANCE, NOT GERMANY. The obvious guess is wrong: France contributes 47.8 million building
 # records to Germany's 43.6 million, because the French cadastre splits into more individual
 # structures than the German one, not because France has more buildings.

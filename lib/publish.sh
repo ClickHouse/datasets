@@ -51,6 +51,7 @@ render() {
     # The health table is not a dataset directory, but readers should see it.
     sed -E -e "s/^ATTACH TABLE datasets\./ATTACH TABLE \`$DB\`./" \
            -e "s|disk = 'datasets'|disk = $(dataset_public_disk monitoring)|" \
+           -e "s|^(SETTINGS disk = .*)(;)\$|\1, max_suspicious_broken_parts = 1000000, max_suspicious_broken_parts_bytes = 10995116277760\2|" \
            "$REPO_ROOT/infra/writer/monitoring.sql"
     echo
     local ds f
@@ -61,10 +62,34 @@ render() {
                  $(grep -L '^ATTACH DICTIONARY' "$REPO_ROOT/$ds"/*.sql 2>/dev/null | xargs grep -l 'dictGet' 2>/dev/null); do
             [ -e "$f" ] || continue
             # A dictionary is created, not attached - see attach.sh for why.
+            # max_suspicious_broken_parts, because a reader cannot clean anything up and the
+            # default of 100 stops it attaching the table at all:
+            #
+            #   Code: 231. Suspiciously many (703 parts, 82.09 GiB in total) broken parts to
+            #   remove while maximum allowed broken parts count is 100.
+            #
+            # The parts are superseded ones the writer has merged away and is still deleting
+            # from the bucket - a directory half-removed reads as broken. On a writable disk
+            # they would simply be removed; on a read-only one the guard can only ever block
+            # the attach, never protect anything, because there is nothing it can do about
+            # them. Verified by attaching eubucco this way and counting: 198,263,912 rows,
+            # exactly what the writer holds, with 713 parts in that state.
+            #
+            # Object deletion on R2 runs at a fraction of a part a second, so after a large
+            # load the backlog is in the thousands and lasts for days. This is the difference
+            # between a collection that can be published after a load and one that cannot.
+            #
+            # BOTH GUARDS, because they are two settings and raising only the count moves the
+            # error rather than clearing it: max_suspicious_broken_parts counts them and
+            # max_suspicious_broken_parts_bytes weighs them, defaulting to 1 GiB against the
+            # 82 GiB sitting there. The bytes limit takes an explicit ceiling - 10 TiB here -
+            # because zero means zero allowed rather than unlimited, which moves the error to
+            # "maximum allowed broken parts size is 0.00 B".
             sed -E -e "s/^(ATTACH TABLE )datasets\./\1\`$DB\`./" \
                    -e "s/^ATTACH DICTIONARY datasets\./CREATE DICTIONARY IF NOT EXISTS \`$DB\`./" \
                    -e "s/'datasets\.([a-z0-9_]+)'/'$DB.\1'/g" -e "s/DB 'datasets'/DB '$DB'/" \
-                   -e "s|disk = 'datasets'|disk = $(dataset_public_disk "$ds")|" "$f"
+                   -e "s|disk = 'datasets'|disk = $(dataset_public_disk "$ds")|" \
+                   -e "s|^(SETTINGS disk = .*)(;)\$|\1, max_suspicious_broken_parts = 1000000, max_suspicious_broken_parts_bytes = 10995116277760\2|" "$f"
             echo
         done
     done

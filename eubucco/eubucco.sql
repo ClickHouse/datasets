@@ -19,8 +19,16 @@
 -- is rarely the question anyone means to ask - group by `country` first.
 --
 -- MALTA IS MISSING. The source covers the EU-27 and Switzerland, but what it actually ships is
--- 26 member states plus Switzerland: there is no MLT file. The monitor asserts 27 countries so
+-- 26 member states plus Switzerland: there is no MLT file. The monitor asserts the count so
 -- that a future release adding Malta - or losing a country - is noticed.
+--
+-- THE GEOMETRY IS DECODED FROM WKB RATHER THAN READ AS A SHAPE, and Italy is why. Its file
+-- mixes Polygon and MultiPolygon, so GeoParquet types the column as the catch-all `Geometry`
+-- and ClickHouse reads it as neither - declaring either shape fails on the rows that are the
+-- other one. Reading the column as raw bytes always works, and readWKBPolygon/
+-- readWKBMultiPolygon turn them into shapes a row at a time, so a file may hold any mixture.
+-- 1,002 of Italy's 20,674,153 buildings are multipolygons; without this they cost the other
+-- twenty million.
 --
 -- `type` IS THE HARMONISED VOCABULARY AND `type_source` IS WHAT THE CADASTRE SAID. The first
 -- is one of residential, non-residential or unknown, comparable across borders; the second is
@@ -45,9 +53,12 @@ ATTACH TABLE datasets.eubucco UUID '4d1570df-b4cc-5701-b96a-fbf152b9c6e3'
     area_m2 Float32 COMMENT 'Footprint area, computed here from the outline',
     lat Float64 COMMENT 'Centre of the footprint bounding box',
     lon Float64,
-    -- The outline in WGS 84 longitude/latitude order. The first ring is the outside and any
-    -- others are holes; courtyards are rare here but real - Cyprus alone has 696 of them.
-    footprint Polygon,
+    -- The outline in WGS 84 longitude/latitude order: an array of parts, each an array of
+    -- rings, the first ring the outside and any others holes. Courtyards are rare here but
+    -- real - Cyprus alone has 696 - and 1,002 Italian records are genuinely several pieces
+    -- under one id, which is why this is a MultiPolygon and not a Polygon. The outer ring of
+    -- the first part is `footprint[1][1]`.
+    footprint MultiPolygon,
     mercator_x UInt32 MATERIALIZED 0xFFFFFFFF * ((lon + 180) / 360),
     mercator_y UInt32 MATERIALIZED 0xFFFFFFFF * ((1 / 2) - ((log(tan(((least(greatest(lat, -85.0511), 85.0511) + 90) / 360) * pi())) / pi()) / 2)),
     INDEX idx_x mercator_x TYPE minmax,

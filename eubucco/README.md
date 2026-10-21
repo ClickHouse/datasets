@@ -1,8 +1,7 @@
 # eubucco — 200 million European buildings, with height, age and use
 
 Fifty national and regional cadastres plus OpenStreetMap, harmonised by TU Berlin and PIK into
-a single schema. The source covers 26 EU countries and Switzerland; this table holds 25 of them
-plus Switzerland, because Italy's file cannot be read — see below. It is
+a single schema covering 26 EU countries and Switzerland — 378 regions, 40,829 cities. It is
 the only pan-European building database that carries **attributes** rather than just outlines,
 which is what makes it worth having beside `microsoft_buildings` and `overture`.
 
@@ -15,7 +14,7 @@ which is what makes it worth having beside `microsoft_buildings` and `overture`.
 
 | Table | Rows | Description |
 |---|---|---|
-| `eubucco` | ~200 M | one building: outline, height, construction year, use, country |
+| `eubucco` | 198,263,912 | one building: outline, height, construction year, use, country |
 
 ## The attributes are patchy by country, not by accident
 
@@ -35,31 +34,32 @@ plus Switzerland — there is no `MLT` file. The monitor asserts exactly 27 coun
 release that adds Malta, or loses a country, is noticed rather than quietly changing what
 "Europe" means in this table.
 
-## Italy is missing, and it is one building in twenty thousand that does it
+## Italy cost the whole dataset a decode step, over one building in twenty thousand
 
-Italy's country file cannot be read at all. Its `geometry` column mixes Polygon and
-MultiPolygon, so GeoParquet types it as the catch-all `Geometry`, and ClickHouse then reads it
-as neither:
+Italy's file mixes Polygon and MultiPolygon in one `geometry` column. GeoParquet types that as
+the catch-all `Geometry`, and ClickHouse reads it as neither — declaring `Polygon` fails on the
+multipolygons, declaring `MultiPolygon` fails on the polygons, casting the variant fails, and
+`accurateCastOrNull` refuses the type outright:
 
 ```
 Code: 53. CAST AS Array can only be performed between same-dimensional array types
 ```
 
-Declaring `Polygon` fails, declaring `MultiPolygon` fails, casting the variant fails, and
-`accurateCastOrNull` refuses the type outright. Reading the column as raw WKB *does* work, and
-shows how lopsided this is: of Italy's **20,674,153** buildings, **20,673,151 are polygons and
-1,002 are multipolygons**. One row in twenty thousand makes the other twenty million
-unreadable, because the reader materialises the whole column before any `WHERE` can exclude
-them.
+The reader materialises the whole column before any `WHERE` can exclude the offenders, so there
+is no filtering the problem away. Of Italy's **20,674,153** buildings, **20,673,151 are polygons
+and 1,002 are multipolygons** — one row in twenty thousand, and it made the other twenty million
+unreadable.
 
-The mirror's `h3/` tree is no escape: those files are cut by hexagon rather than by country, so
-a single multipolygon anywhere in a cell poisons it for every country in it. Loading Italy cell
-by cell was tried and 171 of its 172 cells failed the same way.
+So no country's geometry is read as a shape. Every file is read as raw **WKB bytes**, which
+always works because bytes are bytes, and each row is decoded individually: the type code in
+the header is 3 for a polygon and 6 for a multipolygon, and `readWKBPolygon` /
+`readWKBMultiPolygon` turn it into a shape. A polygon becomes a one-part multipolygon so that
+every row has the same type. All 27 countries now load, Italy included and complete.
 
-So this table is 26 countries. Fixing it needs Italy's file rewritten with a uniform geometry
-column — something `ogr2ogr` or GeoPandas can do but ClickHouse cannot — or a ClickHouse that
-can read a mixed GeoParquet geometry. The monitor asserts Italy stays absent so that the day
-either changes, it is noticed.
+One wrinkle worth knowing if you write something similar: `if()` is **not** short-circuit. Both
+branches are evaluated for every row, so the multipolygon reader sees the polygons too and
+stops the query. Each reader is therefore fed a trivially valid shape for the rows its branch
+will discard — which is why the condition appears twice in the loader.
 
 ## `type` is harmonised; `type_source` is what the cadastre said
 
