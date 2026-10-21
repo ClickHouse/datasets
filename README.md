@@ -175,6 +175,8 @@ this project writes to the bucket.
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
 | [epc](epc/) | Energy Performance Certificates for England and Wales | `epc` | static |
 | [epstein_files](epstein_files/) | Epstein files — the DOJ production, OCR'd | `epstein_files`, `epstein_files_sources` | static |
+| [eubucco](eubucco/) | European buildings with height, age and use (EUBUCCO) | `eubucco` | static |
+| [eurosat](eurosat/) | EuroSAT — 27,000 labelled Sentinel-2 patches, imagery included | `eurosat` | static |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
