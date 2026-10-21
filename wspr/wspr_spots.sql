@@ -30,7 +30,7 @@
 -- frequency that does not exist all appear here exactly as they arrived. In 2015-06 alone, 67 rows
 -- claim a frequency of 10000.000000 MHz and carry a `band` of 32767 - Int16 saturation, in the
 -- source. Filter before you conclude.
-ATTACH TABLE datasets.wspr_spots UUID 'a91a2ef6-6834-5e8d-902d-1db0be750c2a'
+ATTACH TABLE datasets.wspr_spots UUID 'a94fd295-acf4-4ef8-afd5-988fa1d410aa'
 (
     -- WSPRnet's own id, strictly increasing with upload order. The most expensive column in the
     -- table by some way - 1.95 bytes a row measured over 2015-06, where tx_sign costs 0.009 - so

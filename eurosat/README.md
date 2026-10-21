@@ -41,6 +41,51 @@ SELECT label, round(avg(band_mean[8]) / avg(band_mean[4]), 2) AS nir_over_red
 FROM datasets.eurosat GROUP BY label ORDER BY nir_over_red DESC
 ```
 
+## Rendering the imagery with `FORMAT PNG`
+
+ClickHouse can draw the patches itself. `FORMAT PNG` takes columns named `x`, `y` and `r`,
+`g`, `b` — or `v` for greyscale, `a` for alpha — and paints them onto a fixed **1024 × 1024**
+canvas, where `x` and `y` are literal pixel positions.
+
+```bash
+clickhouse client --queries-file eurosat/queries/06_render_one_patch.sql --format PNG > forest-1.png
+clickhouse client --queries-file eurosat/queries/07_contact_sheet.sql   --format PNG > sheet.png
+```
+
+`06` draws one patch, scaled sixteen times to fill the canvas. `07` draws 256 of them as a
+contact sheet — the arithmetic is tidy, because a 16 × 16 grid of 64 × 64 patches fills
+1024 × 1024 exactly, with no scaling and nothing left over.
+
+### No TIFF decoder is involved
+
+ClickHouse cannot decode TIFF, and does not need to here: **the files are uncompressed**.
+64 × 64 × 13 bands × 2 bytes is 106,496 and the files are 107,244, so there are 748 bytes of
+header and then the samples, pixel-interleaved. Sample `b` of pixel `(x, y)` is a
+little-endian `UInt16` at
+
+```
+748 + (y * 64 + x) * 13 * 2 + (b - 1) * 2
+```
+
+which is a `substring` and a `reinterpretAsUInt16` away. Checked against the band statistics
+the table also carries: reading band 1 that way across every pixel of `forest-1` gives a mean
+of 1149.479 against the 1149.535 the source states, and all thirteen bands track.
+
+### True colour, false colour, and the stretch
+
+Bands 4, 3, 2 are Sentinel-2's red, green and blue. Put band 8 in the red channel instead and
+you get the false-colour infrared image every remote sensing course opens with — vegetation
+glows, because leaves reflect near infrared hard and visible red hardly at all.
+
+Raw reflectance renders almost black, so the queries stretch each band using the patch's own
+`band_min`/`band_max`. That is what makes the output look like a photograph — and it normalises
+every patch to itself, which is **good for looking at one and misleading for comparing two**.
+For colours that mean the same thing across patches, divide by a fixed value instead:
+
+```sql
+toUInt8(least(255, raw(b) * 255 / 3000))   -- a reasonable fixed Sentinel-2 stretch
+```
+
 ## The classes are not balanced
 
 It is a natural assumption and it is wrong: the ten labels split 3,000 / 2,500 / 2,000, not

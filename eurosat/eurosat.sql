@@ -13,6 +13,18 @@
 -- not WGS 84. `lat` and `lon` are the patch centre in degrees, computed from the STAC bbox,
 -- and are the right thing to join or map on.
 --
+-- THE PIXELS ARE REACHABLE WITHOUT A TIFF DECODER, which is what makes the imagery in this
+-- table renderable from SQL alone. The files are uncompressed: 64 x 64 x 13 bands x 2 bytes is
+-- 106,496 and the files are 107,244, so 748 bytes of header and then the samples, pixel
+-- interleaved - all thirteen bands of one pixel, then the next. Sample b of pixel (x, y) is a
+-- little-endian UInt16 at
+--
+--     748 + (y * 64 + x) * 13 * 2 + (b - 1) * 2
+--
+-- Verified against the band statistics this table also carries: reading band 1 that way over
+-- every pixel of forest-1 gives a mean of 1149.479 against the 1149.535 the source states, and
+-- all thirteen bands track. queries/06 renders a patch from it and queries/07 renders 256.
+--
 -- THE BAND STATISTICS ARE PRECOMPUTED, which is what makes this table useful without decoding
 -- anything: band_mean[4] is the mean of band 4 over the patch's 4,096 pixels. The arrays are
 -- parallel and thirteen long, in Sentinel-2 band order - B01 coastal aerosol through B12 SWIR,

@@ -76,7 +76,12 @@ main() {
     fi
     log "$table: $(printf "%'d" "$rows_after") rows copied, swapping"
 
-    ch_query "DROP TABLE \`$DB\`.\`$table\` SYNC" || die "$table: could not drop the original"
+    # max_table_size_to_drop = 0 means no limit, and without it the server refuses: the guard
+    # defaults to 50 GB and the tables worth unpartitioning are the ones past it. wspr_spots is
+    # 81.57 GiB, so the swap failed after all 11,355,243,459 rows had already been copied,
+    # leaving two full copies on the disk.
+    ch_query "DROP TABLE \`$DB\`.\`$table\` SYNC SETTINGS max_table_size_to_drop = 0" \
+        || die "$table: could not drop the original"
     ch_query "RENAME TABLE \`$DB\`.\`$tmp\` TO \`$DB\`.\`$table\`" || die "$table: could not rename"
 
     # Record the new UUID so the .sql recreates exactly this table.
