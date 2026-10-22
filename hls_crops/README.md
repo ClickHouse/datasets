@@ -24,10 +24,17 @@ B8A, B11, B12 — repeated for an early, a middle and a late observation. Bands 
 date, 7–12 the second, 13–18 the third, so band 4, 10 and 16 are the same near-infrared band
 three times. Values are surface reflectance scaled by 10,000.
 
-**The three dates are not published.** The source says only that each was the clearest scene
-available between March and September 2022, and they differ from chip to chip. The sequence
-gives you an order, not a rate, and comparing "time step 2" across chips compares two unnamed
-points in the season.
+**The three dates are not published** *by this dataset* — but they are published by its sibling.
+The source says only that each was the clearest scene available between March and September
+2022, and they differ from chip to chip, so the sequence gives you an order and not a rate.
+[`hls_gapfill`](../hls_gapfill/) is the same group on the same grid, and it *does* carry the
+dates: 3,845 of the 3,854 chips here are there too, joinable on `chip_id`, and 3,841 of those
+are byte-for-byte the same GeoTIFF.
+
+```sql
+SELECT c.chip_id, g.image_dates, c.dominant_class
+FROM datasets.hls_crops AS c INNER JOIN datasets.hls_gapfill_chips AS g USING (chip_id)
+```
 
 ## Most questions never need to decode anything
 
@@ -186,6 +193,7 @@ independently resumable.
 
 ## See also
 
+- [`hls_gapfill`](../hls_gapfill/) — the same grid and mostly the same chips, with the acquisition dates and real cloud shapes
 - [`eurosat`](../eurosat/) — the same idea in Europe: 27,000 Sentinel-2 patches with one label each, rather than one per pixel
 - [`usa_structures`](../usa_structures/) — 131 million building footprints over the same country
 - [`nasa_firms`](../nasa_firms/) — active fire detections from the satellites that carry these sensors

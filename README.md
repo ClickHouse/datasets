@@ -192,6 +192,7 @@ this project writes to the bucket.
 | [gutenberg](gutenberg/) | Project Gutenberg | `gutenberg_books` | cron `0 4 * * 2` |
 | [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [hls_crops](hls_crops/) | HLS crop chips — satellite imagery with a crop label on every pixel | `hls_crops`, `hls_crops_classes` | static |
+| [hls_gapfill](hls_gapfill/) | HLS cloud-gap imputation — imagery with holes, and the answer underneath | `hls_gapfill_chips`, `hls_gapfill_cloud_masks` | static |
 | [iex](iex/) | IEX — every trade on a US stock exchange, for a decade, nanosecond-stamped | `iex_days`, `iex_events`, `iex_trades` | cron `40 10 * * *` |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [ip2asn](ip2asn/) | IP to AS | `ip2asn_dbip`, `ip2asn_files`, `ip2asn_prefixes`, `ip2asn_ranges` | cron `30 6 * * *` |

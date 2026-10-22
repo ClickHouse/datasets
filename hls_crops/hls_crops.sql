@@ -25,9 +25,15 @@
 -- shortwave infrared - HLS S30's B02, B03, B04, B8A, B11, B12 - repeated for an early, a middle
 -- and a late observation. So bands 1-6 are the first date, 7-12 the second, 13-18 the third, and
 -- band 4, 10 and 16 are the same near-infrared band three times. Values are surface reflectance
--- scaled by 10,000. THE THREE DATES ARE NOT PUBLISHED: the source says only that each was chosen
--- for low cloud between March and September 2022, and they differ from chip to chip, so a
--- comparison across chips is a comparison of three unnamed points in the season.
+-- scaled by 10,000. THIS DATASET DOES NOT PUBLISH THE THREE DATES: the source says only that
+-- each was chosen for low cloud between March and September 2022, and they differ from chip to
+-- chip, so a comparison across chips is a comparison of three unnamed points in the season.
+-- Its sibling does publish them - [hls_gapfill](../hls_gapfill/) is the same group on the same
+-- grid, 3,845 of these 3,854 chips are in it, and chip_id joins the two:
+--
+--     SELECT c.chip_id, g.image_dates, c.dominant_class
+--     FROM datasets.hls_crops AS c
+--     INNER JOIN datasets.hls_gapfill_chips AS g USING (chip_id)
 --
 -- THE MASK'S EMBEDDED COLOUR TABLE IS WRONG FOR THESE CLASSES. The GeoTIFFs carry the USDA Crop
 -- Data Layer's own 256-entry palette, but the fourteen classes here are a remapping of CDL's
