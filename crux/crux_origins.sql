@@ -21,7 +21,7 @@
 -- on, and each monthly load then lands in its own key range instead of overlapping every part in
 -- the table. The bloom filter on `origin` is what keeps the other big question - one origin's
 -- eight-year history - from scanning the whole table.
-ATTACH TABLE datasets.crux_origins UUID 'fa2180d1-838b-5d43-b195-073e8ad4641c'
+ATTACH TABLE datasets.crux_origins UUID '83eec02e-1ee7-4b2c-b423-91e623cc39a8'
 (
     month Date,                                        -- first day of the CrUX month
     origin String,
