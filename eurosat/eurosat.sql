@@ -30,9 +30,11 @@
 -- parallel and thirteen long, in Sentinel-2 band order - B01 coastal aerosol through B12 SWIR,
 -- with B08A as the ninth. Most questions about this dataset can be answered from them alone.
 --
--- 2,700 PATCHES PER CLASS, EXACTLY. The ten classes are balanced by construction, so a
--- classifier's accuracy here is not inflated by a skewed prior - and a count by label that is
--- not 2,700 means the load is incomplete.
+-- THE CLASSES ARE NOT BALANCED, which is the natural assumption and is wrong. The ten labels
+-- split 3,000 / 2,500 / 2,000 - annual-crop, forest, herbaceous-vegetation, residential and
+-- sea-lake have 3,000 each; highway, industrial, permanent-crop and river 2,500; pasture 2,000 -
+-- so a classifier's accuracy here is mildly inflated by the prior, and a per-label count of
+-- 2,700 would mean something had gone wrong rather than right.
 ATTACH TABLE datasets.eurosat UUID 'd62c5c25-6e74-518d-8dc1-6fa0f87f6807'
 (
     -- 'annual-crop-1'. The class and the number, as the source names its directories.
