@@ -56,6 +56,35 @@ clickhouse client --queries-file eurosat/queries/07_contact_sheet.sql   --format
 contact sheet — the arithmetic is tidy, because a 16 × 16 grid of 64 × 64 patches fills
 1024 × 1024 exactly, with no scaling and nothing left over.
 
+Every image below is output from those queries, run as they stand — except the false-colour
+one, which is `06` with band 8 swapped into the red channel, the substitution its own comment
+describes:
+
+```bash
+sed -e 's/stretched(4) AS r/stretched(8) AS r/' \
+    -e 's/stretched(3) AS g/stretched(4) AS g/' \
+    -e 's/stretched(2) AS b/stretched(3) AS b/' eurosat/queries/06_render_one_patch.sql \
+  | clickhouse client --format PNG > forest-1-false-colour.png
+```
+
+| True colour (bands 4, 3, 2) | False colour infrared (8, 4, 3) |
+|---|---|
+| ![forest-1 in true colour](images/forest-1-true-colour.png) | ![forest-1 in false colour infrared](images/forest-1-false-colour.png) |
+
+`forest-1`, one 640 m square of Sentinel-2. On the left it reads as what it is: canopy, a
+darker drainage line running down the middle, a track across the bottom corner. On the right
+the same patch with band 8 — near infrared — in the red channel, and the vegetation turns
+scarlet. That is not a trick of the palette. Leaves reflect near infrared hard and visible red
+hardly at all, so the gap between those two bands is the single most useful thing a
+multispectral sensor measures, and `queries/02` computes NDVI from exactly that difference.
+
+![a contact sheet of 256 EuroSAT patches](images/contact-sheet.png)
+
+256 patches at once, ordered by label so the sheet opens on `annual-crop`: field boundaries,
+the circles of centre-pivot irrigation, strip cropping on the slopes. The colours jump between
+neighbouring tiles because each is stretched to its own `band_min`/`band_max` — the effect that
+makes a single patch legible is the one that makes a grid of them incomparable.
+
 ### No TIFF decoder is involved
 
 ClickHouse cannot decode TIFF, and does not need to here: **the files are uncompressed**.
