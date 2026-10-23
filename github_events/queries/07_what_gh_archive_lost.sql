@@ -1,22 +1,32 @@
--- How much of GitHub's public activity GH Archive alone would have missed.
+-- How much of GitHub's public activity the hourly archive is missing.
 --
--- `source` records which archive an event was taken from, and the merge attributes an event to
--- gharchive whenever gharchive had it. So source = 'opendigger' is not a coincidence of which
--- download finished first - it means GH ARCHIVE DOES NOT HAVE THIS EVENT.
+-- Two sources land in this table and they are deduplicated in one direction only: an archive
+-- file loaded after the fact never overwrites what the collector already captured. So for any
+-- hour the collector was running,
 --
--- Only hours that were actually merged from both archives can answer this, which is why the join
--- to the ledger is there rather than a date filter: an hour loaded from GH Archive alone would
--- otherwise report a 0% shortfall, which is the opposite of the truth.
+--     source = 'firehose'   the collector saw it (whether or not the archive also did)
+--     source = 'gharchive'  ONLY the archive had it - the collector missed it
+--
+-- and the archive's own shortfall is the other direction: events the collector has that the
+-- archive's file did not contain. github_events_hours records the size of each file, so
+-- gharchive_events is what the archive thought the hour was, and the row count here is what it
+-- actually was.
+--
+-- The hours before the collector existed are all 'gharchive' and say nothing about loss; the
+-- join to the ledger keeps them out.
 SELECT
-    toDate(e.file_time) AS day,
-    count() AS events,
-    countIf(e.source = 'opendigger') AS only_opendigger,
-    round(100 * countIf(e.source = 'opendigger') / count(), 1) AS pct_gh_archive_missed,
-    uniqExact(e.file_time) AS hours_merged
+    e.file_time AS hour,
+    count() AS events_in_table,
+    l.gharchive_events AS archive_had,
+    countIf(e.source = 'firehose') AS collector_had,
+    countIf(e.source = 'gharchive') AS collector_missed,
+    round(100 * (count() - l.gharchive_events) / nullIf(count(), 0), 1) AS pct_archive_missed
 FROM github_events AS e
 INNER JOIN (
-    SELECT file_time FROM github_events_hours FINAL
-    WHERE has(sources, 'gharchive') AND has(sources, 'opendigger')
+    SELECT file_time, gharchive_events FROM github_events_hours FINAL
+    WHERE insert_query_id NOT IN ('reconstructed', '')
 ) AS l ON l.file_time = e.file_time
-GROUP BY day
-ORDER BY day;
+WHERE e.file_time >= now() - INTERVAL 7 DAY
+GROUP BY e.file_time, l.gharchive_events
+ORDER BY hour DESC
+LIMIT 48;

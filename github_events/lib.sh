@@ -1,47 +1,46 @@
-# GitHub events, from two archives that have to be merged.
+# GitHub events, from the hourly archive and from the firehose directly.
 #
 # GH ARCHIVE STOPPED BEING COMPLETE. Event fidelity has been degrading since about the start of
-# 2026 (igrigorik/gharchive.org#310, #320, #323) and by October the loss is most of the data:
-# for 2026-10-21 hour 0, data.gharchive.org serves 11.5 MB where OpenDigger serves 433 MB.
-# Measured over six sample hours the ratio runs 2.7x in early September to 41x in mid-October.
+# 2026 (igrigorik/gharchive.org#310, #312, #320, #323) and by October the loss is most of the
+# data: for 2026-10-21 hour 0, data.gharchive.org serves 11.5 MB where a complete capture of the
+# same hour runs to several hundred. The archive is still the only source of history, so it
+# stays - but for anything current this dataset collects the firehose itself.
 #
-# So there are two sources, with the same filename convention and the same JSON:
+# TWO SOURCES THAT DO DIFFERENT JOBS:
 #
-#   gharchive    https://data.gharchive.org/YYYY-MM-DD-H.json.gz          2011-02 onwards
-#   opendigger   https://gharchive.open-digger.cn/YYYY-MM-DD-H.json.gz    2026-09-06 onwards
+#   gharchive  hourly .json.gz, 2011-02 onwards, incomplete from 2026   -> history
+#   firehose   api.github.com/events, polled continuously                -> now
 #
-# OPENDIGGER IS SERVED FROM ONE SMALL MACHINE AND MUST BE TREATED GENTLY. Its maintainer moved it
-# off object storage onto an ECS instance capped at 5 Mbit/s for everyone, because the egress bill
-# was unsustainable, and said the cap is not temporary (#323, 2026-10-22). Measured from here the
-# same day: 2,727 and 3,330 bytes per second, sustained. ONE CONNECTION AT A TIME, and do not
-# raise GHE_OD_JOBS - the pipe is shared with every other consumer of this archive and it is
-# already saturated. At that rate a 433 MB hourly file is a day and a half, which is why a
-# per-file time budget exists and why an hour may be loaded from GH Archive alone and topped up
-# later rather than blocking the table.
+# They land in the same table and are deduplicated on the event id, so an hour the archive
+# publishes later cannot double up with what the collector already captured. `source` says which.
 #
-# THE MERGE KEY IS THE EVENT id, AND GH ARCHIVE WINS TIES ON PURPOSE. Both archives poll the same
-# public Events API, so the same event has the same id in both. Deduplication keeps one row per
-# id and attributes it to gharchive when both had it, which makes source = 'opendigger' mean
-# exactly "GH Archive is missing this event" - the measurement the merge is for.
+# WHAT THE FIREHOSE ACTUALLY IS, measured rather than assumed (2026-10-23):
 #
-# THE OLD FORMAT HAS NO EVENT id. 2012 through 2014 use actor_attributes/repository and carry no
-# id field at all (February 2011 does, and everything from 2015 does). Those rows get id = 0 and
-# are not deduplicated, which costs nothing: the second archive starts in September 2026.
+#   - 100 events a page and THREE PAGES. The Link header on page 1 says rel="last" is page 3, so
+#     300 events is the entire buffer the API will ever show. There is no cursor and no replay:
+#     a gap, once missed, is missed for good.
+#   - x-poll-interval: 60. GitHub asks for one poll a minute. At the rate GitHub moves, 300
+#     events is a few seconds - so honouring that header would capture a percent or two of the
+#     stream, and this collector does not honour it. It stays inside the rate limit instead.
+#   - A CONDITIONAL REQUEST THAT RETURNS 304 STILL COSTS A REQUEST. This is widely believed to be
+#     free and it is not: measured unauthenticated, x-ratelimit-remaining went 58 -> 57 on a 304.
+#     So ETags save bandwidth and parse time, not quota, and the only thing that bounds polling
+#     rate is the hourly limit.
+#   - 60 requests an hour unauthenticated, 5,000 with a token. Sixty an hour is one a minute,
+#     which is the x-poll-interval case: USABLE COVERAGE NEEDS A TOKEN IN GITHUB_TOKENS.
+#
+# See github_events/collect.py for the collector and firehose/run.sh for the knobs.
+#
+# THE OLD ARCHIVE FORMAT HAS NO EVENT id. 2012 through 2014 use actor_attributes/repository and
+# carry no id field at all (February 2011 does, and everything from 2015 does). Those rows get
+# id = 0 and are not deduplicated, which costs nothing - the firehose only ever sees today.
 #
 # THE S3 MIRROR ONLY GOES BACK TO 2015. The ClickHouse mirror used by the monthly backfill holds
-# 2015-01 onwards (8,760 files a year, 2015 through 2026); 2011-2014 are only at data.gharchive.org
-# and are fetched hour by hour, which is why GHA_FROM defaults to 2015 for the mirror path.
+# 2015-01 onwards (8,760 files a year, 2015 through 2026); 2011-2014 are only at
+# data.gharchive.org and are fetched hour by hour, which is why GHA_FROM defaults to 2015.
 
 GHA="https://data.gharchive.org"
 GHA_MIRROR="https://clickhouse-public-datasets.s3.amazonaws.com/gharchive/original"
-GHE_OD="${GHE_OD:-https://gharchive.open-digger.cn}"
-# The first hour OpenDigger published. Nothing before this exists there.
-GHE_OD_FROM="${GHE_OD_FROM:-2026-09-06 00:00:00}"
-# Seconds to let one OpenDigger file take before giving up and loading the hour without it.
-# Generous because the server is slow, bounded because the loader must not wedge.
-GHE_OD_TIMEOUT="${GHE_OD_TIMEOUT:-5400}"
-# Never more than one connection to OpenDigger. See above.
-GHE_OD_JOBS=1
 
 # The JSON structure read from GH Archive files (both the old 2011-2014 format and the current one).
 #
@@ -215,152 +214,194 @@ GHA_SETTINGS="date_time_input_format = 'best_effort', input_format_allow_errors_
 # gha_hour_file <YYYY-MM-DD HH:00:00> -> 2015-01-01-0.json.gz
 gha_hour_file() { sql_scalar "formatDateTime(toDateTime('$1'), '%Y-%m-%d') || '-' || toString(toHour(toDateTime('$1'))) || '.json.gz'"; }
 
-# ghe_file <YYYY-MM-DD HH:00:00> -> 2015-01-01-0.json.gz  (both archives name files the same way)
+# ghe_file <YYYY-MM-DD HH:00:00> -> 2015-01-01-0.json.gz
 ghe_file() { sql_scalar "formatDateTime(toDateTime('$1'), '%Y-%m-%d') || '-' || toString(toHour(toDateTime('$1'))) || '.json.gz'"; }
-
-# ghe_has_opendigger <YYYY-MM-DD HH:00:00> - 1 if OpenDigger should have this hour.
-ghe_has_opendigger() { sql_scalar "toDateTime('$1') >= toDateTime('$GHE_OD_FROM')"; }
-
-# ghe_fetch_opendigger <hour> <dest> - one file, one connection, bounded.
-#
-# RETURNS NON-ZERO RATHER THAN DYING, because a failure here must not stop the hour. The server
-# is a single 5 Mbit/s machine shared by every consumer of this archive (see the header), so a
-# timeout is the expected case, not an exception: the caller loads the hour from GH Archive alone
-# and marks it pending for a later top-up.
-ghe_fetch_opendigger() {
-    local t="$1" dest="$2" f started elapsed bytes
-    f="$(ghe_file "$t")"
-    started="$(date +%s)"
-    if ! curl -sS -L --max-time "$GHE_OD_TIMEOUT" --fail "$GHE_OD/$f" -o "$dest" 2>/dev/null; then
-        elapsed=$(( $(date +%s) - started ))
-        rm -f "$dest"
-        warn "opendigger $f: no file after ${elapsed}s (budget ${GHE_OD_TIMEOUT}s)"
-        return 1
-    fi
-    # A truncated gzip is the other way this fails, and it fails silently: the JSON reader stops
-    # early and the hour looks thin rather than broken.
-    if ! gzip -t "$dest" 2>/dev/null; then
-        bytes="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
-        warn "opendigger $f: $bytes bytes and not a complete gzip; discarding"
-        rm -f "$dest"
-        return 1
-    fi
-    log "opendigger $f: $(printf "%'d" "$(stat -c%s "$dest")") bytes in $(( $(date +%s) - started ))s"
-}
-
-# ghe_merged_select <hour> <gharchive file> [opendigger file]
-#
-# THE UNION IS ASYMMETRIC ON PURPOSE. Every GH Archive row is kept; an OpenDigger row is kept only
-# when GH Archive does not already have that event id. So a row's `source` is 'opendigger' exactly
-# when GH Archive lost the event, which is the measurement this dataset exists to make - and the
-# ledger's overlap figure falls out of the three counts without a second pass.
-#
-# `id = 0 OR id NOT IN (...)` rather than just the NOT IN, because an event with no id must never
-# be matched against another event with no id. OpenDigger starts in September 2026 and everything
-# then has an id, so this is a guard rather than a live case - but a silent 1-to-many collision on
-# id 0 would delete most of an hour.
-ghe_merged_select() {
-    local t="$1" gha="${2:-}" od="${3:-}" gsel osel
-    [ -n "$gha" ] || [ -n "$od" ] || die "ghe_merged_select called with no files"
-    if [ -n "$od" ]; then
-        osel="$(gha_select "file('$od', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" opendigger)"
-    fi
-    # Only OpenDigger has this hour: nothing to deduplicate against.
-    [ -n "$gha" ] || { printf '%s\n' "$osel"; return; }
-    gsel="$(gha_select "file('$gha', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" gharchive)"
-    [ -n "$od" ] || { printf '%s\n' "$gsel"; return; }
-    cat <<SQL
-$gsel
-UNION ALL
-SELECT * FROM ($osel)
-WHERE id = 0 OR id NOT IN (
-    SELECT toUInt64OrZero(id) FROM file('$gha', JSONEachRow, 'id Nullable(String)') WHERE id IS NOT NULL
-)
-SQL
-}
 
 # ghe_count <file> - events in one hourly file.
 ghe_count() {
     clickhouse local --query "SELECT count() FROM file('$1', JSONEachRow, 'id Nullable(String)')" 2>/dev/null || echo 0
 }
 
-# ghe_ledger <hour> <sources csv> <gha events> <od events> <merged> <pending> <gha bytes> <od bytes> <query id>
+# ghe_archive_insert <hour> <query id>
 #
-# overlap is derived rather than counted: merged = gha + od - overlap by construction, so the one
-# number the insert already reports gives the other for free.
-ghe_ledger() {
-    local t="$1" srcs="$2" g="$3" o="$4" m="$5" pending="$6" gb="$7" ob="$8" qid="$9" overlap
-    overlap=$(( g + o - m ))
-    [ "$overlap" -ge 0 ] || overlap=0
-    ch_query "INSERT INTO \`$DB\`.github_events_hours
-        (file_time, sources, gharchive_events, opendigger_events, overlap_events, merged_events,
-         opendigger_pending, gharchive_bytes, opendigger_bytes, insert_query_id, loaded_at)
-        VALUES (toDateTime('$t'), [$srcs], $g, $o, $overlap, $m, $pending, $gb, $ob, '$qid', now())" >/dev/null
+# THE DEDUP HAS TO RUN ON THE SERVER, which is why this reads the file over the network rather
+# than from the copy on disk. The anti-join asks what the table already holds for this hour, and
+# the table only exists on the server - the first version ran the SELECT in clickhouse-local and
+# produced nothing at all, because `datasets.github_events` is not there. The local copy is still
+# downloaded, because it is what gets mirrored to R2 and counted.
+#
+# THE ARCHIVE NEVER OVERWRITES THE FIREHOSE. An hour the collector already captured will be
+# published by GH Archive later, usually with fewer events; inserting it wholesale would double
+# every event the two have in common. So archive rows whose id is already in the table for that
+# hour are dropped, and `source` stays 'firehose' for them - which makes
+# countIf(source = 'gharchive') per hour exactly the events the archive had and the collector
+# missed.
+#
+# `id = 0 OR id NOT IN (...)` rather than the bare NOT IN, because an event with no id
+# (2012-2014) must never be matched against another event with no id; a 1-to-many collision on
+# id 0 would delete most of an hour.
+ghe_archive_insert() {
+    local t="$1" qid="$2" f dedup=""
+    f="$(ghe_file "$t")"
+    # GH ARCHIVE PUBLISHES THE SAME EVENT TWICE SOMETIMES - a known quirk of theirs
+    # (igrigorik/gharchive.org#296). LIMIT 1 BY id removes it, but ONLY where ids exist: the
+    # 2012-2014 format has none, every row carries id = 0, and one LIMIT 1 BY would collapse a
+    # whole hour to a single event.
+    [ "$(sql_scalar "toYear(toDateTime('$t')) >= 2015")" = 1 ] && dedup="LIMIT 1 BY id"
+    ch_query "INSERT INTO \`$DB\`.github_events ($(ghe_columns))
+        SELECT * FROM ($(gha_select "url('$GHA/$f', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" gharchive))
+        WHERE id = 0 OR id NOT IN (
+            SELECT id FROM \`$DB\`.github_events
+            WHERE file_time = toDateTime('$t') AND id > 0
+        )
+        $dedup
+        SETTINGS $GHA_SETTINGS" --query_id "$qid"
 }
 
-# ghe_load_hour <hour> - fetch both archives, merge, insert, record. Returns non-zero if GH
-# Archive itself is missing, which is the caller's signal to wait or to skip.
+# ghe_ledger <hour> <archive events> <inserted> <bytes> <query id>
+ghe_ledger() {
+    ch_query "INSERT INTO \`$DB\`.github_events_hours
+        (file_time, gharchive_events, gharchive_new_events, gharchive_bytes, insert_query_id, loaded_at)
+        VALUES (toDateTime('$1'), $2, $3, $4, '$5', now())" >/dev/null
+}
+
+# ghe_load_hour <hour> - mirror the archive's file for this hour and insert what is new.
+# Returns 1 if GH Archive has not published it.
 ghe_load_hour() {
-    local t="$1" f gha od qid rows gcount ocount gbytes obytes srcs pending year
+    local t="$1" f gha qid rows gcount gbytes year
     f="$(ghe_file "$t")"
     year="$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y')")"
-    gha="$WORK_DIR/gha-$f"; od="$WORK_DIR/od-$f"
-    rm -f "$gha" "$od"
+    gha="$WORK_DIR/gha-$f"
+    rm -f "$gha"
 
-    # NEITHER ARCHIVE IS REQUIRED, AND THAT IS THE POINT. GH Archive is the one that has been
-    # losing data, so an hour it never published is exactly an hour OpenDigger may still have;
-    # treating GH Archive as mandatory would discard the better source. The hour fails only when
-    # both come back empty.
-    gcount=0; gbytes=0; ocount=0; obytes=0; pending=0; srcs=""
-    if url_exists "$GHA/$f"; then
-        fetch "$GHA/$f" "$gha"
-        gbytes="$(stat -c%s "$gha")"
-        r2_upload "$gha" "$(r2_raw_prefix "gharchive/$year/$f")"
-        gcount="$(ghe_count "$gha")"
-        srcs="'gharchive'"
-    else
-        rm -f "$gha"
-    fi
-
-    if [ "$(ghe_has_opendigger "$t")" = 1 ]; then
-        if ghe_fetch_opendigger "$t" "$od"; then
-            obytes="$(stat -c%s "$od")"
-            ocount="$(ghe_count "$od")"
-            srcs="${srcs:+$srcs, }'opendigger'"
-            # Mirrored too: this bucket serves anonymously with no egress charge, which is the
-            # thing OpenDigger's maintainer asked for in igrigorik/gharchive.org#323.
-            r2_upload "$od" "$(r2_raw_prefix "opendigger/$year/$f")"
-        else
-            pending=1
-        fi
-    fi
-    [ "$gcount" -gt 0 ] || [ "$ocount" -gt 0 ] || { rm -f "$gha" "$od"; return 1; }
+    url_exists "$GHA/$f" || return 1
+    fetch "$GHA/$f" "$gha"
+    gbytes="$(stat -c%s "$gha")"
+    r2_upload "$gha" "$(r2_raw_prefix "gharchive/$year/$f")"
+    gcount="$(ghe_count "$gha")"
+    rm -f "$gha"
 
     qid="ghe-$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y%m%d%H')")-$(date -u +%s)"
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local github_events \
-            "$(ghe_merged_select "$t" "$([ "$gcount" -gt 0 ] && echo "$gha")" "$([ "$ocount" -gt 0 ] && echo "$od")")" \
-            --date_time_input_format best_effort --input_format_allow_errors_ratio 0.01 \
-            --input_format_allow_errors_num 1000 --input_format_skip_unknown_fields 1 \
-            --input_format_import_nested_json 1 --input_format_null_as_default 1; then
+    if ! ghe_archive_insert "$t" "$qid"; then
         warn "$f: the insert failed"
         drop_parts_of github_events "$qid"
-        rm -f "$gha" "$od"
         return 2
     fi
     rows="$(inserted_rows "$qid")"
-    rm -f "$gha" "$od"
 
-    # Every event from at least one archive must land. Anything else means the union dropped rows.
-    if [ "${rows:-0}" -lt "$gcount" ] || [ "${rows:-0}" -gt $(( gcount + ocount )) ]; then
-        warn "$f: $rows rows inserted, expected between $gcount and $(( gcount + ocount )); undoing"
+    if [ "${rows:-0}" -gt "$gcount" ]; then
+        warn "$f: $rows rows inserted from a file of $gcount events; undoing"
         drop_parts_of github_events "$qid"
         return 2
     fi
 
-    ghe_ledger "$t" "$srcs" "$gcount" "$ocount" "$rows" "$pending" "$gbytes" "$obytes" "$qid"
-    if [ "$ocount" -gt 0 ]; then
-        log "$f: $(printf "%'d" "$rows") events (gharchive $(printf "%'d" "$gcount"), opendigger $(printf "%'d" "$ocount"), $(printf "%'d" $(( gcount + ocount - rows ))) in both)"
+    ghe_ledger "$t" "$gcount" "${rows:-0}" "$gbytes" "$qid"
+    log "$f: $(printf "%'d" "${rows:-0}") new of $(printf "%'d" "$gcount") events in the archive"
+}
+
+# ghe_wrapper <script path> <query> - a tiny executable that pipes stdin into one query.
+#
+# WHY A GENERATED SCRIPT AND NOT A COMMAND LINE. The collector is Python and has to reach
+# ClickHouse, but the connection details live in config.env behind lib/common.sh's `ch`. Rather
+# than teach Python about any of that, bash writes a wrapper that already knows, and Python
+# simply pipes into it. The paths are absolute because the wrapper runs from wherever the
+# collector happens to be.
+ghe_wrapper() {
+    local out="$1" query="$2" qf="$1.sql"
+    printf '%s' "$query" > "$qf"
+    cat > "$out" <<EOF
+#!/usr/bin/env bash
+# Generated by ghe_wrapper. Reads rows on stdin and inserts them.
+set -euo pipefail
+source "$REPO_ROOT/lib/common.sh"
+load_config
+ch --query "\$(cat '$qf')" \\
+    --date_time_input_format best_effort --input_format_skip_unknown_fields 1 \\
+    --input_format_import_nested_json 1 --input_format_null_as_default 1 \\
+    --input_format_allow_errors_ratio 0.01 --input_format_allow_errors_num 1000
+EOF
+    chmod +x "$out"
+}
+
+# ghe_columns - the table's insertable columns, in order, asked of the server rather than parsed
+# out of the .sql file. MATERIALIZED columns are excluded because they cannot be inserted into.
+ghe_columns() {
+    ch_query "SELECT arrayStringConcat(groupArray(name), ', ') FROM (
+                SELECT name FROM system.columns
+                WHERE database = '$DB' AND table = 'github_events' AND default_kind != 'MATERIALIZED'
+                ORDER BY position)"
+}
+
+# ghe_firehose_insert <script path>
+#
+# THE COLLECTOR DOES NO TRANSFORMATION AT ALL. It buffers the raw event JSON exactly as GitHub
+# sent it and pipes it here; input() hands that to the same gha_select the archive loaders use,
+# so the eighty columns are derived in one place and the firehose cannot drift from the files.
+#
+# file_time IS THE HOUR OF THE EVENT, not of a file, because a firehose row has no file. That
+# keeps the hourly gap and freshness checks meaningful, and puts an event in the hour the archive
+# would have filed it in - which is what lets the two sources deduplicate hour by hour.
+ghe_firehose_insert() {
+    ghe_wrapper "$1" "INSERT INTO \`$DB\`.github_events ($(ghe_columns)) $(gha_select "input('$GHA_STRUCT')" "toStartOfHour(created_at)" firehose) FORMAT JSONEachRow"
+}
+
+# ghe_firehose_stats <script path> - the collector's per-minute health lines.
+ghe_firehose_stats() {
+    ghe_wrapper "$1" "INSERT INTO \`$DB\`.github_events_firehose FORMAT TSV"
+}
+
+# ghe_archive_catchup - load every GH Archive hour after the last one loaded, up to an hour ago.
+#
+# THE ARCHIVE IS THE BACKSTOP, NOT THE SOURCE OF TRUTH, from 2026 onwards: it runs behind and
+# incomplete, so whatever its file holds that the collector did not already have is precisely
+# what the firehose missed. That difference is what github_events_hours records.
+#
+# GHE_FROM starts at a given hour instead of after the last one loaded; GHE_UNTIL stops early.
+ghe_archive_catchup() {
+    local t until_t last f rc
+    # THE CURSOR IS THE LEDGER, AND IT LOOKS FOR THE FIRST HOLE RATHER THAN THE HIGH-WATER MARK.
+    #
+    # Two reasons. The collector writes rows at the current hour, so max(file_time) of the TABLE
+    # runs ahead of the archive by however long the collector has been up - using it skipped a
+    # week of hourly files the first time both ran together. And a high-water mark over the
+    # ledger would still never go back for an hour that was missed, which is how an archive
+    # develops a permanent hole nobody notices. Resuming at the earliest hour with no ledger row
+    # self-heals both.
+    if [ -n "${GHE_FROM:-}" ]; then
+        t="$(sql_scalar "toDateTime('$GHE_FROM')")"
     else
-        log "$f: $(printf "%'d" "$rows") events (gharchive only$([ "$pending" = 1 ] && echo ', opendigger pending'))"
+        t="$(ch_query "
+            WITH assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)) AS first_hour
+            SELECT ifNull((SELECT min(h) FROM (
+                       SELECT first_hour + INTERVAL number HOUR AS h
+                       FROM numbers(toUInt64(dateDiff('hour', first_hour, now()) + 1))
+                       WHERE h NOT IN (SELECT file_time FROM \`$DB\`.github_events_hours)
+                   )), toDateTime(0))")"
+        [ -n "$t" ] && [ "$t" != "1970-01-01 00:00:00" ] || {
+            warn "the archive ledger is empty or complete; set GHE_FROM to load a specific window"; return 0; }
+        log "archive resumes at $t (first hour with no ledger row)"
     fi
+    until_t="${GHE_UNTIL:-}"
+
+    while [ "$(sql_scalar "toDateTime('$t') < now() - INTERVAL 1 HOUR")" = 1 ]; do
+        [ -z "$until_t" ] || [ "$(sql_scalar "toDateTime('$t') <= toDateTime('$until_t')")" = 1 ] || break
+        f="$(ghe_file "$t")"
+        rc=0; ghe_load_hour "$t" || rc=$?
+        if [ "$rc" = 1 ]; then
+            # Not published. Wait, unless it is old enough that it never will - then record an
+            # empty hour so the archive cursor does not stall on a permanent hole. The collector
+            # may well have the hour regardless; this only moves the archive along.
+            if [ "$(sql_scalar "toDateTime('$t') < now() - INTERVAL 3 DAY")" = 1 ]; then
+                warn "$f was never published by GH Archive; recording an empty hour"
+                ch_query "INSERT INTO \`$DB\`.github_events (id, source, file_time, event_type, created_at)
+                          VALUES (0, 'none', toDateTime('$t'), 'Event', toDateTime('$t'))"
+                ghe_ledger "$t" 0 0 0 ''
+            else
+                log "$f not published yet"; break
+            fi
+        elif [ "$rc" != 0 ]; then
+            warn "$f failed to load; leaving it for the next pass"; break
+        fi
+        t="$(sql_scalar "toDateTime('$t') + INTERVAL 1 HOUR")"
+    done
 }

@@ -1,30 +1,39 @@
 -- All public events on GitHub since 2011, flattened into one wide table (7+ billion rows).
 --
--- TWO ARCHIVES, MERGED AND DEDUPLICATED, because the first one stopped being complete.
--- [GH Archive](https://www.gharchive.org/) has been losing events since about the start of 2026
--- (igrigorik/gharchive.org#310, #320, #323) and the loss is severe: for 2026-10-21 hour 0 its
--- file is 11.5 MB where OpenDigger's is 433 MB, a factor of 37. So this table takes both:
+-- AN ARCHIVE FOR THE PAST AND A COLLECTOR FOR THE PRESENT, because the archive stopped being
+-- complete. [GH Archive](https://www.gharchive.org/) has been losing events since about the
+-- start of 2026 (igrigorik/gharchive.org#310, #312, #320, #323) and the loss is severe - for
+-- 2026-10-21 hour 0 its file holds 11.5 MB where a full capture of that hour runs to hundreds.
+-- It is still the only public record of history, so it stays; for anything current this dataset
+-- polls GitHub's own firehose:
 --
---     gharchive   https://data.gharchive.org/          2011-02 onwards
---     opendigger  https://gharchive.open-digger.cn/    2026-09-06 onwards
+--     gharchive   hourly .json.gz from data.gharchive.org, 2011-02 onwards   -> history
+--     firehose    api.github.com/events, polled continuously                 -> now
 --
--- and merges them hour by hour on the event `id`. `source` says which archive a row was taken
--- from, AND IT IS BIASED ON PURPOSE: where both archives have an event, the row is attributed to
--- gharchive. So `source = 'opendigger'` does not mean "OpenDigger happened to serve it" - it
--- means THIS EVENT IS MISSING FROM GH ARCHIVE, which is the question the whole merge exists to
--- answer:
+-- `source` says which one a row came from. They are deduplicated on the event `id`, and in one
+-- direction only: an archive file loaded after the fact never overwrites what the collector
+-- already captured. So for any hour the collector was running,
 --
---     SELECT file_time, countIf(source = 'opendigger') / count() AS lost_by_gharchive
---     FROM datasets.github_events WHERE file_time >= '2026-09-06' GROUP BY file_time
+--     countIf(source = 'gharchive')  is what the FIREHOSE missed, and
+--     countIf(source = 'firehose')   includes everything GH ARCHIVE missed.
 --
--- Per-hour totals, per-source counts and the overlap between them are in
--- [github_events_hours](../github_events/); that ledger is also what says whether a given hour
--- was merged from both archives or loaded from only one.
+-- 'none' appears on the marker row written for an hour GH Archive never published at all.
+--
+-- The per-hour archive ledger is [github_events_hours](../github_events/); the collector's own
+-- minute-by-minute health, including whether it is keeping up, is in
+-- [github_events_firehose](../github_events/).
+--
+-- GITHUB SHRANK THE PAYLOADS IN OCTOBER 2025 AND SOME COLUMNS DIED WITH IT. Per GitHub's
+-- changelog of 2025-08-08, PushEvent no longer carries its commit list or counts, and
+-- PullRequestEvent lost most of its fields - the field count went from over 400 to about 60, and
+-- `payload.pull_request.body` went with it. So `push_size`, `push_distinct_size`, `commits`,
+-- `additions`, `deletions`, `changed_files` and much of `body` are populated for older rows and
+-- empty for recent ones. That is the source changing, not the loader losing them.
 --
 -- `id` IS THE EVENT ID AND IT IS 0 FOR 2012 THROUGH 2014. GH Archive's old format (the one with
 -- `actor_attributes` and `repository` instead of `actor` and `repo`) carries no event id at all;
 -- February 2011 has one and so does everything from 2015. Deduplication is therefore only
--- possible from 2015 on, which is no loss - the second archive starts in September 2026.
+-- possible from 2015 on, which is no loss - the collector only ever sees today.
 --
 -- THE IDS ARE HERE SO THAT THINGS CAN BE JOINED, and because a login is not an identity: users
 -- are renamed, repositories are transferred, and the only stable handle GitHub gives is the
@@ -45,8 +54,8 @@ ATTACH TABLE datasets.github_events UUID '15db59ac-8101-50a0-9a8a-bf4109823e7b'
     -- The GitHub event id, unique across all of GitHub. 0 before 2015; see above. This is the
     -- key the two archives are merged on.
     id UInt64,
-    -- Which archive this row came from. Attributed to gharchive where both had it, so
-    -- 'opendigger' means GH Archive is missing the event.
+    -- Which source this row came from: 'gharchive', 'firehose', or 'none' for the marker row
+    -- of an hour GH Archive never published.
     source LowCardinality(String),
     file_time DateTime,
     event_type Enum8('CommitCommentEvent' = 1, 'CreateEvent' = 2, 'DeleteEvent' = 3, 'ForkEvent' = 4, 'GollumEvent' = 5, 'IssueCommentEvent' = 6, 'IssuesEvent' = 7, 'MemberEvent' = 8, 'PublicEvent' = 9, 'PullRequestEvent' = 10, 'PullRequestReviewCommentEvent' = 11, 'PushEvent' = 12, 'ReleaseEvent' = 13, 'SponsorshipEvent' = 14, 'WatchEvent' = 15, 'GistEvent' = 16, 'FollowEvent' = 17, 'DownloadEvent' = 18, 'PullRequestReviewEvent' = 19, 'ForkApplyEvent' = 20, 'Event' = 21, 'TeamAddEvent' = 22),
@@ -139,6 +148,11 @@ ATTACH TABLE datasets.github_events UUID '15db59ac-8101-50a0-9a8a-bf4109823e7b'
     -- index would prune nothing. A bloom filter makes "what was event 17762992957" answerable
     -- without reading seven billion rows.
     INDEX idx_id id TYPE bloom_filter GRANULARITY 4,
+    -- The sort key starts with event type and repository, so "everything in this hour" would
+    -- otherwise be a full scan - and the archive loader asks exactly that, once an hour, to find
+    -- which events the collector already has. Rows arrive in time order, so a minmax index on
+    -- file_time is almost perfectly selective and costs a few bytes a granule.
+    INDEX idx_file_time file_time TYPE minmax GRANULARITY 1,
     PROJECTION max_file_time
     (
         SELECT max(file_time)
@@ -146,4 +160,4 @@ ATTACH TABLE datasets.github_events UUID '15db59ac-8101-50a0-9a8a-bf4109823e7b'
 )
 ENGINE = MergeTree
 ORDER BY (event_type, repo_name, created_at)
-SETTINGS disk = 'datasets', refresh_parts_interval = 300;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

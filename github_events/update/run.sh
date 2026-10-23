@@ -1,51 +1,55 @@
 #!/usr/bin/env bash
 # runner: inline
-# mode: cron
-# schedule: 20 * * * *
-# timeout: 12h
-# Loads every hourly file after max(file_time) from BOTH archives, merged and deduplicated on the
-# event id: GH Archive always, OpenDigger as well from 2026-09-06 when it can be fetched inside
-# its time budget. An hour OpenDigger could not serve is loaded from GH Archive alone and left
-# marked for backfill-opendigger to top up.
+# mode: daemon
+# Keeps github_events current from both ends: the firehose continuously, the hourly archive
+# behind it.
+#
+# ONE DAEMON, TWO JOBS, because they run at completely different rates and neither may block the
+# other. The collector polls GitHub every second or so and must never pause; an archive pass
+# downloads and inserts an hourly file and takes minutes. So the collector is a child process
+# that runs uninterrupted, and this script - the parent - does an archive pass between naps and
+# restarts the child if it ever dies.
+#
+# NEEDS A TOKEN TO BE USEFUL. Unauthenticated the events API allows 60 requests an hour, which is
+# one a minute against a 300-event buffer - a few percent of the stream. Put one or more tokens
+# in GITHUB_TOKENS (comma or space separated) in config.env. Without one the collector still runs
+# and still inserts, and says plainly in the log and in github_events_firehose.authenticated that
+# it is not keeping up.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
-ensure_prereqs clickhouse aws wget curl
+ensure_prereqs clickhouse python3 aws wget curl
 create_tables
 cd "$WORK_DIR"
 
-# GHE_FROM starts at a given hour instead of after the last one loaded. The ordinary path is to
-# resume from max(file_time), which the projection answers instantly; the override exists for
-# loading a window on its own - a fresh table, or a stretch that needs redoing.
-if [ -n "${GHE_FROM:-}" ]; then
-    t="$(sql_scalar "toDateTime('$GHE_FROM')")"
-else
-    last="$(ch_query "SELECT max(file_time) FROM \`$DB\`.github_events")"
-    [ "$last" != "1970-01-01 00:00:00" ] || die "table is empty; run populate first, or set GHE_FROM"
-    t="$(sql_scalar "toDateTime('$last') + INTERVAL 1 HOUR")"
-fi
-# GHE_UNTIL stops early; without it the loop runs up to an hour ago.
-until_t="${GHE_UNTIL:-}"
+# The three things the collector needs from bash: how to insert events, how to record its own
+# health, and how to find what is already in the table so a restart does not re-insert.
+ghe_firehose_insert "$WORK_DIR/insert.sh"
+ghe_firehose_stats  "$WORK_DIR/stats.sh"
+cat > "$WORK_DIR/seed.sh" <<SEED
+#!/usr/bin/env bash
+source "$REPO_ROOT/lib/common.sh"
+load_config
+ch_query "SELECT toString(id) FROM \\\`\$DB\\\`.github_events
+          WHERE source = 'firehose' AND file_time >= now() - INTERVAL 3 HOUR AND id > 0
+          FORMAT TSV"
+SEED
+chmod +x "$WORK_DIR/seed.sh"
+export GHE_INSERT="$WORK_DIR/insert.sh" GHE_STATS="$WORK_DIR/stats.sh" GHE_SEED="$WORK_DIR/seed.sh"
 
-while [ "$(sql_scalar "toDateTime('$t') < now() - INTERVAL 1 HOUR")" = 1 ]; do
-    [ -z "$until_t" ] || [ "$(sql_scalar "toDateTime('$t') <= toDateTime('$until_t')")" = 1 ] || break
-    f="$(ghe_file "$t")"
-    rc=0; ghe_load_hour "$t" || rc=$?
-    if [ "$rc" = 0 ]; then
-        :
-    elif [ "$rc" = 1 ]; then
-        # GH Archive has not published it. Wait, unless it is old enough that it never will -
-        # then record an empty hour so the table does not stall on a hole that is permanent.
-        if [ "$(sql_scalar "toDateTime('$t') < now() - INTERVAL 3 DAY")" = 1 ]; then
-            warn "$f is missing from both archives after 3 days; recording an empty hour"
-            ch_query "INSERT INTO \`$DB\`.github_events (id, source, file_time, event_type, created_at)
-                      VALUES (0, 'none', toDateTime('$t'), 'Event', toDateTime('$t'))"
-            ghe_ledger "$t" "" 0 0 0 1 0 0 ''
-        else
-            log "$f not published yet"; break
-        fi
-    else
-        die "$f failed to load"
-    fi
-    t="$(sql_scalar "toDateTime('$t') + INTERVAL 1 HOUR")"
+collector=0
+start_collector() {
+    python3 "$DATASET_DIR/collect.py" &
+    collector=$!
+    log "collector started (pid $collector, $([ -n "${GITHUB_TOKENS:-}" ] && echo authenticated || echo UNAUTHENTICATED))"
+}
+# The collector is the thing that cannot be allowed to stop, so it outlives any one archive pass
+# and is restarted if it dies. Killing this script takes it with it.
+trap 'kill "$collector" 2>/dev/null || true' EXIT
+start_collector
+
+while :; do
+    kill -0 "$collector" 2>/dev/null || { warn "the collector died; restarting it"; start_collector; }
+    ghe_archive_catchup || warn "the archive pass failed; trying again next time round"
+    sleep "${GHE_ARCHIVE_INTERVAL:-1800}"
 done
