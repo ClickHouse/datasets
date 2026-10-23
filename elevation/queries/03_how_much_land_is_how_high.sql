@@ -12,6 +12,5 @@ SELECT
     count() AS squares,
     bar(count(), 0, max(count()) OVER (), 60) AS distribution
 FROM elevation_tiles
-WHERE void_pixels < 180000
 GROUP BY height_band_m
 ORDER BY height_band_m;

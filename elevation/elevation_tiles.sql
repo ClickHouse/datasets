@@ -27,8 +27,11 @@
 -- and that pixel's centre is at `north - row / 6000` degrees latitude, `west + col / 6000`
 -- degrees longitude. Metres above the WGS 84 ellipsoid's geoid, as the sources publish them.
 --
--- -32768 IS A VOID, AND IT IS NOT THE ONLY VALUE TO THROW AWAY. -32768 is the .hgt no-data
--- value and survives into these arrays wherever no source covered a pixel. But the composite
+-- -32768 IS A VOID, AND IN THIS COMPOSITE IT NEVER HAPPENS - not one pixel of it in 839.8
+-- billion. SRTM alone is full of voids, mostly where its radar failed on steep terrain, but
+-- Tilezen fills every gap from another model. `void_pixels` is kept because the format allows
+-- the value and a future release could reintroduce it; today it is 0 everywhere, which is worth
+-- knowing before writing a void-handling branch nobody needs. The composite
 -- also carries isolated corrupt samples: N14E145, over the Mariana Trench, has 977 pixels of
 -- 32767 in a tile whose real range is -4,340 to 496 m, and scattered single pixels elsewhere
 -- read 22,768 m or -21,068 m. Of the first 193,824 squares loaded, 22 had an extreme the planet

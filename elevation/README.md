@@ -69,9 +69,12 @@ every point on Earth exactly once.
 metre or two, so the column compresses about **8×** against the raw samples where the default
 codec manages 1.6×.
 
-## −32768 is a void, and it is not the only value to throw away
+## −32768 is a void, and in this composite it never happens
 
-−32768 is the `.hgt` no-data value. But the composite also carries isolated corrupt samples:
+Not one pixel of −32768 in 839.8 billion. SRTM alone is full of voids, mostly where its radar
+failed on steep terrain, but Tilezen fills every gap from another model — so `void_pixels` is 0
+everywhere, which is worth knowing before writing a void-handling branch nobody needs. The
+composite also carries isolated corrupt samples:
 `N14E145` over the Mariana Trench has **977 pixels of 32767** in a tile whose real range is
 −4,340 to 496 m, and single pixels elsewhere read 22,768 m or −21,068 m.
 
@@ -81,8 +84,8 @@ summary columns describe only plausible heights, taken over values in [−12000,
 | column | meaning |
 |---|---|
 | `min_m`, `max_m`, `mean_m` | over plausible values only |
-| `void_pixels` | exactly −32768 |
-| `anomalous_pixels` | outside the band but not a void — source artifacts, almost always 0 |
+| `void_pixels` | exactly −32768 — **0 everywhere** |
+| `anomalous_pixels` | outside the band but not a void — 181,409 pixels in 330 of 2,332,800 squares |
 
 **That filter cannot catch everything**, and `min_m`/`max_m` should be read with that in mind: a
 global threshold cannot tell 8,774 m in Nepal, which is real, from 8,774 m in the Philippines,
@@ -91,6 +94,15 @@ the Celebes Sea and which has exactly **two pixels above 3,000 m in 12.97 millio
 of a composite of fourteen models include its seams. For anything that turns on a single pixel,
 check it against its neighbourhood; for anything aggregate, `mean_m` over 360,000 samples is not
 measurably moved by one of them.
+
+**The artifacts are where you would guess.** 180,537 of the 181,409 anomalous pixels are in
+*coastal* squares — the seam, where a terrestrial model has to be stitched to ETOPO1 bathymetry.
+The places this composite disagrees with itself are the places two models meet.
+
+This is not hypothetical. `WHERE max_m > 8000 ORDER BY max_m DESC` puts a square off the coast of
+Western Australia first and **Everest eighth**. Adding `AND mean_m > 3000` — real high ground is
+surrounded by high ground — returns the Himalaya and the Karakoram and nothing else, which is
+correct. `queries/02` does it both ways.
 
 ## Drawing it
 
