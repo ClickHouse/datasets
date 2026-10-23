@@ -10,9 +10,13 @@ reimplementation of what the archive's crawler does, not a port of it.
 
 WHAT THE API GIVES YOU, measured rather than assumed:
 
-  - /events returns 100 events a page and THREE PAGES. Page 1's Link header says rel="last" is
-    page 3. 300 events is the entire buffer the API will ever show, there is no cursor, and there
-    is no replay: an event that ages out before we poll is gone.
+  - /events returns 100 events a page and THREE PAGES, and that is the server's limit rather
+    than a choice made here. Page 4 is HTTP 422, "In order to keep the API fast for everyone,
+    pagination is limited for this resource", and per_page does not raise it: asking for 300
+    returns 100 and still reports rel="last" as page 3. 300 events is the entire buffer the API
+    will ever show, there is no cursor, and there is no replay - an event that ages out before
+    we poll is gone. The ceiling is read from the Link header rather than hardcoded, so if
+    GitHub ever raises it this collector will use the extra pages without being changed.
   - x-poll-interval says 60. Honouring it would capture 300 of the several thousand events a
     minute that GitHub actually emits, so this does not honour it; it stays inside the published
     rate limit instead, which is the real constraint.
@@ -36,6 +40,7 @@ definition of the eighty columns and the firehose cannot drift from the files.
 import collections
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -43,7 +48,9 @@ import urllib.error
 import urllib.request
 
 API = os.environ.get("GHE_API", "https://api.github.com/events")
-PAGES = int(os.environ.get("GHE_PAGES", "3"))
+# A safety bound only. The real ceiling comes from the Link header on page 1; this is here so a
+# misreported header cannot send the collector into an unbounded page walk.
+MAX_PAGES = int(os.environ.get("GHE_MAX_PAGES", "10"))
 MIN_INTERVAL = float(os.environ.get("GHE_MIN_INTERVAL", "1"))
 MAX_INTERVAL = float(os.environ.get("GHE_MAX_INTERVAL", "60"))
 FLUSH_SECONDS = float(os.environ.get("GHE_FLUSH_SECONDS", "300"))
@@ -86,9 +93,31 @@ class Budget:
         return left / max(1, self.remaining)
 
 
+def last_page(headers):
+    """The last page number the server says exists, from the Link header.
+
+    THE PAGE COUNT IS THE SERVER'S TO DECIDE. Hardcoding 3 would be right today and wrong the
+    day GitHub changes it in either direction - too few pages wastes the buffer, too many spends
+    quota on 422s. Link gives the answer on every response.
+    """
+    link = headers.get("Link") or ""
+    for part in link.split(","):
+        if 'rel="last"' in part:
+            # ANCHORED ON [?&] ON PURPOSE. Splitting on "page=" also matches "per_page=", and
+            # the URL carries both - the naive version returned 300 for a header whose last
+            # page is 3, which would have spent every cycle collecting 422s.
+            m = re.search(r"[?&]page=(\d+)", part)
+            return int(m.group(1)) if m else None
+    return None
+
+
 def fetch(page, etag, budget):
     """One conditional GET. Returns (status, events, headers)."""
-    url = API if page == 1 else "%s?page=%d" % (API, page)
+    # per_page=100 ALWAYS. The default is 30, and GitHub then offers ten pages of thirty to
+    # cover the same 300-event buffer - ten requests for what three can fetch. The first version
+    # of this asked for the bare endpoint and spent three times the quota for identical data;
+    # the Link header saying "10 pages" is what gave it away.
+    url = "%s?per_page=100&page=%d" % (API, page)
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -106,9 +135,16 @@ def fetch(page, etag, budget):
         budget.observe(e.headers)
         if e.code == 304:
             return 304, [], e.headers
+        # 401 IS THE ONE THAT HIDES. A token that has expired or been revoked still looks like a
+        # token from here - GITHUB_TOKENS is set, so the health table would go on reporting
+        # authenticated = 1 while the collector quietly captured nothing. Say it loudly.
+        if e.code == 401:
+            log("HTTP 401: the token is expired, revoked or malformed - CAPTURING NOTHING "
+                "until GITHUB_TOKENS is fixed")
         # 403 and 429 are the rate limiter; anything else is GitHub having a moment. Both are
         # handled the same way - back off and let the budget maths slow the loop down.
-        log("page %d: HTTP %d %s" % (page, e.code, e.reason))
+        elif e.code != 422:
+            log("page %d: HTTP %d %s" % (page, e.code, e.reason))
         return e.code, [], e.headers
     except Exception as e:                                  # network, DNS, timeout, bad JSON
         log("page %d: %s" % (page, e))
@@ -158,6 +194,7 @@ def main():
     last_flush = time.time()
     stat = collections.Counter()
     stat_minute = int(time.time() // 60)
+    pages = 3                                                # until the first Link header says
 
     while True:
         # Spend from whichever credential has the most room.
@@ -165,17 +202,30 @@ def main():
         new_here = overlap_here = 0
         deepest = 0
 
-        for page in range(1, PAGES + 1):
+        for page in range(1, min(pages, MAX_PAGES) + 1):
             status, events, headers = fetch(page, etags.get(page), budget)
             deepest = page
             stat["requests"] += 1
+            if status == 401:
+                stat["unauthorized"] += 1
             stat["http_%d" % (status if status in (200, 304) else 0 if status == 0 else 4)] += 1
             if status == 304:
                 break                                        # page 1 unchanged: nothing to do
+            if status == 422:
+                # "pagination is limited for this resource" - we asked past the real ceiling.
+                # Believe the server over the Link header and stop asking.
+                log("page %d is past the server's pagination limit; capping at %d" % (page, page - 1))
+                pages = max(1, page - 1)
+                break
             if status != 200:
                 time.sleep(min(MAX_INTERVAL, interval * 4))  # rate limited or broken; back off
                 break
             etags[page] = headers.get("ETag")
+            if page == 1:
+                seen_last = last_page(headers)
+                if seen_last and seen_last != pages:
+                    log("the API now offers %d pages (was %d)" % (seen_last, pages))
+                    pages = seen_last
             page_new = 0
             for e in events:
                 i = e.get("id")
@@ -228,7 +278,9 @@ def main():
                 stat["cycles"], stat["requests"], stat["http_200"], stat["http_304"],
                 stat["http_4"] + stat["http_0"], stat["events_seen"], stat["events_new"],
                 stat["overlap"], stat["lost_ground"], stat["deepest"],
-                budget.remaining, int(interval * 1000), 1 if TOKENS else 0))
+                budget.remaining, int(interval * 1000),
+                # A token that is rejected is not authentication, whatever the config says.
+                1 if TOKENS and not stat["unauthorized"] else 0))
             if STATS:
                 pipe(STATS, line + "\n", "stats")
             log("%d new, %d overlap, %d requests, %d cycles that lost ground, interval %.1fs, quota %d"

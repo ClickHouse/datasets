@@ -38,9 +38,14 @@ did not contain. `queries/07` computes both.
 
 Everything below is measured, not assumed (2026-10-23):
 
-- **100 events a page, and three pages.** Page 1's `Link` header says `rel="last"` is page 3.
-  300 events is the entire buffer the API will ever show. There is no cursor and no replay: an
-  event that ages out before we poll is gone for good.
+- **100 events a page, and three pages — the server's limit, not ours.** Page 4 answers
+  **HTTP 422**: *"In order to keep the API fast for everyone, pagination is limited for this
+  resource."* And `per_page` does not raise it — asking for 300 returns 100 and still reports
+  `rel="last"` as page 3. (That is why gharchive's own `PAGE_LIMIT` went from 500 to 100 "per
+  GitHub API requirements".) So 300 events is the entire buffer the API will ever show, and
+  there is no cursor and no replay: an event that ages out before we poll is gone for good.
+  The collector reads the ceiling from the `Link` header rather than hardcoding it, so if
+  GitHub ever moves it in either direction we follow without an edit.
 - **`x-poll-interval: 60`.** GitHub asks for one poll a minute. A minute of GitHub is thousands
   of events against a 300-event buffer, so honouring it would capture a percent or two. The
   collector does not honour it; it stays inside the rate limit instead, which is the real
@@ -50,9 +55,41 @@ Everything below is measured, not assumed (2026-10-23):
   304. ETags here save bandwidth and parsing, not quota.
 - **60 requests an hour unauthenticated, 5,000 with a token.** Sixty an hour *is* one a minute.
 
-So put one or more tokens in `GITHUB_TOKENS` (comma or space separated) in `config.env`. The
-collector spends from whichever token has the most quota left and never exceeds it. Without one
-it still runs and still inserts, and says so plainly — in the log, in
+So put one or more tokens in `GITHUB_TOKENS` (comma or space separated) in `config.env`.
+
+### Which token, and what permissions
+
+**A classic personal access token with no scopes ticked at all.** `/events` returns public data,
+so authentication here buys nothing but the rate limit — there is no scope that grants more
+events, and granting any only widens what a leaked token could do. Fine-grained PATs and GitHub
+App installation tokens work too (both were exercised in
+[#312](https://github.com/igrigorik/gharchive.org/issues/312)); classic is suggested only because
+it has the fewest ways to be subtly wrong for a public endpoint.
+
+| | |
+|---|---|
+| Type | Classic PAT (`ghp_…`); fine-grained or App installation also fine |
+| Scopes / permissions | **None.** Tick nothing |
+| Expiry | As long as you can. An expired token is the quiet failure mode — see below |
+
+**More tokens only help if they are from different accounts.** GitHub's primary rate limit is
+**per user**, not per token: five tokens from one account share one pool of 5,000 requests an
+hour. `GITHUB_TOKENS` is plural because separate accounts (or separate App installations) do
+multiply the budget — the collector spends from whichever has the most quota left.
+
+**One token is enough.** Page 1 holds 100 events, which at the rate GitHub actually emits is a
+second or two of buffer, so the collector settles at roughly a one-second poll — about 3,600
+requests an hour against a 5,000 budget, with the rest as headroom for the cycles where it has to
+reach for pages 2 and 3. A second account's token turns that headroom from comfortable into
+generous; it is not required.
+
+**An expired token is the failure mode to watch**, because it still looks like a token from here.
+The collector now treats HTTP 401 specially: it logs `CAPTURING NOTHING until GITHUB_TOKENS is
+fixed`, and `github_events_firehose.authenticated` flips to 0 for that minute even though a token
+is configured — so the monitor's "the collector is authenticated" check fails rather than the
+dataset quietly thinning out.
+
+Without any token it still runs and still inserts, and says so plainly — in the log, in
 `github_events_firehose.authenticated`, and as a failed monitor check.
 
 ## How the collector works
@@ -61,8 +98,8 @@ it still runs and still inserts, and says so plainly — in the log, in
 
 1. Fetch page 1 with its ETag. Every event not already seen goes in the batch.
 2. **If page 1 was entirely new, fetch page 2** — the window moved further than one page. Same
-   for page 3. So it is one request per cycle in the steady state and deepens by itself exactly
-   when it is falling behind.
+   for page 3, and for any further page the `Link` header advertises. So it is one request per
+   cycle in the steady state and deepens by itself exactly when it is falling behind.
 3. That same signal drives the interval: a cycle that found **no overlap at all** is a cycle that
    lost events, and the poll halves its interval; a cycle that was mostly overlap is wasting
    quota and slows down. It is never faster than the remaining quota can sustain until reset.

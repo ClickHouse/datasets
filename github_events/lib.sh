@@ -16,9 +16,14 @@
 #
 # WHAT THE FIREHOSE ACTUALLY IS, measured rather than assumed (2026-10-23):
 #
-#   - 100 events a page and THREE PAGES. The Link header on page 1 says rel="last" is page 3, so
-#     300 events is the entire buffer the API will ever show. There is no cursor and no replay:
-#     a gap, once missed, is missed for good.
+#   - 100 events a page and THREE PAGES, and that is the server's limit rather than a choice
+#     made here. Page 4 answers HTTP 422, "In order to keep the API fast for everyone,
+#     pagination is limited for this resource", and per_page does not raise it: asking for 300
+#     returns 100 and still reports rel="last" as page 3. That is why GH Archive's own
+#     PAGE_LIMIT went from 500 to 100 "per GitHub API requirements". 300 events is the entire
+#     buffer the API will ever show; there is no cursor and no replay, so a gap once missed is
+#     missed for good. The collector reads the ceiling from the Link header rather than
+#     hardcoding it, so a change in either direction is picked up without an edit.
 #   - x-poll-interval: 60. GitHub asks for one poll a minute. At the rate GitHub moves, 300
 #     events is a few seconds - so honouring that header would capture a percent or two of the
 #     stream, and this collector does not honour it. It stays inside the rate limit instead.

@@ -43,13 +43,19 @@ start_collector() {
     collector=$!
     log "collector started (pid $collector, $([ -n "${GITHUB_TOKENS:-}" ] && echo authenticated || echo UNAUTHENTICATED))"
 }
-# The collector is the thing that cannot be allowed to stop, so it outlives any one archive pass
-# and is restarted if it dies. Killing this script takes it with it.
-trap 'kill "$collector" 2>/dev/null || true' EXIT
+# THE NAP HAS TO BE KILLABLE, which a bare `sleep` is not. lib/common.sh holds the dataset lock
+# on an open descriptor and flock follows the descriptor, not the process - so every child
+# inherits the lock and keeps it alive. Kill this script during a plain `sleep 1800` and the
+# sleep is reparented to init, still holding the lock, and every restart for the next half hour
+# dies with "another instance of github_events/write is running". Backgrounding the sleep and
+# waiting on it gives the trap something to kill.
+napper=0
+trap 'kill "$collector" "$napper" 2>/dev/null || true' EXIT
 start_collector
 
 while :; do
     kill -0 "$collector" 2>/dev/null || { warn "the collector died; restarting it"; start_collector; }
     ghe_archive_catchup || warn "the archive pass failed; trying again next time round"
-    sleep "${GHE_ARCHIVE_INTERVAL:-1800}"
+    sleep "${GHE_ARCHIVE_INTERVAL:-1800}" & napper=$!
+    wait "$napper" 2>/dev/null || true
 done
