@@ -53,3 +53,29 @@ SELECT event, value FROM system.events WHERE event LIKE '%PlainRewritableSnapsho
 
 `DiskPlainRewritableSnapshotWritten` on the writer, `DiskPlainRewritableSnapshotRead` on a reader.
 A refresh that finds the snapshot unchanged does not read it and is not counted.
+
+## The CDN caches it, and that stops the feature working
+
+`snapshot.bin` is the **first mutable object** the public bucket has ever had outside `db/`. The
+Cloudflare worker in front of `data.clickhouse.com` was written when "everything except `db/` is
+immutable" was true, so it gives the snapshot `TTL_IMMUTABLE` — one year — and caches **each byte
+range separately**.
+
+After a rewrite, a reader therefore gets some ranges from the old version and some from the new.
+The ETags disagree and ClickHouse rejects the whole file:
+
+```
+Cannot read the snapshot file 'data/spot_prices/__meta/snapshot.bin', the state will be loaded by
+listing the object storage: Code: 1009. DB::Exception: S3 object ... was replaced during read
+(etag changed from "b4e0bbaf..." to "1ce49755...")
+```
+
+The fallback is correct but it is the whole cost the snapshot exists to avoid — measured on
+`data/spot_prices/`, 716 LIST and 5,856 GET requests, and no faster than before the upgrade.
+
+The fix is in the worker's `cachePolicy`: give `*/__meta/snapshot.bin` the same short TTL as
+`db/`, matching `metadata_snapshot_write_delay_ms`. Until that is deployed, the speed-up applies
+only to datasets whose snapshot has settled in cache, and actively-updated datasets keep listing.
+
+Symptom to recognise: `DiskPlainRewritableSnapshotRead` stays at 0 for a prefix that definitely
+has a `snapshot.bin`. Check with `--send_logs_level=trace` and grep for `Cannot read the snapshot`.
