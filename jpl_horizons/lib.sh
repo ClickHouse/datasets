@@ -54,7 +54,8 @@ horizons_spacecraft_list() {
 #   No ephemeris for target "..." prior to A.D. 1977-SEP-05 13:59:24.3830 TDB
 # Two requests, and the answer is exact rather than parsed out of a mission description.
 horizons_span() {
-    local id="$1" lo hi f="$WORK_DIR/span-$id"
+    local id="$1" lo hi
+    local f="$WORK_DIR/span-$id"
     if [ ! -s "$f" ]; then
         horizons_get "$f.lo" --data-urlencode "format=text" --data-urlencode "COMMAND='$id'" \
             --data-urlencode "OBJ_DATA='NO'" --data-urlencode "MAKE_EPHEM='YES'" \

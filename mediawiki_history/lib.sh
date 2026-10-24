@@ -119,7 +119,8 @@ export MWH_BASE
 # mwh_file_list <snapshot> -> TSV of every file of the snapshot, cached in the work directory.
 # There are about a thousand wikis, so the per-wiki listings are fetched in parallel.
 mwh_file_list() {
-    local snap="$1" out="$WORK_DIR/files-$snap.tsv" wikis="$WORK_DIR/wikis-$snap.txt" missing pass
+    local snap="$1" missing pass
+    local out="$WORK_DIR/files-$snap.tsv" wikis="$WORK_DIR/wikis-$snap.txt"
     if [ ! -s "$out" ]; then
         log "listing the $snap snapshot"
         curl -fsS --max-time 300 --retry 10 --retry-delay 5 --retry-all-errors "$MWH_BASE/$snap/" \

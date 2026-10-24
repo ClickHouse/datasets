@@ -132,7 +132,8 @@ arxiv_s3() { aws s3api "$@" --bucket "$ARXIV_S3_BUCKET" --request-payer requeste
 # Read through ClickHouse with the requester-pays header, as LineAsString because the manifest is
 # XML and no format infers from that.
 arxiv_manifest() {
-    local kind="$1" f="$STATE_DIR/manifest-$kind.xml"
+    local kind="$1"
+    local f="$STATE_DIR/manifest-$kind.xml"
     if [ ! -s "$f" ]; then
         arxiv_install_s3_config
         ch_query "SELECT line FROM s3('https://$ARXIV_S3_BUCKET.s3.$ARXIV_S3_REGION.amazonaws.com/$kind/arXiv_${kind}_manifest.xml',

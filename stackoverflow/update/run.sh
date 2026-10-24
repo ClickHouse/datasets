@@ -21,7 +21,8 @@ log "new dump: mtime $version (have: $(state_get dump_version none))"
 
 cd "$WORK_DIR"
 load() { # load <Table> <Xml name> [select expression]
-    local t="$1" name="$2" sel="${3:-*}" f="stackoverflow.com-$name.7z"
+    local t="$1" name="$2" sel="${3:-*}"
+    local f="stackoverflow.com-$name.7z"
     fetch "https://archive.org/download/stackexchange/$f" "$f"
     r2_upload "$f" "$(r2_raw_prefix "$(date -u -d "@$version" +%Y-%m-%d)/$f")"
     local s; s="$(create_staging "stackoverflow_$t")"

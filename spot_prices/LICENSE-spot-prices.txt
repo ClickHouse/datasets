@@ -1,0 +1,39 @@
+Sources and terms for the `spot_prices` dataset
+===============================================
+
+1. AWS EC2 spot price history — live collection and archived API output
+-----------------------------------------------------------------------
+The live half of this table is collected from the public AWS EC2 API
+(`describe-spot-price-history`) by this project. The historical half is archived
+output of the same API, in the formats its successive command-line tools emitted:
+
+  * `SPOTINSTANCEPRICE` tab-separated records from the original
+    `ec2-describe-spot-price-history` tool (2014-2015, 2017-2022)
+  * `SpotPriceHistory` JSON from the current `aws ec2 describe-spot-price-history`
+    (2024)
+
+This is factual price information published by AWS through an open API.
+
+2. SpotLake — Kookmin University
+--------------------------------
+The ten-minute AWS snapshots and the hourly Azure and GCP snapshots (2023-01 to
+2024-05) are from SpotLake, a spot instance dataset archive service published by
+the Big Data Lab at Kookmin University.
+
+Released under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+    Sungjae Lee, Jaeil Hwang, Kyungyong Lee.
+    "SpotLake: Diverse Spot Instance Dataset Archive Service."
+    2022 IEEE International Symposium on Workload Characterization (IISWC), 2022.
+    Artifact: https://doi.org/10.5281/zenodo.7084392
+
+    A later companion artifact, "Cross-Vendor Multi-Node Spot Instance Dynamics:
+    A Public Cloud Data Archive Service and Analysis" (Future Generation Computer
+    Systems), is at https://doi.org/10.5281/zenodo.20351146, also CC BY 4.0.
+
+Not included
+------------
+The Kaggle dataset `noqcks/aws-spot-pricing-market` (Benji Visser, 2017) covers
+the same `describe-spot-price-history` output for an overlapping period, but it
+is published with licence "Unknown" and so is not redistributed here.
