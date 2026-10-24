@@ -54,15 +54,15 @@ SELECT event, value FROM system.events WHERE event LIKE '%PlainRewritableSnapsho
 `DiskPlainRewritableSnapshotWritten` on the writer, `DiskPlainRewritableSnapshotRead` on a reader.
 A refresh that finds the snapshot unchanged does not read it and is not counted.
 
-## The CDN caches it, and that stops the feature working
+## The CDN cached it, and that stopped the feature working
 
 `snapshot.bin` is the **first mutable object** the public bucket has ever had outside `db/`. The
 Cloudflare worker in front of `data.clickhouse.com` was written when "everything except `db/` is
-immutable" was true, so it gives the snapshot `TTL_IMMUTABLE` — one year — and caches **each byte
-range separately**.
+immutable" was true, so it gave the snapshot `TTL_IMMUTABLE` — one year — and caches **each byte
+range separately** (its cache key is the URL with the exact `Range` appended).
 
-After a rewrite, a reader therefore gets some ranges from the old version and some from the new.
-The ETags disagree and ClickHouse rejects the whole file:
+After a rewrite a reader therefore got some ranges from the old version and some from the new, the
+ETags disagreed, and ClickHouse rejected the whole file:
 
 ```
 Cannot read the snapshot file 'data/spot_prices/__meta/snapshot.bin', the state will be loaded by
@@ -70,12 +70,37 @@ listing the object storage: Code: 1009. DB::Exception: S3 object ... was replace
 (etag changed from "b4e0bbaf..." to "1ce49755...")
 ```
 
-The fallback is correct but it is the whole cost the snapshot exists to avoid — measured on
-`data/spot_prices/`, 716 LIST and 5,856 GET requests, and no faster than before the upgrade.
+The fallback is correct, which is why it is easy to miss — it is simply the whole cost the snapshot
+exists to avoid, and no faster than before the upgrade.
 
-The fix is in the worker's `cachePolicy`: give `*/__meta/snapshot.bin` the same short TTL as
-`db/`, matching `metadata_snapshot_write_delay_ms`. Until that is deployed, the speed-up applies
-only to datasets whose snapshot has settled in cache, and actively-updated datasets keep listing.
+**A short TTL does not fix this, and that is the part worth remembering.** `cachePolicy` gates the
+cache *lookup*, not just the store:
 
-Symptom to recognise: `DiskPlainRewritableSnapshotRead` stays at 0 for a prefix that definitely
-has a `snapshot.bin`. Check with `--send_logs_level=trace` and grep for `Cannot read the snapshot`.
+```js
+if (policy) { const hit = await cache.match(cacheKey); if (hit) return fromCacheEntry(hit); }
+```
+
+Any non-null policy keeps serving whatever is already stored, and the entries written under the
+one-year TTL would have been served until 2027. Even with those purged, the mixed-range race
+returns on every rewrite. The fix is to return **null** for `*/__meta/snapshot.bin`, which skips
+the lookup: it takes effect immediately, needs no cache purge, and cannot race. The cost is about
+a megabyte on a cold attach — readers `HEAD` the snapshot per refresh and only `GET` the body when
+the ETag moved.
+
+Deployed 2026-10-24. Measured through `data.clickhouse.com`, attaching one table and counting it:
+
+| | `S3ListObjects` | `S3GetObject` | elapsed |
+|---|---|---|---|
+| before | 716 | 5,856 | 7.6 s |
+| after | **1** | **12** | **0.81 s** |
+
+and across datasets afterwards, all with `DiskPlainRewritableSnapshotRead = 1`: `spot_prices`
+0.95 s, `cve` 0.74 s, `elevation` 1.03 s, `wspr_spots` 0.74 s, `eurosat` 1.96 s.
+
+Symptom to recognise if it regresses: `DiskPlainRewritableSnapshotRead` stays at 0 for a prefix
+that definitely has a `snapshot.bin`. Confirm with `--send_logs_level=trace` and grep for
+`Cannot read the snapshot`. `/home/ubuntu/verify-snapshot.sh` does this check.
+
+**The general rule:** anything written more than once needs its own line in `cachePolicy`, and
+verifying a storage change against the writer proves nothing about what readers get — check
+through `data.clickhouse.com`, the only path that exercises the cache.
