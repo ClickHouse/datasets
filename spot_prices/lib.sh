@@ -462,6 +462,19 @@ spot_import_sps_premerge() {
         "$cloud" spotlake-premerge "(time, target_capacity)" "$files" "$ym-01" "$hi"
 }
 
+# spot_csv_files_with_rows <dir> - how many .csv.gz under <dir> hold at least one data row.
+#
+# The completeness guard counts files that CAN contribute, not files that exist, because the
+# archive contains header-only ones: a collection cycle that returned nothing still wrote a file.
+# June 2025 has exactly one, zf/11/16-50-00.csv.gz, 31 bytes and a single line, and counting it
+# as missing would fail an otherwise perfect month forever. Reading two lines of each file is a
+# few seconds for a month and is the only way to tell "empty at the source" from "lost by us".
+spot_csv_files_with_rows() {
+    find "$1" -name '*.csv.gz' -type f -print0 \
+        | xargs -0 -r -P 8 -I{} sh -c 'test "$(zcat "{}" 2>/dev/null | head -2 | wc -l)" -gt 1 && echo x' \
+        | wc -l
+}
+
 # spot_import_sps_azure_csv <unit suffix> <directory> <YYYY-MM> <source> - Azure's CSV streams.
 #
 # THREE DIRECTORIES, ONE SHAPE. The artifact holds the same Azure CSV three times over:
@@ -481,7 +494,7 @@ spot_import_sps_azure_csv() {
     local unit="sps/azure-csv/$suffix" files hi sel
     [ -d "$dir" ] || return 0
     spot_done "$unit" && return 0
-    files="$(find "$dir" -name '*.csv.gz' -type f | wc -l)"
+    files="$(spot_csv_files_with_rows "$dir")"
     [ "$files" -gt 0 ] || return 0
     hi="$(ch_query "SELECT toString(toLastDayOfMonth(toDate('$ym-01')))")"
     sel="$WORK_DIR/sps-azure-csv-$suffix.sql"

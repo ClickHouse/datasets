@@ -28,7 +28,7 @@ assert_query "every SpotLake month still accounts for every file it was imported
         SELECT cloud, toStartOfMonth(date) AS month, uniqExact(time) AS stamps
         FROM \`$DB\`.spot_prices WHERE source = 'spotlake'
         GROUP BY cloud, month)
-    SELECT count() = 0 FROM \`$DB\`.spot_prices_sources FINAL AS l
+    SELECT count() = 0 FROM \`$DB\`.spot_prices_sources AS l FINAL
     INNER JOIN months AS m
         ON m.cloud = l.cloud AND m.month = toDate(concat(substring(l.unit, -7), '-01'))
     WHERE l.source = 'spotlake' AND l.files > 0 AND m.stamps != l.files"
