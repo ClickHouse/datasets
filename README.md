@@ -14,9 +14,16 @@ demand; some scripts may launch fleets of additional instances.
 
 ## Attaching the data
 
-You need ClickHouse 25.8 or newer and nothing else — no credentials, no account, and no configuration
-file. The bucket is served at **https://data.clickhouse.com/public-datasets** as an anonymous S3
-endpoint, and every statement below carries its storage inline.
+You need ClickHouse 26.11 or newer and nothing else — no credentials, no account, and no
+configuration file. The bucket is served at **https://data.clickhouse.com/public-datasets** as an
+anonymous S3 endpoint, and every statement below carries its storage inline.
+
+26.11 is worth having rather than merely tolerated: it reads each dataset's layout from a compact
+snapshot the writer maintains, instead of listing the metadata directory and reading a marker per
+directory. Attaching `cve` and counting it takes **0.46 s**, against **5.7 s** on a build from
+three days earlier that predates the feature — the same data, the same bucket. The gain is
+largest on datasets with many parts and smallest on those that are a few big ones
+(`elevation` 2.9 s → 1.3 s, `wspr_spots` 2.5 s → 1.1 s).
 
 **The whole collection as a database** ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql),
 which `./attach.sh database` prints):
@@ -147,7 +154,6 @@ this project writes to the bucket.
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [arxiv](arxiv/) | arXiv | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
 | [asos](asos/) | US airfield weather observations since 1940 (ASOS/METAR) | `asos_observations`, `asos_stations` | static |
-| [aws_spot_prices](aws_spot_prices/) | AWS EC2 spot prices | `aws_spot_prices` | cron `*/5 * * * *` |
 | [baci](baci/) | BACI — reconciled bilateral trade, every country pair and every product | `baci`, `baci_countries`, `baci_products`, `baci_years` | cron `20 6 1 * *` |
 | [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
 | [bgp](bgp/) | BGP | `bgp_collectors`, `bgp_files`, `bgp_ribs`, `bgp_updates` | cron `15 2 * * *` |
@@ -252,6 +258,7 @@ this project writes to the bucket.
 | [sec_financials](sec_financials/) | SEC Financial Statement Data Sets — every number in every US public company's filings | `sec_financials`, `sec_financials_presentation`, `sec_financials_quarters`, `sec_financials_submissions`, `sec_financials_tags` | cron `10 7 * * 2` |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
 | [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
+| [spot_prices](spot_prices/) | Spot instance prices across AWS, Azure and GCP, back to 2014 | `spot_prices`, `spot_prices_sources` | cron `*/5 * * * *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
 | [stocks](stocks/) | Stock market data, collected by Andy Pavlo | `stocks_daily`, `stocks_intraday`, `stocks_intraday_symbols`, `stocks_listings`, `stocks_symbols` | static |

@@ -59,6 +59,24 @@ emit() { # emit <disk name> <prefix>
     # connections. Note the s3_max_connections *profile* setting does not bound these - a disk's S3
     # client is built from the disk configuration. See docs/disk-connection-pool-store-limit.md.
     printf '      max_connections: 64\n'
+    # COMPACT SNAPSHOTS, which exist for the readers rather than for this server. Without them a
+    # read-only disk pointing at one of these prefixes has to list __meta and read every
+    # prefix.path to learn the directory layout - tens of thousands of requests before it can
+    # answer anything, even for a disk holding a single table. The writer instead serializes the
+    # whole state to __meta/snapshot.bin (ZSTD, versioned) and a reader does a HEAD plus one GET.
+    #
+    # The writer never reads it back: it lists the object storage on startup as before and only
+    # produces the file, so this server does not depend on the snapshot being right. Measured on
+    # the published bucket: attaching datasets.cve and counting it went 5.7 s -> 0.46 s.
+    # ClickHouse 26.11 (PR #121431).
+    #
+    # IT IS ON BY DEFAULT and this only sets the delay. The default is one second, which suits a
+    # small disk and not this one: the file covers the WHOLE disk, so every rewrite costs the size
+    # of the entire state, and a populate commits continuously for hours. A minute of staleness
+    # costs a reader nothing - readers already work on a delayed state bounded by
+    # refresh_parts_interval, 60 s at its shortest here and a day for most tables - and it caps
+    # the rewrite rate at once a minute per disk.
+    printf '      metadata_snapshot_write_delay_ms: 60000\n'
 }
 emit "${DATASETS_DB_DISK:-datasets_db}" "${DATASETS_DB_PREFIX:-db/}"
 emit monitoring "$(dataset_prefix monitoring)"   # datasets.monitoring, written by lib/monitor-all.sh
