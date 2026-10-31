@@ -126,22 +126,33 @@ oeis_crawl_delay() {
 # written slices to the ledger with sequences quietly missing from them, which is precisely the
 # failure this collection's ledgers exist to catch. Here a 429 backs off and retries, and if the
 # server is still saying no after several attempts it returns 2, which aborts the whole slice.
+OEIS_LAST_CODE=""
 oeis_fetch_bfile() {
     local padded="$1" dest="$2" attempt code
-    for attempt in 1 2 3 4 5; do
+    # EIGHT ATTEMPTS, AND THE BACKOFF IS A MINUTE A STEP WHATEVER WENT WRONG. The earlier five
+    # attempts with a 30-second step gave the server only about seven minutes to come back, and
+    # on 2026-10-29 that was not enough: a run died on a string of HTTP 000 - curl getting no
+    # response at all, which is a network or a front-end problem and not a rate limit - and threw
+    # away a slice that was most of the way done. oeis.org was serving that exact b-file again in
+    # 80 ms two days later, so the outage was transient and patience was all that was missing.
+    # Eight steps of a minute each is 36 minutes of waiting before giving up, against a crawl
+    # that takes weeks; the trade is obviously worth it.
+    for attempt in 1 2 3 4 5 6 7 8; do
         code="$(curl -sS --max-time 300 --compressed -A "$OEIS_USER_AGENT" \
                 -o "$dest" -w '%{http_code}' \
                 "$OEIS_BFILE_BASE/A$padded/b$padded.txt" 2>/dev/null || echo 000)"
+        OEIS_LAST_CODE="$code"
         case "$code" in
             200) [ -s "$dest" ] && return 0
                  warn "A$padded: 200 with an empty body" ;;
             404) rm -f "$dest"; return 1 ;;
             429) log "A$padded: rate limited, waiting $((attempt * 60))s"
                  rm -f "$dest"; sleep $((attempt * 60)); continue ;;
+            000) warn "A$padded: no response from oeis.org, waiting $((attempt * 60))s" ;;
             *)   warn "A$padded: HTTP $code" ;;
         esac
         rm -f "$dest"
-        sleep $((attempt * 30))
+        sleep $((attempt * 60))
     done
     return 2
 }
@@ -241,7 +252,9 @@ oeis_load_bfile_slice() {
         sleep "$delay"
         rc=0; oeis_fetch_bfile "$padded" "$out" || rc=$?
         if [ "$rc" = 2 ]; then
-            warn "$prefix: oeis.org is rate limiting; abandoning the slice rather than recording a hole"
+            # Say which it was. "Rate limiting" was the only explanation this ever offered, and
+            # the run it actually aborted was a string of HTTP 000 - no response at all.
+            warn "$prefix: oeis.org would not serve A$padded (last: HTTP ${OEIS_LAST_CODE:-?}); abandoning the slice rather than recording a hole"
             rm -rf "$dir"; return 1
         fi
         if [ "$rc" = 1 ]; then
@@ -280,8 +293,14 @@ oeis_load_bfile_slice() {
 
     local qid loaded
     qid="oeis-bf-$prefix-$(date -u +%s)"
-    if ! ch --input_format_null_as_default 0 --query_id "$qid" \
-            --query "INSERT INTO \`$DB\`.oeis_bfiles $(oeis_bfile_select "$tsv")"; then
+    # READ THE TSV CLIENT-SIDE. This used to be a server-side `file()` on a path under
+    # $WORK_DIR, which means /home/ubuntu - and the server runs as `clickhouse`, which cannot
+    # traverse a 0750 home directory. It failed with a filesystem Permission denied that reads
+    # like a corrupt file rather than a privilege boundary. clickhouse local runs as the user
+    # that wrote the file and pipes Native to the server, so the loader no longer depends on the
+    # server being able to see the user's home at all.
+    if ! INSERT_QUERY_ID="$qid" ch_insert_local oeis_bfiles "$(oeis_bfile_select "$tsv")" \
+            --input_format_null_as_default 0; then
         warn "$prefix: the insert failed"
         drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
     fi
