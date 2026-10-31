@@ -68,14 +68,27 @@ rum_load_day() {
     lower="$(tr 'A-Z' 'a-z' <<<"$cols" | paste -sd,)"
     upper="$(paste -sd, <<<"$cols")"
 
-    if ! ch --query_id "$qid" --query "
-            INSERT INTO \`$DB\`.\`$target\` (feed, $lower, retrieved_at)
-            SELECT '$feed', $upper, now() FROM s3('$url', Parquet)" 2>/dev/null; then
-        warn "$feed $day: insert failed"
+    # NOT every target has a `feed` column. rum_archive_page_loads is the union of five upstream
+    # feeds and needs one to say which; rum_archive_resources has exactly one feed, so its schema
+    # has none, and prepending it unconditionally made every resources day fail with
+    # NO_SUCH_COLUMN_IN_TABLE - invisibly, because the insert's stderr went to /dev/null. That is
+    # why that table was empty while the other two were full.
+    local feed_col="" feed_val=""
+    if [ "$(ch_query "SELECT count() FROM system.columns
+                      WHERE database = '$DB' AND table = '$target' AND name = 'feed'" 2>/dev/null)" = 1 ]; then
+        feed_col="feed, "; feed_val="'$feed', "
+    fi
+    local err
+    err="$(ch --query_id "$qid" --query "
+            INSERT INTO \`$DB\`.\`$target\` (${feed_col}$lower, retrieved_at)
+            SELECT ${feed_val}$upper, now() FROM s3('$url', Parquet)" 2>&1 >/dev/null)" || {
+        # Say WHY. A bare "insert failed" cost an afternoon of bisecting a loader that was one
+        # column name away from working.
+        warn "$feed $day: insert failed: $(printf '%s' "$err" | grep -m1 -oE 'Code: [0-9]+.*' | cut -c1-160)"
         drop_parts_of "$target" "$qid"
         gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
         return 1
-    fi
+    }
     ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
     rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id='$qid' AND type='QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
     bytes="$(gcloud storage du -s "$gs" 2>/dev/null | awk '{print $1+0}')"
