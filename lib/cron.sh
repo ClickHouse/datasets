@@ -70,7 +70,11 @@ EOF
         printf '%s %s cd %s && lib/run.sh %s monitor --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
     # Aggregated monitoring report (records results into the datasets.monitoring table).
-    printf '%s %s cd %s && lib/monitor-all.sh --record %s >/dev/null 2>&1\n' "0 7 * * *" "$user" "$repo" "${selected[*]}"
+    # NO DATASET LIST HERE, deliberately. cron refuses a line longer than about a kilobyte with
+    # "Error: command too long" and then ignores the ENTIRE FILE - every other job stops being
+    # scheduled, silently. Naming 105 datasets made a 1,136-character line and did exactly that
+    # on 2026-11-01. monitor-all.sh falls back to DATASETS_CRON_DATASETS, which is the same list.
+    printf '%s %s cd %s && lib/monitor-all.sh --record >/dev/null 2>&1\n' "0 7 * * *" "$user" "$repo"
 }
 
 cmd="${1:-render}"; shift || true

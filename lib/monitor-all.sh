@@ -12,6 +12,16 @@ load_config
 
 record=0; selected=()
 for a in "$@"; do case "$a" in --record) record=1 ;; *) selected+=("$a") ;; esac; done
+# With nothing named, fall back to DATASETS_CRON_DATASETS - the datasets this machine actually
+# has - exactly as lib/cron.sh does, and only then to every monitor in the repository.
+#
+# THE FALLBACK EXISTS BECAUSE THE CRON LINE CANNOT CARRY THE LIST. Naming 105 datasets makes a
+# 1,136-character command, and cron refuses a line that long with "Error: command too long" and
+# then IGNORES THE WHOLE FILE - every other job in it silently stops being scheduled. Keep this
+# command short.
+if [ ${#selected[@]} -eq 0 ] && [ -n "${DATASETS_CRON_DATASETS:-}" ]; then
+    mapfile -t selected < <(echo "$DATASETS_CRON_DATASETS" | tr ',' '\n' | sed '/^$/d')
+fi
 if [ ${#selected[@]} -eq 0 ]; then
     for d in "$REPO_ROOT"/*/monitor/run.sh; do selected+=("$(basename "$(dirname "$(dirname "$d")")")"); done
 fi
