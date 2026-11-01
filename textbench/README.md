@@ -44,6 +44,21 @@ function and the index is not used at all. Check with `EXPLAIN indexes = 1`:
 Phrase and wildcard matching are deliberately outside the benchmark, because Elasticsearch has
 them and ClickHouse's text index does not.
 
+## What it actually costs
+
+Measured on the published copy, which lives on object storage rather than the local EBS the
+benchmark itself used — so these are not the benchmark's numbers and are not meant to be:
+
+| Query | 50 bn rows |
+|---|---|
+| `count()` of a single token | **2.0 s** |
+| text + service + 30-minute window | **2.2 s** |
+
+One caveat worth knowing if you load this yourself: immediately after ingest the same single-token
+count took **64 seconds**, because a billion freshly inserted rows were spread over 301 parts and
+every index lookup fanned out across all of them. It settled to 43 parts and two seconds once
+merges caught up. On object storage, part count matters more than row count.
+
 ## Sort key
 
 `ORDER BY (ServiceName, Timestamp)` — the benchmark's own primary key, kept so its published
