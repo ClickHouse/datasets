@@ -17,6 +17,16 @@
      ending on an arbitrary grey. Light enough to keep black text on them readable. */
   --bar-from: #b4b4b4;
   --bar-to: var(--bg);
+  --scroll-thumb: #c0c0c0; --scroll-thumb-hover: #9a9a9a;
+  /* Inline code and the header row of a markdown table. These sit INSIDE running prose, so they
+     take a grey tint of the page rather than the dark slab the code blocks use - a black patch
+     mid-sentence reads as a redaction. */
+  --chip-bg: #ededed; --chip-fg: #000000;
+  /* `color-scheme` is what makes the browser draw its OWN chrome - the page scrollbar, the
+     search field's clear button, the focus rings - in the matching theme. The explicit colours
+     below only refine what it already gets right; without this line a dark page keeps a white
+     scrollbar in every engine. */
+  color-scheme: light;
 }
 html[data-theme="dark"] {
   /* Pure black page, but grey text on it - the same two greys the ClickHouse Web UI's dark theme
@@ -28,10 +38,25 @@ html[data-theme="dark"] {
   /* On black the ladder runs the other way round - the true scale is the lightest grey, fading
      down into the page as the zooms get coarser. */
   --bar-from: #6e6e6e;
+  --scroll-thumb: #3a3a3a; --scroll-thumb-hover: #5a5a5a;
+  --chip-bg: #1f1f1f; --chip-fg: #e0e0e0;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body { margin: 0; padding: 0; }
+
+/* The page's own scrollbar. `color-scheme` above already hands it to the browser's dark or
+   light chrome; these put it on the page's exact black or white instead of the engine's
+   near-enough grey. Scoped to `html` rather than written bare, or it would also claim every
+   scroll container on the page - the result table, the code blocks - each of which is styled
+   for its own surface. */
+html { scrollbar-color: var(--scroll-thumb) var(--bg); }
+html::-webkit-scrollbar { width: 14px; height: 14px; }
+html::-webkit-scrollbar-track { background: var(--bg); }
+html::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 3px solid var(--bg); }
+html::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+html::-webkit-scrollbar-corner { background: var(--bg); }
 body {
   background: var(--bg); color: var(--fg);
   font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
@@ -89,14 +114,19 @@ table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-
 .dsname { font-weight: 600; font-size: 15px; }
 .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .unit { color: var(--dim); font-size: 13px; }
+/* Inline code and markdown table headers. */
+.md th { background: var(--chip-bg); color: var(--chip-fg); font-weight: 500; }
+:not(pre) > code { background: var(--chip-bg); color: var(--chip-fg); padding: 1px 5px; font-size: 14px; }
+
 /* Pure yellow in both themes, so the ink on it is always black. */
 .hit { background: var(--hit); color: #000; }
 
 /* A figure's cell carries a bar proportional to the value, filling the cell's full height and
    growing from the left, so every bar in a column starts at the same edge and their lengths can
    be compared against each other at a glance. The gradient itself is an inline style, built per
-   cell by `bar` in app.js, because its four stops depend on the value; a gradient rather than a
-   pseudo-element means nothing has to be stacked above it and the text needs no z-index. */
+   cell by `bar` in app.js, because every stop of its ladder depends on the value; a gradient
+   rather than a pseudo-element means nothing has to be stacked above it and the text needs no
+   z-index. */
 td.bar { background-repeat: no-repeat; }
 
 /* A sortable column header. Sorting is descending-only, so the marker is a fixed arrow that is
@@ -112,11 +142,9 @@ h2 { font-size: 19px; font-weight: 500; margin: 26px 0 10px; padding: 0 16px; le
 .md h2 { padding: 0; } .md h3 { font-size: 18px; font-weight: 500; margin: 20px 0 6px; }
 .md table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
 .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
-.md th { background: var(--code-bg); color: var(--code-fg); font-weight: 500; }
 .md blockquote { border-left: 3px solid var(--accent); margin: 10px 0; padding-left: 12px; color: var(--dim); }
 .md pre { margin-left: 0; }
 pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; overflow-x: auto; font-size: 14px; border: 1px solid var(--line); }
-:not(pre) > code { background: var(--code-bg); color: var(--code-fg); padding: 1px 5px; font-size: 14px; }
 
 .card { border-top: 1px solid var(--line); margin: 0; }
 .card > .head {
@@ -172,7 +200,11 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    edge. Every font size inside the component is relative, so one declaration here sizes the
    whole result. */
 .out:not(:empty) { border-top: 1px solid var(--line); }
-.out query-progress { display: block; padding: 6px 16px; }
+/* Padding only - NOT display. Play's own `:host` makes this element a flex row ("a single row:
+   the spinner, the Logs toggle, then one progress area"), and a page rule beats `:host`, so
+   setting `display: block` here wrapped the line in two and took the progress gradient's
+   container with it. */
+.out query-progress { padding: 6px 16px; }
 .out query-result {
   display: block;
   font-size: 12px;
@@ -187,16 +219,12 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   --result-last-resizer-right: 0px;
 }
 
-/* The editor a `view` opens under a table's row, which is the same thing an example query gets. */
+/* The editor a `view` opens under a table's row. It builds an ordinary `.card` inside, the same
+   element an example query is, so the two cannot drift apart in padding or anything else; this
+   only has to clear the cell's own padding and toggle the card's visibility. */
 table.tables tr.viewrow td { padding: 0; border-bottom: 0; }
 .viewer { display: none; }
 .viewer.open { display: block; border-bottom: 1px solid var(--line); }
-.viewer > .head {
-  padding: 8px 16px; background: var(--code-bg); color: var(--code-fg);
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-}
-.viewer > .head .t { font-weight: 500; font-size: 15px; }
 
 button, .ico {
   font-family: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);

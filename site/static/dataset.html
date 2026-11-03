@@ -112,13 +112,15 @@ query editor and result table are the ones from the server's own Play UI.</foote
     if (host.dataset.built) { host.classList.toggle('open'); return; }
     host.dataset.built = '1';
     host.classList.add('open');
-    const head = document.createElement('div');
-    head.className = 'head';
-    head.innerHTML = '<span class="t">' + D.esc(name) + '</span>' +
-                     '<span class="icons"><button class="ico run">run</button></span>';
-    host.appendChild(head);
-    const box = D.queryBox(host, 'SELECT * FROM ' + D.DB + '.`' + name + '` LIMIT 100',
-                           head.querySelector('.run'));
+    /* An ordinary card, built exactly as an example query's is, so the two look the same by
+       construction rather than by two sets of rules agreeing. */
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="head"><span class="t">' + D.esc(name) + '</span>' +
+                     '<span class="icons"><button class="ico run">run</button></span></div>';
+    host.appendChild(card);
+    const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '` LIMIT 100',
+                           card.querySelector('.run'));
     box.run();
   }
 
