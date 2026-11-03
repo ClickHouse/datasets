@@ -1,13 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__NAME__ &mdash; datasets</title>
+<title>datasets / __NAME__</title>
+<!-- Before anything paints, so there is no flash of the wrong theme. -->
+<script>(function(){var t;try{t=localStorage.getItem('theme');}catch(e){}
+document.documentElement.setAttribute('data-theme', t ||
+  (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));})();</script>
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <div class="wrap">
 <header>
-  <div class="nav"><a href="/">&larr; all datasets</a></div>
-  <h1 id="title">__NAME__</h1>
+  <button id="theme">dark</button>
+  <h1><a href="/datasets">datasets</a><span class="sep">/</span><span class="cur">__NAME__</span></h1>
   <div class="sub" id="sub"></div>
 </header>
 
@@ -19,6 +23,7 @@
 <div id="queries"></div>
 <h2>Documentation</h2>
 <div class="md" id="readme"></div>
+<footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler.</footer>
 </div>
 
 <script src="/static/app.js"></script>
@@ -26,9 +31,8 @@
 <script>
 (function () {
   const D = window.DS, P = JSON.parse(document.getElementById('data').textContent);
-  document.title = P.name + ' - datasets';
-  D.$('#title').textContent = P.title || P.name;
-  D.$('#sub').innerHTML = P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
+  D.initTheme();
+  D.$('#sub').innerHTML = D.esc(P.title) + '<br>' + P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
     ' &nbsp; ' + D.esc(P.update_mode === 'cron' ? 'updated on a schedule: ' + P.schedule
                      : P.update_mode === 'daemon' ? 'updated continuously' : 'static');
 
@@ -78,7 +82,7 @@
     m.innerHTML = '<div class="lbl">Download ' + D.esc(table) + '</div>' +
       FORMATS.map(f => f[0] === '-' ? '<div class="sep"></div>' :
         '<a href="' + D.CH + '/' + D.DB + '/' + encodeURIComponent(table) + '.' + f[0] + '" download>' +
-        D.esc(f[1]) + ' <span class="dssum">.' + D.esc(f[0]) + '</span></a>').join('');
+        D.esc(f[1]) + ' <span class="unit">.' + D.esc(f[0]) + '</span></a>').join('');
     document.body.appendChild(m);
     const r = btn.getBoundingClientRect();
     m.style.top = (window.scrollY + r.bottom + 4) + 'px';

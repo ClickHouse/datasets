@@ -13,4 +13,7 @@ site_refresh datasets site_datasets
 site_refresh queries  site_queries
 site_refresh tables   site_tables
 site_load_assets
-log "done: $(table_rows site_datasets) datasets, $(table_rows site_tables) tables, $(table_rows site_queries) example queries"
+# FINAL, because a refresh supersedes rows rather than deleting them: the raw count includes
+# every previous load until the parts merge.
+site_count() { ch_query "SELECT count() FROM \`$DB\`.\`$1\` FINAL"; }
+log "done: $(site_count site_datasets) datasets, $(site_count site_tables) tables, $(site_count site_queries) example queries, $(site_count site_assets) assets"

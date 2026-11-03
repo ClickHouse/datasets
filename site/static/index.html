@@ -1,25 +1,34 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Datasets for database testing and research</title>
+<title>datasets</title>
+<!-- Before anything paints, so there is no flash of the wrong theme. -->
+<script>(function(){var t;try{t=localStorage.getItem('theme');}catch(e){}
+document.documentElement.setAttribute('data-theme', t ||
+  (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));})();</script>
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <div class="wrap">
 <header>
-  <h1>Datasets for database testing and research</h1>
-  <div class="sub">__COUNT__ public datasets, __ROWS__ rows, __BYTES__ &mdash; attachable from any
-     ClickHouse 26.11+ with no account and no credentials.</div>
+  <button id="theme">dark</button>
+  <h1>datasets</h1>
+  <div class="sub">__COUNT__ public datasets &middot; __ROWS__ rows &middot; __BYTES__ &middot;
+    attachable from any ClickHouse 26.11+ with no account and no credentials</div>
 </header>
 
-<input id="q" type="search" placeholder="Search names, tags and documentation&hellip;" autofocus autocomplete="off">
+<input id="q" type="search" placeholder="Search names, tags and documentation" autofocus autocomplete="off">
 <div class="tagbar" id="tags"></div>
 <div class="counts" id="counts"></div>
-<table class="list"><tbody id="rows"></tbody></table>
+<table class="list">
+  <thead><tr>
+    <th>dataset</th><th>tags</th><th class="n">rows</th><th class="n">size</th><th class="n">tables</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
 
-<div class="attach">
-  <h2>Attach the whole collection</h2>
-  <pre id="attachall"></pre>
-</div>
+<h2>Attach the whole collection</h2>
+<div class="sql" id="attachall"></div>
+<footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler.</footer>
 </div>
 
 <script src="/static/app.js"></script>
@@ -28,6 +37,7 @@
 (function () {
   const D = window.DS, rows = JSON.parse(document.getElementById('data').textContent);
   const elRows = D.$('#rows'), elCounts = D.$('#counts'), elTags = D.$('#tags'), q = D.$('#q');
+  D.initTheme();
 
   D.$('#attachall').innerHTML = D.highlight(
     "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic\n" +
@@ -36,7 +46,6 @@
     "                     no_sign_request = true, readonly = true),\n" +
     "         lazy_load_tables = true;");
 
-  /* Every tag, with how many datasets carry it. Clicking one filters; clicking it again clears. */
   const counts = {};
   rows.forEach(r => r.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
   const active = new Set();
@@ -50,10 +59,8 @@
     render();
   });
 
-  /* The search is over a haystack built once per dataset: name, title, tags and the whole
-     README with its markup left in. 137 of those is a few hundred kilobytes, so matching every
-     keystroke against all of them costs nothing and needs no round trip - which is the only way
-     a search feels instant. */
+  /* The haystack is built once per dataset and includes the whole README, so searching the
+     documentation needs no round trip and matches as you type. */
   rows.forEach(r => { r._h = (r.name + ' ' + r.title + ' ' + r.tags.join(' ') + ' ' +
                               r.summary + ' ' + r.doc).toLowerCase(); });
 
@@ -65,15 +72,16 @@
            '</span>' + D.esc(text.slice(i + term.length));
   }
 
-  /* Where the term is found only in the body, show the line it was found on - otherwise a search
-     for something documented deep in a README looks like it matched nothing. */
+  /* Where the term is only in the body, show the line it was found on - otherwise a search for
+     something documented deep in a README looks like it matched nothing. */
   function context(r, term) {
-    if (!term || (r.name + ' ' + r.title + ' ' + r.summary).toLowerCase().includes(term)) return '';
+    if (!term) return D.esc(r.title);
+    if ((r.name + ' ' + r.title).toLowerCase().includes(term)) return mark(r.title, term);
     const i = r.doc.toLowerCase().indexOf(term);
-    if (i < 0) return '';
-    const s = Math.max(0, i - 60), e = Math.min(r.doc.length, i + term.length + 90);
-    return '<div class="dssum">' + (s ? '&hellip;' : '') +
-           mark(r.doc.slice(s, e).replace(/\s+/g, ' '), term) + (e < r.doc.length ? '&hellip;' : '') + '</div>';
+    if (i < 0) return D.esc(r.title);
+    const s = Math.max(0, i - 70), e = Math.min(r.doc.length, i + term.length + 110);
+    return D.esc(r.title) + '<br>' + (s ? '&hellip;' : '') +
+           mark(r.doc.slice(s, e).replace(/\s+/g, ' '), term) + (e < r.doc.length ? '&hellip;' : '');
   }
 
   function render() {
@@ -82,19 +90,18 @@
     const hits = rows.filter(r =>
       (!term || r._h.includes(term)) && sel.every(t => r.tags.includes(t)));
     elCounts.textContent = hits.length + ' of ' + rows.length + ' datasets' +
-      (sel.length ? ' tagged ' + sel.join(' + ') : '');
+      (sel.length ? ', tagged ' + sel.join(' + ') : '');
     elRows.innerHTML = hits.map(r =>
-      '<tr>' +
+      '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
-            mark(r.name, term) + '</a>' +
-          '<div class="dssum">' + mark(r.title, term) + '</div>' +
-          context(r, term) +
-          '<div class="dssum">' + r.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') + '</div>' +
-        '</td>' +
-        '<td class="n">' + (r.rows ? D.human(r.rows) + '<div class="dssum">rows</div>' : '') + '</td>' +
-        '<td class="n">' + (r.bytes ? D.bytes(r.bytes) + '<div class="dssum">on disk</div>' : '') + '</td>' +
-        '<td class="n">' + r.tables + '<div class="dssum">table' + (r.tables === 1 ? '' : 's') + '</div></td>' +
-      '</tr>').join('') || '<tr><td colspan="4" class="dssum">Nothing matches.</td></tr>';
+            mark(r.name, term) + '</a></td>' +
+        '<td>' + r.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') + '</td>' +
+        '<td class="n">' + (r.rows ? D.human(r.rows) : '') + '</td>' +
+        '<td class="n">' + (r.bytes ? D.bytes(r.bytes) : '') + '</td>' +
+        '<td class="n">' + r.tables + '</td>' +
+      '</tr>' +
+      '<tr class="desc"><td colspan="5">' + context(r, term) + '</td></tr>').join('') ||
+      '<tr class="top"><td colspan="5">Nothing matches.</td></tr>';
   }
 
   q.addEventListener('input', render);

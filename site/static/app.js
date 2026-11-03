@@ -91,46 +91,58 @@ async function runInto(sql, outEl, btn) {
 }
 
 /* ---------- SQL highlighting ----------
-   Deliberately a tokenizer rather than a set of replaces over the whole string: highlighting by
-   regex-replacing keywords corrupts any keyword that appears inside a string or a comment, and
-   these queries are full of both. */
-const KWS = ('SELECT FROM WHERE GROUP ORDER BY LIMIT OFFSET JOIN LEFT RIGHT INNER OUTER FULL CROSS ON AS ' +
-  'AND OR NOT IN IS NULL LIKE ILIKE BETWEEN CASE WHEN THEN ELSE END WITH UNION ALL DISTINCT HAVING ' +
-  'ASC DESC INTERVAL SETTINGS FORMAT ARRAY USING PREWHERE QUALIFY WINDOW OVER PARTITION SAMPLE FINAL ' +
-  'GLOBAL ANY ANTI SEMI ASOF INTO VALUES EXPLAIN DESCRIBE SHOW EXISTS IF').split(' ');
-const KW = new Set(KWS);
+   The token classes, the palette and the monospace stack are the ClickHouse Web UI's, lifted out
+   of /play's own stylesheet so a query reads identically in both places: q-kw (bold), q-id,
+   q-fn, q-num, q-str, q-qid, q-com (italic), q-op.
+
+   A tokenizer rather than a chain of regex replaces, because these queries are full of keywords
+   inside strings and comments and a replace-based highlighter corrupts them. */
+const KW = new Set(('SELECT FROM WHERE GROUP ORDER BY LIMIT OFFSET JOIN LEFT RIGHT INNER OUTER FULL ' +
+  'CROSS ON AS AND OR NOT IN IS NULL LIKE ILIKE BETWEEN CASE WHEN THEN ELSE END WITH UNION ALL ' +
+  'DISTINCT HAVING ASC DESC INTERVAL SETTINGS FORMAT ARRAY USING PREWHERE QUALIFY WINDOW OVER ' +
+  'PARTITION SAMPLE FINAL GLOBAL ANY ANTI SEMI ASOF INTO VALUES EXPLAIN DESCRIBE SHOW EXISTS IF ' +
+  'ATTACH CREATE TABLE DATABASE ENGINE PRIMARY KEY TTL CODEC MATERIALIZED DEFAULT ALIAS INDEX TYPE'
+  ).split(' '));
 
 function highlight(sql) {
-  let out = '', i = 0;
+  const out = [];
+  const push = (cls, text) => out.push('<span class="' + cls + '">' + esc(text) + '</span>');
+  let i = 0;
   while (i < sql.length) {
     const c = sql[i];
     if (c === '-' && sql[i + 1] === '-') {
       let j = sql.indexOf('\n', i); if (j < 0) j = sql.length;
-      out += '<span class="cmt">' + esc(sql.slice(i, j)) + '</span>'; i = j; continue;
+      push('q-com', sql.slice(i, j)); i = j; continue;
     }
     if (c === '/' && sql[i + 1] === '*') {
       let j = sql.indexOf('*/', i); j = j < 0 ? sql.length : j + 2;
-      out += '<span class="cmt">' + esc(sql.slice(i, j)) + '</span>'; i = j; continue;
+      push('q-com', sql.slice(i, j)); i = j; continue;
     }
-    if (c === "'" || c === '"' || c === '`') {
+    if (c === "'") {                                   // a string literal
       let j = i + 1;
-      while (j < sql.length) { if (sql[j] === '\\') j += 2; else if (sql[j] === c) { j++; break; } else j++; }
-      out += '<span class="str">' + esc(sql.slice(i, j)) + '</span>'; i = j; continue;
+      while (j < sql.length) { if (sql[j] === '\\') j += 2; else if (sql[j] === "'") { j++; break; } else j++; }
+      push('q-str', sql.slice(i, j)); i = j; continue;
+    }
+    if (c === '`' || c === '"') {                      // a quoted identifier
+      const q = c; let j = i + 1;
+      while (j < sql.length) { if (sql[j] === '\\') j += 2; else if (sql[j] === q) { j++; break; } else j++; }
+      push('q-qid', sql.slice(i, j)); i = j; continue;
     }
     if (/[0-9]/.test(c) && !/[A-Za-z0-9_]/.test(sql[i - 1] || ' ')) {
-      let j = i; while (j < sql.length && /[0-9._]/.test(sql[j])) j++;
-      out += '<span class="num">' + esc(sql.slice(i, j)) + '</span>'; i = j; continue;
+      let j = i; while (j < sql.length && /[0-9._eE]/.test(sql[j])) j++;
+      push('q-num', sql.slice(i, j)); i = j; continue;
     }
     if (/[A-Za-z_]/.test(c)) {
       let j = i; while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++;
       const w = sql.slice(i, j);
-      out += KW.has(w.toUpperCase()) ? '<span class="kw">' + esc(w) + '</span>'
-           : sql[j] === '(' ? '<span class="fn">' + esc(w) + '</span>' : esc(w);
+      let k = j; while (k < sql.length && sql[k] === ' ') k++;
+      push(KW.has(w.toUpperCase()) ? 'q-kw' : sql[k] === '(' ? 'q-fn' : 'q-id', w);
       i = j; continue;
     }
-    out += esc(c); i++;
+    if (/\s/.test(c)) { out.push(esc(c)); i++; continue; }
+    push('q-op', c); i++;                              // operators and punctuation
   }
-  return out;
+  return out.join('');
 }
 
 /* ---------- markdown ----------
@@ -187,5 +199,22 @@ function md(src) {
   return out.join('\n').replace(/\u0000(\d+)\u0000/g, (_, n) => keep[n]);
 }
 
-window.DS = { esc: esc, $: $, $$: $$, human: human, bytes: bytes, md: md, highlight: highlight,
+/* ---------- theme ----------
+   Explicit, remembered, and defaulting to whatever the system asks for. Applied to <html> by an
+   inline snippet in the template before anything renders, so there is no flash of the wrong
+   theme; this only wires up the button. */
+function initTheme() {
+  const btn = $('#theme');
+  const cur = () => document.documentElement.getAttribute('data-theme');
+  const label = () => { if (btn) btn.textContent = cur() === 'dark' ? 'light' : 'dark'; };
+  label();
+  if (btn) btn.addEventListener('click', () => {
+    const next = cur() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) { /* private mode */ }
+    label();
+  });
+}
+
+window.DS = { esc: esc, initTheme: initTheme, $: $, $$: $$, human: human, bytes: bytes, md: md, highlight: highlight,
               runSQL: runSQL, runInto: runInto, renderResult: renderResult, CH: CH, DB: DB };

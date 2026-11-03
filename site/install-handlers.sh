@@ -15,7 +15,7 @@ SITE_URL="${SITE_URL:-http://localhost:8223}"
 python3 - "$SITE_URL" <<'PY'
 import sys, urllib.request, re
 url = sys.argv[1]
-sql = open('site/handlers.sql').read()
+sql = open('site/handlers/site.sql').read()
 # Split on semicolons that end a statement, keeping string literals intact.
 stmts, cur, i, n = [], [], 0, len(sql)
 while i < n:
