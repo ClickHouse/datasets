@@ -1,0 +1,320 @@
+/* ClickHouse Play UI styling, extracted from vendor/play.html by site/extract-play.py.
+ * DO NOT EDIT - re-run the extractor. Source: ClickHouse 26.11.1.705 (Apache-2.0).
+ *
+ * The components carry their own shadow DOM and take every colour from a custom property, so
+ * reproducing Play's appearance is a matter of putting Play's variables in scope. They are
+ * scoped to `.play` rather than `:root` so that the surrounding page keeps its own palette:
+ * the query editor and the result table look exactly like Play, inside a site that does not.
+ */
+
+
+.play
+{
+    --background-color-rotate: 215;
+    --background-color: oklch(96% 0.0296 var(--background-color-rotate));
+    /* Top color of the active tab's gradient: same hue/lightness as the page but
+       more saturated (higher chroma), fading down to the page color. */
+    --active-tab-top-color: oklch(96% 0.09 var(--background-color-rotate));
+    --element-background-color: #FFF;
+    --element-color-ok: #080;
+    --element-background-color-fail: #FEE;
+    --bar-color: #FF8; /* Light bar in background of table cells. */
+    --bar-color-negative: #FEE;
+    /* Lightness and chroma for the heatmap/categorical cell coloring; only the hue varies.
+       Light theme: a high lightness so the dark cell text stays readable on top. */
+    --viz-cell-lightness: 88%;
+    --viz-cell-chroma: 0.09;
+    /* Fills of a Graphviz-rendered `EXPLAIN ... graph = 1` result. Graphviz hardcodes
+       `white` node fills and `lightgrey` cluster boxes in the graph it emits, and draws
+       everything else (borders, edges, arrowheads, labels) in `black`; the rules under
+       `#graph` remap exactly those three colors, so the light theme keeps the familiar
+       look while the dark theme gets dark boxes and light lines. */
+    --graph-node-color: #FFF;
+    --graph-cluster-color: #D3D3D3; /* Graphviz' `lightgrey`. */
+    --border-color: #CCC;
+    --shadow-color: rgba(0, 0, 0, 0.1);
+    --button-color: #FF0;
+    --text-color: #000;
+    --text-color-active: #000;
+    --button-active-color: #FE0;
+    --button-active-text-color: #000;
+    --misc-text-color: #888;
+    /* Intermediate stop of the progress-line text fill (see #progress-text): the fill goes
+       gray -> this peak color (reached at this fraction of the fill), then jumps to black to
+       the progress edge. In the light theme the peak is black at fraction 1, i.e. a plain
+       gray -> black over the whole fill. */
+    --progress-text-peak-color: #000;
+    --progress-text-peak-fraction: 1;
+    /* Metrics-table rate tiers (see renderMetricsTable), mirroring the escalating palette of
+       the clickhouse-client progress table: dim -> light -> green -> yellow -> orange ->
+       bold-gold -> red, as the per-second rate grows. Tuned to read on the light theme. */
+    --metric-c0: #b0b4ba;
+    --metric-c1: #8a8f96;
+    --metric-c2: #15803d;
+    --metric-c3: #a16207;
+    --metric-c4: #c2410c;
+    --metric-c5: #9a3412;
+    --metric-c6: #dc2626;
+    --error-color: #FEE; /* Light-pink on light-cyan is so neat, I even want to trigger errors to see this cool combination of colors. */
+    --table-header-color: #EEE;
+    /* What a header control in effect on its column is drawn in - the arrow of the active sort
+       direction, the funnel of a filtered column, and the filter it shows underneath. Its own
+       colour rather than the link colour: these are not links, and a hue nothing else in the
+       result uses makes the shaped columns pick themselves out of a wide header at a glance. */
+    --active-control-color: #F0F;
+    /* What a header icon puts behind itself so a column name running under it does not muddle
+       it: the header's own color, so it is invisible against a plain header, but not quite
+       opaque, so the letters it covers stay faintly there rather than being punched out. Kept
+       as rgba rather than derived from --table-header-color, which is a plain hex. */
+    --icon-backdrop: rgba(238, 238, 238, 0.9);
+    --table-hover-filter: brightness(0.9);
+    --link-color: #06D;
+    --logo-color: #FFF;
+    --border-color-selected: #F80;
+    --menu-toggle-color: #000;
+    --menu-icon-color: #24292f; /* Match the GitHub logo's color. */
+
+    --progress-color: #0C4;
+    --table-size-bar-color: #FFF;
+
+    --selection-color: #FFF;
+    --selection-background-color: #456;
+    --current-query-background-color: #FFF4E0;
+
+    /* Syntax highlighting palette, modelled after `clickhouse-client`. The
+       textarea text is made transparent when highlighting is ready, so the
+       user sees the backdrop text in these colors directly.
+       Light-theme values are darker variants of the terminal palette so they
+       read well on a light background. */
+    --syntax-default:    var(--text-color-active);
+    --syntax-keyword:    var(--text-color-active);  /* bold default fg */
+    --syntax-identifier: #00838F;                    /* CYAN */
+    --syntax-function:   #875F00;                    /* BROWN */
+    --syntax-number:     #008700;                    /* bright green */
+    --syntax-string:     #006400;                    /* GREEN */
+    --syntax-qident:     #008B8B;                    /* alias / teal */
+    --syntax-comment:    #757575;
+    --syntax-operator:   var(--text-color-active);
+    --syntax-error:      #B71C1C;
+
+    /* Rainbow parentheses: one color per nesting depth, cycling.
+       Dark variants so they read on a light background. */
+    --syntax-bracket-0:  #A31515;
+    --syntax-bracket-1:  #8A4B00;
+    --syntax-bracket-2:  #6B5D00;
+    --syntax-bracket-3:  #1B5E3A;
+    --syntax-bracket-4:  #0D3C8C;
+    --syntax-bracket-5:  #4A2A85;
+    --syntax-bracket-6:  #8A0F42;
+
+    /* Highlighting of the pretty-printed value of a `JSON` column in a selected result cell
+       (see `prettyPrintJSON`). The expanded overlay of a selected cell is color-inverted
+       (`.td-selected .cell-content`), so in the light theme its background is DARK; the
+       `.json-pretty` block inverts itself back, to show these colors as written. Hence the
+       dark-theme terminal palette here: bright colors for a dark background. */
+    --json-default:      #FFF;
+    --json-key:          #00CDCD;                    /* CYAN */
+    --json-string:       #00CD00;                    /* GREEN */
+    --json-number:       #CDCD00;                    /* BROWN */
+}
+
+
+html[data-theme="dark"] .play,
+.play-dark
+{
+    --background-color-rotate: 250;
+    --background-color: oklch(15% 0.0296 var(--background-color-rotate));
+    /* Top color of the active tab's gradient: same hue as the page but brighter
+       (higher lightness), fading down to the page color. */
+    --active-tab-top-color: oklch(28% 0.0296 var(--background-color-rotate));
+    --element-background-color: #000;
+    --element-color-ok: #8F8;
+    --element-background-color-fail: #300;
+    --bar-color: #320;
+    --bar-color-negative: #311;
+    /* Dark theme: a low lightness so the light cell text stays readable on top. */
+    --viz-cell-lightness: 38%;
+    --viz-cell-chroma: 0.08;
+    /* Dark theme: node boxes a shade above the graph background, cluster boxes a shade
+       above the nodes, keeping the same nesting order as the light theme. */
+    --graph-node-color: #111;
+    --graph-cluster-color: #2A2A2A;
+    --border-color: #444;
+    --shadow-color: rgba(0, 0, 0, 0.1);
+    --text-color: #CCC;
+    --text-color-active: #FFF;
+    --button-color: rgb(250 255 105);
+    --button-text-color: #000;
+    --button-active-color: #FE0;
+    --button-active-text-color: #000;
+    --misc-text-color: #888;
+    /* In the dark theme the text fill goes gray -> white over the first quarter of the
+       colored fill (peak color white at fraction 0.25), then jumps to black and stays black
+       for the remaining three quarters, returning to gray past the progress edge. */
+    --progress-text-peak-color: #FFF;
+    --progress-text-peak-fraction: 0.25;
+    /* Metrics-table rate tiers (see the light theme), brightened for the dark background. */
+    --metric-c0: #4b4b4b;
+    --metric-c1: #808080;
+    --metric-c2: #34d058;
+    --metric-c3: #e3b341;
+    --metric-c4: #f0883e;
+    --metric-c5: #ffd33d;
+    --metric-c6: #f85149;
+    --error-color: #400;
+    --table-header-color: #102020;
+    --active-control-color: #FF0;
+    --icon-backdrop: rgba(16, 32, 32, 0.9);
+    --table-hover-filter: contrast(0.9) brightness(2);
+    --link-color: #4BDAF7;
+    --logo-color: #444;
+    --border-color-selected: #FF0;
+    --menu-toggle-color: #FF0;
+    --menu-icon-color: #FFF; /* Match the GitHub logo's color. */
+
+    --progress-color: #FF0;
+    --table-size-bar-color: #104050;
+
+    --selection-color: #000;
+    --selection-background-color: #FF8;
+    --current-query-background-color: #442;
+
+    /* Dark-theme palette uses the actual xterm 16-color values that
+       `clickhouse-client` renders to in a dark terminal. */
+    --syntax-keyword:    var(--text-color-active);   /* bold default fg */
+    --syntax-identifier: #00CDCD;                     /* CYAN */
+    --syntax-function:   #CDCD00;                     /* BROWN */
+    --syntax-number:     #00D700;                     /* rgb666(0,4,0) */
+    --syntax-string:     #00CD00;                     /* GREEN */
+    --syntax-qident:     #00D7D7;                     /* rgb666(0,4,4) */
+    --syntax-comment:    #9E9E9E;
+    --syntax-operator:   var(--text-color-active);
+    --syntax-error:      #FF6E40;
+
+    /* Rainbow parentheses: one color per nesting depth, cycling.
+       Light variants so they read on a dark background. */
+    --syntax-bracket-0:  #FF9999;
+    --syntax-bracket-1:  #FFD3A6;
+    --syntax-bracket-2:  #F7FCC0;
+    --syntax-bracket-3:  #9BFAB8;
+    --syntax-bracket-4:  #BFF3FF;
+    --syntax-bracket-5:  #D7C4FC;
+    --syntax-bracket-6:  #FFB0DE;
+
+    /* The inverted overlay of a selected cell is LIGHT in the dark theme (see the light
+       theme), so the pretty-printed JSON uses the light-theme palette. */
+    --json-default:      #000;
+    --json-key:          #00838F;                     /* CYAN */
+    --json-string:       #006400;                     /* GREEN */
+    --json-number:       #875F00;                     /* BROWN */
+}
+
+
+/* Token classes, as Play paints them. */
+.q-syntax .q-active { background-color: var(--current-query-background-color); }
+.q-syntax .q-kw  { color: var(--syntax-keyword); font-weight: bold; }
+.q-syntax .q-id  { color: var(--syntax-identifier); }
+.q-syntax .q-fn  { color: var(--syntax-function); }
+.q-syntax .q-num { color: var(--syntax-number); }
+.q-syntax .q-str { color: var(--syntax-string); }
+.q-syntax .q-qid { color: var(--syntax-qident); }
+.q-syntax .q-com { color: var(--syntax-comment); font-style: italic; }
+.q-syntax .q-op  { color: var(--syntax-operator); }
+.q-syntax .q-err { color: var(--syntax-error); text-decoration: underline wavy; }
+.q-syntax .q-err-pos { background-color: color-mix(in srgb, var(--syntax-error) 40%, transparent); border-radius: 2px; }
+.q-syntax .q-err-pos-end { display: inline-block; width: 0; border-left: 2px solid var(--syntax-error); margin: 0 -1px; }
+.q-syntax .q-br0 { color: var(--syntax-bracket-0); }
+.q-syntax .q-br1 { color: var(--syntax-bracket-1); }
+.q-syntax .q-br2 { color: var(--syntax-bracket-2); }
+.q-syntax .q-br3 { color: var(--syntax-bracket-3); }
+.q-syntax .q-br4 { color: var(--syntax-bracket-4); }
+.q-syntax .q-br5 { color: var(--syntax-bracket-5); }
+.q-syntax .q-br6 { color: var(--syntax-bracket-6); }
+.q-syntax .q-br-match
+{
+    font-weight: bold;
+    background-color: color-mix(in srgb, var(--syntax-default) 20%, transparent);
+    border-radius: 0.15rem;
+}
+.q-syntax .q-underline { text-decoration: underline; }
+
+
+/* The editor, with Play's ids rewritten to classes so a page can hold
+   more than one. The typography of .play-input and .play-backdrop must stay
+   identical or the highlighted layer drifts out of register with the text. */
+.play-editor
+{
+    position: relative;
+}
+
+.play-input
+{
+    display: block;
+    position: relative;
+    z-index: 1;
+    /* Make enough space for even big queries. */
+    height: 20vh;
+    /* Keeps query text-area's width full screen even when user adjusting the width of the query box. */
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    margin-top: -1px; /* To compensate the border. */
+    resize: none; /* Disable default browser resizer */
+}
+
+.play-input.has-backdrop
+{
+    background: transparent;
+    color: transparent;
+    caret-color: var(--text-color-active);
+}
+
+.play-backdrop
+{
+    display: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+    /* Typography MUST match the textarea exactly. */
+    font-family: DejaVu Sans Mono, Liberation Mono, MonoLisa, Consolas, monospace;
+    font-size: 11pt;
+    line-height: normal;
+    padding: 0.25rem;
+    border: 1px solid transparent; /* same box model as textarea */
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    background-color: var(--element-background-color);
+    /* Default backdrop text is the "neutral" color of the chosen palette.
+       It coincides with the canonical text color after the difference blend. */
+    color: var(--syntax-default);
+}
+
+.play-backdrop::highlight(query-selection)
+{
+    color: var(--selection-color);
+    background-color: var(--selection-background-color);
+}
+
+.play-input
+{
+    border: 1px solid var(--border-color);
+    /* The font must be not too small (to be inclusive) and not too large (it's less practical and make general feel of insecurity) */
+    font-size: 11pt;
+    padding: 0.25rem;
+    background-color: var(--element-background-color);
+}
+
+.play-input:focus
+{
+    color: var(--text-color-active);
+}
+
+.play .monospace, .play-input, .play-backdrop
+{
+    /* Prefer fonts that have full hinting info. This is important for non-retina displays.
+       Also I personally dislike "Ubuntu" font due to the similarity of 'r' and 'г' (it looks very ignorant). */
+    font-family: DejaVu Sans Mono, Liberation Mono, MonoLisa, Consolas, monospace;
+}

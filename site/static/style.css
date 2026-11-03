@@ -1,24 +1,34 @@
-/* Jost is the closest thing Google Fonts has to Futura: the same geometric, single-storey
-   shapes, and it carries a monospace-friendly companion in JetBrains Mono for the SQL. */
-@import url('https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap');
+/* The site's own chrome. Everything to do with SQL and results - the editor, the token colours,
+   the result table - is in play.css, extracted from the ClickHouse Play UI; this file must not
+   restate any of it, or the two would drift. Load order is play.css then this one. */
+
+/* Monospace throughout - IBM Plex Mono first, then the stack the ClickHouse Web UI itself
+   falls back through. One family for prose, figures and SQL means the columns of the list line
+   up without tabular-numeral tricks. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
 :root {
-  --bg: #ffffff; --fg: #000000; --dim: #595959; --line: #d4d4d4;
-  --accent: #c8008c; --accent-2: #8a00c8;
-  --code-bg: #f4f4f4; --tag-bg: #ffffff; --hit: #ffe14d;
+  --bg: #ffffff; --fg: #000000; --dim: #000000; --line: #c8c8c8;
+  --accent: #008fff; --magenta: #f0f;
+  --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #ffffff; --hit: #ffff00;
+  /* The bar behind a figure in the list: light grey on white. */
+  --bar-bg: #e6e6e6;
 }
 html[data-theme="dark"] {
-  --bg: #000000; --fg: #ffffff; --dim: #a0a0a0; --line: #333333;
-  --accent: #ff4fd8; --accent-2: #c58cff;
-  --code-bg: #111111; --tag-bg: #000000; --hit: #8a6d00;
+  /* Pure black page, pure white body text, but secondary text goes back to grey here: on black
+     the contrast of pure white is high enough that an undifferentiated page reads as flat. */
+  --bg: #000000; --fg: #ffffff; --dim: #9e9e9e; --line: #3a3a3a;
+  --accent: #6cf; --magenta: #f0f;
+  --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #000000; --hit: #ffff00;
+  --bar-bg: #262626;
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg); color: var(--fg);
-  font-family: Jost, "Century Gothic", Futura, -apple-system, sans-serif;
-  font-size: 17px; line-height: 1.5; font-weight: 400;
+  font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
+  font-size: 15px; line-height: 1.55; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); text-decoration: none; }
@@ -27,10 +37,12 @@ a:hover { text-decoration: underline; }
 .wrap { max-width: none; margin: 0; padding: 0; }
 
 header { border-bottom: 2px solid var(--fg); padding: 18px 16px 14px; margin-bottom: 0; }
-h1 { font-size: 30px; margin: 0; font-weight: 500; letter-spacing: 0.5px; }
-h1 a { color: var(--fg); }
-h1 .sep { color: var(--dim); font-weight: 300; padding: 0 6px; }
-h1 .cur { font-weight: 600; }
+/* "datasets / name", GitHub-style: the collection in magenta, the dataset in the link colour,
+   so the two halves of the path are told apart by hue rather than by weight alone. */
+h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: 0.5px; color: var(--magenta); }
+h1 a { color: var(--magenta); }
+h1 .sep { color: var(--dim); font-weight: 400; padding: 0 6px; }
+h1 .cur { color: var(--accent); }
 .sub { color: var(--dim); font-size: 15px; margin-top: 4px; }
 
 #theme {
@@ -48,83 +60,109 @@ h1 .cur { font-weight: 600; }
 .counts { color: var(--dim); font-size: 14px; padding: 8px 16px; }
 .tagbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 10px; border-bottom: 1px solid var(--line); }
 .tag {
-  background: var(--tag-bg); color: var(--dim); border: 1px solid var(--line);
+  background: var(--tag-bg); color: var(--fg); border: 1px solid var(--line);
   padding: 1px 8px; font-size: 13px; cursor: pointer; user-select: none; white-space: nowrap;
 }
 .tag.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-td .tag { cursor: default; }
+td .tag { cursor: pointer; }
 
 /* The list is a table: name, then its tags and figures in columns beside it, and only the
    description underneath - so the eye can run down any one column. */
 table.list { width: 100%; border-collapse: collapse; }
 table.list th {
   text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase;
-  letter-spacing: 0.8px; color: var(--dim); padding: 8px 16px; border-bottom: 1px solid var(--line);
+  letter-spacing: 0.8px; color: var(--fg); padding: 8px 16px; border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 table.list th.n, table.list td.n { text-align: right; }
 table.list td { padding: 9px 16px; vertical-align: top; }
 table.list tr.top td { border-top: 1px solid var(--line); }
 table.list tr.desc td { padding: 0 16px 10px; color: var(--dim); font-size: 14.5px; }
-.dsname { font-weight: 500; font-size: 17px; }
+table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-weight: 500; }
+.dsname { font-weight: 600; font-size: 15px; }
 .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .unit { color: var(--dim); font-size: 13px; }
+/* Pure yellow in both themes, so the ink on it is always black. */
 .hit { background: var(--hit); color: #000; }
 
-pre { background: var(--code-bg); padding: 12px 16px; overflow-x: auto; font-size: 14px; border: 1px solid var(--line); }
-:not(pre) > code { background: var(--code-bg); padding: 1px 5px; font-size: 14px; }
+/* A figure's cell carries a bar proportional to the value, drawn from the right edge (the
+   numbers are right-aligned, so the bars and the digits share an edge) and filling the cell's
+   full height. A gradient rather than a pseudo-element, so nothing has to be stacked above it
+   and the text needs no z-index of its own. */
+td.bar {
+  background-image: linear-gradient(to left,
+    var(--bar-bg) 0 var(--bar, 0%), transparent var(--bar, 0%));
+  background-repeat: no-repeat;
+}
 
-h2 { font-size: 22px; font-weight: 500; margin: 26px 0 10px; padding: 0 16px; letter-spacing: 0.3px; }
+/* A sortable column header. Sorting is descending-only, so the marker is a fixed arrow that is
+   either there or not, rather than a direction indicator. */
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--accent); }
+th.sortable::after { content: ' \25BE'; opacity: .25; }
+th.sortable.on { color: var(--accent); }
+th.sortable.on::after { opacity: 1; }
+
+h2 { font-size: 19px; font-weight: 500; margin: 26px 0 10px; padding: 0 16px; letter-spacing: 0.3px; }
 .md { padding: 0 16px; }
 .md h2 { padding: 0; } .md h3 { font-size: 18px; font-weight: 500; margin: 20px 0 6px; }
 .md table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
 .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
-.md th { background: var(--code-bg); font-weight: 500; }
+.md th { background: var(--code-bg); color: var(--code-fg); font-weight: 500; }
 .md blockquote { border-left: 3px solid var(--accent); margin: 10px 0; padding-left: 12px; color: var(--dim); }
 .md pre { margin-left: 0; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; overflow-x: auto; font-size: 14px; border: 1px solid var(--line); }
+:not(pre) > code { background: var(--code-bg); color: var(--code-fg); padding: 1px 5px; font-size: 14px; }
 
 .card { border-top: 1px solid var(--line); margin: 0; }
 .card > .head {
-  padding: 10px 16px; background: var(--code-bg); border-bottom: 1px solid var(--line);
+  padding: 10px 16px; background: var(--code-bg); color: var(--code-fg); border-bottom: 1px solid var(--line);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
 .card > .head .t { font-weight: 500; font-size: 16px; }
 .qnote { color: var(--dim); font-size: 14.5px; padding: 10px 16px 0; }
-.sql { padding: 12px 16px; white-space: pre; overflow-x: auto; font-size: 14px; line-height: 1.45; }
-.sql[contenteditable]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* SQL highlighting, taken verbatim from the ClickHouse Web UI so that a query looks the same
-   here as it does in Play: the same class names, the same palette for both themes, and the same
-   monospace stack. Lifted out of /play's own stylesheet rather than eyeballed. */
-.sql, .out table, code, pre { font-family: "Liberation Mono", "DejaVu Sans Mono", MonoLisa, Consolas, monospace; }
-:root {
-  --syntax-comment:    #757575;
-  --syntax-function:   #875F00;
-  --syntax-identifier: #00838F;
-  --syntax-keyword:    #000;
-  --syntax-number:     #008700;
-  --syntax-operator:   #000;
-  --syntax-qident:     #008B8B;
-  --syntax-string:     #006400;
+/* A static, non-editable SQL snippet. It carries `.play .play-dark .q-syntax`, so it is painted
+   by Play's own dark palette and token rules in both page themes - the snippets stay dark, and
+   the SQL in one matches the SQL in the editor below it. */
+.sql {
+  background: var(--element-background-color); color: var(--syntax-default);
+  padding: 12px 16px; white-space: pre; overflow-x: auto; font-size: 14px; line-height: 1.45;
+  font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
 }
-html[data-theme="dark"] {
-  --syntax-comment:    #9E9E9E;
-  --syntax-function:   #CDCD00;
-  --syntax-identifier: #00CDCD;
-  --syntax-keyword:    #FFF;
-  --syntax-number:     #00D700;
-  --syntax-operator:   #FFF;
-  --syntax-qident:     #00D7D7;
-  --syntax-string:     #00CD00;
+
+/* Code blocks keep a dark background in both themes, so their scrollbars are styled for a dark
+   surface rather than left as the browser's light default, which otherwise cuts a bright band
+   across the bottom of a wide snippet. `scrollbar-*` covers Firefox; the ::-webkit- rules cover
+   the rest. */
+.sql, pre, .md pre, .editor .play-input, .editor .play-backdrop {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a var(--code-bg);
 }
-.q-kw  { color: var(--syntax-keyword); font-weight: bold; }
-.q-id  { color: var(--syntax-identifier); }
-.q-fn  { color: var(--syntax-function); }
-.q-num { color: var(--syntax-number); }
-.q-str { color: var(--syntax-string); }
-.q-qid { color: var(--syntax-qident); }
-.q-com { color: var(--syntax-comment); font-style: italic; }
-.q-op  { color: var(--syntax-operator); }
+.sql::-webkit-scrollbar, pre::-webkit-scrollbar,
+.editor .play-input::-webkit-scrollbar { width: 8px; height: 8px; }
+.sql::-webkit-scrollbar-track, pre::-webkit-scrollbar-track,
+.editor .play-input::-webkit-scrollbar-track { background: var(--code-bg); }
+.sql::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb,
+.editor .play-input::-webkit-scrollbar-thumb { background: #4a4a4a; }
+.sql::-webkit-scrollbar-thumb:hover, pre::-webkit-scrollbar-thumb:hover,
+.editor .play-input::-webkit-scrollbar-thumb:hover { background: #666; }
+
+/* The result area follows the page theme (it is Play's, and Play's is light in the light
+   theme), so its scrollbar follows the page rather than the code palette. */
+.out { scrollbar-width: thin; scrollbar-color: var(--line) var(--bg); }
+
+/* The query editor. Play sizes its single editor at 20vh; here there is one per example and the
+   height is set per card from the query's own line count, so that is overridden. Everything else
+   about it - the typography, the layering, the colours - comes from play.css untouched. */
+.editor { margin: 0; }
+.editor .play-input { height: auto; min-height: 3em; font-size: 14px; }
+.editor .play-backdrop { font-size: 14px; }
+
+/* The result area: Play's two components, which bring their own shadow DOM and need nothing
+   from here beyond somewhere to sit. */
+.out:not(:empty) { border-top: 1px solid var(--line); }
+.out query-progress { display: block; padding: 6px 16px; }
 
 button, .ico {
   font-family: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);
@@ -133,20 +171,22 @@ button, .ico {
 button:hover, .ico:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 
-.out { border-top: 1px solid var(--line); max-height: 500px; overflow: auto; }
-.out table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
-.out th {
-  position: sticky; top: 0; background: var(--code-bg); border-bottom: 2px solid var(--fg);
-  padding: 6px 10px; text-align: left; white-space: nowrap; font-weight: 500;
-}
-.out td { border-bottom: 1px solid var(--line); padding: 5px 10px; white-space: pre;
-          max-width: 480px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
-.out td.num { text-align: right; font-variant-numeric: tabular-nums; }
-.stat { padding: 8px 16px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); }
-.err { padding: 12px 16px; color: var(--accent); white-space: pre-wrap; font-size: 14px; }
-
 table.tables { width: 100%; border-collapse: collapse; }
 table.tables td { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+table.tables th {
+  text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase;
+  letter-spacing: 0.8px; padding: 6px 16px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+table.tables th.n { text-align: left; }
+/* Unlike the dataset list, this table's figures are left-aligned - they sit next to the table
+   name and read as part of the same line - so the headers and the size bars start on the left
+   edge too. */
+table.tables td.n { text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.tables td.bar {
+  background-image: linear-gradient(to right,
+    var(--bar-bg) 0 var(--bar, 0%), transparent var(--bar, 0%));
+}
 .icons { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
 .menu {
   position: absolute; background: var(--bg); border: 1px solid var(--fg);

@@ -6,6 +6,7 @@
 <script>(function(){var t;try{t=localStorage.getItem('theme');}catch(e){}
 document.documentElement.setAttribute('data-theme', t ||
   (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));})();</script>
+<link rel="stylesheet" href="/static/play.css">
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <div class="wrap">
@@ -23,9 +24,11 @@ document.documentElement.setAttribute('data-theme', t ||
 <div id="queries"></div>
 <h2>Documentation</h2>
 <div class="md" id="readme"></div>
-<footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler.</footer>
+<footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler, and the
+query editor and result table are the ones from the server's own Play UI.</footer>
 </div>
 
+<script src="/static/play.js"></script>
 <script src="/static/app.js"></script>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -35,6 +38,15 @@ document.documentElement.setAttribute('data-theme', t ||
   D.$('#sub').innerHTML = D.esc(P.title) + '<br>' + P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
     ' &nbsp; ' + D.esc(P.update_mode === 'cron' ? 'updated on a schedule: ' + P.schedule
                      : P.update_mode === 'daemon' ? 'updated continuously' : 'static');
+
+  /* Highlight a block of SQL in place. Play's lexer is WebAssembly and loads on first use, so
+     this is async; the element holds the plain text until it resolves, which is also what shows
+     if the lexer is unavailable. */
+  function sql(el, text) {
+    el.textContent = text;
+    D.highlight(text).then(html => { el.innerHTML = html; });
+    return el;
+  }
 
   /* ---------- tables, with a view and a download for each ----------
      Both go through the server's file-like HTTP API: GET /<db>/<table>.<format> answers with a
@@ -47,28 +59,61 @@ document.documentElement.setAttribute('data-theme', t ||
     ['parquet.zst', 'Parquet, zstd'], ['tsv.zst', 'TSV, zstd'], ['native.zst', 'Native, zstd'],
     ['arrow', 'Arrow'], ['orc', 'ORC'], ['avro', 'Avro']
   ];
-  D.$('#tables').innerHTML =
-    '<div class="card"><div class="head"><span class="t">' + P.tables.length +
-    ' table' + (P.tables.length === 1 ? '' : 's') + '</span></div>' +
-    '<table class="tables"><tbody>' + P.tables.map(t =>
-      '<tr><td><code>' + D.esc(t.name) + '</code></td>' +
-      '<td class="n">' + (t.rows ? D.human(t.rows) + ' rows' : '') + '</td>' +
-      '<td class="n">' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
-      '<td style="width:1%"><div class="icons">' +
-        '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
-            D.esc(t.name) + ' LIMIT 100">view</button>' +
-        '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
-      '</div></td></tr>' +
-      '<tr><td colspan="4" style="padding:0"><div class="out" id="out-' + D.esc(t.name) + '" style="display:none"></div></td></tr>'
-    ).join('') + '</tbody></table></div>';
+
+  /* The size bars are relative to the largest table of this dataset, so the column reads as a
+     shape at a glance rather than as a list of numbers to compare by eye. */
+  const num = (t, f) => Number(t[f] || 0);
+  const maxRows = Math.max(1, ...P.tables.map(t => num(t, 'rows')));
+  const maxBytes = Math.max(1, ...P.tables.map(t => num(t, 'bytes')));
+  const bar = (value, max) => ' style="--bar:' + (100 * Number(value || 0) / max).toFixed(2) + '%"';
+  const sum = f => P.tables.reduce((a, t) => a + num(t, f), 0);
+
+  /* Sorting is always descending, and clicking the sorted column returns the tables to their
+     declared order - the same rule as the dataset list. */
+  let sortBy = null;
+
+  function renderTables() {
+    const list = P.tables.slice();
+    if (sortBy) list.sort((a, b) => num(b, sortBy) - num(a, sortBy));
+    const on = f => sortBy === f ? ' on' : '';
+
+    D.$('#tables').innerHTML =
+      '<div class="card"><div class="head"><span class="t">' + P.tables.length +
+        ' table' + (P.tables.length === 1 ? '' : 's') +
+        ' &middot; ' + D.human(sum('rows')) + ' rows' +
+        ' &middot; ' + D.bytes(sum('bytes')) + '</span></div>' +
+      '<table class="tables"><thead><tr>' +
+        '<th>table</th>' +
+        '<th class="n sortable' + on('rows') + '" data-sort="rows">rows</th>' +
+        '<th class="n sortable' + on('bytes') + '" data-sort="bytes">size</th>' +
+        '<th></th></tr></thead><tbody>' + list.map(t =>
+        '<tr><td><code>' + D.esc(t.name) + '</code></td>' +
+        '<td class="n bar"' + bar(t.rows, maxRows) + '>' + (t.rows ? D.human(t.rows) : '') + '</td>' +
+        '<td class="n bar"' + bar(t.bytes, maxBytes) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
+        '<td style="width:1%"><div class="icons">' +
+          '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
+              D.esc(t.name) + ' LIMIT 100">view</button>' +
+          '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
+        '</div></td></tr>' +
+        '<tr><td colspan="4" style="padding:0"><div class="out" id="out-' + D.esc(t.name) + '" style="display:none"></div></td></tr>'
+      ).join('') + '</tbody></table></div>';
+  }
+  renderTables();
 
   D.$('#tables').addEventListener('click', e => {
+    const th = e.target.closest('.sortable');
+    if (th) {
+      /* Re-rendering drops any open result, so only re-render when the order really changes. */
+      sortBy = (sortBy === th.dataset.sort) ? null : th.dataset.sort;
+      renderTables();
+      return;
+    }
     const v = e.target.closest('.view');
     if (v) {
       const out = D.$('#out-' + CSS.escape(v.dataset.t));
       if (out.style.display === 'block' && out.innerHTML) { out.style.display = 'none'; return; }
       out.style.display = 'block';
-      D.runInto('SELECT * FROM ' + D.DB + '.`' + v.dataset.t + '` LIMIT 100', out, v);
+      D.runInto('SELECT * FROM ' + D.DB + '.`' + v.dataset.t + '` LIMIT 100', out, null);
       return;
     }
     const d = e.target.closest('.dl');
@@ -93,25 +138,30 @@ document.documentElement.setAttribute('data-theme', t ||
   }
 
   /* ---------- how to get it ---------- */
-  const attachOne = P.tables.map(t =>
-    '-- ' + t.name + '\n' + t.create).join('\n\n');
+  const attachOne = P.tables.map(t => '-- ' + t.name + '\n' + t.create).join('\n\n');
+  const attachAll =
+    "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic\n" +
+    "SETTINGS disk = disk(type = 's3_plain_rewritable',\n" +
+    "                     endpoint = 'https://data.clickhouse.com/public-datasets/db/',\n" +
+    "                     no_sign_request = true, readonly = true),\n" +
+    "         lazy_load_tables = true;\n\n" +
+    "SELECT * FROM datasets.`" + (P.tables[0] ? P.tables[0].name : 'cve') + "` LIMIT 10;";
+
   D.$('#get').innerHTML =
     '<div class="card"><div class="head"><span class="t">Install ClickHouse</span></div>' +
-    '<div class="sql">' + D.highlight('curl https://clickhouse.com/ | sh') + '</div></div>' +
+    /* A shell line, not SQL: shown as plain text rather than run through the SQL lexer. */
+    '<div class="sql play play-dark" id="install"></div></div>' +
     '<div class="card"><div class="head"><span class="t">Attach just this dataset</span>' +
       '<button class="ico copy" data-c="one">copy</button></div>' +
-    '<div class="sql" id="attach-one">' + D.highlight(attachOne) + '</div></div>' +
+    '<div class="sql play play-dark q-syntax" id="attach-one"></div></div>' +
     '<div class="card"><div class="head"><span class="t">Or the whole collection</span>' +
       '<button class="ico copy" data-c="all">copy</button></div>' +
-    '<div class="sql" id="attach-all">' + D.highlight(
-      "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic\n" +
-      "SETTINGS disk = disk(type = 's3_plain_rewritable',\n" +
-      "                     endpoint = 'https://data.clickhouse.com/public-datasets/db/',\n" +
-      "                     no_sign_request = true, readonly = true),\n" +
-      "         lazy_load_tables = true;\n\n" +
-      "SELECT * FROM datasets.`" + (P.tables[0] ? P.tables[0].name : 'cve') + "` LIMIT 10;") +
-    '</div></div>';
-  const texts = { one: attachOne, all: D.$('#attach-all').textContent };
+    '<div class="sql play play-dark q-syntax" id="attach-all"></div></div>';
+  D.$('#install').textContent = 'curl https://clickhouse.com/ | sh';
+  sql(D.$('#attach-one'), attachOne);
+  sql(D.$('#attach-all'), attachAll);
+
+  const texts = { one: attachOne, all: attachAll };
   D.$('#get').addEventListener('click', e => {
     const b = e.target.closest('.copy'); if (!b) return;
     navigator.clipboard.writeText(texts[b.dataset.c]).then(() => {
@@ -119,26 +169,31 @@ document.documentElement.setAttribute('data-theme', t ||
     });
   });
 
-  /* ---------- example queries ---------- */
+  /* ---------- example queries ----------
+     Each one gets Play's editor (a textarea over a highlighted backdrop, lexed by the server's
+     own SQL lexer compiled to WebAssembly) and Play's result element, so running an example here
+     behaves exactly as it does in /play: sortable, filterable, paginated - all server-side. */
   if (P.queries.length) {
     D.$('#queries').innerHTML = '<h2>Example queries</h2>' + P.queries.map((q, i) =>
       '<div class="card">' +
         '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
           '<span class="icons"><button class="ico run" data-i="' + i + '">run</button></span></div>' +
         (q.note ? '<div class="qnote">' + D.md(q.note) + '</div>' : '') +
-        '<div class="sql" id="sql-' + i + '" contenteditable="plaintext-only" spellcheck="false">' +
-            D.highlight(q.sql) + '</div>' +
+        '<div class="editor" id="sql-' + i + '"></div>' +
         '<div class="out" id="qout-' + i + '"></div>' +
       '</div>').join('');
+
+    const editors = P.queries.map((q, i) => D.makeEditor(D.$('#sql-' + i), q.sql));
+
+    const run = (i) => D.runInto(editors[i].value, D.$('#qout-' + i), D.$('.run[data-i="' + i + '"]'));
     D.$('#queries').addEventListener('click', e => {
       const b = e.target.closest('.run'); if (!b) return;
-      const i = b.dataset.i;
-      D.runInto(D.$('#sql-' + i).textContent, D.$('#qout-' + i), b);
+      run(b.dataset.i);
     });
-    /* Re-highlight after an edit, keeping the caret where the typist left it. */
-    D.$$('.sql[contenteditable]').forEach(el => {
-      el.addEventListener('blur', () => { el.innerHTML = D.highlight(el.textContent); });
-    });
+    /* Ctrl/Cmd+Enter runs, as it does in Play. */
+    editors.forEach((input, i) => input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(i); }
+    }));
   }
 
   D.$('#readme').innerHTML = D.md(P.readme);

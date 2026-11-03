@@ -6,6 +6,7 @@
 <script>(function(){var t;try{t=localStorage.getItem('theme');}catch(e){}
 document.documentElement.setAttribute('data-theme', t ||
   (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));})();</script>
+<link rel="stylesheet" href="/static/play.css">
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <div class="wrap">
@@ -21,16 +22,21 @@ document.documentElement.setAttribute('data-theme', t ||
 <div class="counts" id="counts"></div>
 <table class="list">
   <thead><tr>
-    <th>dataset</th><th>tags</th><th class="n">rows</th><th class="n">size</th><th class="n">tables</th>
+    <th>dataset</th><th>tags</th>
+    <th class="n sortable" data-sort="rows">rows</th>
+    <th class="n sortable" data-sort="bytes">size</th>
+    <th class="n sortable" data-sort="tables">tables</th>
   </tr></thead>
   <tbody id="rows"></tbody>
+  <tfoot id="total"></tfoot>
 </table>
 
 <h2>Attach the whole collection</h2>
-<div class="sql" id="attachall"></div>
+<div class="sql play play-dark q-syntax" id="attachall"></div>
 <footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler.</footer>
 </div>
 
+<script src="/static/play.js"></script>
 <script src="/static/app.js"></script>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -39,25 +45,43 @@ document.documentElement.setAttribute('data-theme', t ||
   const elRows = D.$('#rows'), elCounts = D.$('#counts'), elTags = D.$('#tags'), q = D.$('#q');
   D.initTheme();
 
-  D.$('#attachall').innerHTML = D.highlight(
+  /* Play's lexer is WebAssembly and instantiates on first use, so highlighting resolves a tick
+     later; the plain text is shown until it does, which is also the fallback if it cannot load. */
+  const attachAll =
     "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic\n" +
     "SETTINGS disk = disk(type = 's3_plain_rewritable',\n" +
     "                     endpoint = 'https://data.clickhouse.com/public-datasets/db/',\n" +
     "                     no_sign_request = true, readonly = true),\n" +
-    "         lazy_load_tables = true;");
+    "         lazy_load_tables = true;";
+  D.$('#attachall').textContent = attachAll;
+  D.highlight(attachAll).then(html => { D.$('#attachall').innerHTML = html; });
 
   const counts = {};
   rows.forEach(r => r.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
   const active = new Set();
   elTags.innerHTML = Object.keys(counts).sort().map(t =>
     '<span class="tag" data-t="' + D.esc(t) + '">' + D.esc(t) + ' ' + counts[t] + '</span>').join('');
-  elTags.addEventListener('click', e => {
-    const el = e.target.closest('.tag'); if (!el) return;
-    const t = el.dataset.t;
-    if (active.has(t)) { active.delete(t); el.classList.remove('on'); }
-    else { active.add(t); el.classList.add('on'); }
+  /* One handler for both the bar at the top and the tags beside each row, so clicking a tag
+     anywhere filters by it. The bar is the thing that shows what is selected, so render() sets
+     the `on` class from `active` rather than any click toggling it directly. */
+  function toggleTag(t) {
+    if (active.has(t)) active.delete(t); else active.add(t);
     render();
+  }
+  elTags.addEventListener('click', e => {
+    const el = e.target.closest('.tag'); if (el) toggleTag(el.dataset.t);
   });
+  elRows.addEventListener('click', e => {
+    const el = e.target.closest('.tag');
+    if (el) { e.preventDefault(); toggleTag(el.dataset.t); window.scrollTo(0, 0); }
+  });
+
+  /* The figures carry a background bar scaled to the largest dataset in the COLLECTION, not to
+     the current filter: a bar that rescaled as you typed would make the same dataset look
+     different from one search to the next. */
+  const maxRows = Math.max(1, ...rows.map(r => Number(r.rows || 0)));
+  const maxBytes = Math.max(1, ...rows.map(r => Number(r.bytes || 0)));
+  const bar = (value, max) => ' style="--bar:' + (100 * Number(value || 0) / max).toFixed(2) + '%"';
 
   /* The haystack is built once per dataset and includes the whole README, so searching the
      documentation needs no round trip and matches as you type. */
@@ -84,20 +108,47 @@ document.documentElement.setAttribute('data-theme', t ||
            mark(r.doc.slice(s, e).replace(/\s+/g, ' '), term) + (e < r.doc.length ? '&hellip;' : '');
   }
 
+  /* Sorting is by one figure at a time and always descending - the question a size column
+     answers is "which are the big ones", never "which are the smallest". Clicking the column
+     that is already sorted returns the list to its default order, alphabetical by name. */
+  let sortBy = null;
+  const elHead = D.$('table.list thead');
+  elHead.addEventListener('click', e => {
+    const th = e.target.closest('.sortable'); if (!th) return;
+    sortBy = (sortBy === th.dataset.sort) ? null : th.dataset.sort;
+    render();
+  });
+
   function render() {
+    D.$$('.tag', elTags).forEach(el => el.classList.toggle('on', active.has(el.dataset.t)));
+    D.$$('.sortable', elHead).forEach(th => th.classList.toggle('on', sortBy === th.dataset.sort));
     const term = q.value.trim().toLowerCase();
     const sel = Array.from(active);
     const hits = rows.filter(r =>
       (!term || r._h.includes(term)) && sel.every(t => r.tags.includes(t)));
+    if (sortBy) hits.sort((a, b) => Number(b[sortBy] || 0) - Number(a[sortBy] || 0));
     elCounts.textContent = hits.length + ' of ' + rows.length + ' datasets' +
       (sel.length ? ', tagged ' + sel.join(' + ') : '');
+
+    /* The totals follow the filter rather than the collection: once you have narrowed to a tag
+       or a search, what you want to know is how big THAT is. Summed in JS from the same numbers
+       the rows show, so the figure can never disagree with the column above it. */
+    const sum = (f) => hits.reduce((a, r) => a + Number(r[f] || 0), 0);
+    D.$('#total').innerHTML = '<tr>' +
+      '<td>' + (hits.length === rows.length ? 'all ' : '') + hits.length +
+        ' dataset' + (hits.length === 1 ? '' : 's') + '</td>' +
+      '<td></td>' +
+      '<td class="n">' + D.human(sum('rows')) + '</td>' +
+      '<td class="n">' + D.bytes(sum('bytes')) + '</td>' +
+      '<td class="n">' + sum('tables') + '</td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
             mark(r.name, term) + '</a></td>' +
-        '<td>' + r.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') + '</td>' +
-        '<td class="n">' + (r.rows ? D.human(r.rows) : '') + '</td>' +
-        '<td class="n">' + (r.bytes ? D.bytes(r.bytes) : '') + '</td>' +
+        '<td>' + r.tags.map(t => '<span class="tag' + (active.has(t) ? ' on' : '') +
+             '" data-t="' + D.esc(t) + '">' + D.esc(t) + '</span>').join(' ') + '</td>' +
+        '<td class="n bar"' + bar(r.rows, maxRows) + '>' + (r.rows ? D.human(r.rows) : '') + '</td>' +
+        '<td class="n bar"' + bar(r.bytes, maxBytes) + '>' + (r.bytes ? D.bytes(r.bytes) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
       '</tr>' +
       '<tr class="desc"><td colspan="5">' + context(r, term) + '</td></tr>').join('') ||

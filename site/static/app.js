@@ -1,6 +1,10 @@
-/* The whole front end. No dependencies and no backend: every request goes straight to this
-   ClickHouse server, either to a SQL-defined handler for a page or to the plain HTTP interface
-   to run a query. Served out of datasets.site_assets. */
+/* The site's own front end. No dependencies and no backend: every request goes straight to the
+   ClickHouse server that served the page.
+
+   Everything to do with *running a query and showing its result* is not here - it is Play's, in
+   play.js, extracted from the server's own /play. This file is the chrome around it: the dataset
+   list, the markdown, the download menus, the theme, and the glue that drives Play's
+   <query-result> from a fetch. See site/README.md for why it is reused rather than reimplemented. */
 'use strict';
 
 const CH = location.origin;          // the server that served this page
@@ -13,208 +17,341 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
 function human(n) {
-  n = Number(n) || 0;
-  if (n < 1000) return String(n);
+  n = Number(n);
+  if (!isFinite(n) || n === 0) return '0';
   const u = ['', 'K', 'M', 'B', 'T'];
-  let i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
-  return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
+  let i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; ++i; }
+  return (n < 10 && i ? n.toFixed(2) : n < 100 && i ? n.toFixed(1) : Math.round(n)) + u[i];
 }
 function bytes(n) {
-  n = Number(n) || 0;
+  n = Number(n);
+  if (!isFinite(n) || n === 0) return '0 B';
   const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-  let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return (i === 0 ? n : n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
+  let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; ++i; }
+  return (n < 10 && i ? n.toFixed(2) : n < 100 && i ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
 }
 
 /* ---------- running a query ----------
-   JSONCompact carries the column names and types alongside the rows, which is what lets the
-   result table right-align numbers and show the type in a tooltip the way the Play UI does.
-   The query cache is on for everything here: these are example queries over datasets that do
-   not change, so the second person to open a page gets the answer without touching the data. */
-async function runSQL(sql, limit) {
-  const params = new URLSearchParams({
-    default_format: 'JSONCompact',
-    use_query_cache: '1',
-    query_cache_ttl: '300',
-    // No result_overflow_mode here, deliberately: ClickHouse rejects use_query_cache together
-    // with any overflow_mode other than 'throw'
-    // (QUERY_CACHE_USED_WITH_NON_THROW_OVERFLOW_MODE). The cache matters more - these are
-    // example queries over datasets that do not change - and everything the page runs on its own
-    // is bounded: the examples carry their own LIMIT and the view button adds one. An edited
-    // query that returns more than this gets a clear error rather than a silent truncation.
-    max_result_rows: String(limit || 10000),
-    max_result_bytes: '67108864',
-    add_http_cors_header: '1'
-  });
-  const t0 = performance.now();
-  const r = await fetch(CH + '/?' + params, { method: 'POST', body: sql });
-  const text = await r.text();
-  const ms = performance.now() - t0;
-  if (!r.ok) throw new Error(text);
-  let j; try { j = JSON.parse(text); } catch (e) { return { raw: text, ms: ms }; }
-  return { json: j, ms: ms };
-}
 
-function renderResult(el, res) {
-  if (res.raw !== undefined) { el.innerHTML = '<pre>' + esc(res.raw) + '</pre>'; return; }
-  const j = res.json, meta = j.meta || [], data = j.data || [];
-  if (!meta.length) { el.innerHTML = '<div class="stat">no columns</div>'; return; }
-  const isNum = meta.map(m => /Int|Float|Decimal/.test(m.type));
-  let h = '<table><thead><tr>';
-  meta.forEach(m => { h += '<th title="' + esc(m.type) + '">' + esc(m.name) + '</th>'; });
-  h += '</tr></thead><tbody>';
-  for (const row of data) {
-    h += '<tr>';
-    row.forEach((v, i) => {
-      const s = v === null ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-      h += '<td' + (isNum[i] ? ' class="num"' : '') + '>' +
-           esc(s.length > 400 ? s.slice(0, 400) + '...' : s) + '</td>';
+   Play's result element is a streaming sink: `clear()`, then one `update()` per line of a
+   `JSONStringsEachRowWithProgress` response, then the finalize sequence below. The request and
+   the finalize order are copied from Play's own `postImpl`, because the element's state machine
+   assumes them - totals before colouring, pagination before the passes that measure widths.
+
+   Each runnable card owns one Runner, and the Runner owns a "cell": the small object Play's
+   components mutate when the user sorts, filters or pages a result. Those actions do NOT reshape
+   the rows in the browser - they re-run the query with `order` / `filter` / `limit` + `page`
+   query-construction settings, which the server applies by wrapping the query as a derived table.
+   So sorting a result of a billion rows sorts a billion rows. `Play.host.run` below is the hook
+   the components call to ask for that re-run. */
+
+const FORMAT = 'JSONStringsEachRowWithProgress';
+
+class Runner {
+  /* `host` is the empty div inside a card where the result belongs. */
+  constructor(host) {
+    host.classList.add('play');
+    host.innerHTML = '<query-progress></query-progress><query-result tabindex="0"></query-result>';
+    this.progress = $('query-progress', host);
+    this.result = $('query-result', host);
+    this.cell = Play.newCell(this.result, this.progress);
+    this.cell.tab.cancel = () => this.cancel();
+    this.sql = '';
+    this.ctl = null;
+    /* The element reports server progress packets as an event rather than touching the progress
+       line itself, so one result can be shown with or without one. */
+    this.result.addEventListener('query-progress', e => this.progress.updateProgress(e.detail));
+  }
+
+  cancel() {
+    if (this.ctl) { this.ctl.abort(); this.ctl = null; this.progress.stop(); }
+  }
+
+  /* Re-run whatever is on screen, with the cell's current shape applied. */
+  rerun() { return this.run(this.sql); }
+
+  url() {
+    /* `framing_output_format=None` is pinned rather than omitted, as Play does: a framing default
+       set server-side would otherwise wrap the response and the line parser below would not
+       recognise it. The query cache makes the second visitor's page load free; it cannot be
+       combined with a result-row cap, so there is none - pagination keeps responses small. */
+    const params = new URLSearchParams({
+      /* The example queries in each dataset's README name their tables unqualified, the way
+         someone would write them after attaching the collection, so the request carries the
+         default database rather than the page rewriting the SQL. */
+      database: DB,
+      add_http_cors_header: '1',
+      framing_output_format: 'None',
+      default_format: FORMAT,
+      extremes: '1',
+      use_query_cache: '1',
+      query_cache_ttl: '300',
     });
-    h += '</tr>';
+    return CH + '/?' + params + Play.shapeUrlParams(this.cell);
   }
-  h += '</tbody></table>';
-  const st = j.statistics || {};
-  h += '<div class="stat">' + data.length + ' row' + (data.length === 1 ? '' : 's') +
-       (j.rows_before_limit_at_least && j.rows_before_limit_at_least > data.length
-          ? ' of at least ' + human(j.rows_before_limit_at_least) : '') +
-       ' - ' + res.ms.toFixed(0) + ' ms' +
-       (st.rows_read ? ' - read ' + human(st.rows_read) + ' rows, ' + bytes(st.bytes_read) : '') + '</div>';
-  el.innerHTML = h;
+
+  async run(sql) {
+    if (sql !== undefined) this.sql = sql;
+    this.cancel();
+    const el = this.result;
+    const ctl = new AbortController();
+    this.ctl = ctl;
+
+    el.queryText = this.sql;
+    el.clear();
+    this.progress.clear();
+    this.progress.start();
+
+    try {
+      const response = await fetch(this.url(), { method: 'POST', body: this.sql, signal: ctl.signal });
+
+      /* A query that fails before producing output has a plain-text body and a non-200 status. */
+      if (!response.ok) {
+        el.renderError(await response.text());
+        this.progress.stop();
+        return;
+      }
+
+      /* A query can also fail *after* its body has started, by which time the status is already
+         committed to 200; the failure then arrives as a terminal `{"exception": ...}` line. Keep
+         the rows that did arrive and render the error underneath them, as Play does. */
+      let exception = null;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const fragment = document.createDocumentFragment();
+      let pending = 0;
+
+      const flush = () => {
+        if (!pending) return;
+        /* Captured before `flushFragment` empties the fragment; the node references stay valid
+           after the move, and the pinned-column layout needs them. */
+        const rows = fragment.querySelectorAll('tr');
+        el.flushFragment(fragment);
+        el._pinStreamedRows(rows);
+        pending = 0;
+      };
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let nl;
+        while ((nl = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, nl);
+          buffer = buffer.slice(nl + 1);
+          if (!line.trim()) continue;
+          let packet;
+          try { packet = JSON.parse(line); } catch (e) { continue; }
+          if (packet.exception) { exception = packet.exception; break; }
+          el.update(packet, fragment);
+          ++pending;
+        }
+        /* Flush once per network chunk rather than once per row: rows appear as they stream, but
+           the table is touched a few times a second instead of thousands. */
+        flush();
+        if (exception !== null) break;
+      }
+      flush();
+
+      if (exception !== null) {
+        el.finalizeFailedTable(true);
+        el.renderError(exception);
+        this.progress.stop();
+        return;
+      }
+
+      /* Play's finalize order, which the element's state machine depends on: totals first, so the
+         totals row is coloured on the first paint, then pagination, then the measuring passes. */
+      el.renderTotals();
+      el.applyColumnColors();
+      el.renderPagination();
+      el.transposeIfNeeded();
+      el.expandSingleValueIfNeeded();
+
+      this.progress.updateText(el.rowCount, el.elapsedNs, el.incompleteResult);
+      this.progress.finish();
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      el.renderError(String(e));
+      this.progress.stop();
+    } finally {
+      if (this.ctl === ctl) this.ctl = null;
+    }
+  }
 }
 
-async function runInto(sql, outEl, btn) {
-  outEl.innerHTML = '<div class="stat">running...</div>';
-  if (btn) btn.disabled = true;
-  try { renderResult(outEl, await runSQL(sql)); }
-  catch (e) { outEl.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
-  finally { if (btn) btn.disabled = false; }
+/* The components call `postOne()` (through `Play.host.run`) when a sort, filter or page change
+   needs the server to re-shape the result. They hand the cell over on the way, through the
+   `cancelTabRun` that always immediately precedes it, so the right card re-runs. */
+Play.host.run = (cell) => { if (cell && cell.runner) cell.runner.rerun(); };
+
+/* Attach a runner to a container, once. */
+function runnerFor(host) {
+  if (!host._runner) {
+    host._runner = new Runner(host);
+    host._runner.cell.runner = host._runner;
+  }
+  return host._runner;
 }
 
-/* ---------- SQL highlighting ----------
-   The token classes, the palette and the monospace stack are the ClickHouse Web UI's, lifted out
-   of /play's own stylesheet so a query reads identically in both places: q-kw (bold), q-id,
-   q-fn, q-num, q-str, q-qid, q-com (italic), q-op.
-
-   A tokenizer rather than a chain of regex replaces, because these queries are full of keywords
-   inside strings and comments and a replace-based highlighter corrupts them. */
-const KW = new Set(('SELECT FROM WHERE GROUP ORDER BY LIMIT OFFSET JOIN LEFT RIGHT INNER OUTER FULL ' +
-  'CROSS ON AS AND OR NOT IN IS NULL LIKE ILIKE BETWEEN CASE WHEN THEN ELSE END WITH UNION ALL ' +
-  'DISTINCT HAVING ASC DESC INTERVAL SETTINGS FORMAT ARRAY USING PREWHERE QUALIFY WINDOW OVER ' +
-  'PARTITION SAMPLE FINAL GLOBAL ANY ANTI SEMI ASOF INTO VALUES EXPLAIN DESCRIBE SHOW EXISTS IF ' +
-  'ATTACH CREATE TABLE DATABASE ENGINE PRIMARY KEY TTL CODEC MATERIALIZED DEFAULT ALIAS INDEX TYPE'
-  ).split(' '));
-
-function highlight(sql) {
-  const out = [];
-  const push = (cls, text) => out.push('<span class="' + cls + '">' + esc(text) + '</span>');
-  let i = 0;
-  while (i < sql.length) {
-    const c = sql[i];
-    if (c === '-' && sql[i + 1] === '-') {
-      let j = sql.indexOf('\n', i); if (j < 0) j = sql.length;
-      push('q-com', sql.slice(i, j)); i = j; continue;
-    }
-    if (c === '/' && sql[i + 1] === '*') {
-      let j = sql.indexOf('*/', i); j = j < 0 ? sql.length : j + 2;
-      push('q-com', sql.slice(i, j)); i = j; continue;
-    }
-    if (c === "'") {                                   // a string literal
-      let j = i + 1;
-      while (j < sql.length) { if (sql[j] === '\\') j += 2; else if (sql[j] === "'") { j++; break; } else j++; }
-      push('q-str', sql.slice(i, j)); i = j; continue;
-    }
-    if (c === '`' || c === '"') {                      // a quoted identifier
-      const q = c; let j = i + 1;
-      while (j < sql.length) { if (sql[j] === '\\') j += 2; else if (sql[j] === q) { j++; break; } else j++; }
-      push('q-qid', sql.slice(i, j)); i = j; continue;
-    }
-    if (/[0-9]/.test(c) && !/[A-Za-z0-9_]/.test(sql[i - 1] || ' ')) {
-      let j = i; while (j < sql.length && /[0-9._eE]/.test(sql[j])) j++;
-      push('q-num', sql.slice(i, j)); i = j; continue;
-    }
-    if (/[A-Za-z_]/.test(c)) {
-      let j = i; while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++;
-      const w = sql.slice(i, j);
-      let k = j; while (k < sql.length && sql[k] === ' ') k++;
-      push(KW.has(w.toUpperCase()) ? 'q-kw' : sql[k] === '(' ? 'q-fn' : 'q-id', w);
-      i = j; continue;
-    }
-    if (/\s/.test(c)) { out.push(esc(c)); i++; continue; }
-    push('q-op', c); i++;                              // operators and punctuation
+/* Run `sql`, showing the result inside `host`, with `button` reflecting progress. */
+async function runInto(sql, host, button) {
+  const runner = runnerFor(host);
+  if (button) { button.disabled = true; button.textContent = 'running'; }
+  try {
+    await runner.run(sql);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'run'; }
   }
-  return out.join('');
+}
+
+/* ---------- the editor ----------
+
+   Play's editor is a textarea with a highlighted copy of its text behind it: the textarea's own
+   glyphs are made transparent, so what the reader sees is the backdrop, in colour, while the
+   caret, selection, wrapping and scrolling stay the browser's. Reproducing that layering is the
+   only way to get the real lexer's highlighting in something that is still editable.
+
+   Highlighting is async - the WASM lexer instantiates once, on first use - so a render that
+   lands after a newer keystroke is dropped rather than painted over newer text. */
+function makeEditor(host, sql) {
+  host.classList.add('play', 'play-editor');
+  host.innerHTML = '<div class="play-backdrop q-syntax"></div>' +
+                   '<textarea class="play-input monospace" spellcheck="false" autocorrect="off" ' +
+                   'autocapitalize="off" autocomplete="off" data-gramm="false"></textarea>';
+  const backdrop = $('.play-backdrop', host);
+  const input = $('.play-input', host);
+  input.value = sql;
+
+  let generation = 0;
+  async function render() {
+    const mine = ++generation;
+    const text = input.value;
+    const html = await Play.highlight(text, input.selectionStart,
+                                      document.activeElement === input);
+    if (mine !== generation) return;           // a newer keystroke won
+    if (!text) {
+      backdrop.style.display = 'none';
+      input.classList.remove('has-backdrop');
+      return;
+    }
+    backdrop.innerHTML = html;
+    backdrop.style.display = 'block';
+    input.classList.add('has-backdrop');
+    /* The two layers must scroll together or the colours slide off the text. */
+    backdrop.scrollTop = input.scrollTop;
+    backdrop.scrollLeft = input.scrollLeft;
+  }
+
+  /* The cursor position moves the bracket match and the identifier underline, so the events that
+     only move it re-render too, not just the ones that change the text. */
+  ['input', 'click', 'keyup', 'select', 'focus', 'blur'].forEach(ev =>
+    input.addEventListener(ev, render));
+  input.addEventListener('scroll', () => {
+    backdrop.scrollTop = input.scrollTop;
+    backdrop.scrollLeft = input.scrollLeft;
+  });
+
+  /* Fit the query, so a three-line example is not framed by empty space. */
+  const rows = Math.min(24, Math.max(3, sql.split('\n').length));
+  input.style.height = (rows * 1.35 + 0.8) + 'em';
+
+  render();
+  return input;
 }
 
 /* ---------- markdown ----------
-   Enough of it for these READMEs: headings, fenced code, tables, lists, quotes, links and the
-   inline marks. Code spans and fences are lifted out first and put back at the end, so an
-   underscore or a pipe inside them is never mistaken for formatting. */
+   A tokenizer rather than a chain of replaces: these READMEs are full of pipes inside code spans
+   and keywords inside strings, which a replace-based renderer corrupts. Fenced blocks and code
+   spans are lifted out first and put back at the end, keyed by index. The key uses a private-use
+   code point, which cannot occur in a README. */
 function md(src) {
   const keep = [];
-  const stash = s => '\u0000' + (keep.push(s) - 1) + '\u0000';
-  src = String(src).replace(/\r/g, '');
-  src = src.replace(/```(\w*)\n([\s\S]*?)```/g, function (_, lang, code) {
+  const MARK = '\uE000';
+  const stash = s => MARK + (keep.push(s) - 1) + MARK;
+
+  src = String(src || '').replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
     const body = code.replace(/\n$/, '');
-    return stash('<pre>' + (lang === 'sql' ? highlight(body) : esc(body)) + '</pre>');
+    return stash('<pre><code>' + esc(body) + '</code></pre>');
   });
-  src = src.replace(/`([^`\n]+)`/g, (_, c) => stash('<code>' + esc(c) + '</code>'));
 
   const inline = s => esc(s)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => '<a href="' + esc(u) + '">' + t + '</a>')
+    .replace(/`([^`]+)`/g, (_, c) => stash('<code>' + c + '</code>'))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>');
 
   const lines = src.split('\n'), out = [];
-  let i = 0, list = null;
+  let list = null, para = [];
   const closeList = () => { if (list) { out.push('</' + list + '>'); list = null; } };
-  while (i < lines.length) {
+  const closePara = () => { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+
+  for (let i = 0; i < lines.length; ++i) {
     const l = lines[i];
     const h = /^(#{1,6})\s+(.*)$/.exec(l);
-    if (h) { closeList(); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); i++; continue; }
-    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
-      closeList();
-      const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
-      out.push('<table><thead><tr>' + cells(l).map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>');
+    const ul = /^\s*[-*]\s+(.*)$/.exec(l);
+    const ol = /^\s*\d+[.)]\s+(.*)$/.exec(l);
+
+    /* A stashed fenced block sits on a line of its own. */
+    if (new RegExp('^' + MARK + '\\d+' + MARK + '$').test(l.trim())) {
+      closePara(); closeList(); out.push(l.trim()); continue;
+    }
+    if (h) { closePara(); closeList(); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+    if (/^\s*([-*_]\s*){3,}$/.test(l)) { closePara(); closeList(); out.push('<hr>'); continue; }
+    if (/^\s*>\s?/.test(l)) { closePara(); closeList(); out.push('<blockquote>' + inline(l.replace(/^\s*>\s?/, '')) + '</blockquote>'); continue; }
+
+    /* A table: a header row, a delimiter row of dashes, then the body. */
+    if (l.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+      closePara(); closeList();
+      const cells = r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim());
+      let html = '<table><thead><tr>' + cells(l).map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
       i += 2;
-      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
-        out.push('<tr>' + cells(lines[i]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>'); i++;
+      for (; i < lines.length && lines[i].includes('|'); ++i) {
+        html += '<tr>' + cells(lines[i]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>';
       }
-      out.push('</tbody></table>'); continue;
+      --i;
+      out.push(html + '</tbody></table>');
+      continue;
     }
-    const li = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(l);
-    if (li) {
-      const want = /\d/.test(li[1]) ? 'ol' : 'ul';
+
+    if (ul || ol) {
+      closePara();
+      const want = ul ? 'ul' : 'ol';
       if (list !== want) { closeList(); out.push('<' + want + '>'); list = want; }
-      out.push('<li>' + inline(li[2]) + '</li>'); i++; continue;
+      out.push('<li>' + inline((ul || ol)[1]) + '</li>');
+      continue;
     }
-    if (/^>\s?/.test(l)) { closeList(); out.push('<blockquote>' + inline(l.replace(/^>\s?/, '')) + '</blockquote>'); i++; continue; }
-    if (!l.trim()) { closeList(); i++; continue; }
-    closeList();
-    const para = [];
-    while (i < lines.length && lines[i].trim() &&
-           !/^(#{1,6}\s|>|\s*([-*]|\d+\.)\s|\s*\|)/.test(lines[i])) { para.push(lines[i]); i++; }
-    out.push('<p>' + inline(para.join(' ')) + '</p>');
+    if (!l.trim()) { closePara(); closeList(); continue; }
+    para.push(l.trim());
   }
-  closeList();
-  return out.join('\n').replace(/\u0000(\d+)\u0000/g, (_, n) => keep[n]);
+  closePara(); closeList();
+
+  return out.join('\n').replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), (_, i) => keep[+i]);
 }
 
 /* ---------- theme ----------
-   Explicit, remembered, and defaulting to whatever the system asks for. Applied to <html> by an
-   inline snippet in the template before anything renders, so there is no flash of the wrong
-   theme; this only wires up the button. */
+   The theme is set before first paint by an inline script in the page head, so there is no flash;
+   this only wires the switcher. Play's components read the same `data-theme`, through the
+   variables play.css scopes onto `.play`. */
 function initTheme() {
   const btn = $('#theme');
-  const cur = () => document.documentElement.getAttribute('data-theme');
-  const label = () => { if (btn) btn.textContent = cur() === 'dark' ? 'light' : 'dark'; };
-  label();
+  const sync = () => {
+    if (btn) btn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  };
+  sync();
   if (btn) btn.addEventListener('click', () => {
-    const next = cur() === 'dark' ? 'light' : 'dark';
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme', next); } catch (e) { /* private mode */ }
-    label();
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    sync();
   });
 }
 
-window.DS = { esc: esc, initTheme: initTheme, $: $, $$: $$, human: human, bytes: bytes, md: md, highlight: highlight,
-              runSQL: runSQL, runInto: runInto, renderResult: renderResult, CH: CH, DB: DB };
+window.DS = {
+  esc, $, $$, human, bytes, md, initTheme,
+  runInto, runnerFor, Runner, makeEditor,
+  highlight: Play.highlight,
+  CH, DB,
+};

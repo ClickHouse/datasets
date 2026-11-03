@@ -5,17 +5,79 @@
 #   SITE_URL=http://host:8123 site/install-handlers.sh
 #
 # Handlers are server-local objects rather than data, so they are not published with the
-# datasets; whichever server is to serve the site runs this once. The site reads the
-# datasets.site_* tables, so that server has to have the published database attached.
+# datasets; whichever server is to serve the site runs this. It also uploads site/static/* into a
+# local `site.assets` table on that server, because the files the handlers serve are server-local
+# for the same reason - which is what keeps a stylesheet change from needing a republish of the
+# whole database. The pages read datasets.site_datasets / site_tables / site_queries for the
+# metadata, so the server does have to have the published database attached.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 SITE_URL="${SITE_URL:-http://localhost:8223}"
 
 # One statement at a time: the HTTP interface takes a single query per request.
 python3 - "$SITE_URL" <<'PY'
-import sys, urllib.request, re
+import os, sys, urllib.parse, urllib.request
 url = sys.argv[1]
 sql = open('site/handlers/site.sql').read()
+
+
+def post(query, body=b''):
+    req = urllib.request.Request(url + '/?' + urllib.parse.urlencode({'query': query}), data=body)
+    return urllib.request.urlopen(req, timeout=300).read().decode()
+
+
+# The static files, into a server-local table. ReplacingMergeTree keyed on the path, so a
+# re-install supersedes rather than duplicates; every read is FINAL.
+CONTENT_TYPES = {
+    '.css': 'text/css; charset=UTF-8',
+    '.js': 'application/javascript; charset=UTF-8',
+    '.html': 'text/html; charset=UTF-8',
+    '.svg': 'image/svg+xml',
+    '.wasm': 'application/wasm',
+}
+post('CREATE DATABASE IF NOT EXISTS site')
+post('CREATE TABLE IF NOT EXISTS site.assets ('
+     'path String, content_type String, body String, loaded_at DateTime DEFAULT now()) '
+     'ENGINE = ReplacingMergeTree(loaded_at) ORDER BY path')
+
+static = os.path.join('site', 'static')
+loaded = 0
+for name in sorted(os.listdir(static)):
+    path = os.path.join(static, name)
+    if not os.path.isfile(path):
+        continue
+    ctype = CONTENT_TYPES.get(os.path.splitext(name)[1], 'application/octet-stream')
+    with open(path, 'rb') as fh:
+        body = fh.read()
+    # RowBinary, so nothing in the file can be read as a delimiter: the templates are full of
+    # tabs, newlines and quotes, and play.js is 400 KB of them.
+    def varint(n):
+        out = bytearray()
+        while True:
+            b = n & 0x7F
+            n >>= 7
+            out.append(b | (0x80 if n else 0))
+            if not n:
+                return bytes(out)
+    row = b''.join(varint(len(v)) + v for v in
+                   (name.encode(), ctype.encode(), body))
+    post('INSERT INTO site.assets (path, content_type, body) FORMAT RowBinary', row)
+    loaded += 1
+print('uploaded %d static file(s) to site.assets on %s' % (loaded, url))
+
+# Does this server's site_tables carry the recorded sizes yet? A published schema only changes
+# with a full republish, so the handlers have to work either way.
+def q(text):
+    return urllib.request.urlopen(
+        urllib.request.Request(url + '/', data=text.encode()), timeout=60).read().decode().strip()
+try:
+    has_sizes = q("SELECT count() FROM system.columns WHERE database = 'datasets'"
+                  " AND table = 'site_tables' AND name = 'rows'") == '1'
+except Exception:
+    has_sizes = False
+sql = sql.replace('__ST_ROWS__', 'st.rows' if has_sizes else '0')
+sql = sql.replace('__ST_BYTES__', 'st.bytes' if has_sizes else '0')
+print('recorded sizes: ' + ('available' if has_sizes else 'not on this server yet, showing live only'))
 # Split on semicolons that end a statement, keeping string literals intact.
 stmts, cur, i, n = [], [], 0, len(sql)
 while i < n:

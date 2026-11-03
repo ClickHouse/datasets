@@ -6,26 +6,53 @@
 -- file-like /<db>/<table>.<format> endpoint for downloads - so nothing else has to exist.
 --
 -- Install with site/install-handlers.sh, which runs this against whichever server should serve
--- the site. Handlers are server-local objects, not data, so they are not published.
+-- the site. Handlers are server-local objects, not data, so they are not published - and neither
+-- are the static files they serve: the installer loads site/static/* into a local `site.assets`
+-- table on the same server. Only the metadata (datasets.site_datasets / site_tables /
+-- site_queries) comes from the published database, so a change to the stylesheet or the front end
+-- is an install, not a republish of 500 tables.
+--
+-- __ST_ROWS__ and __ST_BYTES__ are filled in by the installer: site_tables.rows and .bytes where
+-- the server has those columns, and 0 where it does not. A published schema only changes when
+-- the whole database is republished, so a handler that referenced the columns unconditionally
+-- broke every page on any server that had not caught up yet.
 
 DROP HANDLER IF EXISTS site_index;
 DROP HANDLER IF EXISTS site_dataset;
 DROP HANDLER IF EXISTS site_css;
 DROP HANDLER IF EXISTS site_js;
+DROP HANDLER IF EXISTS site_play_css;
+DROP HANDLER IF EXISTS site_play_js;
 
--- The two static files. One handler each rather than one parameterised handler, because the
+-- The static files. One handler each rather than one parameterised handler, because the
 -- Content-Type has to be a constant: http_response_headers is a setting, and a setting cannot
 -- read a column.
+--
+-- play.css and play.js are the ClickHouse Play UI's own stylesheet and components, sliced out of
+-- the server's /play by site/extract-play.py; play.js is about 400 KB, nearly all of it the two
+-- custom elements and the WASM SQL lexer, so it is cached for a day rather than five minutes.
 CREATE HANDLER site_css URL '/static/style.css' AS
-SELECT body FROM datasets.site_assets FINAL WHERE path = 'style.css'
+SELECT body FROM site.assets FINAL WHERE path = 'style.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
                                   'Cache-Control': 'max-age=300'}
 FORMAT RawBLOB;
 
 CREATE HANDLER site_js URL '/static/app.js' AS
-SELECT body FROM datasets.site_assets FINAL WHERE path = 'app.js'
+SELECT body FROM site.assets FINAL WHERE path = 'app.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
                                   'Cache-Control': 'max-age=300'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_play_css URL '/static/play.css' AS
+SELECT body FROM site.assets FINAL WHERE path = 'play.css'
+SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
+                                  'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_play_js URL '/static/play.js' AS
+SELECT body FROM site.assets FINAL WHERE path = 'play.js'
+SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
+                                  'Cache-Control': 'max-age=86400'}
 FORMAT RawBLOB;
 
 -- The list page. The template is a file in the repository; this fills in its four placeholders.
@@ -38,17 +65,20 @@ FORMAT RawBLOB;
 -- reader's config.d redirects / here; see site/README.md.
 CREATE HANDLER site_index URL '/datasets' AS
 WITH
-    (SELECT body FROM datasets.site_assets FINAL WHERE path = 'index.html') AS tpl,
+    (SELECT body FROM site.assets FINAL WHERE path = 'index.html') AS tpl,
+    -- A LIVE SIZE IF THE READER HAS ONE, THE RECORDED SIZE OTHERWISE. The published database is
+    -- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
+    -- nobody has touched - which is nearly all of them - and reading it alone showed zeroes on
+    -- every row. site_tables carries the figure measured on the writer at refresh time.
     sizes AS
     (
-        SELECT d.name AS name,
-               sum(t.total_rows)  AS rows,
-               sum(t.total_bytes) AS bytes,
-               count(t.name)      AS n_tables
-        FROM datasets.site_datasets AS d FINAL
-        ARRAY JOIN d.tables AS tbl
-        LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = tbl
-        GROUP BY d.name
+        SELECT st.dataset                              AS name,
+               sum(ifNull(t.total_rows,  __ST_ROWS__))  AS rows,
+               sum(ifNull(t.total_bytes, __ST_BYTES__)) AS bytes,
+               count()                                 AS n_tables
+        FROM datasets.site_tables AS st FINAL
+        LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
+        GROUP BY st.dataset
     ),
     rows AS
     (
@@ -65,8 +95,8 @@ WITH
     ),
     (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
     (SELECT count() FROM datasets.site_datasets FINAL) AS n,
-    (SELECT sum(total_rows) FROM system.tables WHERE database = 'datasets') AS all_rows,
-    (SELECT sum(total_bytes) FROM system.tables WHERE database = 'datasets') AS all_bytes
+    (SELECT sum(rows) FROM sizes)  AS all_rows,
+    (SELECT sum(bytes) FROM sizes) AS all_bytes
 -- THE DATA GOES IN LAST, and the order is not arbitrary. The JSON carries every README
 -- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
 -- data first and the counters afterwards would rewrite the inside of somebody's documentation.
@@ -85,10 +115,11 @@ FORMAT RawBLOB;
 -- parameter, so it is bound rather than interpolated and cannot be made to mean anything else.
 CREATE HANDLER site_dataset URL REGEXP '/dataset/(?P<ds>[A-Za-z0-9_]+)' AS
 WITH
-    (SELECT body FROM datasets.site_assets FINAL WHERE path = 'dataset.html') AS tpl,
+    (SELECT body FROM site.assets FINAL WHERE path = 'dataset.html') AS tpl,
     tbls AS
     (
-        SELECT tuple(st.name, ifNull(t.total_rows, 0), ifNull(t.total_bytes, 0), st.attach_sql)
+        SELECT tuple(st.name, ifNull(t.total_rows, __ST_ROWS__), ifNull(t.total_bytes, __ST_BYTES__),
+                     st.attach_sql)
                ::Tuple(name String, rows UInt64, bytes UInt64, create String) AS r
         FROM datasets.site_tables AS st FINAL
         LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name

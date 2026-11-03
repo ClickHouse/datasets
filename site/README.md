@@ -5,10 +5,11 @@ HTTP handler (`CREATE HANDLER`), every byte of content comes out of a table, and
 to the same server directly for everything else.
 
 ```
-browser ──GET /datasets─────────▶ CREATE HANDLER site_index    ─▶ datasets.site_* + system.tables
-        ──GET /dataset/cve─────▶ CREATE HANDLER site_dataset  ─▶ datasets.site_* + system.tables
-        ──POST / (SQL)─────────▶ the plain HTTP interface      (running an example query)
-        ──GET /datasets/t.parquet▶ the file-like endpoint       (downloading a table)
+browser ──GET /datasets──────────▶ HANDLER site_index    ─▶ datasets.site_* + system.tables
+        ──GET /dataset/cve───────▶ HANDLER site_dataset  ─▶ datasets.site_* + system.tables
+        ──GET /static/play.js────▶ HANDLER site_play_js  ─▶ site.assets  (the Play UI itself)
+        ──POST / (SQL)───────────▶ the plain HTTP interface  (running a query, sorting a result)
+        ──GET /datasets/t.parquet▶ the file-like endpoint    (downloading a table)
 ```
 
 ## Tables
@@ -18,19 +19,24 @@ browser ──GET /datasets─────────▶ CREATE HANDLER site_in
 | `site_datasets` | 137 | One row per dataset: title, summary, README, tags, table list, cadence |
 | `site_tables` | 514 | Every table, with the exact `ATTACH` that a reader would run |
 | `site_queries` | 1,227 | Every example query, title and explanation split from its SQL |
-| `site_assets` | 4 | The stylesheet, the script and the two HTML templates |
+
+The static files are **not** among them. They live in a server-local `site.assets` table that
+`install-handlers.sh` fills from `site/static/`, for the same reason the handlers are local: a
+change to the stylesheet or the front end is then an install, not a republish of 500 tables.
 
 All of it is read out of this repository by `site/extract.py` — titles and prose from each
 dataset's `README.md`, tables from its `*.sql`, cadence from its `update/run.sh` header, examples
 from `queries/*.sql`. The only hand-written input is [`tags.tsv`](tags.tsv). Refill with:
 
 ```
-lib/run.sh site populate      # reload the metadata from the repo
-site/install-handlers.sh      # (re)install the handlers on the serving node
+lib/run.sh site populate      # reload the metadata from the repo (then publish)
+site/install-handlers.sh      # (re)install the handlers AND the static files, no publish needed
 ```
 
-Sizes are deliberately **not** stored. They change every hour, so the pages read `total_rows` and
-`total_bytes` live from `system.tables` and a stale copy can never be served.
+Table sizes are recorded in `site_tables` *and* read live from `system.tables`, with the live
+value preferred. The reader runs with `lazy_load_tables`, so `total_rows` is NULL for a table
+nothing has touched yet - which is almost all of them on a fresh start - and the recorded figure
+is what the page shows until the table is first read.
 
 ## Serving it
 
@@ -41,6 +47,10 @@ unauthenticated reader, not the writer:
 SITE_URL=http://localhost:8223 site/install-handlers.sh
 ssh -L 8223:localhost:8223 <host>     # then open http://localhost:8223/
 ```
+
+`install-handlers.sh` does two things: it uploads `site/static/*` into `site.assets` on that
+server, and it installs the handlers. Both are local to the serving node, so neither needs a
+publish — only a change to a dataset's README, queries or tags does.
 
 Handlers are server-local objects rather than data, so they are not published to R2 with the
 datasets; the serving node installs them once.
@@ -86,7 +96,48 @@ example answers without touching the data.
 
 ## The front end
 
-`static/app.js` is dependency-free and about 250 lines: a markdown renderer, a SQL highlighter, a
-result table and the query call. Both the highlighter and the markdown renderer are written as
-tokenizers rather than chains of regex replaces, because these READMEs and queries are full of
-keywords inside strings and pipes inside code spans, and a replace-based version corrupts them.
+Two files, and the division between them is the point.
+
+**`static/play.js` and `static/play.css` are the ClickHouse Play UI's own code**, sliced out of
+the server's `/play` by [`extract-play.py`](extract-play.py). The query editor and the result
+table here are not an imitation of Play's; they are Play's:
+
+- `<query-result>` - the whole result component, with its shadow DOM: row numbers, type hints on
+  hover, pinned columns, per-column colour modes, cell selection and JSON pretty-printing, the
+  transpose of a single-row result, charts, server logs and live profile-event metrics.
+- `<query-progress>` - the progress line, with the read/elapsed counters and the resource meters.
+- The **real ClickHouse SQL lexer**, compiled to WebAssembly and embedded in `/play` as base64,
+  with the token-to-class mapping that mirrors `highlightWithLexer` in
+  `src/Client/ClientBaseHelpers.cpp`. So `sum/*c*/(x)` is highlighted as a function call here too,
+  and the rainbow brackets, the matched-pair emphasis and the digit-group underlines are the
+  same code that draws them in Play.
+
+Sorting, filtering and paging a result are **server-side**: the components re-run the query with
+the `order` / `filter` / `limit` + `page` query-construction settings, which the server
+materializes by wrapping the query as a derived table. Sorting a billion-row result sorts a
+billion rows, not the hundred on screen.
+
+The few places where those components call back into the Play *application* - tab bookkeeping,
+URL persistence, "re-run this cell" - are not extracted; the extractor emits shims for them
+against a small host interface that `app.js` fills in.
+
+**`static/app.js` is this site's own**: the dataset list, the markdown renderer, the download
+menus, the theme switcher, and the glue that drives `<query-result>` from a `fetch`. The markdown
+renderer is a tokenizer rather than a chain of regex replaces, because these READMEs are full of
+pipes inside code spans and keywords inside strings, which a replace-based version corrupts.
+
+### Re-vendoring Play
+
+`vendor/play.html` is a verbatim copy of the server's `/play`. To move to a newer one:
+
+```
+curl -s http://localhost:8223/play > site/vendor/play.html
+PLAY_VERSION=$(curl -s 'http://localhost:8223/?query=SELECT+version()') site/extract-play.py
+site/install-handlers.sh
+```
+
+The extractor works by marker and by transitive closure, not by line number: it takes the span
+from `freshResourceState` to the `customElements.define` of `query-result`, adds the lexer and
+the highlighter as named seeds, and then pulls in every top-level definition those reach for
+until the set closes. So an upstream change that moves code around is a re-run rather than a
+merge. It will tell you if a seed has disappeared.
