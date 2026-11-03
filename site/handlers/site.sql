@@ -12,6 +12,17 @@
 -- site_queries) comes from the published database, so a change to the stylesheet or the front end
 -- is an install, not a republish of 500 tables.
 --
+-- __V__ is the version stamp in the asset URLs - /static/<hash>/play.js - a hash of the content
+-- of every file in site.assets. The pages are not cached but the files they pull are, so without
+-- it a browser holding yesterday's play.js would run it against today's app.js, which is exactly
+-- how a newly exported function came to be missing and the list page rendered no rows at all.
+-- With the hash in the URL the pair can never be mismatched, and the files can be cached hard.
+--
+-- The stamp is a path segment rather than a ?v= parameter because ClickHouse reads an unknown
+-- query-string parameter as a setting and answers UNKNOWN_SETTING. Each handler's regexp simply
+-- ignores the segment; the files are the same whatever it says, and a stale one cannot be
+-- requested because no page ever names it.
+--
 -- __ST_ROWS__ and __ST_BYTES__ are filled in by the installer: site_tables.rows and .bytes where
 -- the server has those columns, and 0 where it does not. A published schema only changes when
 -- the whole database is republished, so a handler that referenced the columns unconditionally
@@ -31,28 +42,28 @@ DROP HANDLER IF EXISTS site_play_js;
 -- play.css and play.js are the ClickHouse Play UI's own stylesheet and components, sliced out of
 -- the server's /play by site/extract-play.py; play.js is about 400 KB, nearly all of it the two
 -- custom elements and the WASM SQL lexer, so it is cached for a day rather than five minutes.
-CREATE HANDLER site_css URL '/static/style.css' AS
+CREATE HANDLER site_css URL REGEXP '/static/[0-9a-f]+/style[.]css' AS
 SELECT body FROM site.assets FINAL WHERE path = 'style.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
-                                  'Cache-Control': 'max-age=300'}
+                                  'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_js URL '/static/app.js' AS
+CREATE HANDLER site_js URL REGEXP '/static/[0-9a-f]+/app[.]js' AS
 SELECT body FROM site.assets FINAL WHERE path = 'app.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
-                                  'Cache-Control': 'max-age=300'}
+                                  'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_play_css URL '/static/play.css' AS
+CREATE HANDLER site_play_css URL REGEXP '/static/[0-9a-f]+/play[.]css' AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
-                                  'Cache-Control': 'max-age=86400'}
+                                  'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_play_js URL '/static/play.js' AS
+CREATE HANDLER site_play_js URL REGEXP '/static/[0-9a-f]+/play[.]js' AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
-                                  'Cache-Control': 'max-age=86400'}
+                                  'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
 -- The list page. The template is a file in the repository; this fills in its four placeholders.
@@ -66,6 +77,11 @@ FORMAT RawBLOB;
 CREATE HANDLER site_index URL '/datasets' AS
 WITH
     (SELECT body FROM site.assets FINAL WHERE path = 'index.html') AS tpl,
+    -- See the note on __V__ at the top. Sorted, so the hash does not depend on the order
+    -- groupArray happens to see the rows in.
+    (SELECT lower(hex(cityHash64(arraySort(groupArray(cityHash64(body))))))
+     FROM site.assets FINAL) AS ver,
+
     -- A LIVE SIZE IF THE READER HAS ONE, THE RECORDED SIZE OTHERWISE. The published database is
     -- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
     -- nobody has touched - which is nearly all of them - and reading it alone showed zeroes on
@@ -101,8 +117,9 @@ WITH
 -- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
 -- data first and the counters afterwards would rewrite the inside of somebody's documentation.
 -- replaceAll rather than replaceOne because the templates use a placeholder more than once.
-SELECT replaceOne(replaceAll(replaceAll(replaceAll(
+SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(
            tpl,
+           '__V__',     ver),
            '__COUNT__', toString(n)),
            '__ROWS__',  formatReadableQuantity(all_rows)),
            '__BYTES__', formatReadableSize(all_bytes)),
@@ -116,6 +133,11 @@ FORMAT RawBLOB;
 CREATE HANDLER site_dataset URL REGEXP '/dataset/(?P<ds>[A-Za-z0-9_]+)' AS
 WITH
     (SELECT body FROM site.assets FINAL WHERE path = 'dataset.html') AS tpl,
+    -- See the note on __V__ at the top. Sorted, so the hash does not depend on the order
+    -- groupArray happens to see the rows in.
+    (SELECT lower(hex(cityHash64(arraySort(groupArray(cityHash64(body))))))
+     FROM site.assets FINAL) AS ver,
+
     tbls AS
     (
         SELECT tuple(st.name, ifNull(t.total_rows, __ST_ROWS__), ifNull(t.total_bytes, __ST_BYTES__),
@@ -149,8 +171,9 @@ WITH
 -- The page object is three queries stitched together: the dataset's own row, its tables and its
 -- examples. Stitching the JSON rather than building one nested value keeps each part a plain,
 -- readable SELECT.
-SELECT replaceOne(replaceAll(
+SELECT replaceOne(replaceAll(replaceAll(
            tpl,
+           '__V__',    ver),
            '__NAME__', {ds:String}),
            '__DATA__',
            concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),

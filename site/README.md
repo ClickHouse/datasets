@@ -52,6 +52,18 @@ ssh -L 8223:localhost:8223 <host>     # then open http://localhost:8223/
 server, and it installs the handlers. Both are local to the serving node, so neither needs a
 publish — only a change to a dataset's README, queries or tags does.
 
+### Why the asset URLs carry a hash
+
+The pages are not cached, but the files they pull are, hard — `/static/<hash>/play.js`, where the
+hash covers the content of every file in `site.assets`. Without it, the two drift apart: a
+browser holding yesterday's `play.js` runs it against today's `app.js`, and a function that moved
+between them is simply missing. That is not hypothetical — it is how the list page came to render
+no rows at all, on a cached `play.js` that predated an export it needed.
+
+A path segment rather than `?v=`, because ClickHouse reads an unknown query-string parameter as a
+setting and answers `UNKNOWN_SETTING`. Each asset handler's regexp ignores the segment. The hash
+is of content only, so reinstalling unchanged files does not invalidate anyone's cache.
+
 Handlers are server-local objects rather than data, so they are not published to R2 with the
 datasets; the serving node installs them once.
 
