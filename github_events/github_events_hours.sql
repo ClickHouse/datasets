@@ -23,6 +23,13 @@ ATTACH TABLE datasets.github_events_hours UUID '27ecb429-e89e-54ad-ad23-2a591a71
     gharchive_new_events UInt64 COMMENT 'Of those, the ones not already in the table',
     gharchive_bytes UInt64,
     insert_query_id String,
+    -- Which archive the hour came from: 'gharchive' or 'opendigger'. It is here so the catchup
+    -- can tell an hour that is done from an hour that is merely recorded: GH Archive has been
+    -- serving about 2% of the events since early 2026, so an hour loaded from it that Open
+    -- Digger now covers is re-read from Open Digger, and the dedup on event id adds only what
+    -- was missing. Rows written before this column existed read as '' and are treated as
+    -- gharchive, which is what they were.
+    source LowCardinality(String),
     loaded_at DateTime
 )
 ENGINE = ReplacingMergeTree(loaded_at)

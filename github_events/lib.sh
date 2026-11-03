@@ -47,6 +47,28 @@
 GHA="https://data.gharchive.org"
 GHA_MIRROR="https://clickhouse-public-datasets.s3.amazonaws.com/gharchive/original"
 
+# OPEN DIGGER IS THE COMPLETE ARCHIVE AGAIN, and it is now the preferred source for every hour
+# it covers. It was tried and abandoned on 2026-10-23 because its single instance was capped at
+# 5 Mbit/s for all of its users at once - measured 2,727 / 3,271 / 3,330 B/s, which put a 433 MB
+# hourly file at about 36 hours and made a backfill impossible. On 2026-10-24 the maintainers
+# moved it to a Cloudflare R2 bucket behind gharchive.open-digger.net with no bandwidth cap
+# (igrigorik/gharchive.org#323). Re-measured 2026-11-03: 145 MB/s, which is 44,000 times faster
+# and puts an hourly file at three seconds.
+#
+# WHAT IT IS WORTH, measured rather than taken on trust - the same hour from each source:
+#
+#   2026-10-20 00:00   data.gharchive.org   9,650,647 B     open-digger  478,255,461 B   50x
+#   2026-10-20 12:00   data.gharchive.org  12,830,353 B     open-digger  535,322,171 B   42x
+#   2026-09-15 06:00   data.gharchive.org  28,203,323 B     open-digger  284,659,875 B   10x
+#
+# IT DOES NOT GO BACK FAR. Coverage starts 2026-09-06 and 2025-06-10 is a 404, so this does not
+# replace GH Archive - it replaces it for the window where GH Archive has been losing most of the
+# data. Earlier hours still come from data.gharchive.org, and the hole where GH Archive is
+# already degraded but Open Digger does not yet reach (roughly 2026-01 to 2026-09) is a hole
+# neither source can fill.
+GHA_OD="${GHA_OD:-https://gharchive.open-digger.net}"
+GHA_OD_FROM="${GHA_OD_FROM:-2026-09-06 00:00:00}"
+
 # The JSON structure read from GH Archive files (both the old 2011-2014 format and the current one).
 #
 # EVERY NUMERIC ID IS READ AS Nullable(String) AND CAST LATER. GitHub sends the event id as a JSON
@@ -222,6 +244,21 @@ gha_hour_file() { sql_scalar "formatDateTime(toDateTime('$1'), '%Y-%m-%d') || '-
 # ghe_file <YYYY-MM-DD HH:00:00> -> 2015-01-01-0.json.gz
 ghe_file() { sql_scalar "formatDateTime(toDateTime('$1'), '%Y-%m-%d') || '-' || toString(toHour(toDateTime('$1'))) || '.json.gz'"; }
 
+# ghe_hour_source <hour> -> "<source name> <base url>"
+#
+# Open Digger where it reaches and actually has the file, GH Archive otherwise. The existence
+# check is not paranoia: the newest hour appears there about forty minutes into the hour after
+# it, so the edge of the window is routinely a 404 for a while.
+ghe_hour_source() {
+    local t="$1"
+    if [ "$(sql_scalar "toDateTime('$t') >= toDateTime('$GHA_OD_FROM')")" = 1 ] \
+       && url_exists "$GHA_OD/$(ghe_file "$t")"; then
+        echo "opendigger $GHA_OD"
+    else
+        echo "gharchive $GHA"
+    fi
+}
+
 # ghe_count <file> - events in one hourly file.
 ghe_count() {
     clickhouse local --query "SELECT count() FROM file('$1', JSONEachRow, 'id Nullable(String)')" 2>/dev/null || echo 0
@@ -246,7 +283,7 @@ ghe_count() {
 # (2012-2014) must never be matched against another event with no id; a 1-to-many collision on
 # id 0 would delete most of an hour.
 ghe_archive_insert() {
-    local t="$1" qid="$2" f dedup=""
+    local t="$1" qid="$2" src="${3:-gharchive}" base="${4:-$GHA}" f dedup=""
     f="$(ghe_file "$t")"
     # GH ARCHIVE PUBLISHES THE SAME EVENT TWICE SOMETIMES - a known quirk of theirs
     # (igrigorik/gharchive.org#296). LIMIT 1 BY id removes it, but ONLY where ids exist: the
@@ -254,7 +291,7 @@ ghe_archive_insert() {
     # whole hour to a single event.
     [ "$(sql_scalar "toYear(toDateTime('$t')) >= 2015")" = 1 ] && dedup="LIMIT 1 BY id"
     ch_query "INSERT INTO \`$DB\`.github_events ($(ghe_columns))
-        SELECT * FROM ($(gha_select "url('$GHA/$f', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" gharchive))
+        SELECT * FROM ($(gha_select "url('$base/$f', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" "$src"))
         WHERE id = 0 OR id NOT IN (
             SELECT id FROM \`$DB\`.github_events
             WHERE file_time = toDateTime('$t') AND id > 0
@@ -266,28 +303,34 @@ ghe_archive_insert() {
 # ghe_ledger <hour> <archive events> <inserted> <bytes> <query id>
 ghe_ledger() {
     ch_query "INSERT INTO \`$DB\`.github_events_hours
-        (file_time, gharchive_events, gharchive_new_events, gharchive_bytes, insert_query_id, loaded_at)
-        VALUES (toDateTime('$1'), $2, $3, $4, '$5', now())" >/dev/null
+        (file_time, gharchive_events, gharchive_new_events, gharchive_bytes, insert_query_id, source, loaded_at)
+        VALUES (toDateTime('$1'), $2, $3, $4, '$5', '${6:-gharchive}', now())" >/dev/null
 }
 
 # ghe_load_hour <hour> - mirror the archive's file for this hour and insert what is new.
 # Returns 1 if GH Archive has not published it.
 ghe_load_hour() {
-    local t="$1" f gha qid rows gcount gbytes year
+    local t="$1" f gha qid rows gcount gbytes year src base
     f="$(ghe_file "$t")"
     year="$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y')")"
+    read -r src base <<<"$(ghe_hour_source "$t")"
     gha="$WORK_DIR/gha-$f"
     rm -f "$gha"
 
-    url_exists "$GHA/$f" || return 1
-    fetch "$GHA/$f" "$gha"
+    url_exists "$base/$f" || return 1
+    fetch "$base/$f" "$gha"
     gbytes="$(stat -c%s "$gha")"
-    r2_upload "$gha" "$(r2_raw_prefix "gharchive/$year/$f")"
+    # ONLY GH ARCHIVE'S FILES ARE MIRRORED. Open Digger's are forty to fifty times larger - an
+    # hour is about half a gigabyte, so mirroring them is 4 TB a year, a quarter again on top of
+    # this whole bucket, for raw JSON whose events are already in the table. Open Digger is
+    # itself on durable object storage, so the copy buys little. The small GH Archive files stay
+    # mirrored because they always have been and they are cheap.
+    [ "$src" = gharchive ] && r2_upload "$gha" "$(r2_raw_prefix "gharchive/$year/$f")"
     gcount="$(ghe_count "$gha")"
     rm -f "$gha"
 
     qid="ghe-$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y%m%d%H')")-$(date -u +%s)"
-    if ! ghe_archive_insert "$t" "$qid"; then
+    if ! ghe_archive_insert "$t" "$qid" "$src" "$base"; then
         warn "$f: the insert failed"
         drop_parts_of github_events "$qid"
         return 2
@@ -300,8 +343,8 @@ ghe_load_hour() {
         return 2
     fi
 
-    ghe_ledger "$t" "$gcount" "${rows:-0}" "$gbytes" "$qid"
-    log "$f: $(printf "%'d" "${rows:-0}") new of $(printf "%'d" "$gcount") events in the archive"
+    ghe_ledger "$t" "$gcount" "${rows:-0}" "$gbytes" "$qid" "$src"
+    log "$f: $(printf "%'d" "${rows:-0}") new of $(printf "%'d" "$gcount") events from $src"
 }
 
 # ghe_wrapper <script path> <query> - a tiny executable that pipes stdin into one query.
@@ -375,12 +418,19 @@ ghe_archive_catchup() {
     if [ -n "${GHE_FROM:-}" ]; then
         t="$(sql_scalar "toDateTime('$GHE_FROM')")"
     else
+        # AN HOUR RECORDED IS NOT NECESSARILY AN HOUR DONE. Everything loaded from GH Archive
+        # since early 2026 holds about 2% of that hour's events, so any such hour that Open
+        # Digger now covers is treated as a hole and re-read from there; the dedup on event id
+        # means the second pass adds only what was missing and costs nothing where it was not.
         t="$(ch_query "
-            WITH assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)) AS first_hour
+            WITH assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)) AS first_hour,
+                 (SELECT groupUniqArray(file_time) FROM \`$DB\`.github_events_hours
+                  WHERE source = 'opendigger') AS from_od
             SELECT ifNull((SELECT min(h) FROM (
                        SELECT first_hour + INTERVAL number HOUR AS h
                        FROM numbers(toUInt64(dateDiff('hour', first_hour, now()) + 1))
                        WHERE h NOT IN (SELECT file_time FROM \`$DB\`.github_events_hours)
+                          OR (h >= toDateTime('$GHA_OD_FROM') AND NOT has(from_od, h))
                    )), toDateTime(0))")"
         [ -n "$t" ] && [ "$t" != "1970-01-01 00:00:00" ] || {
             warn "the archive ledger is empty or complete; set GHE_FROM to load a specific window"; return 0; }
