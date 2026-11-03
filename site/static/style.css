@@ -11,8 +11,12 @@
   --bg: #ffffff; --fg: #000000; --dim: #000000; --line: #c8c8c8;
   --accent: #008fff; --magenta: #f0f;
   --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #ffffff; --hit: #ffff00;
-  /* The bar behind a figure in the list: light grey on white. */
-  --bar-bg: #e6e6e6;
+  /* The size bars are a ladder of shades mixed between these two (see `bar` in app.js):
+     --bar-from is the value at its true scale, and each successive zoom is mixed further
+     towards --bar-to, which is the page itself - so the coarsest zoom fades out rather than
+     ending on an arbitrary grey. Light enough to keep black text on them readable. */
+  --bar-from: #b4b4b4;
+  --bar-to: var(--bg);
 }
 html[data-theme="dark"] {
   /* Pure black page, but grey text on it - the same two greys the ClickHouse Web UI's dark theme
@@ -21,7 +25,9 @@ html[data-theme="dark"] {
   --bg: #000000; --fg: #cccccc; --dim: #888888; --line: #3a3a3a;
   --accent: #6cf; --magenta: #f0f;
   --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #000000; --hit: #ffff00;
-  --bar-bg: #262626;
+  /* On black the ladder runs the other way round - the true scale is the lightest grey, fading
+     down into the page as the zooms get coarser. */
+  --bar-from: #6e6e6e;
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
@@ -88,14 +94,10 @@ table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-
 
 /* A figure's cell carries a bar proportional to the value, filling the cell's full height and
    growing from the left, so every bar in a column starts at the same edge and their lengths can
-   be compared against each other at a glance - which is the whole point of drawing them.
-   A gradient rather than a pseudo-element, so nothing has to be stacked above it and the text
-   needs no z-index of its own. */
-td.bar {
-  background-image: linear-gradient(to right,
-    var(--bar-bg) 0 var(--bar, 0%), transparent var(--bar, 0%));
-  background-repeat: no-repeat;
-}
+   be compared against each other at a glance. The gradient itself is an inline style, built per
+   cell by `bar` in app.js, because its four stops depend on the value; a gradient rather than a
+   pseudo-element means nothing has to be stacked above it and the text needs no z-index. */
+td.bar { background-repeat: no-repeat; }
 
 /* A sortable column header. Sorting is descending-only, so the marker is a fixed arrow that is
    either there or not, rather than a direction indicator. */

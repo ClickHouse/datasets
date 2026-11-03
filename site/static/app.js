@@ -32,6 +32,42 @@ function rows(n) {
   const bare = digits.replace(/^0+(?=\d)/, '');
   return bare.length >= 5 ? Play.digitGroupsHTML(bare) : bare;
 }
+/* The background bar behind a figure, as an inline style.
+
+   The same value is drawn at several scales, each zoomed ten times further than the last, in
+   progressively fainter shades - the scheme the ClickBench summary table uses, ported from its
+   own `barGradient`. On a single linear scale almost every bar here would be an invisible sliver
+   against the largest: the collection spans 8.6 orders of magnitude, from 3,868 rows to 1.7
+   trillion. With the ladder, the strongest shade is the true length and each fainter one is the
+   next ten-fold zoom, so a small dataset still shows something and the number of shades in a bar
+   tells you its order of magnitude at a glance.
+
+   ClickBench uses four scales, which covers the three orders its results span. Six are used here
+   because four would leave 31 of the 106 loaded datasets with no visible bar at all; six leaves
+   four, and those are genuinely more than seven orders below the largest.
+
+   The shades are mixed in CSS between two theme-owned endpoints rather than being spelled out,
+   so the ladder can grow without the stylesheet having to name every step. Percentages go
+   through toFixed, because a value this far below its maximum stringifies in exponential
+   notation ("2.27e-7%"), which is not valid CSS - and one invalid stop voids the whole
+   declaration, leaving exactly the smallest bars missing. */
+const BAR_SCALES = 6;
+
+function bar(value, max) {
+  const pct = max > 0 ? 100 * Number(value || 0) / max : 0;
+  const stop = zoom => Math.min(100, pct * zoom).toFixed(4) + '%';
+  const parts = [];
+  for (let i = 0; i < BAR_SCALES; ++i) {
+    const shade = 'color-mix(in srgb, var(--bar-from) ' +
+                  Math.round(100 * (1 - i / BAR_SCALES)) + '%, var(--bar-to))';
+    /* Step i spans the previous step's end to this one's: 0 -> x1 -> x10 -> x100 -> ... */
+    parts.push(shade + ' ' + (i === 0 ? '0%' : stop(Math.pow(10, i - 1))),
+               shade + ' ' + stop(Math.pow(10, i)));
+  }
+  parts.push('transparent ' + stop(Math.pow(10, BAR_SCALES - 1)), 'transparent 100%');
+  return ' style="background-image:linear-gradient(to right,' + parts.join(',') + ')"';
+}
+
 function bytes(n) {
   n = Number(n);
   if (!isFinite(n) || n === 0) return '0 B';
@@ -384,7 +420,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, md, initTheme,
+  esc, $, $$, rows, bytes, bar, md, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,
