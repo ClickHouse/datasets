@@ -35,9 +35,15 @@ CONTENT_TYPES = {
     '.svg': 'image/svg+xml',
     '.wasm': 'application/wasm',
 }
+# Rebuilt rather than merged into: the files come from the repository every time, so a stale row
+# for a file that has been renamed or removed has no reason to survive - and keeping the table
+# append-only would leave a ReplacingMergeTree deciding between two rows whose `loaded_at` landed
+# in the same second, which is a coin toss, not an update. The handlers are dropped and recreated
+# by the statements below anyway, so the install already has a moment where the site is down.
 post('CREATE DATABASE IF NOT EXISTS site')
-post('CREATE TABLE IF NOT EXISTS site.assets ('
-     'path String, content_type String, body String, loaded_at DateTime DEFAULT now()) '
+post('DROP TABLE IF EXISTS site.assets SYNC')
+post('CREATE TABLE site.assets ('
+     'path String, content_type String, body String, loaded_at DateTime64(3) DEFAULT now64(3)) '
      'ENGINE = ReplacingMergeTree(loaded_at) ORDER BY path')
 
 static = os.path.join('site', 'static')

@@ -15,9 +15,10 @@
   --bar-bg: #e6e6e6;
 }
 html[data-theme="dark"] {
-  /* Pure black page, pure white body text, but secondary text goes back to grey here: on black
-     the contrast of pure white is high enough that an undifferentiated page reads as flat. */
-  --bg: #000000; --fg: #ffffff; --dim: #9e9e9e; --line: #3a3a3a;
+  /* Pure black page, but grey text on it - the same two greys the ClickHouse Web UI's dark theme
+     uses (--text-color #CCC, --misc-text-color #888). Pure white on pure black is harsher than
+     it looks in a mockup, and leaves nothing to distinguish secondary text with. */
+  --bg: #000000; --fg: #cccccc; --dim: #888888; --line: #3a3a3a;
   --accent: #6cf; --magenta: #f0f;
   --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #000000; --hit: #ffff00;
   --bar-bg: #262626;
@@ -159,10 +160,40 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
 .editor .play-input { height: auto; min-height: 3em; font-size: 14px; }
 .editor .play-backdrop { font-size: 14px; }
 
-/* The result area: Play's two components, which bring their own shadow DOM and need nothing
-   from here beyond somewhere to sit. */
+/* The result area: Play's two components, which bring their own shadow DOM.
+
+   The custom properties are the preset Play's own notebook mode sets on a `query-result` that has
+   to live inside a container rather than own the page. Without `--result-max-width` and
+   `--result-overflow` a wide result stretches the page sideways; with them the table caps at its
+   container and scrolls on both axes inside itself, and its header stays stuck to its own top
+   edge. Every font size inside the component is relative, so one declaration here sizes the
+   whole result. */
 .out:not(:empty) { border-top: 1px solid var(--line); }
 .out query-progress { display: block; padding: 6px 16px; }
+.out query-result {
+  display: block;
+  font-size: 12px;
+  --result-top-margin: 0;
+  --result-max-height: 60vh;
+  --result-max-width: 100%;
+  --result-overflow: auto;
+  --result-header-top: 0;
+  --result-header-border: var(--border-color);
+  --result-hint-top: 100%;
+  --result-hint-shift: none;
+  --result-last-resizer-right: 0px;
+}
+
+/* The editor a `view` opens under a table's row, which is the same thing an example query gets. */
+table.tables tr.viewrow td { padding: 0; border-bottom: 0; }
+.viewer { display: none; }
+.viewer.open { display: block; border-bottom: 1px solid var(--line); }
+.viewer > .head {
+  padding: 8px 16px; background: var(--code-bg); color: var(--code-fg);
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.viewer > .head .t { font-weight: 500; font-size: 15px; }
 
 button, .ico {
   font-family: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);
@@ -171,7 +202,12 @@ button, .ico {
 button:hover, .ico:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 
-table.tables { width: 100%; border-collapse: collapse; }
+/* Fixed layout: a `view` result lives in a cell of this table, and an auto layout would let that
+   cell stretch the table - and the page - to the width of the widest result. */
+table.tables { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.tables col.w { width: 18%; }
+table.tables col.i { width: 140px; }
+table.tables td code { overflow-wrap: anywhere; }
 table.tables td { padding: 8px 16px; border-bottom: 1px solid var(--line); }
 table.tables th {
   text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase;

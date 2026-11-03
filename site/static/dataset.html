@@ -80,25 +80,47 @@ query editor and result table are the ones from the server's own Play UI.</foote
     D.$('#tables').innerHTML =
       '<div class="card"><div class="head"><span class="t">' + P.tables.length +
         ' table' + (P.tables.length === 1 ? '' : 's') +
-        ' &middot; ' + D.human(sum('rows')) + ' rows' +
+        ' &middot; ' + D.rows(sum('rows')) + ' rows' +
         ' &middot; ' + D.bytes(sum('bytes')) + '</span></div>' +
-      '<table class="tables"><thead><tr>' +
+      /* Fixed layout with explicit widths: the result a `view` opens lives in a cell of this
+         table, and with an auto layout that cell would stretch the table - and the page - to the
+         width of the widest result. Fixed widths make the cell definite, which is also what lets
+         the result cap itself at 100% and scroll inside. */
+      '<table class="tables"><colgroup><col><col class="w"><col class="w"><col class="i">' +
+      '</colgroup><thead><tr>' +
         '<th>table</th>' +
         '<th class="n sortable' + on('rows') + '" data-sort="rows">rows</th>' +
         '<th class="n sortable' + on('bytes') + '" data-sort="bytes">size</th>' +
         '<th></th></tr></thead><tbody>' + list.map(t =>
         '<tr><td><code>' + D.esc(t.name) + '</code></td>' +
-        '<td class="n bar"' + bar(t.rows, maxRows) + '>' + (t.rows ? D.human(t.rows) : '') + '</td>' +
+        '<td class="n bar"' + bar(t.rows, maxRows) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
         '<td class="n bar"' + bar(t.bytes, maxBytes) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
         '<td style="width:1%"><div class="icons">' +
           '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
               D.esc(t.name) + ' LIMIT 100">view</button>' +
           '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
         '</div></td></tr>' +
-        '<tr><td colspan="4" style="padding:0"><div class="out" id="out-' + D.esc(t.name) + '" style="display:none"></div></td></tr>'
+        '<tr class="viewrow"><td colspan="4"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
       ).join('') + '</tbody></table></div>';
   }
   renderTables();
+
+  /* `view` opens the table's SELECT * in the same kind of editor an example query gets, so it can
+     be edited and re-run. Built once per table, then toggled. */
+  function openViewer(name) {
+    const host = D.$('#out-' + CSS.escape(name));
+    if (host.dataset.built) { host.classList.toggle('open'); return; }
+    host.dataset.built = '1';
+    host.classList.add('open');
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.innerHTML = '<span class="t">' + D.esc(name) + '</span>' +
+                     '<span class="icons"><button class="ico run">run</button></span>';
+    host.appendChild(head);
+    const box = D.queryBox(host, 'SELECT * FROM ' + D.DB + '.`' + name + '` LIMIT 100',
+                           head.querySelector('.run'));
+    box.run();
+  }
 
   D.$('#tables').addEventListener('click', e => {
     const th = e.target.closest('.sortable');
@@ -109,13 +131,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
       return;
     }
     const v = e.target.closest('.view');
-    if (v) {
-      const out = D.$('#out-' + CSS.escape(v.dataset.t));
-      if (out.style.display === 'block' && out.innerHTML) { out.style.display = 'none'; return; }
-      out.style.display = 'block';
-      D.runInto('SELECT * FROM ' + D.DB + '.`' + v.dataset.t + '` LIMIT 100', out, null);
-      return;
-    }
+    if (v) { openViewer(v.dataset.t); return; }
     const d = e.target.closest('.dl');
     if (d) { showMenu(d, d.dataset.t); }
   });
@@ -175,25 +191,18 @@ query editor and result table are the ones from the server's own Play UI.</foote
      behaves exactly as it does in /play: sortable, filterable, paginated - all server-side. */
   if (P.queries.length) {
     D.$('#queries').innerHTML = '<h2>Example queries</h2>' + P.queries.map((q, i) =>
-      '<div class="card">' +
+      '<div class="card" id="qc-' + i + '">' +
         '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
-          '<span class="icons"><button class="ico run" data-i="' + i + '">run</button></span></div>' +
+          '<span class="icons"><button class="ico run">run</button></span></div>' +
         (q.note ? '<div class="qnote">' + D.md(q.note) + '</div>' : '') +
-        '<div class="editor" id="sql-' + i + '"></div>' +
-        '<div class="out" id="qout-' + i + '"></div>' +
       '</div>').join('');
 
-    const editors = P.queries.map((q, i) => D.makeEditor(D.$('#sql-' + i), q.sql));
-
-    const run = (i) => D.runInto(editors[i].value, D.$('#qout-' + i), D.$('.run[data-i="' + i + '"]'));
-    D.$('#queries').addEventListener('click', e => {
-      const b = e.target.closest('.run'); if (!b) return;
-      run(b.dataset.i);
+    /* The same helper the table viewer uses, so an example and a `SELECT *` behave identically:
+       both are an editable, re-runnable query. */
+    P.queries.forEach((q, i) => {
+      const card = D.$('#qc-' + i);
+      D.queryBox(card, q.sql, card.querySelector('.run'));
     });
-    /* Ctrl/Cmd+Enter runs, as it does in Play. */
-    editors.forEach((input, i) => input.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(i); }
-    }));
   }
 
   D.$('#readme').innerHTML = D.md(P.readme);

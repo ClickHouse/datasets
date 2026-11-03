@@ -195,6 +195,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatReadableBytes, formatReadableRows,
+    digitGroupsHTML,
     queryIsShapeable,
     /* The cell a result element belongs to, in the form the components expect.
 
@@ -408,6 +409,12 @@ def extract_rule(lines, lo, hi, selector):
 EDITOR_SELECTORS = ['#query_div', '#query', '#query.has-backdrop', '#query-backdrop',
                     '#query-backdrop::highlight(query-selection)',
                     'input, textarea', 'input:focus, textarea:focus', '.monospace']
+# A couple of Play's rules live inside a component's shadow DOM but are needed in the light DOM
+# too, because this site renders the same markup outside the component - `.num-sep` is the empty
+# element `digitGroupsHTML` puts between digit groups, which the dataset lists use for their row
+# counts. Searched across the whole file rather than the head stylesheet.
+SHADOW_RULES = ['.num-sep']
+
 EDITOR_REWRITE = [
     ('#query-backdrop', '.play-backdrop'),
     ('#query_div', '.play-editor'),
@@ -419,12 +426,15 @@ EDITOR_REWRITE = [
     ('#query-backdrop::highlight(query-selection)', '.play-backdrop::highlight(query-selection)'),
 ]
 
-# Play writes `selector` and `{` on separate lines; the body starts after the brace.
+# Play writes `selector` and `{` on separate lines; the body starts after the brace. Dedent by
+# the rule's own indentation, which differs between the head stylesheet and the rules that live
+# inside a component's shadow-DOM template.
 def rule_body(lines, a, b):
     start = a + 1
     if lines[start].strip() == '{':
         start += 1
-    return '\n'.join(l[8:] if l.startswith('        ') else l for l in lines[start:b])
+    pad = len(lines[a]) - len(lines[a].lstrip())
+    return '\n'.join(l[pad:] if l[:pad].strip() == '' else l.lstrip() for l in lines[start:b])
 
 
 def write_css(lines, version):
@@ -459,6 +469,18 @@ def write_css(lines, version):
         i += 1
     if syntax:
         out.append('\n/* Token classes, as Play paints them. */\n' + '\n'.join(syntax) + '\n')
+
+    shadow = []
+    for selector in SHADOW_RULES:
+        span = extract_rule(lines, 0, len(lines), selector)
+        if not span:
+            print('extract-play: shadow rule not found, skipping: ' + selector, file=sys.stderr)
+            continue
+        a, b = span
+        shadow.append('%s\n{\n%s\n}' % (selector, rule_body(lines, a, b)))
+    if shadow:
+        out.append("\n/* Lifted out of a component's shadow DOM, because this site renders the same\n"
+                   '   markup in the light DOM as well. */\n' + '\n\n'.join(shadow) + '\n')
 
     # The editor's own rules, with Play's ids rewritten to this site's classes.
     editor = []

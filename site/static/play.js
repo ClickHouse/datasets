@@ -7552,6 +7552,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatReadableBytes, formatReadableRows,
+    digitGroupsHTML,
     queryIsShapeable,
     /* The cell a result element belongs to, in the form the components expect.
 

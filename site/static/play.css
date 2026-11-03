@@ -239,6 +239,15 @@ html[data-theme="dark"] .play,
 .q-syntax .q-underline { text-decoration: underline; }
 
 
+/* Lifted out of a component's shadow DOM, because this site renders the same
+   markup in the light DOM as well. */
+.num-sep
+{
+    display: inline-block;
+    width: 0.25ch;
+}
+
+
 /* The editor, with Play's ids rewritten to classes so a page can hold
    more than one. The typography of .play-input and .play-backdrop must stay
    identical or the highlighted layer drifts out of register with the text. */

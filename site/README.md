@@ -82,14 +82,23 @@ clickable and combine.
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 
-- **view** on a table runs `SELECT * ... LIMIT 100` and renders it inline.
+- **view** on a table opens its `SELECT * ... LIMIT 100` in an editor and runs it — the same
+  thing an example query is, so it can be edited and re-run rather than being a result with no
+  query behind it.
 - **download** opens a format menu — Parquet, JSON lines + zstd and CSV + zstd first, then the
   rest. Each is a plain link to `/<db>/<table>.<format>`; ClickHouse answers with a
   `Content-Disposition`, so the browser saves it. Compression comes from the extension.
 - Every example query is syntax-highlighted, editable in place, and runs against the same server.
 
-Results use `JSONCompact`, which carries column types alongside the rows — that is what lets the
-table right-align numbers and show the type on hover, as the Play UI does.
+Results are requested as `JSONStringsEachRowWithProgress`, the format Play's own result element
+reads: every value arrives as a string (so a `UInt64` past 2^53 survives), the column types come
+with the header, and progress packets stream in-band. The result is bounded by its container
+rather than by the page — the same `--result-*` variables Play's notebook mode sets — so a wide
+result scrolls inside itself instead of stretching the page sideways.
+
+Row counts are shown in full, with the digit groups separated by an empty element rather than by
+a thin space, which is how the Web UI does it: the text stays a single run of digits, so copying
+a cell yields the digits alone.
 
 Everything the pages run sets `use_query_cache = 1`, so the second visitor to a page gets the
 example answers without touching the data.

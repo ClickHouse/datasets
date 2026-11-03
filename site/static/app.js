@@ -16,12 +16,21 @@ const esc = s => String(s === null || s === undefined ? '' : s)
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
-function human(n) {
-  n = Number(n);
-  if (!isFinite(n) || n === 0) return '0';
-  const u = ['', 'K', 'M', 'B', 'T'];
-  let i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; ++i; }
-  return (n < 10 && i ? n.toFixed(2) : n < 100 && i ? n.toFixed(1) : Math.round(n)) + u[i];
+/* A row count, in full and grouped, as HTML.
+
+   The groups are separated by an empty element rather than by a thin space, which is how the
+   ClickHouse Web UI does it: the text of the cell stays a single run of digits, so selecting the
+   number or copying the cell yields the digits alone - a real separator character would come
+   along with them. `Play.digitGroupsHTML` is Play's own function, and `.num-sep` is its own rule.
+
+   Grouped from five digits up, the same threshold the result table uses: below that the gaps
+   cost more than they help. Row counts arrive as decimal strings (they can exceed 2^53), so the
+   value is never put through Number. */
+function rows(n) {
+  const digits = String(n === null || n === undefined ? '' : n).replace(/[^0-9]/g, '');
+  if (!digits) return '0';
+  const bare = digits.replace(/^0+(?=\d)/, '');
+  return bare.length >= 5 ? Play.digitGroupsHTML(bare) : bare;
 }
 function bytes(n) {
   n = Number(n);
@@ -126,9 +135,9 @@ class Runner {
         if (!pending) return;
         /* Captured before `flushFragment` empties the fragment; the node references stay valid
            after the move, and the pinned-column layout needs them. */
-        const rows = fragment.querySelectorAll('tr');
+        const streamed = fragment.querySelectorAll('tr');
         el.flushFragment(fragment);
-        el._pinStreamedRows(rows);
+        el._pinStreamedRows(streamed);
         pending = 0;
       };
 
@@ -172,6 +181,9 @@ class Runner {
 
       this.progress.updateText(el.rowCount, el.elapsedNs, el.incompleteResult);
       this.progress.finish();
+      /* The filled bar means "this much of the query is done"; once it is done it means nothing,
+         so it goes. The line stays, with the check mark and the row/time counters. */
+      this.progress.clearBar();
     } catch (e) {
       if (e.name === 'AbortError') return;
       el.renderError(String(e));
@@ -262,6 +274,28 @@ function makeEditor(host, sql) {
   return input;
 }
 
+/* A runnable query: Play's editor over Play's result, with a run button and Ctrl/Cmd+Enter.
+
+   Both a dataset's example queries and the `view` of a table go through this, so the two are the
+   same thing - viewing a table opens its `SELECT *` in an editor that can be edited and re-run,
+   rather than a result with no query behind it. */
+function queryBox(host, sql, button) {
+  const editor = document.createElement('div');
+  editor.className = 'editor';
+  const out = document.createElement('div');
+  out.className = 'out';
+  host.appendChild(editor);
+  host.appendChild(out);
+
+  const input = makeEditor(editor, sql);
+  const run = () => runInto(input.value, out, button);
+  if (button) button.addEventListener('click', run);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+  });
+  return { input, out, run };
+}
+
 /* ---------- markdown ----------
    A tokenizer rather than a chain of replaces: these READMEs are full of pipes inside code spans
    and keywords inside strings, which a replace-based renderer corrupts. Fenced blocks and code
@@ -350,8 +384,8 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, human, bytes, md, initTheme,
-  runInto, runnerFor, Runner, makeEditor,
+  esc, $, $$, rows, bytes, md, initTheme,
+  runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,
 };
