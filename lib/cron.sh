@@ -62,11 +62,29 @@ EOF
         esac
         printf '%s %s cd %s && lib/run.sh %s update --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
+    # MONITORS ARE STAGGERED ACROSS THE HOUR, one minute apart, and that is not tidiness.
+    #
+    # They all used to default to the same "30 6 * * *". With the 27 datasets this machine
+    # scheduled until 2026-11-01 that was survivable; at 105 it was not. Every monitor queries
+    # tables of billions of rows and captures the result into a shell variable, so a hundred of
+    # them at the same instant is a hundred concurrent scans plus a hundred bash processes
+    # holding results. On 2026-11-03 one reached 192 GB and the kernel killed it
+    # (task_memcg=/system.slice/cron.service, task=bash), the writer was squeezed to the point of
+    # answering Code 241 to everything else, and the wikistat backfill died as collateral three
+    # minutes earlier. Three nightly sweeps in a row recorded nothing at all.
+    #
+    # A monitor that declares its own "# schedule:" keeps it; the rest are spread one per minute
+    # from 06:00, wrapping if there are more than sixty.
+    local minute=0
     for script in "$REPO_ROOT"/*/monitor/run.sh; do
         [ -f "$script" ] || continue
         ds="$(basename "$(dirname "$(dirname "$script")")")"
         is_selected "$ds" || continue
-        schedule="$(script_meta "$script" schedule)"; : "${schedule:=30 6 * * *}"
+        schedule="$(script_meta "$script" schedule)"
+        if [ -z "$schedule" ]; then
+            schedule="$((minute % 60)) $((6 + minute / 60)) * * *"
+            minute=$((minute + 1))
+        fi
         printf '%s %s cd %s && lib/run.sh %s monitor --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
     # Aggregated monitoring report (records results into the datasets.monitoring table).
@@ -74,7 +92,11 @@ EOF
     # "Error: command too long" and then ignores the ENTIRE FILE - every other job stops being
     # scheduled, silently. Naming 105 datasets made a 1,136-character line and did exactly that
     # on 2026-11-01. monitor-all.sh falls back to DATASETS_CRON_DATASETS, which is the same list.
-    printf '%s %s cd %s && lib/monitor-all.sh --record >/dev/null 2>&1\n' "0 7 * * *" "$user" "$repo"
+    # After the staggered per-dataset sweep above, not during it. One monitor a minute from 06:00
+    # means a hundred datasets run until about 07:45, and monitor-all runs every one of them
+    # AGAIN, sequentially, to record the results - overlapping the two doubles the load at
+    # exactly the hour that already proved too heavy.
+    printf '%s %s cd %s && lib/monitor-all.sh --record >/dev/null 2>&1\n' "0 9 * * *" "$user" "$repo"
 }
 
 cmd="${1:-render}"; shift || true
