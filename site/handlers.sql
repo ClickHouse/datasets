@@ -1,0 +1,129 @@
+-- The website, as SQL-defined HTTP handlers.
+--
+-- There is no backend. Every page is one query against the metadata tables, which hold the
+-- repository's own prose, and against system.tables, which holds the live sizes. The browser
+-- then talks to the same server directly - the plain HTTP interface for running a query, and the
+-- file-like /<db>/<table>.<format> endpoint for downloads - so nothing else has to exist.
+--
+-- Install with site/install-handlers.sh, which runs this against whichever server should serve
+-- the site. Handlers are server-local objects, not data, so they are not published.
+
+DROP HANDLER IF EXISTS site_index;
+DROP HANDLER IF EXISTS site_dataset;
+DROP HANDLER IF EXISTS site_css;
+DROP HANDLER IF EXISTS site_js;
+
+-- The two static files. One handler each rather than one parameterised handler, because the
+-- Content-Type has to be a constant: http_response_headers is a setting, and a setting cannot
+-- read a column.
+CREATE HANDLER site_css URL '/static/style.css' AS
+SELECT body FROM datasets.site_assets WHERE path = 'style.css'
+SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
+                                  'Cache-Control': 'max-age=300'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_js URL '/static/app.js' AS
+SELECT body FROM datasets.site_assets WHERE path = 'app.js'
+SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
+                                  'Cache-Control': 'max-age=300'}
+FORMAT RawBLOB;
+
+-- The list page. The template is a file in the repository; this fills in its four placeholders.
+--
+-- Sizes come from system.tables rather than from the metadata, because they change hourly and a
+-- stored copy would be wrong by the time anyone read it. A dataset's size is the sum over the
+-- tables it declares, so a table that has not been published yet simply contributes nothing.
+-- The list page lives at /datasets rather than /, because config-file handlers are matched
+-- before SQL-defined ones and ClickHouse's built-in set claims / for its health check. The
+-- reader's config.d redirects / here; see site/README.md.
+CREATE HANDLER site_index URL '/datasets' AS
+WITH
+    (SELECT body FROM datasets.site_assets WHERE path = 'index.html') AS tpl,
+    sizes AS
+    (
+        SELECT d.name AS name,
+               sum(t.total_rows)  AS rows,
+               sum(t.total_bytes) AS bytes,
+               count(t.name)      AS n_tables
+        FROM datasets.site_datasets AS d
+        ARRAY JOIN d.tables AS tbl
+        LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = tbl
+        GROUP BY d.name
+    ),
+    rows AS
+    (
+        SELECT tuple(d.name, d.title, d.summary,
+                     -- The search index. The whole README goes in: searching "documentation"
+                     -- has to mean the documentation, not just the title.
+                     d.readme,
+                     d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0), ifNull(s.n_tables, 0)
+               )::Tuple(name String, title String, summary String, doc String,
+                        tags Array(String), rows UInt64, bytes UInt64, tables UInt64) AS r
+        FROM datasets.site_datasets AS d
+        LEFT JOIN sizes AS s ON s.name = d.name
+        ORDER BY d.name
+    ),
+    (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
+    (SELECT count() FROM datasets.site_datasets) AS n,
+    (SELECT sum(total_rows) FROM system.tables WHERE database = 'datasets') AS all_rows,
+    (SELECT sum(total_bytes) FROM system.tables WHERE database = 'datasets') AS all_bytes
+-- THE DATA GOES IN LAST, and the order is not arbitrary. The JSON carries every README
+-- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
+-- data first and the counters afterwards would rewrite the inside of somebody's documentation.
+-- replaceAll rather than replaceOne because the templates use a placeholder more than once.
+SELECT replaceOne(replaceAll(replaceAll(replaceAll(
+           tpl,
+           '__COUNT__', toString(n)),
+           '__ROWS__',  formatReadableQuantity(all_rows)),
+           '__BYTES__', formatReadableSize(all_bytes)),
+           '__DATA__',  data)
+SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+         enable_http_compression = 1
+FORMAT RawBLOB;
+
+-- A dataset page. The name is a path segment, captured by the regexp and used as a query
+-- parameter, so it is bound rather than interpolated and cannot be made to mean anything else.
+CREATE HANDLER site_dataset URL REGEXP '/dataset/(?P<ds>[A-Za-z0-9_]+)' AS
+WITH
+    (SELECT body FROM datasets.site_assets WHERE path = 'dataset.html') AS tpl,
+    tbls AS
+    (
+        SELECT tuple(st.name, ifNull(t.total_rows, 0), ifNull(t.total_bytes, 0), st.attach_sql)
+               ::Tuple(name String, rows UInt64, bytes UInt64, create String) AS r
+        FROM datasets.site_tables AS st
+        LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
+        WHERE st.dataset = {ds:String}
+        ORDER BY st.name
+    ),
+    qs AS
+    (
+        SELECT tuple(title, note, sql)::Tuple(title String, note String, sql String) AS r
+        FROM datasets.site_queries
+        WHERE dataset = {ds:String}
+        ORDER BY seq, file
+    ),
+    (SELECT toJSONString(groupArray(r)) FROM tbls) AS tables_json,
+    (SELECT toJSONString(groupArray(r)) FROM qs)   AS queries_json,
+    page AS
+    (
+        SELECT toJSONString(tuple(name, title, tags, update_mode, schedule, readme)
+               ::Tuple(name String, title String, tags Array(String),
+                       update_mode String, schedule String, readme String)) AS j
+        FROM datasets.site_datasets
+        WHERE name = {ds:String}
+    )
+-- The name is substituted first and everywhere (it appears in the title and the heading),
+-- the data last - the README in that data may itself contain the text __NAME__.
+--
+-- The page object is three queries stitched together: the dataset's own row, its tables and its
+-- examples. Stitching the JSON rather than building one nested value keeps each part a plain,
+-- readable SELECT.
+SELECT replaceOne(replaceAll(
+           tpl,
+           '__NAME__', {ds:String}),
+           '__DATA__',
+           concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),
+                  ',"tables":', tables_json, ',"queries":', queries_json, '}'))
+SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+         enable_http_compression = 1
+FORMAT RawBLOB;

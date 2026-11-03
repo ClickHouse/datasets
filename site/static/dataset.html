@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__NAME__ &mdash; datasets</title>
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+<div class="wrap">
+<header>
+  <div class="nav"><a href="/">&larr; all datasets</a></div>
+  <h1 id="title">__NAME__</h1>
+  <div class="sub" id="sub"></div>
+</header>
+
+<div id="tables"></div>
+<div class="attach">
+  <h2>Get it</h2>
+  <div id="get"></div>
+</div>
+<div id="queries"></div>
+<h2>Documentation</h2>
+<div class="md" id="readme"></div>
+</div>
+
+<script src="/static/app.js"></script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  const D = window.DS, P = JSON.parse(document.getElementById('data').textContent);
+  document.title = P.name + ' - datasets';
+  D.$('#title').textContent = P.title || P.name;
+  D.$('#sub').innerHTML = P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
+    ' &nbsp; ' + D.esc(P.update_mode === 'cron' ? 'updated on a schedule: ' + P.schedule
+                     : P.update_mode === 'daemon' ? 'updated continuously' : 'static');
+
+  /* ---------- tables, with a view and a download for each ----------
+     Both go through the server's file-like HTTP API: GET /<db>/<table>.<format> answers with a
+     Content-Disposition, so the browser downloads it rather than rendering it, and the format
+     and compression come from the extension alone. No endpoint of ours is involved. */
+  const FORMATS = [
+    ['parquet', 'Parquet'], ['jsonl.zst', 'JSON lines, zstd'], ['csv.zst', 'CSV, zstd'],
+    ['-', ''],
+    ['csv', 'CSV'], ['tsv', 'TSV'], ['jsonl', 'JSON lines'], ['json', 'JSON'],
+    ['parquet.zst', 'Parquet, zstd'], ['tsv.zst', 'TSV, zstd'], ['native.zst', 'Native, zstd'],
+    ['arrow', 'Arrow'], ['orc', 'ORC'], ['avro', 'Avro']
+  ];
+  D.$('#tables').innerHTML =
+    '<div class="card"><div class="head"><span class="t">' + P.tables.length +
+    ' table' + (P.tables.length === 1 ? '' : 's') + '</span></div>' +
+    '<table class="tables"><tbody>' + P.tables.map(t =>
+      '<tr><td><code>' + D.esc(t.name) + '</code></td>' +
+      '<td class="n">' + (t.rows ? D.human(t.rows) + ' rows' : '') + '</td>' +
+      '<td class="n">' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
+      '<td style="width:1%"><div class="icons">' +
+        '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
+            D.esc(t.name) + ' LIMIT 100">view</button>' +
+        '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
+      '</div></td></tr>' +
+      '<tr><td colspan="4" style="padding:0"><div class="out" id="out-' + D.esc(t.name) + '" style="display:none"></div></td></tr>'
+    ).join('') + '</tbody></table></div>';
+
+  D.$('#tables').addEventListener('click', e => {
+    const v = e.target.closest('.view');
+    if (v) {
+      const out = D.$('#out-' + CSS.escape(v.dataset.t));
+      if (out.style.display === 'block' && out.innerHTML) { out.style.display = 'none'; return; }
+      out.style.display = 'block';
+      D.runInto('SELECT * FROM ' + D.DB + '.`' + v.dataset.t + '` LIMIT 100', out, v);
+      return;
+    }
+    const d = e.target.closest('.dl');
+    if (d) { showMenu(d, d.dataset.t); }
+  });
+
+  function showMenu(btn, table) {
+    D.$$('.menu').forEach(m => m.remove());
+    const m = document.createElement('div');
+    m.className = 'menu';
+    m.innerHTML = '<div class="lbl">Download ' + D.esc(table) + '</div>' +
+      FORMATS.map(f => f[0] === '-' ? '<div class="sep"></div>' :
+        '<a href="' + D.CH + '/' + D.DB + '/' + encodeURIComponent(table) + '.' + f[0] + '" download>' +
+        D.esc(f[1]) + ' <span class="dssum">.' + D.esc(f[0]) + '</span></a>').join('');
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect();
+    m.style.top = (window.scrollY + r.bottom + 4) + 'px';
+    m.style.left = Math.max(8, window.scrollX + r.right - m.offsetWidth) + 'px';
+    setTimeout(() => document.addEventListener('click', function close(ev) {
+      if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', close); }
+    }), 0);
+  }
+
+  /* ---------- how to get it ---------- */
+  const attachOne = P.tables.map(t =>
+    '-- ' + t.name + '\n' + t.create).join('\n\n');
+  D.$('#get').innerHTML =
+    '<div class="card"><div class="head"><span class="t">Install ClickHouse</span></div>' +
+    '<div class="sql">' + D.highlight('curl https://clickhouse.com/ | sh') + '</div></div>' +
+    '<div class="card"><div class="head"><span class="t">Attach just this dataset</span>' +
+      '<button class="ico copy" data-c="one">copy</button></div>' +
+    '<div class="sql" id="attach-one">' + D.highlight(attachOne) + '</div></div>' +
+    '<div class="card"><div class="head"><span class="t">Or the whole collection</span>' +
+      '<button class="ico copy" data-c="all">copy</button></div>' +
+    '<div class="sql" id="attach-all">' + D.highlight(
+      "ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic\n" +
+      "SETTINGS disk = disk(type = 's3_plain_rewritable',\n" +
+      "                     endpoint = 'https://data.clickhouse.com/public-datasets/db/',\n" +
+      "                     no_sign_request = true, readonly = true),\n" +
+      "         lazy_load_tables = true;\n\n" +
+      "SELECT * FROM datasets.`" + (P.tables[0] ? P.tables[0].name : 'cve') + "` LIMIT 10;") +
+    '</div></div>';
+  const texts = { one: attachOne, all: D.$('#attach-all').textContent };
+  D.$('#get').addEventListener('click', e => {
+    const b = e.target.closest('.copy'); if (!b) return;
+    navigator.clipboard.writeText(texts[b.dataset.c]).then(() => {
+      b.textContent = 'copied'; setTimeout(() => { b.textContent = 'copy'; }, 1200);
+    });
+  });
+
+  /* ---------- example queries ---------- */
+  if (P.queries.length) {
+    D.$('#queries').innerHTML = '<h2>Example queries</h2>' + P.queries.map((q, i) =>
+      '<div class="card">' +
+        '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
+          '<span class="icons"><button class="ico run" data-i="' + i + '">run</button></span></div>' +
+        (q.note ? '<div class="qnote">' + D.md(q.note) + '</div>' : '') +
+        '<div class="sql" id="sql-' + i + '" contenteditable="plaintext-only" spellcheck="false">' +
+            D.highlight(q.sql) + '</div>' +
+        '<div class="out" id="qout-' + i + '"></div>' +
+      '</div>').join('');
+    D.$('#queries').addEventListener('click', e => {
+      const b = e.target.closest('.run'); if (!b) return;
+      const i = b.dataset.i;
+      D.runInto(D.$('#sql-' + i).textContent, D.$('#qout-' + i), b);
+    });
+    /* Re-highlight after an edit, keeping the caret where the typist left it. */
+    D.$$('.sql[contenteditable]').forEach(el => {
+      el.addEventListener('blur', () => { el.innerHTML = D.highlight(el.textContent); });
+    });
+  }
+
+  D.$('#readme').innerHTML = D.md(P.readme);
+})();
+</script>
+</body></html>
