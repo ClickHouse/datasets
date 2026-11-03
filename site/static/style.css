@@ -86,12 +86,13 @@ table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-
 /* Pure yellow in both themes, so the ink on it is always black. */
 .hit { background: var(--hit); color: #000; }
 
-/* A figure's cell carries a bar proportional to the value, drawn from the right edge (the
-   numbers are right-aligned, so the bars and the digits share an edge) and filling the cell's
-   full height. A gradient rather than a pseudo-element, so nothing has to be stacked above it
-   and the text needs no z-index of its own. */
+/* A figure's cell carries a bar proportional to the value, filling the cell's full height and
+   growing from the left, so every bar in a column starts at the same edge and their lengths can
+   be compared against each other at a glance - which is the whole point of drawing them.
+   A gradient rather than a pseudo-element, so nothing has to be stacked above it and the text
+   needs no z-index of its own. */
 td.bar {
-  background-image: linear-gradient(to left,
+  background-image: linear-gradient(to right,
     var(--bar-bg) 0 var(--bar, 0%), transparent var(--bar, 0%));
   background-repeat: no-repeat;
 }
@@ -215,14 +216,10 @@ table.tables th {
   white-space: nowrap;
 }
 table.tables th.n { text-align: left; }
-/* Unlike the dataset list, this table's figures are left-aligned - they sit next to the table
-   name and read as part of the same line - so the headers and the size bars start on the left
-   edge too. */
+/* Unlike the dataset list, this table's figures are left-aligned: they sit next to the table
+   name and read as part of the same line. The bars need no override - they grow from the left
+   in both lists. */
 table.tables td.n { text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
-table.tables td.bar {
-  background-image: linear-gradient(to right,
-    var(--bar-bg) 0 var(--bar, 0%), transparent var(--bar, 0%));
-}
 .icons { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
 .menu {
   position: absolute; background: var(--bg); border: 1px solid var(--fg);
