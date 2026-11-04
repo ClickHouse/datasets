@@ -60,4 +60,4 @@ ENGINE = MergeTree
 -- answer, and one tag is a tiny slice of 220 million rows. ddate next so a period range prunes
 -- within it, then the filing.
 ORDER BY (tag, ddate, adsh, qtrs, segments, coreg)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

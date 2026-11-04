@@ -22,4 +22,4 @@ ATTACH TABLE datasets.lodes_files UUID '06ced86d-a25d-5405-babd-bab61caadfce'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (dataset, state, part, year)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

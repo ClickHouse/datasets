@@ -27,4 +27,4 @@ ATTACH TABLE datasets.asos_stations UUID '9598be44-d723-5af9-a664-df23ed92d4a4'
 )
 ENGINE = MergeTree
 ORDER BY station
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

@@ -17,4 +17,4 @@ ATTACH TABLE datasets.textbench_files UUID '6bb571df-a59b-5a26-8941-be15636ac4fa
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY part
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets';

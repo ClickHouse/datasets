@@ -59,4 +59,4 @@ ENGINE = MergeTree
 -- collection uses: it puts buildings that are near each other on the ground near each other on
 -- disk, so a bounding-box query reads a few contiguous ranges instead of the whole world.
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

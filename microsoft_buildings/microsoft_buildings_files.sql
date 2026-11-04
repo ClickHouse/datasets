@@ -27,4 +27,4 @@ ATTACH TABLE datasets.microsoft_buildings_files UUID '140d2068-ea8c-5074-8890-f8
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. 30,000 rows.
 ORDER BY (country, quadkey)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

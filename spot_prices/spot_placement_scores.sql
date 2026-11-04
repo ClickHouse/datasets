@@ -81,4 +81,4 @@ ENGINE = ReplacingMergeTree
 -- instance_tier sits beside instance_type because together they are the SKU: Azure sells
 -- 'A1' as both Basic and Standard, and without the tier those two collapse onto one key.
 ORDER BY (cloud, region, instance_type, instance_tier, date, zone, target_capacity, time)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 60;

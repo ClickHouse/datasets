@@ -22,4 +22,4 @@ ATTACH TABLE datasets.geonames_hierarchy UUID '5ca6726a-92e6-5781-bd25-f0af5253a
 ENGINE = MergeTree
 -- No PARTITION BY. 500,000 rows.
 ORDER BY (parent_id, child_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

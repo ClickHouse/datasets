@@ -45,4 +45,4 @@ ATTACH TABLE datasets.world_bank_wdi_series UUID '2dd426a9-0ec7-5a10-a273-4bc869
 ENGINE = MergeTree
 -- No PARTITION BY. 1,498 rows.
 ORDER BY indicator_code
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

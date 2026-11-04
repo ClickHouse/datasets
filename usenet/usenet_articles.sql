@@ -74,4 +74,4 @@ ENGINE = MergeTree
 -- By group then date, because "what did this newsgroup look like over time" is what the archive
 -- is for; path completes the key for the articles with no usable date.
 ORDER BY (newsgroup, date, path)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

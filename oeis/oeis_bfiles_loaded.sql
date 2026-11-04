@@ -19,4 +19,4 @@ ATTACH TABLE datasets.oeis_bfiles_loaded UUID '046fbab6-ed5e-54ce-b18e-d330849cb
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY prefix
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

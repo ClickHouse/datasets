@@ -27,4 +27,4 @@ ENGINE = ReplacingMergeTree
 -- No PARTITION BY. A tag is redefined identically in every quarter it appears, so the table is
 -- deduplicated on (tag, version) rather than accumulating 69 copies of us-gaap.
 ORDER BY (tag, version)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

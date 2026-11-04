@@ -31,4 +31,4 @@ ATTACH TABLE datasets.sec_financials_presentation UUID '8fbb63db-0f4e-58b6-a319-
 ENGINE = MergeTree
 -- No PARTITION BY. ~50 million rows.
 ORDER BY (adsh, report, line)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

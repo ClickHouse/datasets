@@ -71,4 +71,4 @@ ENGINE = MergeTree
 -- in Brazil" is the shape of most questions here, and it groups a country's places together on
 -- disk, which is also how they are read.
 ORDER BY (country_code, feature_class, feature_code, geonameid)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

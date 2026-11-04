@@ -19,4 +19,4 @@ ATTACH TABLE datasets.epstein_files_sources UUID 'f9447e6a-5aa4-573e-b0bf-3feeb5
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. One row per source file.
 ORDER BY (repo, file)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

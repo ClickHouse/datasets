@@ -30,4 +30,4 @@ ATTACH TABLE datasets.acs_pums_labels UUID '2d557f02-20ca-5f4c-9baa-2c77711081da
 )
 ENGINE = ReplacingMergeTree(checked_at)
 ORDER BY (vintage, period, record_type, name, lo)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

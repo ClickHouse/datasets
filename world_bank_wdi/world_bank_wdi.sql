@@ -57,4 +57,4 @@ ENGINE = MergeTree
 -- countries, these years"), and one indicator is 1/1500th of the table. Country before year
 -- because a country's own series through time is the next most common read.
 ORDER BY (indicator_code, country_code, year)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

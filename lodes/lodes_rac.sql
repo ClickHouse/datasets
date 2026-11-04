@@ -73,4 +73,4 @@ ENGINE = MergeTree
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
 ORDER BY (year, h_geocode)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

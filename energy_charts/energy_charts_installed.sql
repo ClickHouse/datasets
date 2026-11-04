@@ -32,4 +32,4 @@ ENGINE = MergeTree
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
 ORDER BY (country, time_step, series, period)
-SETTINGS disk = 'datasets', refresh_parts_interval = 21600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

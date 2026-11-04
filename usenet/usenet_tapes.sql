@@ -19,4 +19,4 @@ ATTACH TABLE datasets.usenet_tapes UUID '78fcaf6d-bf57-585d-969f-e61a28c100d9'
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. ~142 rows.
 ORDER BY tape
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

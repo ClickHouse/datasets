@@ -40,4 +40,4 @@ ENGINE = MergeTree
 -- No PARTITION BY. 19 million rows.
 -- By place, because every use of this table starts from a geonameid in geonames.
 ORDER BY (geonameid, isolanguage, alternate_name_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

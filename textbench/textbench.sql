@@ -69,4 +69,4 @@ ENGINE = MergeTree
 -- No PARTITION BY, as everywhere in this collection, and the benchmark does not ask for one
 -- either - its own statement declares only a PRIMARY KEY.
 ORDER BY (ServiceName, Timestamp)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

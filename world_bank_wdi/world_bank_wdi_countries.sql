@@ -64,4 +64,4 @@ ATTACH TABLE datasets.world_bank_wdi_countries UUID '86c40050-57a4-5c0a-90f7-c5d
 ENGINE = MergeTree
 -- No PARTITION BY. 265 rows.
 ORDER BY country_code
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

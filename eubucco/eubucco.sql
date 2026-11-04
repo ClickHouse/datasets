@@ -73,4 +73,4 @@ ENGINE = MergeTree
 -- contiguous granules rather than a continent. The country is recoverable from the position,
 -- so it does not need to lead the key.
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

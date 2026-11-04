@@ -56,4 +56,4 @@ ENGINE = MergeTree
 -- No PARTITION BY. ~1 million rows over the whole archive.
 -- cik first because "this company, over time" is the question; adsh completes the key.
 ORDER BY (cik, period, adsh)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

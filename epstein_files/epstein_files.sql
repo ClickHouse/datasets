@@ -66,4 +66,4 @@ ENGINE = MergeTree
 -- By Bates number, which is the production's own order and therefore the order the documents
 -- were produced in; page completes the key.
 ORDER BY (bates_number, page)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

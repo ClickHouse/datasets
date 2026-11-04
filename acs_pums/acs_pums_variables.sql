@@ -24,4 +24,4 @@ ATTACH TABLE datasets.acs_pums_variables UUID '87ca6027-bac9-5370-9713-5c2a6e2a8
 )
 ENGINE = ReplacingMergeTree(checked_at)
 ORDER BY (vintage, period, record_type, name)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -25,4 +25,4 @@ ATTACH TABLE datasets.sec_financials_quarters UUID '1959911a-02fd-5b69-990e-af78
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. ~69 rows.
 ORDER BY quarter
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

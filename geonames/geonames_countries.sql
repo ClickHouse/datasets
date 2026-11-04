@@ -34,4 +34,4 @@ ATTACH TABLE datasets.geonames_countries UUID 'd4434182-8588-55be-a215-099491dc9
 ENGINE = MergeTree
 -- No PARTITION BY. ~250 rows.
 ORDER BY iso
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

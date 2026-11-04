@@ -32,4 +32,4 @@ ATTACH TABLE datasets.geonames_admin_divisions UUID 'b12db53a-e4ea-5584-bae5-c27
 ENGINE = MergeTree
 -- No PARTITION BY. 51,000 rows.
 ORDER BY (level, code)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

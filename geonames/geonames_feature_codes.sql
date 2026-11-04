@@ -19,4 +19,4 @@ ATTACH TABLE datasets.geonames_feature_codes UUID '3e1b1a97-2d73-5e36-87f7-0e447
 ENGINE = MergeTree
 -- No PARTITION BY. 685 rows.
 ORDER BY (feature_class, feature_code)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

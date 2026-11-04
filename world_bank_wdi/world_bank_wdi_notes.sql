@@ -39,4 +39,4 @@ ENGINE = MergeTree
 -- Same leading column as world_bank_wdi, so a note is looked up the way the observation it
 -- annotates was found.
 ORDER BY (scope, indicator_code, country_code, year)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -17,4 +17,4 @@ ATTACH TABLE datasets.enron_files UUID '3ce32fd3-0de7-59f5-94ed-ff1aa8d5e4a7'
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. One row.
 ORDER BY archive
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

@@ -75,4 +75,4 @@ ENGINE = MergeTree
 -- By mailbox and folder, because "what did this person have" is the question the corpus is
 -- organised around and the one it answers best; date orders within a folder.
 ORDER BY (employee, folder, date, path)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';

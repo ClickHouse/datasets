@@ -42,4 +42,4 @@ ENGINE = MergeTree
 -- published one file per authority - so it goes at the front of the sort key instead, where it
 -- prunes just as well and costs nothing.
 ORDER BY (local_authority, uprn)
-SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets';
