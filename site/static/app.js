@@ -740,11 +740,25 @@ function md(src, opts) {
   return out.join('\n').replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), (_, i) => keep[+i]);
 }
 
-/* ---------- theme ----------
+/* ---------- page chrome ----------
    The theme is set before first paint by an inline script in the page head, so there is no flash;
-   this only wires the switcher. Play's components read the same `data-theme`, through the
-   variables play.css scopes onto `.play`. */
-function initTheme() {
+   this wires the switcher. Play's components read the same `data-theme`, through the variables
+   play.css scopes onto `.play`.
+
+   It also publishes the header's height as `--header-h`. The header is sticky, and so is the
+   result table's own column header, inside the component's shadow DOM; without a measurement the
+   second would stick to the top of the viewport and slide underneath the first. The height is
+   measured rather than assumed because it changes - a dataset with enough tags wraps the title
+   row onto two lines. */
+function initChrome() {
+  const header = $('header');
+  if (header) {
+    const measure = () => document.documentElement.style.setProperty(
+      '--header-h', header.getBoundingClientRect().height + 'px');
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(header);
+    else window.addEventListener('resize', measure);
+  }
   const btn = $('#theme');
   const sync = () => {
     if (btn) btn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -759,7 +773,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, barScales, md, resolveLink, resolveImage, cadence, initTheme,
+  esc, $, $$, rows, bytes, bar, barScales, md, resolveLink, resolveImage, cadence, initChrome,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,

@@ -74,7 +74,14 @@ a:hover { text-decoration: underline; }
 
 .wrap { max-width: none; margin: 0; padding: 0; }
 
-header { border-bottom: 2px solid var(--fg); padding: 18px 16px 14px; margin-bottom: 0; }
+/* Pinned, so the collection's name and the dataset's stay in view while reading a long README
+   or paging a result. It needs its own background - the page scrolls underneath it - and a
+   z-index above the result table, whose column header is sticky too. */
+header {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--bg);
+  border-bottom: 2px solid var(--fg); padding: 18px 16px 14px; margin-bottom: 0;
+}
 /* The name, then what kind of thing it is and how often it moves - all on one line, with the
    description underneath. Baseline-aligned so the tags sit on the name's own line, and wrapping
    so a dataset with eight tags pushes them onto a second row instead of off the page. */
@@ -308,7 +315,8 @@ textarea:focus, input:focus { outline: none; }
   --result-max-height: none;
   --result-max-width: 100%;
   --result-overflow: auto hidden;
-  --result-header-top: 0;
+  /* The result's column header parks below the page header rather than under it. */
+  --result-header-top: var(--header-h, 0px);
   --result-header-border: var(--border-color);
   --result-hint-top: 100%;
   --result-hint-shift: none;
