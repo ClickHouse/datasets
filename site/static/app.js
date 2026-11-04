@@ -42,35 +42,49 @@ function rows(n) {
 
    The same value is drawn at several scales, each zoomed ten times further than the last, in
    progressively fainter shades - the scheme the ClickBench summary table uses, ported from its
-   own `barGradient`. On a single linear scale almost every bar here would be an invisible sliver
-   against the largest: the collection spans 8.6 orders of magnitude, from 3,868 rows to 1.7
+   own `barGradient`. On a single linear scale almost every bar in the dataset list would be an
+   invisible sliver: the collection spans 8.6 orders of magnitude, from 3,868 rows to 1.7
    trillion. With the ladder, the strongest shade is the true length and each fainter one is the
-   next ten-fold zoom, so a small dataset still shows something and the number of shades in a bar
+   next ten-fold zoom, so a small value still shows something and the number of shades in a bar
    tells you its order of magnitude at a glance.
 
-   ClickBench uses four scales, which covers the three orders its results span. Six are used here
-   because four would leave 31 of the 106 loaded datasets with no visible bar at all; six leaves
-   four, and those are genuinely more than seven orders below the largest.
+   HOW MANY RUNGS IS DECIDED BY THE COLUMN, not fixed (see `barScales`). A rung on which every
+   row has already reached 100% is the same bar for everybody and says nothing - on a dataset
+   whose tables are all within a factor of five, five of the six rungs were that, and the column
+   read as a row of solid blocks. Those rungs are dropped, and a shortened ladder starts from the
+   middle of the ramp rather than its strongest shade, so that a two-rung bar is not mistaken for
+   a six-rung one cut short.
 
-   The shades are mixed in CSS between two theme-owned endpoints rather than being spelled out,
-   so the ladder can grow without the stylesheet having to name every step. Percentages go
-   through toFixed, because a value this far below its maximum stringifies in exponential
-   notation ("2.27e-7%"), which is not valid CSS - and one invalid stop voids the whole
-   declaration, leaving exactly the smallest bars missing. */
+   The colours are mixed between two theme-owned endpoints, so the theme still decides them and
+   the ladder can be any length. Percentages go through toFixed, because a value far below its
+   maximum stringifies in exponential notation ("2.27e-7%"), which is not valid CSS - and one
+   invalid stop voids the whole declaration, leaving exactly the smallest bars missing. */
 const BAR_SCALES = 6;
 
-function bar(value, max) {
+/* How many rungs are worth drawing for a column: enough ten-fold zooms for the smallest value
+   in it to reach the full width, and no more. */
+function barScales(values, max) {
+  const nonZero = values.map(Number).filter(v => v > 0);
+  if (!nonZero.length || !(max > 0)) return 1;
+  const smallest = Math.min.apply(null, nonZero);
+  return Math.max(1, Math.min(BAR_SCALES, Math.ceil(Math.log10(max / smallest))));
+}
+
+function bar(value, max, scales) {
+  const n = Math.max(1, Math.min(BAR_SCALES, scales || BAR_SCALES));
   const pct = max > 0 ? 100 * Number(value || 0) / max : 0;
   const stop = zoom => Math.min(100, pct * zoom).toFixed(4) + '%';
+  /* A full ladder starts at the strongest shade; a shortened one starts mid-ramp. */
+  const top = n < BAR_SCALES ? 60 : 100;
   const parts = [];
-  for (let i = 0; i < BAR_SCALES; ++i) {
-    const shade = 'color-mix(in srgb, var(--bar-from) ' +
-                  Math.round(100 * (1 - i / BAR_SCALES)) + '%, var(--bar-to))';
-    /* Step i spans the previous step's end to this one's: 0 -> x1 -> x10 -> x100 -> ... */
+  for (let i = 0; i < n; ++i) {
+    const mix = n === 1 ? top : Math.round(top - (top - 15) * i / (n - 1));
+    const shade = 'color-mix(in srgb, var(--bar-from) ' + mix + '%, var(--bar-to))';
+    /* Rung i spans the previous rung's end to its own: 0 -> x1 -> x10 -> x100 -> ... */
     parts.push(shade + ' ' + (i === 0 ? '0%' : stop(Math.pow(10, i - 1))),
                shade + ' ' + stop(Math.pow(10, i)));
   }
-  parts.push('transparent ' + stop(Math.pow(10, BAR_SCALES - 1)), 'transparent 100%');
+  parts.push('transparent ' + stop(Math.pow(10, n - 1)), 'transparent 100%');
   return ' style="background-image:linear-gradient(to right,' + parts.join(',') + ')"';
 }
 
@@ -615,7 +629,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, md, resolveLink, resolveImage, cadence, initTheme,
+  esc, $, $$, rows, bytes, bar, barScales, md, resolveLink, resolveImage, cadence, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,

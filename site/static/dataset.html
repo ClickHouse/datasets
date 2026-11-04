@@ -77,6 +77,8 @@ query editor and result table are the ones from the server's own Play UI.</foote
   const num = (t, f) => Number(t[f] || 0);
   const maxRows = Math.max(1, ...P.tables.map(t => num(t, 'rows')));
   const maxBytes = Math.max(1, ...P.tables.map(t => num(t, 'bytes')));
+  const rowScales = D.barScales(P.tables.map(t => t.rows), maxRows);
+  const byteScales = D.barScales(P.tables.map(t => t.bytes), maxBytes);
   /* As in the list: one table has nothing to be compared with, so it gets no bar. */
   const bar = P.tables.length > 1 ? D.bar : () => '';
   const sum = f => P.tables.reduce((a, t) => a + num(t, f), 0);
@@ -99,21 +101,23 @@ query editor and result table are the ones from the server's own Play UI.</foote
          table, and with an auto layout that cell would stretch the table - and the page - to the
          width of the widest result. Fixed widths make the cell definite, which is also what lets
          the result cap itself at 100% and scroll inside. */
-      '<table class="tables"><colgroup><col><col class="w"><col class="w"><col class="i">' +
+      '<table class="tables"><colgroup><col><col class="w"><col class="w">' +
       '</colgroup><thead><tr>' +
         '<th>table</th>' +
         '<th class="n sortable' + on('rows') + '" data-sort="rows">rows</th>' +
         '<th class="n sortable' + on('bytes') + '" data-sort="bytes">size</th>' +
-        '<th></th></tr></thead><tbody>' + list.map(t =>
-        '<tr><td><code>' + D.esc(t.name) + '</code></td>' +
-        '<td class="n bar"' + bar(t.rows, maxRows) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
-        '<td class="n bar"' + bar(t.bytes, maxBytes) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
-        '<td style="width:1%"><div class="icons">' +
-          '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
-              D.esc(t.name) + ' LIMIT 100">view</button>' +
-          '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
-        '</div></td></tr>' +
-        '<tr class="viewrow"><td colspan="4"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
+        '</tr></thead><tbody>' + list.map(t =>
+        /* The actions sit with the name they act on, at the right of its column, rather than in
+           a column of their own at the far end of the row. */
+        '<tr><td class="namecell"><code>' + D.esc(t.name) + '</code>' +
+          '<span class="icons">' +
+            '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
+                D.esc(t.name) + ' LIMIT 100">view</button>' +
+            '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
+          '</span></td>' +
+        '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
+        '<td class="n bar"' + bar(t.bytes, maxBytes, byteScales) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td></tr>' +
+        '<tr class="viewrow"><td colspan="3"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
       ).join('') + '</tbody></table></div>';
   }
   renderTables();
