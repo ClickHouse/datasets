@@ -126,7 +126,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
         '<td class="n bar"' + bar(t.bytes, maxBytes, byteScales) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
         '<td class="n bar"' + bar(t.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
             (t.bytes_uncompressed ? D.bytes(t.bytes_uncompressed) : '') + '</td></tr>' +
-        '<tr class="viewrow"><td colspan="3"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
+        '<tr class="viewrow"><td colspan="4"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
       ).join('') + '</tbody></table></div>';
   }
   renderTables();
