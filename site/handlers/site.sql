@@ -157,6 +157,11 @@ WITH
     ),
     (SELECT toJSONString(groupArray(r)) FROM tbls) AS tables_json,
     (SELECT toJSONString(groupArray(r)) FROM qs)   AS queries_json,
+    -- Every dataset's name, so the page can tell a README link that points at a sibling dataset
+    -- (`../cve/`) from one that points at a file in the repository (`../lib/common.sh`). A
+    -- hundred-odd short strings; the page is already hundreds of times that.
+    (SELECT toJSONString(groupArray(name)) FROM
+        (SELECT name FROM datasets.site_datasets FINAL ORDER BY name)) AS names_json,
     page AS
     (
         SELECT toJSONString(tuple(name, title, tags, update_mode, schedule, readme)
@@ -177,7 +182,8 @@ SELECT replaceOne(replaceAll(replaceAll(
            '__NAME__', {ds:String}),
            '__DATA__',
            concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),
-                  ',"tables":', tables_json, ',"queries":', queries_json, '}'))
+                  ',"tables":', tables_json, ',"queries":', queries_json,
+                  ',"datasets":', names_json, '}'))
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1
 FORMAT RawBLOB;

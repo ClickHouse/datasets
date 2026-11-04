@@ -222,9 +222,6 @@ class Runner {
 
       this.progress.updateText(el.rowCount, el.elapsedNs, el.incompleteResult);
       this.progress.finish();
-      /* The filled bar means "this much of the query is done"; once it is done it means nothing,
-         so it goes. The line stays, with the check mark and the row/time counters. */
-      this.progress.clearBar();
     } catch (e) {
       if (e.name === 'AbortError') return;
       el.renderError(String(e));
@@ -363,7 +360,42 @@ function queryBox(host, sql, button) {
    and keywords inside strings, which a replace-based renderer corrupts. Fenced blocks and code
    spans are lifted out first and put back at the end, keyed by index. The key uses a private-use
    code point, which cannot occur in a README. */
-function md(src) {
+/* Where a relative link in a README points.
+
+   The prose is written to be read in the repository, so its links are relative to the dataset's
+   own directory: `../cve/` is a sibling dataset, `queries/01_x.sql` is a file. Left alone they
+   resolve against /dataset/<name> and 404. Resolved here against the repository layout: a path
+   that names another dataset becomes that dataset's page, anything else becomes the file on
+   GitHub. Absolute URLs, protocol-relative ones, bare anchors and site-absolute paths are left
+   exactly as written. */
+const REPO_URL = 'https://github.com/ClickHouse/datasets';
+
+function resolveLink(href, base, names) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//') ||
+      href.startsWith('#') || href.startsWith('/') || !base) {
+    return href;
+  }
+  const hash = href.indexOf('#');
+  const path = hash < 0 ? href : href.slice(0, hash);
+  const frag = hash < 0 ? '' : href.slice(hash);
+
+  /* Resolve `.` and `..` against the dataset's directory, as a filesystem would. */
+  const out = [];
+  for (const part of (base + '/' + path).split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop();
+    else out.push(part);
+  }
+  const resolved = out.join('/');
+  if (names && names.has(resolved)) return '/dataset/' + encodeURIComponent(resolved) + frag;
+  /* A trailing slash in the source meant a directory; GitHub spells those differently. */
+  return REPO_URL + (path.endsWith('/') ? '/tree/main/' : '/blob/main/') + resolved + frag;
+}
+
+/* `opts` carries the context a relative link needs: `base`, the dataset the prose belongs to,
+   and `names`, the set of every dataset in the collection. Without them links are left as
+   written, so the renderer still works on its own. */
+function md(src, opts) {
   const keep = [];
   const MARK = '\uE000';
   const stash = s => MARK + (keep.push(s) - 1) + MARK;
@@ -373,9 +405,12 @@ function md(src) {
     return stash('<pre><code>' + esc(body) + '</code></pre>');
   });
 
+  const base = (opts && opts.base) || '';
+  const names = (opts && opts.names) || null;
   const inline = s => esc(s)
     .replace(/`([^`]+)`/g, (_, c) => stash('<code>' + c + '</code>'))
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
+             (_, text, href) => '<a href="' + esc(resolveLink(href, base, names)) + '">' + text + '</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>');
 
@@ -464,7 +499,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, md, initTheme,
+  esc, $, $$, rows, bytes, bar, md, resolveLink, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,

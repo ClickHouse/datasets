@@ -35,6 +35,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
 (function () {
   const D = window.DS, P = JSON.parse(document.getElementById('data').textContent);
   D.initTheme();
+  /* What a relative link in this dataset's prose is relative TO, and which of those paths name
+     another dataset rather than a file in the repository. */
+  const MD = { base: P.name, names: new Set(P.datasets || []) };
   D.$('#sub').innerHTML = D.esc(P.title) + '<br>' + P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
     ' &nbsp; ' + D.esc(P.update_mode === 'cron' ? 'updated on a schedule: ' + P.schedule
                      : P.update_mode === 'daemon' ? 'updated continuously' : 'static');
@@ -197,7 +200,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
       '<div class="card" id="qc-' + i + '">' +
         '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
           '<span class="icons"><button class="ico run">run</button></span></div>' +
-        (q.note ? '<div class="qnote">' + D.md(q.note) + '</div>' : '') +
+        (q.note ? '<div class="qnote">' + D.md(q.note, MD) + '</div>' : '') +
       '</div>').join('');
 
     /* The same helper the table viewer uses, so an example and a `SELECT *` behave identically:
@@ -208,7 +211,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
     });
   }
 
-  D.$('#readme').innerHTML = D.md(P.readme);
+  D.$('#readme').innerHTML = D.md(P.readme, MD);
 })();
 </script>
 </body></html>
