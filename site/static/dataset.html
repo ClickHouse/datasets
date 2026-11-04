@@ -65,7 +65,8 @@ query editor and result table are the ones from the server's own Play UI.</foote
   const num = (t, f) => Number(t[f] || 0);
   const maxRows = Math.max(1, ...P.tables.map(t => num(t, 'rows')));
   const maxBytes = Math.max(1, ...P.tables.map(t => num(t, 'bytes')));
-  const bar = D.bar;
+  /* As in the list: one table has nothing to be compared with, so it gets no bar. */
+  const bar = P.tables.length > 1 ? D.bar : () => '';
   const sum = f => P.tables.reduce((a, t) => a + num(t, f), 0);
 
   /* Sorting is always descending, and clicking the sorted column returns the tables to their

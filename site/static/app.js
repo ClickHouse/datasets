@@ -307,9 +307,24 @@ function makeEditor(host, sql) {
     backdrop.scrollLeft = input.scrollLeft;
   });
 
-  /* Fit the query, so a three-line example is not framed by empty space. */
-  const rows = Math.min(24, Math.max(3, sql.split('\n').length));
-  input.style.height = (rows * 1.35 + 0.8) + 'em';
+  /* Fit the box to the query, so a three-line example is not framed by empty space.
+
+     Measured from the content rather than computed from a line count: the height depends on the
+     line height, the padding and the border as well, and the arithmetic that guessed at those
+     started clipping the last line the moment the padding changed. `rows` is set first so the
+     box is about right before any of this runs, and is what remains if the measurement cannot
+     be taken (no layout yet). Re-measured on every edit, so the editor grows as it is typed in. */
+  const MAX_LINES = 24;
+  input.rows = Math.min(MAX_LINES, Math.max(3, sql.split('\n').length));
+
+  function fit() {
+    const lh = parseFloat(getComputedStyle(input).lineHeight) || 20;
+    input.style.height = 'auto';
+    const needed = input.scrollHeight;
+    if (needed > 0) input.style.height = Math.min(needed, Math.round(lh * MAX_LINES)) + 'px';
+  }
+  input.addEventListener('input', fit);
+  fit();
 
   render();
   return input;

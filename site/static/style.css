@@ -210,7 +210,8 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
 .editor .play-input, .editor .play-backdrop {
   font-size: 14px; line-height: 1.45; padding: 12px 16px;
 }
-.editor .play-input { height: auto; min-height: 3em; }
+/* `rows` and the fit() measurement in app.js own the height. */
+.editor .play-input { height: auto; }
 
 /* No focus ring on the text fields: the editor already shows focus through its caret, and the
    ring sat a couple of pixels inside the card's own border, reading as a second border. */
