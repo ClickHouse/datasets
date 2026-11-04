@@ -178,8 +178,13 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    the SQL in one matches the SQL in the editor below it. */
 .sql {
   background: var(--element-background-color); color: var(--syntax-default);
-  padding: 12px 16px; white-space: pre; overflow-x: auto; font-size: 14px; line-height: 1.45;
+  padding: 12px 16px; white-space: pre; font-size: 14px; line-height: 1.45;
   font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
+  /* Sixteen lines, then scroll. "Attach just this dataset" is one CREATE per table, which for a
+     dataset with a dozen of them ran to several screens and pushed everything below it off the
+     page. The padding is in the figure because box-sizing is border-box throughout. */
+  max-height: calc(16 * 1.45em + 24px);
+  overflow: auto;
 }
 
 /* The static snippets and the fenced blocks keep a dark background in BOTH themes, so their
@@ -210,8 +215,13 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
 .editor .play-input::-webkit-scrollbar-thumb:hover { background: var(--misc-text-color); }
 
 /* The result area follows the page theme (it is Play's, and Play's is light in the light
-   theme), so its scrollbar follows the page rather than the code palette. */
+   theme), so its scrollbar follows the page rather than the code palette.
+
+   A line's worth of space under the result, as padding rather than a margin on the result
+   itself: a bottom margin on the last child collapses out of `.out`, which has nothing at its
+   bottom edge to contain it, and would then land somewhere else on the page. */
 .out { scrollbar-width: thin; scrollbar-color: var(--line) var(--bg); }
+.out:not(:empty) { padding-bottom: 1.55rem; }
 
 /* The query editor. Play sizes its single editor at 20vh; here there is one per example and the
    height is set per card from the query's own line count, so that is overridden. Everything else
@@ -253,6 +263,11 @@ textarea:focus, input:focus { outline: none; }
 .out query-result {
   display: block;
   font-size: 12px;
+  /* A rule above and below, in the same grey the table draws its own cell borders in, so the
+     result reads as one object bounded on all four sides rather than as rows trailing off into
+     the page. --border-color is Play's, resolved per theme inside the .play scope. */
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   --result-top-margin: 0;
   --result-max-height: 60vh;
   --result-max-width: 100%;
