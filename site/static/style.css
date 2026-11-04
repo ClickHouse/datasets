@@ -349,7 +349,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* Fixed layout: a `view` result lives in a cell of this table, and an auto layout would let that
    cell stretch the table - and the page - to the width of the widest result. */
 table.tables { width: 100%; border-collapse: collapse; table-layout: fixed; }
-table.tables col.w { width: 18%; }
+table.tables col.w { width: 15%; }
 /* Name on the left, its actions pushed to the right of the same cell. */
 table.tables td.namecell { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 table.tables td code { overflow-wrap: anywhere; }

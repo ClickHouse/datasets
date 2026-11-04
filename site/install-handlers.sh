@@ -90,13 +90,17 @@ def q(text):
     return urllib.request.urlopen(
         urllib.request.Request(url + '/', data=text.encode()), timeout=60).read().decode().strip()
 try:
-    has_sizes = q("SELECT count() FROM system.columns WHERE database = 'datasets'"
-                  " AND table = 'site_tables' AND name = 'rows'") == '1'
+    cols = q("SELECT groupArray(name) FROM system.columns WHERE database = 'datasets'"
+             " AND table = 'site_tables'")
 except Exception:
-    has_sizes = False
+    cols = ''
+has_sizes = "'rows'" in cols
+has_uncompressed = "'bytes_uncompressed'" in cols
 sql = sql.replace('__ST_ROWS__', 'st.rows' if has_sizes else '0')
 sql = sql.replace('__ST_BYTES__', 'st.bytes' if has_sizes else '0')
-print('recorded sizes: ' + ('available' if has_sizes else 'not on this server yet, showing live only'))
+sql = sql.replace('__ST_BYTES_U__', 'st.bytes_uncompressed' if has_uncompressed else '0')
+print('recorded sizes: ' + ('available' if has_sizes else 'not on this server yet, showing live only')
+      + '; uncompressed: ' + ('available' if has_uncompressed else 'not published yet, live only'))
 # Split on semicolons that end a statement, keeping string literals intact.
 stmts, cur, i, n = [], [], 0, len(sql)
 while i < n:

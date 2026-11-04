@@ -18,7 +18,8 @@ ATTACH TABLE datasets.site_tables UUID 'e195105b-2ed4-50d2-a93c-00fc467a652b'
     -- These are measured on the writer when the metadata is refreshed; the site prefers a live
     -- figure where the reader happens to have one and falls back to these.
     rows UInt64,
-    bytes UInt64,
+    bytes UInt64 COMMENT 'on disk, compressed',
+    bytes_uncompressed UInt64,
     loaded_at DateTime
 )
 ENGINE = ReplacingMergeTree(loaded_at)

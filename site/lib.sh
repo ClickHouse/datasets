@@ -36,9 +36,10 @@ site_refresh() {
         # The sizes are joined on here, from this server's own system.tables. The extract knows
         # the repository and nothing about how big anything is; the writer knows the sizes and
         # nothing about the repository. input() lets one statement have both.
-        sql="INSERT INTO \`$DB\`.site_tables (dataset, name, attach_sql, rows, bytes)
+        sql="INSERT INTO \`$DB\`.site_tables (dataset, name, attach_sql, rows, bytes, bytes_uncompressed)
              SELECT i.dataset, i.name, i.attach_sql,
-                    ifNull(t.total_rows, 0), ifNull(t.total_bytes, 0)
+                    ifNull(t.total_rows, 0), ifNull(t.total_bytes, 0),
+                    ifNull(t.total_bytes_uncompressed, 0)
              FROM input('dataset String, name String, attach_sql String') AS i
              LEFT JOIN system.tables AS t ON t.database = '$DB' AND t.name = i.name
              FORMAT TSV"

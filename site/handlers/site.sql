@@ -23,7 +23,8 @@
 -- ignores the segment; the files are the same whatever it says, and a stale one cannot be
 -- requested because no page ever names it.
 --
--- __ST_ROWS__ and __ST_BYTES__ are filled in by the installer: site_tables.rows and .bytes where
+-- __ST_ROWS__, __ST_BYTES__ and __ST_BYTES_U__ are filled in by the installer: the matching
+-- site_tables columns where
 -- the server has those columns, and 0 where it does not. A published schema only changes when
 -- the whole database is republished, so a handler that referenced the columns unconditionally
 -- broke every page on any server that had not caught up yet.
@@ -102,6 +103,7 @@ WITH
         SELECT st.dataset                              AS name,
                sum(ifNull(t.total_rows,  __ST_ROWS__))  AS rows,
                sum(ifNull(t.total_bytes, __ST_BYTES__)) AS bytes,
+               sum(ifNull(t.total_bytes_uncompressed, __ST_BYTES_U__)) AS bytes_uncompressed,
                count()                                 AS n_tables
         FROM datasets.site_tables AS st FINAL
         LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
@@ -113,9 +115,11 @@ WITH
                      -- The search index. The whole README goes in: searching "documentation"
                      -- has to mean the documentation, not just the title.
                      d.readme,
-                     d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0), ifNull(s.n_tables, 0)
+                     d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0),
+                     ifNull(s.bytes_uncompressed, 0), ifNull(s.n_tables, 0)
                )::Tuple(name String, title String, summary String, doc String,
-                        tags Array(String), rows UInt64, bytes UInt64, tables UInt64) AS r
+                        tags Array(String), rows UInt64, bytes UInt64,
+                        bytes_uncompressed UInt64, tables UInt64) AS r
         FROM datasets.site_datasets AS d FINAL
         LEFT JOIN sizes AS s ON s.name = d.name
         ORDER BY d.name
@@ -123,17 +127,19 @@ WITH
     (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
     (SELECT count() FROM datasets.site_datasets FINAL) AS n,
     (SELECT sum(rows) FROM sizes)  AS all_rows,
-    (SELECT sum(bytes) FROM sizes) AS all_bytes
+    (SELECT sum(bytes) FROM sizes) AS all_bytes,
+    (SELECT sum(bytes_uncompressed) FROM sizes) AS all_bytes_uncompressed
 -- THE DATA GOES IN LAST, and the order is not arbitrary. The JSON carries every README
 -- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
 -- data first and the counters afterwards would rewrite the inside of somebody's documentation.
 -- replaceAll rather than replaceOne because the templates use a placeholder more than once.
-SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(
+SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            tpl,
            '__V__',     ver),
            '__COUNT__', toString(n)),
            '__ROWS__',  formatReadableQuantity(all_rows)),
            '__BYTES__', formatReadableSize(all_bytes)),
+           '__BYTES_U__', formatReadableSize(all_bytes_uncompressed)),
            '__DATA__',  data)
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1
@@ -152,8 +158,9 @@ WITH
     tbls AS
     (
         SELECT tuple(st.name, ifNull(t.total_rows, __ST_ROWS__), ifNull(t.total_bytes, __ST_BYTES__),
-                     st.attach_sql)
-               ::Tuple(name String, rows UInt64, bytes UInt64, create String) AS r
+                     ifNull(t.total_bytes_uncompressed, __ST_BYTES_U__), st.attach_sql)
+               ::Tuple(name String, rows UInt64, bytes UInt64, bytes_uncompressed UInt64,
+                       create String) AS r
         FROM datasets.site_tables AS st FINAL
         LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
         WHERE st.dataset = {ds:String}

@@ -13,7 +13,8 @@ document.documentElement.setAttribute('data-theme', t ||
 <header>
   <button id="theme">dark</button>
   <h1>datasets</h1>
-  <div class="sub">__COUNT__ public datasets &middot; __ROWS__ rows &middot; __BYTES__ &middot;
+  <div class="sub">__COUNT__ public datasets &middot; __ROWS__ rows &middot; __BYTES__ compressed,
+    __BYTES_U__ uncompressed &middot;
     attachable from any ClickHouse 26.11+ with no account and no credentials</div>
 </header>
 
@@ -25,6 +26,7 @@ document.documentElement.setAttribute('data-theme', t ||
     <th>dataset</th><th>tags</th>
     <th class="n sortable" data-sort="rows">rows</th>
     <th class="n sortable" data-sort="bytes">size</th>
+    <th class="n sortable" data-sort="bytes_uncompressed">uncompressed</th>
     <th class="n sortable" data-sort="tables">tables</th>
   </tr></thead>
   <tbody id="rows"></tbody>
@@ -100,10 +102,12 @@ document.documentElement.setAttribute('data-theme', t ||
      different from one search to the next. */
   const maxRows = Math.max(1, ...rows.map(r => Number(r.rows || 0)));
   const maxBytes = Math.max(1, ...rows.map(r => Number(r.bytes || 0)));
+  const maxBytesU = Math.max(1, ...rows.map(r => Number(r.bytes_uncompressed || 0)));
   /* How many rungs each column's ladder needs, over the whole collection - the same scope the
      maximum is taken from, so the bars keep their meaning while the list is filtered. */
   const rowScales = D.barScales(rows.map(r => r.rows), maxRows);
   const byteScales = D.barScales(rows.map(r => r.bytes), maxBytes);
+  const byteUScales = D.barScales(rows.map(r => r.bytes_uncompressed), maxBytesU);
   /* A bar is a comparison, so it needs something to compare with: with a single row on screen
      every bar would be the same length and mean nothing. */
   const barFor = (hits) => hits.length > 1 ? D.bar : () => '';
@@ -166,6 +170,7 @@ document.documentElement.setAttribute('data-theme', t ||
       '<td></td>' +
       '<td class="n">' + D.rows(sum('rows')) + '</td>' +
       '<td class="n">' + D.bytes(sum('bytes')) + '</td>' +
+      '<td class="n">' + D.bytes(sum('bytes_uncompressed')) + '</td>' +
       '<td class="n">' + sum('tables') + '</td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
@@ -175,10 +180,12 @@ document.documentElement.setAttribute('data-theme', t ||
              '" data-t="' + D.esc(t) + '">' + D.esc(t) + '</span>').join(' ') + '</td>' +
         '<td class="n bar"' + bar(r.rows, maxRows, rowScales) + '>' + (r.rows ? D.rows(r.rows) : '') + '</td>' +
         '<td class="n bar"' + bar(r.bytes, maxBytes, byteScales) + '>' + (r.bytes ? D.bytes(r.bytes) : '') + '</td>' +
+        '<td class="n bar"' + bar(r.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
+            (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
       '</tr>' +
-      '<tr class="desc"><td colspan="5">' + context(r, term) + '</td></tr>').join('') ||
-      '<tr class="top"><td colspan="5">Nothing matches.</td></tr>';
+      '<tr class="desc"><td colspan="6">' + context(r, term) + '</td></tr>').join('') ||
+      '<tr class="top"><td colspan="6">Nothing matches.</td></tr>';
   }
 
   q.addEventListener('input', render);
