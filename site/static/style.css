@@ -291,6 +291,17 @@ table.tables tr.viewrow td { padding: 0; border-bottom: 0; }
 .viewer { display: none; }
 .viewer.open { display: block; border-bottom: 1px solid var(--line); }
 
+/* While a query editor has focus, its card's Run button goes yellow. The keyboard is in that
+   editor and Ctrl/Cmd+Enter will fire that button, so the colour says which of the dozen Run
+   buttons on the page is the live one. Pure yellow with black ink in both themes - the colour
+   the ClickHouse Web UI gives its own Run button (--button-color: #FF0).
+
+   The selector outranks the generic `.ico:hover` below, so pointing at the button does not
+   repaint it back to the link colour. */
+.card:has(.editor .play-input:focus) .ico.run {
+  background: #ffff00; border-color: #ffff00; color: #000000;
+}
+
 button, .ico {
   font-family: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);
   background: var(--bg); color: var(--fg); cursor: pointer;
