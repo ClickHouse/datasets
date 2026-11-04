@@ -182,22 +182,32 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
 }
 
-/* Code blocks keep a dark background in both themes, so their scrollbars are styled for a dark
-   surface rather than left as the browser's light default, which otherwise cuts a bright band
-   across the bottom of a wide snippet. `scrollbar-*` covers Firefox; the ::-webkit- rules cover
-   the rest. */
-.sql, pre, .md pre, .editor .play-input, .editor .play-backdrop {
+/* The static snippets and the fenced blocks keep a dark background in BOTH themes, so their
+   scrollbars are styled for a dark surface rather than left as the browser's light default,
+   which otherwise cuts a bright band across the bottom of a wide snippet. `scrollbar-*` covers
+   Firefox; the ::-webkit- rules cover the rest.
+
+   The editor is NOT one of these. It carries `.play` without `.play-dark`, so it follows the
+   page theme exactly as Play's own editor does - white paper in the light theme - and a
+   scrollbar styled for a dark surface sat on it as a black bar. It takes Play's own variables
+   below instead, so it stays on whatever surface the theme gives it. */
+.sql, pre, .md pre {
   scrollbar-width: thin;
   scrollbar-color: #4a4a4a var(--code-bg);
 }
-.sql::-webkit-scrollbar, pre::-webkit-scrollbar,
+.sql::-webkit-scrollbar, pre::-webkit-scrollbar { width: 8px; height: 8px; }
+.sql::-webkit-scrollbar-track, pre::-webkit-scrollbar-track { background: var(--code-bg); }
+.sql::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb { background: #4a4a4a; }
+.sql::-webkit-scrollbar-thumb:hover, pre::-webkit-scrollbar-thumb:hover { background: #666; }
+
+.editor .play-input {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--element-background-color);
+}
 .editor .play-input::-webkit-scrollbar { width: 8px; height: 8px; }
-.sql::-webkit-scrollbar-track, pre::-webkit-scrollbar-track,
-.editor .play-input::-webkit-scrollbar-track { background: var(--code-bg); }
-.sql::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb,
-.editor .play-input::-webkit-scrollbar-thumb { background: #4a4a4a; }
-.sql::-webkit-scrollbar-thumb:hover, pre::-webkit-scrollbar-thumb:hover,
-.editor .play-input::-webkit-scrollbar-thumb:hover { background: #666; }
+.editor .play-input::-webkit-scrollbar-track { background: var(--element-background-color); }
+.editor .play-input::-webkit-scrollbar-thumb { background: var(--border-color); }
+.editor .play-input::-webkit-scrollbar-thumb:hover { background: var(--misc-text-color); }
 
 /* The result area follows the page theme (it is Play's, and Play's is light in the light
    theme), so its scrollbar follows the page rather than the code palette. */
