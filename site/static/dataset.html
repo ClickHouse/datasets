@@ -119,7 +119,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
         '<tr><td class="namecell"><code>' + D.esc(t.name) + '</code>' +
           '<span class="icons">' +
             '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
-                D.esc(t.name) + ' LIMIT 100">view</button>' +
+                D.esc(t.name) + '">view</button>' +
             '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
           '</span></td>' +
         '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
@@ -145,7 +145,11 @@ query editor and result table are the ones from the server's own Play UI.</foote
     card.innerHTML = '<div class="head"><span class="t">' + D.esc(name) + '</span>' +
                      '<span class="icons"><button class="ico run">run</button></span></div>';
     host.appendChild(card);
-    const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '` LIMIT 100',
+    /* No LIMIT. The request carries `limit` and `page` instead, so the server returns one page
+       and stops - and because the bound is a construction setting rather than part of the
+       query, sorting and paging apply to the WHOLE table. A `LIMIT 100` here would have meant
+       sorting a hundred arbitrary rows and paging four times through them. */
+    const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '`',
                            card.querySelector('.run'));
     box.run();
   }
