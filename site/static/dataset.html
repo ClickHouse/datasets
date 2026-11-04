@@ -12,7 +12,10 @@ document.documentElement.setAttribute('data-theme', t ||
 <div class="wrap">
 <header>
   <button id="theme">dark</button>
-  <h1><a href="/datasets">datasets</a><span class="sep">/</span><span class="cur">__NAME__</span></h1>
+  <div class="titlerow">
+    <h1><a href="/datasets">datasets</a><span class="sep">/</span><span class="cur">__NAME__</span></h1>
+    <span class="meta" id="meta"></span>
+  </div>
   <div class="sub" id="sub"></div>
 </header>
 
@@ -38,9 +41,15 @@ query editor and result table are the ones from the server's own Play UI.</foote
   /* What a relative link in this dataset's prose is relative TO, and which of those paths name
      another dataset rather than a file in the repository. */
   const MD = { base: P.name, names: new Set(P.datasets || []) };
-  D.$('#sub').innerHTML = D.esc(P.title) + '<br>' + P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
-    ' &nbsp; ' + D.esc(P.update_mode === 'cron' ? 'updated on a schedule: ' + P.schedule
-                     : P.update_mode === 'daemon' ? 'updated continuously' : 'static');
+  /* Tags and cadence sit beside the name, on the title row; the line below is the description
+     alone. The cron expression is said in words - "10 * * * *" is "every hour", and the ten
+     past is a slot chosen to spread the load, not something to read. */
+  D.$('#meta').innerHTML =
+    P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
+    '<span class="cadence">' + D.esc(
+      P.update_mode === 'cron' ? 'updated ' + D.cadence(P.schedule)
+      : P.update_mode === 'daemon' ? 'updated continuously' : 'static') + '</span>';
+  D.$('#sub').textContent = P.title;
 
   /* Highlight a block of SQL in place. Play's lexer is WebAssembly and loads on first use, so
      this is async; the element holds the plain text until it resolves, which is also what shows

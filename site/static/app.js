@@ -148,6 +148,8 @@ class Runner {
   ended(ok) {
     if (ok) this.progress.finish(); else this.progress.stop();
     this.progress.clearBar();
+    const out = this.result.parentNode;
+    if (out) out.style.minHeight = '';
   }
 
   /* Re-run whatever is on screen, with the cell's current shape applied. */
@@ -184,6 +186,14 @@ class Runner {
     const el = this.result;
     const ctl = new AbortController();
     this.ctl = ctl;
+
+    /* Hold the space the last result took while this one is fetched. Clearing the table
+       collapses the card, the page jumps up under the pointer, and it jumps back when the rows
+       arrive - all for a re-run that usually returns a result the same size. Released in
+       `ended()`, by which point the new rows are already laid out. */
+    const out = this.result.parentNode;
+    const held = this.result.getBoundingClientRect().height;
+    if (held > 0 && out) out.style.minHeight = held + 'px';
 
     el.queryText = this.sql;
     el.clear();
@@ -409,6 +419,38 @@ function queryBox(host, sql, button) {
   return { input, out, run };
 }
 
+/* How often a dataset is updated, in words. The header carries a cron expression, which says
+   exactly when but reads as noise - "10 * * * *" is "every hour", and the ten past is an
+   arbitrary slot chosen to spread the load, not something a reader needs.
+
+   Which field is a wildcard tells you the unit, and a step or a list tells you how many times
+   within it; everything the collection's 80 schedules actually use is covered, and anything
+   unexpected falls back to the honest "on a schedule". */
+function cadence(spec) {
+  const f = String(spec || '').trim().split(/\s+/);
+  if (f.length < 5) return 'on a schedule';
+  const [min, hour, dom, mon, dow] = f;
+  const step = x => { const m = /^\*\/(\d+)$/.exec(x); return m ? +m[1] : 0; };
+  const list = x => x === '*' ? 0 : x.split(',').length;
+  const every = (n, unit) => n === 1 ? 'every ' + unit : 'every ' + n + ' ' + unit + 's';
+  const times = (n, unit) => (n === 2 ? 'twice' : n + ' times') + ' ' + unit;
+
+  if (hour === '*' && dom === '*' && dow === '*' && mon === '*') {
+    if (min === '*') return 'every minute';
+    if (step(min)) return every(step(min), 'minute');
+    return list(min) > 1 ? times(list(min), 'an hour') : 'every hour';
+  }
+  if (dom === '*' && dow === '*' && mon === '*') {
+    if (step(hour)) return every(step(hour), 'hour');
+    return list(hour) > 1 ? times(list(hour), 'a day') : 'every day';
+  }
+  if (dow !== '*') return list(dow) > 1 ? times(list(dow), 'a week') : 'every week';
+  if (mon === '*') return list(dom) > 1 ? times(list(dom), 'a month') : 'every month';
+  if (step(mon)) return every(step(mon), 'month');
+  if (list(mon) === 4) return 'every quarter';
+  return list(mon) > 1 ? times(list(mon), 'a year') : 'every year';
+}
+
 /* ---------- markdown ----------
    A tokenizer rather than a chain of replaces: these READMEs are full of pipes inside code spans
    and keywords inside strings, which a replace-based renderer corrupts. Fenced blocks and code
@@ -568,7 +610,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, md, resolveLink, resolveImage, initTheme,
+  esc, $, $$, rows, bytes, bar, md, resolveLink, resolveImage, cadence, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,
