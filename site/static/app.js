@@ -288,6 +288,18 @@ class Runner {
     const held = out ? out.getBoundingClientRect().height : 0;
     if (held > 0) out.style.minHeight = held + 'px';
 
+    /* Ask the server for a page, not for everything. Without this a `SELECT *` over a couple of
+       billion rows streams the whole table at the browser: the element stops BUILDING rows at
+       its cap, but the bytes keep arriving. The `limit` and `page` construction settings make
+       the server stop instead, and they are also what the pager then drives.
+
+       Set per run rather than once, because `resetPagination` clears the page on every sort and
+       filter - without this a sorted billion-row table would go back to streaming in full. */
+    if (!(this.cell.pagination.size >= 1)) {
+      this.cell.pagination.page = 1;
+      this.cell.pagination.size = ROWS_PER_PAGE;
+    }
+
     el.queryText = this.sql;
     el.clear();
     this.progress.clear();
@@ -334,6 +346,7 @@ class Runner {
          committed to 200; the failure then arrives as a terminal `{"exception": ...}` line. Keep
          the rows that did arrive and render the error underneath them, as Play does. */
       let exception = null;
+      let full = false;
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -363,15 +376,20 @@ class Runner {
           let packet;
           try { packet = JSON.parse(line); } catch (e) { continue; }
           if (packet.exception) { exception = packet.exception; break; }
-          el.update(packet, fragment);
+          /* `update` answers false once the element has all the rows it will show. Play stops
+             reading there and drops the request; a statement the construction settings cannot
+             shape (SHOW, DESCRIBE, a write) is unbounded otherwise. */
+          if (el.update(packet, fragment) === false) { full = true; break; }
           ++pending;
         }
         /* Flush once per network chunk rather than once per row: rows appear as they stream, but
            the table is touched a few times a second instead of thousands. */
         flush();
-        if (exception !== null) break;
+        if (exception !== null || full) break;
       }
       flush();
+      /* Nothing more will be read, so let the server stop producing it. */
+      if (full) { try { await reader.cancel(); } catch (e) {} }
 
       if (exception !== null) {
         el.finalizeFailedTable(true);
