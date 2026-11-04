@@ -233,17 +233,22 @@ class Runner {
   /* Re-run whatever is on screen, with the cell's current shape applied. */
   rerun() { return this.run(this.sql); }
 
-  /* `extremes=1` asks the server for the result's minimum and maximum, which the table shows as
-     two extra rows. It only makes sense for the format that renders them: appended to a TSV or a
-     CSV it is just two unexplained extra lines after the data, which is why Play asks for it only
-     when the query has not named a format of its own. Deciding that needs the SQL lexer, so it is
-     async - and it falls back to not asking, the harmless direction. */
-  async wantsExtremes() {
-    try { return !(await Play.detectExplicitFormatClause(this.sql)); }
-    catch (e) { return false; }
+  /* Whether the query names its own output format. Everything the page adds to a request is for
+     the TABLE renderer and has to be withheld from a query that asked for something else:
+
+       - `extremes=1` puts the minimum and maximum in the result, which the table shows as two
+         extra rows and a TSV shows as two unexplained lines after the data;
+       - the `limit` / `page` construction settings wrap the query as a derived table, which for
+         `FORMAT PNG` means a 600x600 canvas receiving 25 pixels - a black square.
+
+     Deciding it needs the SQL lexer, so it is async, and it falls back to "yes, explicit", the
+     direction that adds nothing to a request it cannot reason about. */
+  async hasOwnFormat() {
+    try { return !!(await Play.detectExplicitFormatClause(this.sql)); }
+    catch (e) { return true; }
   }
 
-  url(extremes) {
+  url(plain) {
     /* `framing_output_format=None` is pinned rather than omitted, as Play does: a framing default
        set server-side would otherwise wrap the response and the line parser below would not
        recognise it. The query cache makes the second visitor's page load free; it cannot be
@@ -264,8 +269,11 @@ class Runner {
          the entry expires in five minutes, and nothing here depends on now() being to the second. */
       query_cache_nondeterministic_function_handling: 'save',
     });
-    if (extremes) params.set('extremes', '1');
-    return CH + '/?' + params + Play.shapeUrlParams(this.cell);
+    if (!plain) {
+      params.set('extremes', '1');
+      return CH + '/?' + params + Play.shapeUrlParams(this.cell);
+    }
+    return CH + '/?' + params;
   }
 
   async run(sql) {
@@ -294,8 +302,10 @@ class Runner {
        the server stop instead, and they are also what the pager then drives.
 
        Set per run rather than once, because `resetPagination` clears the page on every sort and
-       filter - without this a sorted billion-row table would go back to streaming in full. */
-    if (!(this.cell.pagination.size >= 1)) {
+       filter - without this a sorted billion-row table would go back to streaming in full. Not
+       set at all for a query that named its own format: there the rows ARE the output. */
+    const plain = await this.hasOwnFormat();
+    if (!plain && !(this.cell.pagination.size >= 1)) {
       this.cell.pagination.page = 1;
       this.cell.pagination.size = ROWS_PER_PAGE;
     }
@@ -306,7 +316,7 @@ class Runner {
     this.progress.start();
 
     try {
-      const response = await fetch(this.url(await this.wantsExtremes()),
+      const response = await fetch(this.url(plain),
                                    { method: 'POST', body: this.sql, signal: ctl.signal });
 
       /* A query that fails before producing output has a plain-text body and a non-200 status. */
