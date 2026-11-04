@@ -279,9 +279,20 @@ textarea:focus, input:focus { outline: none; }
   border-top: 1px solid var(--border-color);
   border-bottom: 1px solid var(--border-color);
   --result-top-margin: 0;
-  --result-max-height: 60vh;
+  /* Horizontal scrolling only.
+
+     `overflow: auto` on a box whose height comes from its content is a trap: the horizontal
+     scrollbar is drawn INSIDE the box, so the rows no longer fit the height they themselves
+     set, and a vertical scrollbar appears for the dozen pixels the horizontal one took. Naming
+     the axes separately - scroll sideways, never vertically - leaves the page to scroll the
+     rows, which is what Play does outside its notebook mode anyway.
+
+     That also means no height cap: with `overflow-y: hidden` a cap would clip the rows rather
+     than scroll them. A tall result makes a tall page, and the sticky header keeps the column
+     names in view while it does. */
+  --result-max-height: none;
   --result-max-width: 100%;
-  --result-overflow: auto;
+  --result-overflow: auto hidden;
   --result-header-top: 0;
   --result-header-border: var(--border-color);
   --result-hint-top: 100%;
