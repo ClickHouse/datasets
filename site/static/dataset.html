@@ -37,7 +37,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
 <script>
 (function () {
   const D = window.DS, P = JSON.parse(document.getElementById('data').textContent);
-  D.initChrome();
+  D.initTheme();
   /* What a relative link in this dataset's prose is relative TO, and which of those paths name
      another dataset rather than a file in the repository. */
   const MD = { base: P.name, names: new Set(P.datasets || []) };

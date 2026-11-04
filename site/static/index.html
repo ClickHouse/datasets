@@ -45,7 +45,7 @@ document.documentElement.setAttribute('data-theme', t ||
 (function () {
   const D = window.DS, rows = JSON.parse(document.getElementById('data').textContent);
   const elRows = D.$('#rows'), elCounts = D.$('#counts'), elTags = D.$('#tags'), q = D.$('#q');
-  D.initChrome();
+  D.initTheme();
 
   /* Play's lexer is WebAssembly and instantiates on first use, so highlighting resolves a tick
      later; the plain text is shown until it does, which is also the fallback if it cannot load. */
