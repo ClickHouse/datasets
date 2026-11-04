@@ -54,4 +54,4 @@ ORDER BY
     s_store_id,
     sumsales,
     rk
-LIMIT 100;
+LIMIT 1000;

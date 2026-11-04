@@ -34,4 +34,4 @@ ORDER BY
     c_first_name,
     substr(s_city, 1, 30),
     profit
-LIMIT 100;
+LIMIT 1000;

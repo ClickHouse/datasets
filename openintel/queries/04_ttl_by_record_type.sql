@@ -8,4 +8,4 @@ FROM openintel_fdns
 WHERE response_type IN ('A', 'AAAA', 'MX', 'NS', 'TXT') AND response_ttl > 0
 GROUP BY response_type, ttl
 ORDER BY records DESC
-LIMIT 30;
+LIMIT 1000;

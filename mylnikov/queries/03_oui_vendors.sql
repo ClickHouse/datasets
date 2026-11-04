@@ -7,4 +7,4 @@ SELECT
 FROM mylnikov_wifi
 GROUP BY oui
 ORDER BY access_points DESC
-LIMIT 30;
+LIMIT 1000;

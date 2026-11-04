@@ -9,4 +9,4 @@ FROM edgar_logs
 WHERE NOT idx AND code = 200
 GROUP BY accession
 ORDER BY requests DESC
-LIMIT 30;
+LIMIT 1000;

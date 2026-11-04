@@ -14,4 +14,4 @@ WHERE o.year = 2023 AND w.cbsa != '99999'
 GROUP BY metro
 HAVING jobs > 500000
 ORDER BY median_km DESC
-LIMIT 30;
+LIMIT 1000;

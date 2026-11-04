@@ -5,4 +5,4 @@ FROM usenet_articles
 WHERE date > '1979-01-01'
   AND (subject ILIKE '%linux%' OR body ILIKE '%Linus Benedict Torvalds%')
 ORDER BY date
-LIMIT 20;
+LIMIT 1000;

@@ -11,4 +11,4 @@ FROM ncbi_assemblies a
 JOIN ncbi_taxonomy t ON t.taxid = a.species_taxid
 WHERE a.source = 'genbank' AND NOT a.historical
 GROUP BY species, t.superkingdom
-ORDER BY assemblies DESC LIMIT 30;
+ORDER BY assemblies DESC LIMIT 1000;

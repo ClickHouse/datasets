@@ -22,4 +22,4 @@ WHERE (d_date BETWEEN '1999-2-01' AND (CAST('1999-2-01', 'date') + INTERVAL 60 D
         WHERE (ws1.ws_order_number = wr1.wr_order_number)
     )
 ORDER BY count(DISTINCT ws_order_number)
-LIMIT 100;
+LIMIT 1000;

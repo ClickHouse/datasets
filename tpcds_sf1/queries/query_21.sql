@@ -19,4 +19,4 @@ WHERE (CASE WHEN inv_before > 0 THEN inv_after / inv_before ELSE NULL END) BETWE
 ORDER BY
     w_warehouse_name,
     i_item_id
-LIMIT 100;
+LIMIT 1000;

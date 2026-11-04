@@ -8,4 +8,4 @@ FROM companies
 WHERE notEmpty(website)
 GROUP BY website
 ORDER BY companies DESC
-LIMIT 30;
+LIMIT 1000;

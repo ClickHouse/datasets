@@ -13,4 +13,4 @@ INNER JOIN musicbrainz_artist AS member ON member.id = l.entity0
 INNER JOIN musicbrainz_artist AS band ON band.id = l.entity1
 WHERE lt.name = 'member of band' AND lk.begin_date_year IS NOT NULL
 ORDER BY band, joined
-LIMIT 100;
+LIMIT 1000;

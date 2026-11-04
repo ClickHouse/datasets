@@ -8,4 +8,4 @@ FROM companies
 WHERE notEmpty(industry) AND notEmpty(size)
 GROUP BY industry
 ORDER BY companies DESC
-LIMIT 40;
+LIMIT 1000;

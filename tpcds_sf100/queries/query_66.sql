@@ -147,4 +147,4 @@ GROUP BY
     ship_carriers,
     year
 ORDER BY w_warehouse_name
-LIMIT 100;
+LIMIT 1000;

@@ -30,4 +30,4 @@ ORDER BY
     i_manager_id,
     avg_monthly_sales,
     sum_sales
-LIMIT 100;
+LIMIT 1000;

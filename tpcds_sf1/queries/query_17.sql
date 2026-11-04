@@ -39,4 +39,4 @@ ORDER BY
     i_item_id,
     i_item_desc,
     s_state
-LIMIT 100;
+LIMIT 1000;

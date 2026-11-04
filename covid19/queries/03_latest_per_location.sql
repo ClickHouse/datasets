@@ -6,4 +6,4 @@ WITH latest AS
     FROM covid19
     WHERE length(location_key) = 2
 )
-SELECT location_key, date, cumulative_confirmed FROM latest WHERE rn = 1 ORDER BY cumulative_confirmed DESC LIMIT 20;
+SELECT location_key, date, cumulative_confirmed FROM latest WHERE rn = 1 ORDER BY cumulative_confirmed DESC LIMIT 1000;

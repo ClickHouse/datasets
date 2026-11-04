@@ -22,4 +22,4 @@ ORDER BY
     substr(w_warehouse_name, 1, 20),
     sm_type,
     web_name
-LIMIT 100;
+LIMIT 1000;

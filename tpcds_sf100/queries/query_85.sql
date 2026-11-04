@@ -60,4 +60,4 @@ ORDER BY
     avg(ws_quantity),
     avg(wr_refunded_cash),
     avg(wr_fee)
-LIMIT 100;
+LIMIT 1000;

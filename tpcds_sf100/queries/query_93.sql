@@ -18,4 +18,4 @@ GROUP BY ss_customer_sk
 ORDER BY
     sumsales,
     ss_customer_sk
-LIMIT 100;
+LIMIT 1000;

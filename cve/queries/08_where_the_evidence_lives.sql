@@ -12,4 +12,4 @@ SELECT
 FROM cve_references
 GROUP BY host
 ORDER BY links DESC
-LIMIT 30;
+LIMIT 1000;

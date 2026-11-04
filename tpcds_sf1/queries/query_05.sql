@@ -133,4 +133,4 @@ GROUP BY
 ORDER BY
     channel,
     id
-LIMIT 100;
+LIMIT 1000;

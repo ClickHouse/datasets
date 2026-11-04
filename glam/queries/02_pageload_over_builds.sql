@@ -9,4 +9,4 @@ SELECT build_id, version, total_users,
 FROM glam_metrics
 WHERE product = 'fog' AND channel = 'nightly'
   AND metric = 'performance_pageload_load_time' AND p50 IS NOT NULL
-ORDER BY build_id DESC LIMIT 40;
+ORDER BY build_id DESC LIMIT 1000;

@@ -56,4 +56,4 @@ WHERE (t_s_secyear.customer_id = t_s_firstyear.customer_id)
     AND (t_w_firstyear.year_total > 0)
     AND (multiIf(t_w_firstyear.year_total > 0, t_w_secyear.year_total / t_w_firstyear.year_total, NULL) > multiIf(t_s_firstyear.year_total > 0, t_s_secyear.year_total / t_s_firstyear.year_total, NULL))
 ORDER BY 1, 2, 3
-LIMIT 100;
+LIMIT 1000;

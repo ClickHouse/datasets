@@ -10,4 +10,4 @@ ARRAY JOIN labels AS l
 WHERE notEmpty(label)
 GROUP BY label
 ORDER BY releases DESC
-LIMIT 30;
+LIMIT 1000;

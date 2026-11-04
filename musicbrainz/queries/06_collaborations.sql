@@ -8,4 +8,4 @@ FROM musicbrainz_artist_credit_name AS n
 WHERE notEmpty(trim(n.join_phrase))
 GROUP BY phrase
 ORDER BY credits DESC
-LIMIT 30;
+LIMIT 1000;

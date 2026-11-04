@@ -10,4 +10,4 @@ WHERE ServiceName = 'checkout'
   AND Timestamp >= '2025-09-23 00:00:00'
   AND Timestamp <  '2025-09-23 00:30:00'
 ORDER BY Timestamp DESC
-LIMIT 100;
+LIMIT 1000;

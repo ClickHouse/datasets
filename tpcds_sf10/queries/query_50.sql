@@ -46,4 +46,4 @@ ORDER BY
     s_county,
     s_state,
     s_zip
-LIMIT 100;
+LIMIT 1000;

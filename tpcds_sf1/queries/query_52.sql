@@ -18,4 +18,4 @@ ORDER BY
     dt.d_year,
     ext_price DESC,
     brand_id
-LIMIT 100;
+LIMIT 1000;

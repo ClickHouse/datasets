@@ -84,4 +84,4 @@ WHERE (curr_yr.i_brand_id = prev_yr.i_brand_id)
 ORDER BY
     sales_cnt_diff,
     sales_amt_diff
-LIMIT 100;
+LIMIT 1000;

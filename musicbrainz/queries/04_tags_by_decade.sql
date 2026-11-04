@@ -19,4 +19,4 @@ INNER JOIN decades AS d ON d.release_group = gt.release_group
 INNER JOIN musicbrainz_tag AS t ON t.id = gt.tag
 GROUP BY decade, tag
 ORDER BY decade, votes DESC
-LIMIT 200;
+LIMIT 1000;

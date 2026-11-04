@@ -13,4 +13,4 @@ LEFT JOIN musicbrainz_recording AS r ON r.id = l.entity0
 LEFT JOIN musicbrainz_artist_credit_name AS n ON n.artist_credit = r.artist_credit
 GROUP BY work, type
 ORDER BY recordings DESC
-LIMIT 30;
+LIMIT 1000;

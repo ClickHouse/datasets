@@ -10,4 +10,4 @@ INNER JOIN musicbrainz_label AS l ON l.id = rl.label
 LEFT JOIN musicbrainz_release_country AS c ON c.release = rl.release
 GROUP BY label
 ORDER BY releases DESC
-LIMIT 30;
+LIMIT 1000;

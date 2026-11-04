@@ -14,4 +14,4 @@ ORDER BY
     dt.d_year,
     sum_agg DESC,
     brand_id
-LIMIT 100;
+LIMIT 1000;

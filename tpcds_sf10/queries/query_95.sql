@@ -31,4 +31,4 @@ WHERE ((d_date >= '1999-2-01') AND (d_date <= (CAST('1999-2-01', 'date') + INTER
         WHERE (wr_order_number = ws_wh.ws_order_number)
     ))
 ORDER BY countDistinct(ws_order_number)
-LIMIT 100;
+LIMIT 1000;

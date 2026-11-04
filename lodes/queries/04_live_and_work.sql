@@ -10,4 +10,4 @@ WHERE o.year = 2023
 GROUP BY county
 HAVING jobs > 100000
 ORDER BY pct_live_and_work_here
-LIMIT 30;
+LIMIT 1000;

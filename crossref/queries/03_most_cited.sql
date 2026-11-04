@@ -8,4 +8,4 @@ SELECT
     container_title AS venue
 FROM crossref_works
 ORDER BY citations DESC
-LIMIT 30;
+LIMIT 1000;

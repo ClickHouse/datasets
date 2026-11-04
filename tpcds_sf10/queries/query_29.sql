@@ -33,4 +33,4 @@ ORDER BY
     i_item_desc,
     s_store_id,
     s_store_name
-LIMIT 100;
+LIMIT 1000;

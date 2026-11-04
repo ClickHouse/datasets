@@ -19,4 +19,4 @@ WHERE (ctr1.ctr_total_return > (
     WHERE ctr1.ctr_store_sk = ctr2.ctr_store_sk
 )) AND (s_store_sk = ctr1.ctr_store_sk) AND (s_state = 'TN') AND (ctr1.ctr_customer_sk = c_customer_sk)
 ORDER BY c_customer_id
-LIMIT 100;
+LIMIT 1000;

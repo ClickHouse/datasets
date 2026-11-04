@@ -7,4 +7,4 @@ SELECT
     arrayStringConcat(arrayMap(x -> x.2, arraySlice(aliases, 1, 8)), ', ') AS some_of_them
 FROM discogs_artists
 ORDER BY alias_count DESC
-LIMIT 30;
+LIMIT 1000;

@@ -9,4 +9,4 @@ FROM glam_metrics
 WHERE metric_type = 'timing_distribution' AND channel = 'nightly' AND p50 IS NOT NULL
 GROUP BY metric, product
 HAVING uniqExact(product) > 0
-ORDER BY metric, product LIMIT 40;
+ORDER BY metric, product LIMIT 1000;

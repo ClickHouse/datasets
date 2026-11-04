@@ -4,4 +4,4 @@ FROM birds
 WHERE countrycode != ''
 GROUP BY countrycode
 ORDER BY species DESC
-LIMIT 30;
+LIMIT 1000;

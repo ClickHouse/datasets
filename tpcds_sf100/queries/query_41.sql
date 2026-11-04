@@ -65,4 +65,4 @@ WHERE (i_manufact_id BETWEEN 738 AND 738 + 40)
         )
     ) > 0
 ORDER BY i_product_name
-LIMIT 100;
+LIMIT 1000;

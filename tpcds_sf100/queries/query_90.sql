@@ -22,4 +22,4 @@ FROM
         AND (tpcds_sf100_web_page.wp_char_count BETWEEN 5000 AND 5200)
 ) AS pt
 ORDER BY am_pm_ratio
-LIMIT 100;
+LIMIT 1000;

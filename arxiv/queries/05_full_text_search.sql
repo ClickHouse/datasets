@@ -5,4 +5,4 @@ FROM arxiv_text AS t
 JOIN arxiv_papers AS p ON p.id = t.id
 WHERE t.format = 'latex'
   AND position(t.source, 'ClickHouse') > 0
-ORDER BY p.created DESC LIMIT 25;
+ORDER BY p.created DESC LIMIT 1000;

@@ -5,4 +5,4 @@ FROM movebank_events
 WHERE taxon != ''
 GROUP BY taxon
 ORDER BY fixes DESC
-LIMIT 30;
+LIMIT 1000;

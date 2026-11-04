@@ -27,4 +27,4 @@ FROM tpcds_sf100_store_sales, tpcds_sf100_date_dim, tpcds_sf100_store,
 WHERE (ss_store_sk = s_store_sk) AND (ss_sold_date_sk = d_date_sk) AND (d_qoy = 2) AND (d_year = 1998) AND (substr(s_zip, 1, 2) = substr(V1.ca_zip, 1, 2))
 GROUP BY s_store_name
 ORDER BY s_store_name
-LIMIT 100;
+LIMIT 1000;

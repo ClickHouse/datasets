@@ -11,4 +11,4 @@ LEFT JOIN crossref_works AS w ON w.doi = r.ref_doi
 WHERE notEmpty(r.ref_doi)
 GROUP BY doi
 ORDER BY cited_by_loaded_works DESC
-LIMIT 30;
+LIMIT 1000;

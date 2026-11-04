@@ -20,4 +20,4 @@ WHERE (ws_bill_customer_sk = c_customer_sk)
     AND (d_year = 2001)
 GROUP BY ca_zip, ca_city
 ORDER BY ca_zip, ca_city
-LIMIT 100;
+LIMIT 1000;

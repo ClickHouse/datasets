@@ -16,4 +16,4 @@ FROM (
 )
 WHERE date = '1987-10-19' AND prev_close > 1
 ORDER BY pct_change ASC
-LIMIT 25;
+LIMIT 1000;

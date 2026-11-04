@@ -12,4 +12,4 @@ SELECT
 FROM openintel_loads FINAL
 GROUP BY dataset, source
 ORDER BY sum(bytes) DESC
-LIMIT 40;
+LIMIT 1000;

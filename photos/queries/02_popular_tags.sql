@@ -5,4 +5,4 @@ ARRAY JOIN tags AS tag
 WHERE tag != ''
 GROUP BY tag
 ORDER BY photos DESC
-LIMIT 40;
+LIMIT 1000;

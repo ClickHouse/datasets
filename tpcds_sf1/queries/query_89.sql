@@ -32,4 +32,4 @@ WHERE (multiIf(avg_monthly_sales != 0, abs(sum_sales - avg_monthly_sales) / avg_
 ORDER BY
     sum_sales - avg_monthly_sales,
     s_store_name
-LIMIT 100;
+LIMIT 1000;

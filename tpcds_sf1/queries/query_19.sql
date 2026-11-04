@@ -26,4 +26,4 @@ ORDER BY
     i_brand_id,
     i_manufact_id,
     i_manufact
-LIMIT 100;
+LIMIT 1000;

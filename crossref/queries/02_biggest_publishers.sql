@@ -8,4 +8,4 @@ SELECT
 FROM crossref_works
 GROUP BY publisher
 ORDER BY works DESC
-LIMIT 30;
+LIMIT 1000;

@@ -4,4 +4,4 @@ FROM birds_vernacular_names
 WHERE taxonkey = (SELECT any(taxonkey) FROM birds WHERE vernacularname = 'Barn Swallow')
 GROUP BY language
 ORDER BY language
-LIMIT 30;
+LIMIT 1000;

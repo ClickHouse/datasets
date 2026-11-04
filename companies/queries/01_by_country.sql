@@ -9,4 +9,4 @@ FROM companies
 WHERE notEmpty(country_code)
 GROUP BY country_code
 ORDER BY companies DESC
-LIMIT 30;
+LIMIT 1000;

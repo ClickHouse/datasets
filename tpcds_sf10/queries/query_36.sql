@@ -20,4 +20,4 @@ ORDER BY
     lochierarchy DESC,
     CASE WHEN lochierarchy = 0 THEN i_category END,
     rank_within_parent
-LIMIT 100;
+LIMIT 1000;

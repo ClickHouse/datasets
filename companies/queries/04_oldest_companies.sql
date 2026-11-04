@@ -4,4 +4,4 @@ SELECT founded, name, website, industry, city, country_code
 FROM companies
 WHERE founded BETWEEN 1000 AND 1800
 ORDER BY founded
-LIMIT 40;
+LIMIT 1000;

@@ -12,4 +12,4 @@ FROM (
 )
 GROUP BY digits_of_last_term
 ORDER BY digits_of_last_term
-LIMIT 60;
+LIMIT 1000;

@@ -7,4 +7,4 @@ FROM (
     WHERE date >= now() - INTERVAL 7 DAY AND v1_themes != ''
 )
 WHERE theme != ''
-GROUP BY theme ORDER BY articles DESC LIMIT 30;
+GROUP BY theme ORDER BY articles DESC LIMIT 1000;

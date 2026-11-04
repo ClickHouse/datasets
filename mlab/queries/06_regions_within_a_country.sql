@@ -5,4 +5,4 @@ FROM (SELECT scope_id, date, any(download_MED) AS med, any(dl_samples_day) AS te
       FROM mlab_daily_stats
       WHERE scope = 'region' AND scope_id LIKE 'US-%' AND date >= '2023-01-01'
       GROUP BY scope_id, date)
-GROUP BY region ORDER BY median_download_mbps DESC LIMIT 60;
+GROUP BY region ORDER BY median_download_mbps DESC LIMIT 1000;

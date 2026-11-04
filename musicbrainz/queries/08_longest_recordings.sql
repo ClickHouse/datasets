@@ -10,4 +10,4 @@ LEFT JOIN musicbrainz_artist AS a ON a.id = n.artist
 WHERE r.length IS NOT NULL
 GROUP BY r.id, r.length, r.name
 ORDER BY r.length DESC
-LIMIT 30;
+LIMIT 1000;

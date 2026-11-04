@@ -12,4 +12,4 @@ FROM (
 )
 GROUP BY annual_kwh
 ORDER BY annual_kwh
-LIMIT 50;
+LIMIT 1000;

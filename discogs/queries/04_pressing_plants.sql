@@ -9,4 +9,4 @@ ARRAY JOIN companies AS c
 WHERE role IN ('Pressed By', 'Mastered At', 'Recorded At', 'Lacquer Cut At')
 GROUP BY role, company
 ORDER BY releases DESC
-LIMIT 40;
+LIMIT 1000;

@@ -8,4 +8,4 @@ SELECT country,
 FROM microsoft_buildings
 GROUP BY country
 ORDER BY buildings DESC
-LIMIT 30;
+LIMIT 1000;

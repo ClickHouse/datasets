@@ -13,4 +13,4 @@ FROM textusenet_articles
 WHERE date > '1980-01-01'
 GROUP BY hierarchy
 ORDER BY articles DESC
-LIMIT 40;
+LIMIT 1000;

@@ -265,4 +265,4 @@ ORDER BY
     this_year.i_brand_id,
     this_year.i_class_id,
     this_year.i_category_id
-LIMIT 100;
+LIMIT 1000;

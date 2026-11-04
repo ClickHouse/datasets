@@ -8,4 +8,4 @@ FROM crossref_works
 ARRAY JOIN funders AS f
 GROUP BY funder
 ORDER BY works DESC
-LIMIT 30;
+LIMIT 1000;

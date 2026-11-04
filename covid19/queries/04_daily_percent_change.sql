@@ -7,4 +7,4 @@ WITH lagged AS
 SELECT date, new_confirmed,
     if(previous_day = 0, 0, round((new_confirmed - previous_day) / previous_day * 100)) AS percent_change,
     multiIf(percent_change > 0, 'increase', percent_change = 0, 'no change', 'decrease') AS trend
-FROM lagged ORDER BY date LIMIT 60;
+FROM lagged ORDER BY date LIMIT 1000;

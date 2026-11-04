@@ -19,4 +19,4 @@ ORDER BY
     dt.d_year,
     tpcds_sf100_item.i_category_id,
     tpcds_sf100_item.i_category
-LIMIT 100;
+LIMIT 1000;

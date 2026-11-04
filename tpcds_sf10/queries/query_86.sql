@@ -17,4 +17,4 @@ ORDER BY
     lochierarchy DESC,
     multiIf(lochierarchy = 0, i_category, NULL),
     rank_within_parent
-LIMIT 100;
+LIMIT 1000;

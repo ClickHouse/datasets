@@ -9,4 +9,4 @@ ARRAY JOIN genres AS g
 ARRAY JOIN styles AS s
 GROUP BY genre, style
 ORDER BY releases DESC
-LIMIT 50;
+LIMIT 1000;

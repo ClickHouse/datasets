@@ -11,4 +11,4 @@ WHERE p.vintage = 2024 AND p.period = '1-Year'
 GROUP BY language
 HAVING sum(p.PWGTP) > 50000
 ORDER BY sum(p.PWGTP) DESC
-LIMIT 40;
+LIMIT 1000;

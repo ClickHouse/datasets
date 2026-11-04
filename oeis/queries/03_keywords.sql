@@ -7,4 +7,4 @@ SELECT keyword,
 FROM oeis_keywords
 GROUP BY keyword
 ORDER BY sequences DESC
-LIMIT 30;
+LIMIT 1000;

@@ -40,4 +40,4 @@ WHERE (sb.ss_store_sk = sc.ss_store_sk) AND (sc.revenue <= (0.1 * sb.ave)) AND (
 ORDER BY
     s_store_name,
     i_item_desc
-LIMIT 100;
+LIMIT 1000;

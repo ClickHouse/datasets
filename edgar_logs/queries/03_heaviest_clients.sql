@@ -10,4 +10,4 @@ SELECT
 FROM edgar_logs
 GROUP BY ip
 ORDER BY requests DESC
-LIMIT 30;
+LIMIT 1000;

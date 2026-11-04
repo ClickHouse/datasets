@@ -8,4 +8,4 @@ WITH commit_days AS
     FROM (SELECT author, toStartOfDay(time) AS day FROM clickhouse_commits GROUP BY author, day ORDER BY author ASC, day ASC)
 )
 SELECT author, arrayMax(arrayMap(x -> length(x), arraySplit(x -> x = 0, groupArray(consecutive_day)))) - 1 AS max_consecutive_days
-FROM commit_days GROUP BY author ORDER BY max_consecutive_days DESC LIMIT 10;
+FROM commit_days GROUP BY author ORDER BY max_consecutive_days DESC LIMIT 1000;

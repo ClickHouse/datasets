@@ -21,4 +21,4 @@ GROUP BY ROLLUP(i_item_id, s_state)
 ORDER BY
     i_item_id,
     s_state
-LIMIT 100;
+LIMIT 1000;

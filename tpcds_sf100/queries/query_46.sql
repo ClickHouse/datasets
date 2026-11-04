@@ -35,4 +35,4 @@ ORDER BY
     ca_city,
     bought_city,
     ss_ticket_number
-LIMIT 100;
+LIMIT 1000;

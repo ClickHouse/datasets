@@ -16,7 +16,7 @@ SITE_URL="${SITE_URL:-http://localhost:8223}"
 
 # One statement at a time: the HTTP interface takes a single query per request.
 python3 - "$SITE_URL" <<'PY'
-import os, sys, urllib.parse, urllib.request
+import glob, os, sys, urllib.parse, urllib.request
 url = sys.argv[1]
 sql = open('site/handlers/site.sql').read()
 
@@ -34,6 +34,9 @@ CONTENT_TYPES = {
     '.html': 'text/html; charset=UTF-8',
     '.svg': 'image/svg+xml',
     '.wasm': 'application/wasm',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp', '.gif': 'image/gif',
 }
 # Rebuilt rather than merged into: the files come from the repository every time, so a stale row
 # for a file that has been renamed or removed has no reason to survive - and keeping the table
@@ -46,12 +49,22 @@ post('CREATE TABLE site.assets ('
      'path String, content_type String, body String, loaded_at DateTime64(3) DEFAULT now64(3)) '
      'ENGINE = ReplacingMergeTree(loaded_at) ORDER BY path')
 
+# The files to upload: the site's own static assets under their bare names, and every README's
+# figures as `images/<dataset>/<file>`. The figures live beside the prose in the repository and
+# are not published to R2 with the data, so the only way a reader sees them is from here.
+files = []
 static = os.path.join('site', 'static')
-loaded = 0
 for name in sorted(os.listdir(static)):
-    path = os.path.join(static, name)
-    if not os.path.isfile(path):
+    if os.path.isfile(os.path.join(static, name)):
+        files.append((name, os.path.join(static, name)))
+for images in sorted(glob.glob(os.path.join('*', 'images', '*'))):
+    dataset = images.split(os.sep)[0]
+    if not os.path.isfile(images) or not os.path.isdir(os.path.join(dataset, 'queries')):
         continue
+    files.append(('images/%s/%s' % (dataset, os.path.basename(images)), images))
+
+loaded = 0
+for name, path in files:
     ctype = CONTENT_TYPES.get(os.path.splitext(name)[1], 'application/octet-stream')
     with open(path, 'rb') as fh:
         body = fh.read()
@@ -69,7 +82,7 @@ for name in sorted(os.listdir(static)):
                    (name.encode(), ctype.encode(), body))
     post('INSERT INTO site.assets (path, content_type, body) FORMAT RowBinary', row)
     loaded += 1
-print('uploaded %d static file(s) to site.assets on %s' % (loaded, url))
+print('uploaded %d file(s) to site.assets on %s' % (loaded, url))
 
 # Does this server's site_tables carry the recorded sizes yet? A published schema only changes
 # with a full republish, so the handlers have to work either way.

@@ -10,4 +10,4 @@ INNER JOIN musicbrainz_area AS ar ON ar.id = a.area
 LEFT JOIN musicbrainz_artist_type AS t ON t.id = a.type
 GROUP BY area
 ORDER BY artists DESC
-LIMIT 40;
+LIMIT 1000;

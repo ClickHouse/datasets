@@ -6,4 +6,4 @@ JOIN coffeeshop_dim_locations AS l ON f.location_id = l.location_id
 WHERE l.city = 'Austin'
 GROUP BY f.order_date, l.city
 ORDER BY f.order_date
-LIMIT 30;
+LIMIT 1000;

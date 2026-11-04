@@ -6,4 +6,4 @@ WHERE (study_id, individual) = (
     WHERE taxon != '' GROUP BY study_id, individual ORDER BY count() DESC LIMIT 1)
 GROUP BY day
 ORDER BY day
-LIMIT 100;
+LIMIT 1000;

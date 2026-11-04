@@ -10,4 +10,4 @@ WHERE kind = 'trading_status'
 GROUP BY month
 HAVING halts > 0
 ORDER BY halts DESC
-LIMIT 30;
+LIMIT 1000;

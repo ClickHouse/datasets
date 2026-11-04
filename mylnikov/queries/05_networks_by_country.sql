@@ -9,4 +9,4 @@ SELECT
 FROM mylnikov_cells
 GROUP BY mcc, mnc
 ORDER BY cells DESC
-LIMIT 30;
+LIMIT 1000;

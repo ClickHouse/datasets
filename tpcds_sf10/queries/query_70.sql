@@ -32,4 +32,4 @@ ORDER BY
     lochierarchy DESC,
     multiIf(lochierarchy = 0, s_state, NULL),
     rank_within_parent
-LIMIT 100;
+LIMIT 1000;

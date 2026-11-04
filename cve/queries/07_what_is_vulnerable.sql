@@ -21,4 +21,4 @@ LEFT JOIN cve_kev AS k USING (cve_id)
 WHERE c.state = 'PUBLISHED' AND vendor != ''
 GROUP BY vendor, product
 ORDER BY cves DESC
-LIMIT 30;
+LIMIT 1000;

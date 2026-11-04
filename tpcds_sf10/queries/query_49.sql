@@ -113,4 +113,4 @@ FROM
     WHERE (tpcds_sf10_store.return_rank <= 10) OR (tpcds_sf10_store.currency_rank <= 10)
 )
 ORDER BY 1, 4, 5, 2
-LIMIT 100;
+LIMIT 1000;

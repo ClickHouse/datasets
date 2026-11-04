@@ -64,4 +64,4 @@ WHERE (v1.d_year = 1999)
     AND (v1.avg_monthly_sales > 0)
     AND (CASE WHEN v1.avg_monthly_sales > 0 THEN abs(v1.sum_sales - v1.avg_monthly_sales) / v1.avg_monthly_sales ELSE NULL END > 0.1)
 ORDER BY v1.sum_sales - v1.avg_monthly_sales, v1.cc_name
-LIMIT 100;
+LIMIT 1000;

@@ -12,4 +12,4 @@ WHERE w.year IN (2019, 2023) AND x.cbsa != '99999'
 GROUP BY metro
 HAVING jobs_2019_k > 200
 ORDER BY pct_change
-LIMIT 30;
+LIMIT 1000;

@@ -10,4 +10,4 @@ INNER JOIN (SELECT a_number, n, value_str FROM oeis ORDER BY a_number, n) o
         ON o.a_number = s.a_number
 GROUP BY s.a_number, s.name
 ORDER BY s.a_number
-LIMIT 60;
+LIMIT 1000;

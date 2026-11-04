@@ -139,4 +139,4 @@ FROM
     GROUP BY c_last_name, c_first_name
 )
 ORDER BY c_last_name, c_first_name, sales
-LIMIT 100;
+LIMIT 1000;

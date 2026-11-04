@@ -10,6 +10,12 @@
 const CH = location.origin;          // the server that served this page
 const DB = 'datasets';
 
+/* `/static/<content-hash>` - read off this script's own URL rather than templated in, so there
+   is one place the version is decided (the page handler) and nothing to keep in step. README
+   images are served from under it. */
+const ASSETS = (document.currentScript && document.currentScript.src || '')
+  .replace(/\/[^/]*$/, '') || '/static';
+
 /* ---------- small helpers ---------- */
 const esc = s => String(s === null || s === undefined ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -440,6 +446,15 @@ function resolveLink(href, base, names) {
   return REPO_URL + (path.endsWith('/') ? '/tree/main/' : '/blob/main/') + resolved + frag;
 }
 
+/* A README's image, which the installer stored as `images/<dataset>/<file>`. An absolute URL is
+   left alone; anything else is taken as relative to the dataset's own directory, which is how it
+   is written to be read in the repository. */
+function resolveImage(src, base) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//') || src.startsWith('/')) return src;
+  const file = src.replace(/^.*\//, '');
+  return base ? ASSETS + '/images/' + encodeURIComponent(base) + '/' + encodeURIComponent(file) : src;
+}
+
 /* `opts` carries the context a relative link needs: `base`, the dataset the prose belongs to,
    and `names`, the set of every dataset in the collection. Without them links are left as
    written, so the renderer still works on its own. */
@@ -457,6 +472,12 @@ function md(src, opts) {
   const names = (opts && opts.names) || null;
   const inline = s => esc(s)
     .replace(/`([^`]+)`/g, (_, c) => stash('<code>' + c + '</code>'))
+    /* Images before links: the syntax differs by one leading `!`, so the link rule would
+       otherwise claim them and leave a stray exclamation mark in front. A README's images live
+       beside it in the repository, and the installer uploads them alongside the stylesheet, so
+       they are served from the same versioned asset path. */
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
+             (_, alt, src) => stash('<img src="' + esc(resolveImage(src, base)) + '" alt="' + alt + '" loading="lazy">'))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
              (_, text, href) => '<a href="' + esc(resolveLink(href, base, names)) + '">' + text + '</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -547,7 +568,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, md, resolveLink, initTheme,
+  esc, $, $$, rows, bytes, bar, md, resolveLink, resolveImage, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox,
   highlight: Play.highlight,
   CH, DB,

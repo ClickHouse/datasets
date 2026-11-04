@@ -57,4 +57,4 @@ ORDER BY
     ca_gmt_offset,
     ca_location_type,
     ctr_total_return
-LIMIT 100;
+LIMIT 1000;

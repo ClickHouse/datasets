@@ -14,4 +14,4 @@ WHERE (i_current_price BETWEEN 0.99 AND 1.49)
     AND (d_date BETWEEN (CAST('2000-03-11' AS date) - INTERVAL 30 DAY) AND (CAST('2000-03-11' AS date) + INTERVAL 30 DAY))
 GROUP BY w_state, i_item_id
 ORDER BY w_state, i_item_id
-LIMIT 100;
+LIMIT 1000;

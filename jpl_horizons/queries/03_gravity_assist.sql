@@ -14,4 +14,4 @@ FROM (
 ) AS v
 INNER JOIN jpl_horizons_spacecraft AS s USING (spkid)
 WHERE v.prev_speed > 0
-ORDER BY abs(v.speed - v.prev_speed) DESC LIMIT 25;
+ORDER BY abs(v.speed - v.prev_speed) DESC LIMIT 1000;

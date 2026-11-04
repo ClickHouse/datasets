@@ -34,6 +34,7 @@ DROP HANDLER IF EXISTS site_css;
 DROP HANDLER IF EXISTS site_js;
 DROP HANDLER IF EXISTS site_play_css;
 DROP HANDLER IF EXISTS site_play_js;
+DROP HANDLER IF EXISTS site_image;
 
 -- The static files. One handler each rather than one parameterised handler, because the
 -- Content-Type has to be a constant: http_response_headers is a setting, and a setting cannot
@@ -57,6 +58,16 @@ FORMAT RawBLOB;
 CREATE HANDLER site_play_css URL REGEXP '/static/[0-9a-f]+/play[.]css' AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
+                                  'Cache-Control': 'max-age=31536000, immutable'}
+FORMAT RawBLOB;
+
+-- A README's figures, stored by the installer as `images/<dataset>/<file>`. One handler for all
+-- of them: unlike the files above, the path is not a constant, so it is captured and looked up -
+-- and the Content-Type can stay constant because only PNG is served.
+CREATE HANDLER site_image URL REGEXP '/static/[0-9a-f]+/images/(?P<ds>[A-Za-z0-9_-]+)/(?P<img>[A-Za-z0-9_.-]+[.]png)' AS
+SELECT body FROM site.assets FINAL
+WHERE path = concat('images/', {ds:String}, '/', {img:String})
+SETTINGS http_response_headers = {'Content-Type': 'image/png',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 

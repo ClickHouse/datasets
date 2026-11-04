@@ -12,4 +12,4 @@ WHERE (i_manufact_id = 977)
             AND (d_date BETWEEN '2000-01-27' AND (CAST('2000-01-27' AS date) + INTERVAL 90 DAY))
             AND (d_date_sk = cs_sold_date_sk)
     ))
-LIMIT 100;
+LIMIT 1000;

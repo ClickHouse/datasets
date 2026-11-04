@@ -16,4 +16,4 @@ FROM (
 GROUP BY country, year
 HAVING twh_load > 10
 ORDER BY renewable_pct_of_load DESC
-LIMIT 30;
+LIMIT 1000;

@@ -9,4 +9,4 @@ SELECT
 FROM bluesky_car_repos FINAL
 GROUP BY pds
 ORDER BY repositories DESC
-LIMIT 30;
+LIMIT 1000;

@@ -10,4 +10,4 @@ WHERE variable = 'price_day_ahead' AND zone = ''
 GROUP BY country, year
 HAVING negative_hours > 0
 ORDER BY negative_hours DESC
-LIMIT 30;
+LIMIT 1000;

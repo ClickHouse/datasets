@@ -17,4 +17,4 @@ SELECT
 FROM github_events_hours FINAL
 WHERE insert_query_id NOT IN ('reconstructed', '')
 ORDER BY file_time DESC
-LIMIT 48;
+LIMIT 1000;

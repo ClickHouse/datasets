@@ -85,4 +85,4 @@ WHERE (ss_items.item_id = cs_items.item_id)
 ORDER BY
     ss_items.item_id,
     ss_item_rev
-LIMIT 100;
+LIMIT 1000;

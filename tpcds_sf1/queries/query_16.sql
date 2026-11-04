@@ -21,4 +21,4 @@ WHERE (d_date BETWEEN '2002-2-01' AND (CAST('2002-2-01' AS date) + INTERVAL 60 D
         WHERE (cs1.cs_order_number = cr1.cr_order_number)
     )
 ORDER BY count(DISTINCT cs_order_number)
-LIMIT 100;
+LIMIT 1000;

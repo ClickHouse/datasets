@@ -10,4 +10,4 @@ INNER JOIN discogs_tracks AS t ON t.release_id = r.id
 WHERE r.track_count > 100
 GROUP BY r.id, r.title, r.track_count, r.artists, r.released_date
 ORDER BY r.track_count DESC
-LIMIT 30;
+LIMIT 1000;

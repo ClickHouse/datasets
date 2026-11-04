@@ -20,4 +20,4 @@ FROM
         AND (tpcds_sf10_web_sales.ws_bill_customer_sk = tpcds_sf10_customer.c_customer_sk)
         AND (d_month_seq BETWEEN 1200 AND 1200 + 11)
 ) AS hot_cust
-LIMIT 100;
+LIMIT 1000;

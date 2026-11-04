@@ -11,4 +11,4 @@ INNER JOIN musicbrainz_artist_credit_name AS n ON n.artist_credit = r.artist_cre
 INNER JOIN musicbrainz_artist AS a ON a.id = n.artist
 GROUP BY artist
 ORDER BY recordings DESC
-LIMIT 30;
+LIMIT 1000;

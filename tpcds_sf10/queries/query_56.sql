@@ -72,4 +72,4 @@ GROUP BY i_item_id
 ORDER BY
     total_sales,
     i_item_id
-LIMIT 100;
+LIMIT 1000;

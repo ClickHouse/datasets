@@ -5,4 +5,4 @@ SELECT
 FROM covid19
 WHERE location_key = 'US_DC'
 ORDER BY date
-LIMIT 30;
+LIMIT 1000;

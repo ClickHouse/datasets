@@ -3,4 +3,4 @@ SELECT cik, count() AS requests, uniqExact(ip) AS clients, uniqExact(accession) 
 FROM edgar_logs
 GROUP BY cik
 ORDER BY requests DESC
-LIMIT 30;
+LIMIT 1000;

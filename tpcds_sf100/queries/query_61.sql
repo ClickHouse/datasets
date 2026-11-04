@@ -35,4 +35,4 @@ FROM
         AND (d_moy = 11)
 ) AS all_sales
 ORDER BY promotions, total
-LIMIT 100;
+LIMIT 1000;

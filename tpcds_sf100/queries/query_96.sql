@@ -9,4 +9,4 @@ WHERE (ss_sold_time_sk = tpcds_sf100_time_dim.t_time_sk)
     AND (tpcds_sf100_household_demographics.hd_dep_count = 7)
     AND (tpcds_sf100_store.s_store_name = 'ese')
 ORDER BY count(*)
-LIMIT 100;
+LIMIT 1000;

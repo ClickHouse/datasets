@@ -13,4 +13,4 @@ FROM (
 )
 GROUP BY overnight_watts
 ORDER BY overnight_watts
-LIMIT 60;
+LIMIT 1000;

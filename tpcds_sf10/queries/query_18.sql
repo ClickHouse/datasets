@@ -31,4 +31,4 @@ ORDER BY
     ca_state,
     ca_county,
     i_item_id
-LIMIT 100;
+LIMIT 1000;

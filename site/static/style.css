@@ -149,6 +149,10 @@ h2 { font-size: 19px; font-weight: 700; color: var(--header); margin: 26px 0 10p
 .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
 .md blockquote { border-left: 3px solid var(--accent); margin: 10px 0; padding-left: 12px; color: var(--dim); }
 .md pre { margin-left: 0; }
+/* A README's figures. Bounded by the column so a 2.5 MB contact sheet does not set the page
+   width, and on their own line - these are plates, not inline glyphs. */
+.md img { display: block; max-width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--line); }
+.md td img { margin: 0; }
 pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; overflow-x: auto; font-size: 14px; border: 1px solid var(--line); }
 
 .card { border-top: 1px solid var(--line); margin: 0; }

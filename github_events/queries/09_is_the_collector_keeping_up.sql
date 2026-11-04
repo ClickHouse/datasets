@@ -32,4 +32,4 @@ SELECT
 FROM github_events_firehose
 GROUP BY hour
 ORDER BY hour DESC
-LIMIT 48;
+LIMIT 1000;
