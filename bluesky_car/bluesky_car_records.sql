@@ -16,4 +16,4 @@ ATTACH TABLE datasets.bluesky_car_records UUID '7a1e192f-1252-5355-a659-9f629d22
 -- doubling them. (did, collection, rkey) is the record's identity; at://<did>/<collection>/<rkey>.
 ENGINE = ReplacingMergeTree
 ORDER BY (collection, did, rkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -38,4 +38,4 @@ ATTACH TABLE datasets.tpcds_sf1_catalog_sales UUID '6c7a7987-feff-52bf-91fc-a601
 )
 ENGINE = MergeTree
 PRIMARY KEY (cs_item_sk, cs_order_number)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

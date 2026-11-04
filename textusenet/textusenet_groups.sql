@@ -28,4 +28,4 @@ ATTACH TABLE datasets.textusenet_groups UUID '7ce86e4e-16a3-5d46-aef5-874468d3f4
 ENGINE = ReplacingMergeTree(loaded_at)
 -- No PARTITION BY. Hundreds of thousands of rows at most.
 ORDER BY (hierarchy, newsgroup)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

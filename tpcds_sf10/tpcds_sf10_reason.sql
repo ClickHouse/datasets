@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tpcds_sf10_reason UUID '9971099d-b192-5bc0-bd36-9379d4af6b
 )
 ENGINE = MergeTree
 PRIMARY KEY (r_reason_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

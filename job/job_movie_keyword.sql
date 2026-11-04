@@ -7,4 +7,4 @@ ATTACH TABLE datasets.job_movie_keyword UUID 'cd90355a-9854-5053-881f-71ebba4ba6
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

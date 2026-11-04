@@ -17,4 +17,4 @@ ATTACH TABLE datasets.coffeeshop_fact_sales_5b UUID '7f319cd6-c30e-54ae-9644-d8b
 )
 ENGINE = MergeTree
 ORDER BY (order_date, location_id, product_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

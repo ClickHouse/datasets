@@ -7,4 +7,4 @@ ATTACH TABLE datasets.amplab_rankings_5nodes UUID 'f5593216-a8c8-5c4d-a2c3-54568
 )
 ENGINE = MergeTree
 ORDER BY pageURL
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

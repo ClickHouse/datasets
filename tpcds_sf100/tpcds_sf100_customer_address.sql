@@ -17,4 +17,4 @@ ATTACH TABLE datasets.tpcds_sf100_customer_address UUID '50a2ce2f-df81-5189-8271
 )
 ENGINE = MergeTree
 PRIMARY KEY (ca_address_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

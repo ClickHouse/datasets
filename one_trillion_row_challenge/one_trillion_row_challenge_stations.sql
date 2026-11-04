@@ -20,4 +20,4 @@ ATTACH TABLE datasets.one_trillion_row_challenge_stations UUID 'e6638170-2fcb-5c
 )
 ENGINE = MergeTree
 ORDER BY station
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -13,4 +13,4 @@ ATTACH TABLE datasets.kontur_population UUID '1b193882-548e-5cfd-82b7-4f0bafaf25
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

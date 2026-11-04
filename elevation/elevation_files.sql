@@ -19,4 +19,4 @@ ATTACH TABLE datasets.elevation_files UUID '38acf3ef-bd6f-5d31-9379-605e4c64b3c0
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (band, tile)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

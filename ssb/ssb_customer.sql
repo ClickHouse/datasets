@@ -12,4 +12,4 @@ ATTACH TABLE datasets.ssb_customer UUID '2ab70c1c-82d1-5264-91aa-c592d28084c1'
 )
 ENGINE = MergeTree
 ORDER BY C_CUSTKEY
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -62,4 +62,4 @@ ENGINE = MergeTree
 -- No PARTITION BY. Every use of this table starts by choosing how cloudy a mask should be, so
 -- the coverage leads the sort key and a range of cloud_pct reads a contiguous run of parts.
 ORDER BY (cloud_pct, mask_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

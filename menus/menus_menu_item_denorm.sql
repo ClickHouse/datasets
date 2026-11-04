@@ -39,4 +39,4 @@ ATTACH TABLE datasets.menus_menu_item_denorm UUID 'd74ca66d-8054-5990-8dad-454f8
 )
 ENGINE = MergeTree
 ORDER BY (dish_name, created_at)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

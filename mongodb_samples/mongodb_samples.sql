@@ -9,4 +9,4 @@ ATTACH TABLE datasets.mongodb_samples UUID '4e8308f2-ce72-5656-887a-9a7f3c223479
 )
 ENGINE = MergeTree
 ORDER BY (database, collection)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

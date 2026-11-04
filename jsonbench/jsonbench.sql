@@ -22,4 +22,4 @@ ORDER BY (
     data.commit.collection,
     data.did,
     fromUnixTimestamp64Micro(data.time_us))
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

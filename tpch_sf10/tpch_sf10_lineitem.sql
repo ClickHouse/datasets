@@ -24,4 +24,4 @@ ATTACH TABLE datasets.tpch_sf10_lineitem UUID 'a687fb8a-004f-52d3-9cdc-b1dc7e786
 )
 ENGINE = MergeTree
 PRIMARY KEY (l_orderkey, l_linenumber)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

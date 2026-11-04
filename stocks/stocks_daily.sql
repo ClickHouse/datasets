@@ -15,4 +15,4 @@ ATTACH TABLE datasets.stocks_daily UUID '643948ff-0da0-551d-a7b8-2d53d9fc1e91'
 ENGINE = MergeTree
 -- Symbol first: every question anyone asks of this table starts by naming a company.
 ORDER BY (symbol, date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

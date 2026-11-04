@@ -10,4 +10,4 @@ ATTACH TABLE datasets.tpcds_sf1_ship_mode UUID '97b4714a-ee78-5f45-8f4c-a3cf566c
 )
 ENGINE = MergeTree
 PRIMARY KEY (sm_ship_mode_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

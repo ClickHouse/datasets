@@ -71,4 +71,4 @@ ENGINE = MergeTree
 -- near each other on the ground end up near each other on disk, so a bounding box reads a few
 -- contiguous granules instead of the whole country.
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

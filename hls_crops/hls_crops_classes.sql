@@ -28,4 +28,4 @@ ATTACH TABLE datasets.hls_crops_classes UUID '8fb68bc2-fc2c-5837-822c-1544f87ebd
 )
 ENGINE = MergeTree
 ORDER BY value
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

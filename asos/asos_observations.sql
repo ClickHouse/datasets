@@ -58,4 +58,4 @@ ENGINE = MergeTree
 -- By station then time, as noaa and tw_weather are: a weather question is almost always about
 -- one place over a stretch of years.
 ORDER BY (station, valid)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

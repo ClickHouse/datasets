@@ -9,4 +9,4 @@ ATTACH TABLE datasets.job_person_info UUID 'bf21e984-00f1-5a3e-9d50-7e628adc4ad2
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

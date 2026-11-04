@@ -46,4 +46,4 @@ ATTACH TABLE datasets.ssb_lineorder_flat UUID 'a6a04c46-3724-5344-9b26-faddbd28a
 )
 ENGINE = MergeTree
 ORDER BY (LO_ORDERDATE, LO_ORDERKEY)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

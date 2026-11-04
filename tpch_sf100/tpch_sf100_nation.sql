@@ -8,4 +8,4 @@ ATTACH TABLE datasets.tpch_sf100_nation UUID '55b216b0-9f2f-5a38-bfa9-4ae9c5add9
 )
 ENGINE = MergeTree
 PRIMARY KEY (n_nationkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

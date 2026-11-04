@@ -35,4 +35,4 @@ ATTACH TABLE datasets.tpcds_sf10_call_center UUID 'a9eef487-1f12-57e4-bcc0-dcefc
 )
 ENGINE = MergeTree
 PRIMARY KEY (cc_call_center_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -47,4 +47,4 @@ ATTACH TABLE datasets.redset_queries UUID '5b427610-b7a5-5007-941a-76f9a7e1f9fb'
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY (source, instance_id, arrival_timestamp, query_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

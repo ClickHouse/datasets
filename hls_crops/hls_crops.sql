@@ -104,4 +104,4 @@ ENGINE = MergeTree
 -- on the Web Mercator position keeps chips that are near each other on the ground near each
 -- other on disk, which is what a bounding-box query wants.
 ORDER BY (split, mortonEncode(mercator_x, mercator_y))
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

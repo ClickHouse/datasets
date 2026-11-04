@@ -47,4 +47,4 @@ ENGINE = MergeTree
 -- it collapses the LowCardinality column to almost nothing while letting a single-station query be
 -- a seek. There is no second dimension to trade away: a row is a station and a number.
 ORDER BY station
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

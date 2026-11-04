@@ -67,4 +67,4 @@ ENGINE = MergeTree
 -- lays the files out and how anyone selects from this table - so it leads the sort key
 -- instead, where it prunes just as well and costs nothing.
 ORDER BY (label, id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

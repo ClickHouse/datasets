@@ -9,4 +9,4 @@ ATTACH TABLE datasets.tpcds_sf100_household_demographics UUID '4d0050d6-ec0f-507
 )
 ENGINE = MergeTree
 PRIMARY KEY (hd_demo_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -5,10 +5,19 @@
 #   lib/refresh-intervals.sh --check   report what would change and exit non-zero if anything would
 #
 # A refresh is a listing against the bucket, made by every reader that has the table attached, so the
-# interval should follow how often the data actually changes. A static dataset gets no refresh at all
-# (the ClickHouse default), a daemon gets a minute, and a cron dataset gets roughly a quarter of its
-# period rounded to a familiar unit — enough that a reader is never far behind, without polling a
-# weekly dataset ten thousand times between two updates.
+# interval should follow how often the data actually changes: a daemon gets a minute, and a cron
+# dataset gets roughly a quarter of its period rounded to a familiar unit — enough that a reader is
+# never far behind, without polling a weekly dataset ten thousand times between two updates.
+#
+# A STATIC DATASET STILL GETS ONE, every twelve hours. Its rows never change, but its PARTS do: the
+# writer goes on merging them in the background, and the next publish rewrites the bucket to the
+# merged layout and drops what came before. A reader that never re-lists keeps the part set it first
+# saw, and the first read after such a publish fails - every part it knows about is gone, which it
+# reports as broken parts rather than as a stale list, and the table then cannot load at all:
+#     Suspiciously big size (9 parts, 5.50 GiB in total) of all broken parts to remove
+# hls_crops did exactly that, on an ordinary merge of 9 parts into 1, and stayed unreadable until the
+# reader was restarted. Twelve hours is one listing per reader per table per half-day, against a
+# table that otherwise has no way back.
 #
 # Run it after changing a "# schedule:" header; --check belongs in review.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -73,19 +82,23 @@ def interval_for(period):
             return value
     return 86400
 
+# What a dataset gets when nothing about it changes on a schedule: still a refresh, slow, so that a
+# merge followed by a publish is a few hours of staleness instead of an unreadable table.
+STATIC = 12 * 3600
+
 def wanted(dataset):
     update = os.path.join(repo, dataset, "update", "run.sh")
     if not os.path.exists(update):
-        return None                      # static: no refresh at all
+        return STATIC
     text = open(update).read()
     mode = (re.search(r"^# *mode: *(\S+)", text, re.M) or [None, ""])[1]
     if mode == "daemon":
         return 60
     schedule = re.search(r"^# *schedule: *(.+?)\s*$", text, re.M)
     if mode != "cron" or not schedule:
-        return None
+        return STATIC
     period = cron_period_seconds(schedule.group(1))
-    return interval_for(period) if period else None
+    return interval_for(period) if period else STATIC
 
 SETTINGS = re.compile(r"^(SETTINGS disk = 'datasets'[^;\n]*?)(, refresh_parts_interval = \d+)?;$", re.M)
 changed = []

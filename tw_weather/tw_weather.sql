@@ -34,4 +34,4 @@ ATTACH TABLE datasets.tw_weather UUID '11a3add0-8c23-5329-9fda-acc2c0d8c69c'
 )
 ENGINE = MergeTree
 ORDER BY (StationId, MeasuredDate)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

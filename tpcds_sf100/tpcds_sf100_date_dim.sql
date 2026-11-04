@@ -32,4 +32,4 @@ ATTACH TABLE datasets.tpcds_sf100_date_dim UUID 'a83b8ae2-8329-5f26-bcc5-d1ff228
 )
 ENGINE = MergeTree
 PRIMARY KEY (d_date_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

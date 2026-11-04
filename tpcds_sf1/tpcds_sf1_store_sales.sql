@@ -27,4 +27,4 @@ ATTACH TABLE datasets.tpcds_sf1_store_sales UUID '4df8a740-3919-5d8d-9cf4-99a368
 )
 ENGINE = MergeTree
 PRIMARY KEY (ss_item_sk, ss_ticket_number)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

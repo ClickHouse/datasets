@@ -10,4 +10,4 @@ ATTACH TABLE datasets.coffeeshop_dim_locations UUID '7e33bec1-3b26-57ab-bc5c-99e
 )
 ENGINE = MergeTree
 ORDER BY location_id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

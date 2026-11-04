@@ -106,4 +106,4 @@ ENGINE = MergeTree
 -- makes, the one every user starts from, and the only place masked_image is non-empty - and
 -- within it Morton order on the Web Mercator position keeps neighbours together.
 ORDER BY (split, mortonEncode(mercator_x, mercator_y))
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

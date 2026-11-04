@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tpcds_sf100_income_band UUID '51210c4a-8bed-5a0f-be25-ec70
 )
 ENGINE = MergeTree
 PRIMARY KEY (ib_income_band_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

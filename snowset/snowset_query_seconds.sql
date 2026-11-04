@@ -18,4 +18,4 @@ ATTACH TABLE datasets.snowset_query_seconds UUID '3f234ea1-bb84-59c7-a282-f619e8
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY (sec, query_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

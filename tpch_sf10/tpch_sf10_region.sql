@@ -7,4 +7,4 @@ ATTACH TABLE datasets.tpch_sf10_region UUID 'bd0d5940-68df-51f5-896b-03e0a6cbaf0
 )
 ENGINE = MergeTree
 PRIMARY KEY (r_regionkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -18,4 +18,4 @@ ATTACH TABLE datasets.tpcds_sf1_warehouse UUID '2ebe36be-61e2-5746-b97c-d7a7c725
 )
 ENGINE = MergeTree
 PRIMARY KEY (w_warehouse_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

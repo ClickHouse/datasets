@@ -119,4 +119,4 @@ ENGINE = ReplacingMergeTree(retrieved_at)
 -- A workload is one warehouse's queries in time order, which is how almost every question here is
 -- asked. query_id is last only to make the key unique.
 ORDER BY (warehouse_id, created_time, query_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

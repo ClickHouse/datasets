@@ -23,4 +23,4 @@ ATTACH TABLE datasets.site_tables UUID 'e195105b-2ed4-50d2-a93c-00fc467a652b'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (dataset, name)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

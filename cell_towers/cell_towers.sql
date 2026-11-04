@@ -18,4 +18,4 @@ ATTACH TABLE datasets.cell_towers UUID 'c79c80f4-3793-57c3-9316-6743c6752c1c'
 )
 ENGINE = MergeTree
 ORDER BY (radio, mcc, net, created)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

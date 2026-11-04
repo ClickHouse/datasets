@@ -47,4 +47,4 @@ ATTACH TABLE datasets.metrica_visits UUID '6bcb2f20-96b1-53f3-b1c9-e6166836d6a1'
 ENGINE = CollapsingMergeTree(Sign)
 ORDER BY (CounterID, StartDate, intHash32(UserID), VisitID)
 SAMPLE BY intHash32(UserID)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

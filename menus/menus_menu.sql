@@ -23,4 +23,4 @@ ATTACH TABLE datasets.menus_menu UUID 'a4865f3b-c6b9-53e6-adbe-a0c4871cff1d'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

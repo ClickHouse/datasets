@@ -12,4 +12,4 @@ ATTACH TABLE datasets.edgar_logs_days UUID '6f443aa4-897e-5ebf-a57f-b4c125ebca7d
 -- Replacing, because reloading a day after a failed attempt should leave one row, not two.
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY day
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

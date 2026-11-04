@@ -18,4 +18,4 @@ ATTACH TABLE datasets.tpcds_sf10_web_page UUID 'ef810170-ed7e-5a30-b71b-e2ad8897
 )
 ENGINE = MergeTree
 PRIMARY KEY (wp_web_page_sk)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

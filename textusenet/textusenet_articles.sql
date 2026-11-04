@@ -85,4 +85,4 @@ ENGINE = MergeTree
 -- boundary - so the column that would have been the partition key goes at the front of the sort
 -- key instead, where it prunes just as well and costs nothing.
 ORDER BY (hierarchy, newsgroup, date, path)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

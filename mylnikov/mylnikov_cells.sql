@@ -22,4 +22,4 @@ ATTACH TABLE datasets.mylnikov_cells UUID 'cfdf9974-a514-56b5-9ed8-83a98e2ad7c1'
 )
 ENGINE = MergeTree
 ORDER BY (mcc, mnc, lac, cellid)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

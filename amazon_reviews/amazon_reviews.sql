@@ -24,4 +24,4 @@ ATTACH TABLE datasets.amazon_reviews UUID '4f925527-8fff-53e4-acfc-943cf0f63c57'
 )
 ENGINE = MergeTree
 ORDER BY (review_date, product_category)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

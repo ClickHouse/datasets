@@ -172,4 +172,4 @@ ENGINE = ReplacingMergeTree
 -- orders by location - and ESA's files are already split and sorted the same way, one per range of
 -- HEALPix level 8 pixels. A cone search reads a contiguous run of the table.
 ORDER BY source_id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

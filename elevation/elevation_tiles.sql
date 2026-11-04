@@ -117,4 +117,4 @@ ENGINE = MergeTree
 -- elevation model wants; the minmax indexes on min_m/max_m then let "where is there land above
 -- 8,000 m" skip almost everything without a scan.
 ORDER BY mortonEncode(mercator_x, mercator_y)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

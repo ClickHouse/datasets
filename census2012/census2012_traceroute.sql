@@ -15,4 +15,4 @@ ATTACH TABLE datasets.census2012_traceroute UUID 'b0944fff-1db5-564b-89e9-c76c96
 )
 ENGINE = MergeTree
 ORDER BY (target, time)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

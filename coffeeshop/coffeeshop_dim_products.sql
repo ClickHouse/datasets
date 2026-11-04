@@ -13,4 +13,4 @@ ATTACH TABLE datasets.coffeeshop_dim_products UUID '5694cf77-f023-5e0b-adae-d37f
 )
 ENGINE = MergeTree
 ORDER BY (product_id, from_date)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

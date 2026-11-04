@@ -14,4 +14,4 @@ ATTACH TABLE datasets.tpch_sf1_orders UUID '89e6d651-5971-5743-b741-a8b8acab1913
 )
 ENGINE = MergeTree
 PRIMARY KEY (o_orderkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

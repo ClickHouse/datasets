@@ -12,4 +12,4 @@ ATTACH TABLE datasets.tpch_sf100_supplier UUID '0ddb5dba-ab32-50b2-95e2-0dd8cb96
 )
 ENGINE = MergeTree
 PRIMARY KEY (s_suppkey)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

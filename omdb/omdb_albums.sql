@@ -9,4 +9,4 @@ ATTACH TABLE datasets.omdb_albums UUID 'ce5133ef-0586-597a-a982-4b0ae665132f'
 )
 ENGINE = MergeTree
 ORDER BY id
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

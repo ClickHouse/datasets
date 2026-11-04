@@ -6,4 +6,4 @@ ATTACH TABLE datasets.omdb_artist_track UUID '1c6c4290-cd83-530f-87e5-8b0ad9616b
 )
 ENGINE = MergeTree
 ORDER BY (artist_id, track_id)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

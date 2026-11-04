@@ -19,4 +19,4 @@ ATTACH TABLE datasets.stocks_intraday UUID 'af0b2373-f289-5368-9e43-d17d9195f956
 )
 ENGINE = MergeTree
 ORDER BY (symbol, time)
-SETTINGS disk = 'datasets';
+SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
