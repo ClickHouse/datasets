@@ -164,6 +164,14 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   background: var(--chip-bg); color: var(--chip-fg);
   font-size: 14.5px; padding: 0 16px 10px;
 }
+/* The note is rendered as markdown, so it arrives wrapped in a <p> carrying the browser's
+   default 1em margin top and bottom. Against the title above it - which already sits in a flex
+   row as tall as the run button beside it - that opened a gap wide enough to read as a break
+   between two separate things, when the two are one paragraph of one comment. */
+.qnote p { margin: 0; }
+.qnote p + p { margin-top: 0.6em; }
+/* And the title closes up when a note follows it. */
+.card > .head:has(+ .qnote) { padding-bottom: 2px; }
 
 /* A static, non-editable SQL snippet. It carries `.play .play-dark .q-syntax`, so it is painted
    by Play's own dark palette and token rules in both page themes - the snippets stay dark, and
