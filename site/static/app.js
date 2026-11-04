@@ -92,6 +92,17 @@ function bytes(n) {
 
 const FORMAT = 'JSONStringsEachRowWithProgress';
 
+/* Rows shown at once, and so the size of a page. Play defaults to 1000, which suits a tool you
+   drive all day on one big result; on a page of worked examples it is a wall of rows you have
+   to scroll past to reach the next one. The rest is not lost - anything longer is paged, and
+   the pages are cut by the server (see `shapeUrlParams`), so this is fewer rows at a time
+   rather than less data.
+
+   It is the element's own `_max_rows`, which Play derives the page size from, rather than a
+   pre-set pagination: `resetPagination` zeroes the page on every sort and filter, so a
+   pagination set once would not survive the first click on a column. */
+const ROWS_PER_PAGE = 25;
+
 class Runner {
   /* `host` is the empty div inside a card where the result belongs. */
   constructor(host) {
@@ -99,6 +110,7 @@ class Runner {
     host.innerHTML = '<query-progress></query-progress><query-result tabindex="0"></query-result>';
     this.progress = $('query-progress', host);
     this.result = $('query-result', host);
+    this.result._max_rows = ROWS_PER_PAGE;
     this.cell = Play.newCell(this.result, this.progress);
     this.cell.tab.cancel = () => this.cancel();
     this.sql = '';
