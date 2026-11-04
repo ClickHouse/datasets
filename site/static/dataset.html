@@ -45,7 +45,10 @@ query editor and result table are the ones from the server's own Play UI.</foote
      alone. The cron expression is said in words - "10 * * * *" is "every hour", and the ten
      past is a slot chosen to spread the load, not something to read. */
   D.$('#meta').innerHTML =
-    P.tags.map(t => '<span class="tag">' + D.esc(t) + '</span>').join(' ') +
+    /* Each tag links to the list filtered by it. A fragment, not a query parameter: ClickHouse
+       reads an unknown query parameter as a setting and answers UNKNOWN_SETTING. */
+    P.tags.map(t => '<a class="tag" href="/datasets#' + encodeURIComponent(t) + '">' +
+                    D.esc(t) + '</a>').join(' ') +
     '<span class="cadence">' + D.esc(
       P.update_mode === 'cron' ? 'updated ' + D.cadence(P.schedule)
       : P.update_mode === 'daemon' ? 'updated continuously' : 'static') + '</span>';

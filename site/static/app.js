@@ -70,15 +70,23 @@ function barScales(values, max) {
   return Math.max(1, Math.min(BAR_SCALES, Math.ceil(Math.log10(max / smallest))));
 }
 
+/* The ends of the ramp, as a percentage of --bar-from mixed into --bar-to. A full ladder uses
+   all of it; a shorter one uses a band centred on the middle, narrowing as it shortens, so the
+   strongest and faintest shades appear only where there are enough rungs to need telling apart.
+   A single rung is the middle shade exactly. */
+const BAR_STRONGEST = 100, BAR_FAINTEST = 15;
+const BAR_MID = (BAR_STRONGEST + BAR_FAINTEST) / 2;
+
 function bar(value, max, scales) {
   const n = Math.max(1, Math.min(BAR_SCALES, scales || BAR_SCALES));
   const pct = max > 0 ? 100 * Number(value || 0) / max : 0;
   const stop = zoom => Math.min(100, pct * zoom).toFixed(4) + '%';
-  /* A full ladder starts at the strongest shade; a shortened one starts mid-ramp. */
-  const top = n < BAR_SCALES ? 60 : 100;
+  const half = ((BAR_STRONGEST - BAR_FAINTEST) / 2) * (n - 1) / (BAR_SCALES - 1);
+  const top = BAR_MID + half, bottom = BAR_MID - half;
   const parts = [];
   for (let i = 0; i < n; ++i) {
-    const mix = n === 1 ? top : Math.round(top - (top - 15) * i / (n - 1));
+    const mix = n === 1 ? Math.round(BAR_MID)
+                        : Math.round(top - (top - bottom) * i / (n - 1));
     const shade = 'color-mix(in srgb, var(--bar-from) ' + mix + '%, var(--bar-to))';
     /* Rung i spans the previous rung's end to its own: 0 -> x1 -> x10 -> x100 -> ... */
     parts.push(shade + ' ' + (i === 0 ? '0%' : stop(Math.pow(10, i - 1))),

@@ -108,6 +108,9 @@ h1 .cur { color: var(--accent); }
   padding: 1px 8px; font-size: 13px; cursor: pointer; user-select: none; white-space: nowrap;
 }
 .tag.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+/* A tag that is a link still reads as a tag, not as prose with a URL under it. */
+a.tag, a.tag:hover { color: var(--fg); text-decoration: none; }
+a.tag:hover { border-color: var(--accent); color: var(--accent); }
 td .tag { cursor: pointer; }
 
 /* The list is a table: name, then its tags and figures in columns beside it, and only the

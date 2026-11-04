@@ -58,7 +58,18 @@ document.documentElement.setAttribute('data-theme', t ||
 
   const counts = {};
   rows.forEach(r => r.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
+  /* The selected tags live in the fragment, so a filtered list can be linked to - which is what
+     a tag on a dataset page does - and bookmarked. A fragment rather than a query parameter
+     because ClickHouse reads an unknown parameter as a setting and refuses the request. */
   const active = new Set();
+  const fromHash = () => decodeURIComponent((location.hash || '').slice(1))
+    .split(',').map(s => s.trim()).filter(Boolean);
+  const toHash = () => {
+    const sel = Array.from(active).map(encodeURIComponent).join(',');
+    /* replaceState, not a hash assignment: toggling tags should not stack up history entries
+       for the back button to walk through one at a time. */
+    history.replaceState(null, '', sel ? '#' + sel : location.pathname + location.search);
+  };
   elTags.innerHTML = Object.keys(counts).sort().map(t =>
     '<span class="tag" data-t="' + D.esc(t) + '">' + D.esc(t) + ' ' + counts[t] + '</span>').join('');
   /* One handler for both the bar at the top and the tags beside each row, so clicking a tag
@@ -66,8 +77,16 @@ document.documentElement.setAttribute('data-theme', t ||
      the `on` class from `active` rather than any click toggling it directly. */
   function toggleTag(t) {
     if (active.has(t)) active.delete(t); else active.add(t);
+    toHash();
     render();
   }
+  /* Arriving with a tag already named, or using the back button to a different selection. */
+  const applyHash = () => {
+    active.clear();
+    fromHash().forEach(t => { if (counts[t]) active.add(t); });
+    render();
+  };
+  window.addEventListener('hashchange', applyHash);
   elTags.addEventListener('click', e => {
     const el = e.target.closest('.tag'); if (el) toggleTag(el.dataset.t);
   });
@@ -163,7 +182,7 @@ document.documentElement.setAttribute('data-theme', t ||
   }
 
   q.addEventListener('input', render);
-  render();
+  applyHash();          // also does the first render
 })();
 </script>
 </body></html>
