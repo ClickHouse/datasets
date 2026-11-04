@@ -248,6 +248,14 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    about it - the typography, the layering, the colours - comes from play.css untouched. */
 .editor, .card > .sql { border-top: 1px solid var(--line); }
 .editor { margin: 0; }
+/* The editor's own run button, in its bottom-right corner. Above the backdrop and the textarea
+   (z-index 0 and 1 respectively), and inset far enough to clear the textarea's scrollbar when a
+   query is long enough to have one. */
+.editor .editor-run {
+  position: absolute; right: 12px; bottom: 10px; z-index: 2;
+  font-size: 13px; padding: 2px 10px; opacity: 0.85;
+}
+.editor .editor-run:hover { opacity: 1; }
 /* The editor is a code surface, so it takes the same metrics as a static snippet - `.sql` above.
    Play's own editor is 11pt with 0.25rem of padding, which left a query starting four pixels
    from the edge while the snippet beside it started at sixteen.

@@ -448,13 +448,20 @@ function runnerFor(host) {
 
    Stopping is just dropping the request. ClickHouse cancels a query whose HTTP client has gone
    away, which is also all Play's own Stop does. */
-async function runInto(sql, host, button) {
+async function runInto(sql, host, buttons) {
   const runner = runnerFor(host);
-  if (button) { button.textContent = 'stop'; button.classList.add('stopping'); }
+  /* A card has more than one way to start the same query - the one in its header and the one in
+     the corner of the editor - and they have to say the same thing while it is in flight. */
+  const all = [].concat(buttons || []).filter(Boolean);
+  const label = (text, running) => all.forEach(b => {
+    b.textContent = text;
+    b.classList.toggle('stopping', running);
+  });
+  label('stop', true);
   try {
     await runner.run(sql);
   } finally {
-    if (button) { button.textContent = 'run'; button.classList.remove('stopping'); }
+    label('run', false);
   }
 }
 
@@ -564,14 +571,24 @@ function queryBox(host, sql, button) {
   host.appendChild(out);
 
   const input = makeEditor(editor, sql);
-  const run = () => runInto(input.value, out, button);
-  /* The button runs or stops, depending on whether one is in flight. The keyboard always runs:
-     Ctrl/Cmd+Enter on a running query means "never mind, run this instead", and `Runner.run`
-     already drops the previous request before starting. */
-  if (button) button.addEventListener('click', () => {
+
+  /* A second way to start it, in the corner of the editor itself - where the eye already is
+     after typing a query, rather than back up at the card's header. */
+  const inEditor = document.createElement('button');
+  inEditor.type = 'button';
+  inEditor.className = 'ico run editor-run';
+  inEditor.textContent = 'run';
+  editor.appendChild(inEditor);
+
+  const buttons = [button, inEditor].filter(Boolean);
+  const run = () => runInto(input.value, out, buttons);
+  /* Either button runs or stops, depending on whether one is in flight. The keyboard always
+     runs: Ctrl/Cmd+Enter on a running query means "never mind, run this instead", and
+     `Runner.run` already drops the previous request before starting. */
+  buttons.forEach(b => b.addEventListener('click', () => {
     const r = runnerFor(out);
     if (r.ctl) r.cancel(); else run();
-  });
+  }));
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
   });
