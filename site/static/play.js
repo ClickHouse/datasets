@@ -6184,6 +6184,28 @@ function hideImagePreviewOwnedBy(owner) {
 let elapsed_ns = 0;
 
 
+/// Output format names are case-insensitive in ClickHouse: `FormatFactory` looks them up by their
+/// lowercased name (see `getCreators`), so `FORMAT jsoncompactcolumns` is the same format as
+/// `FORMAT JSONCompactColumns`. The `X-ClickHouse-Format` response header, on the other hand, echoes
+/// the identifier verbatim as the query spelled it (`result_details.format = format_name` in
+/// `executeQuery.cpp`, taken from the `FORMAT` clause's identifier). Therefore EVERY dispatch on the
+/// response format - the table and chart renderers, the image MIME, the in-band exception probes -
+/// must compare a lowercased copy, or a valid non-canonical spelling silently takes another path:
+/// a chart would render as raw text, and a late in-band exception would be missed entirely, letting
+/// "Run all" continue past a failed statement.
+function formatKey(format)
+{
+    return typeof format === 'string' ? format.toLowerCase() : '';
+}
+
+
+/// Whether the response format is `name`, compared case-insensitively (see `formatKey`).
+function formatIs(format, name)
+{
+    return formatKey(format) === formatKey(name);
+}
+
+
 /// Color helpers for the logs view, mirroring how `clickhouse-client` colors streamed server logs
 /// (see `writeLogs` in src/Client/InternalTextLogs.cpp): each of the host name, query id, thread id
 /// and logger name is tinted by a hash of its value. The exact hash need not match the server's -
@@ -6214,6 +6236,28 @@ function logColor(text)
     const g = clamp(y - 0.344136 * (cb - 128) - 0.714136 * (cr - 128));
     const b = clamp(y + 1.772 * (cb - 128));
     return `rgb(${r}, ${g}, ${b})`;
+}
+
+
+/// Output formats that produce an image, mapped to their MIME type. With a framing format the
+/// response `Content-Type` is `text/event-stream`, so the output format is taken from the
+/// `X-ClickHouse-Format` header instead.
+function imageMimeForFormat(format)
+{
+    return formatIs(format, 'PNG') ? 'image/png' : null;
+}
+
+
+/// If the bytes begin with a known image signature, return the corresponding MIME type, else null.
+function imageMimeFromBytes(bytes)
+{
+    const startsWith = (sig, offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+    if (startsWith([0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+    if (startsWith([0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+    if (startsWith([0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+    if (startsWith([0x42, 0x4D])) return 'image/bmp';
+    if (startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+    return null;
 }
 
 
@@ -6679,6 +6723,235 @@ function fallbackTokenize(text)
         else push(TT_FALLBACK_OTHER, i + 1);
     }
     return tokens;
+}
+
+
+/// `tokenizeOrNull` for the two detectors whose answer changes the request shape
+/// (`detectFramingSetting`, `detectExplicitFormatClause`): when the lexer cannot produce a token
+/// list, the same walk runs over `fallbackTokenize`'s tokens instead of a divergent text-match
+/// heuristic.
+async function tokenizeWithFallback(text)
+{
+    return await tokenizeOrNull(text) ?? fallbackTokenize(text);
+}
+
+
+/// `ParserInsertQuery` treats everything after `INSERT ... FORMAT <input format>` as inline input
+/// data, including an `INSERT ... SELECT input(...) FORMAT ...`. Although an optional `SETTINGS`
+/// list can be parsed there when `allow_settings_after_format_in_insert` is enabled, the page cannot
+/// know that session setting. Stop request-shaping walks at the input boundary so default-server
+/// payload is never mistaken for SQL.
+function tokensBeforeInlineInsertPayload(tokens)
+{
+    let depth = 0;
+    let saw_insert = false;
+    let leading_with = false;
+    let leading_explain = false;
+    let with_depth = -1;
+    let alias_follows = false;
+    let saw_select_source = false;
+    let select_reads_inline_data = false;
+    for (let i = 0; i < tokens.length; ++i) {
+        const t = tokens[i];
+        /// Mirror `selectReadsInlineDataViaInputFunction` in `ParserInsertQuery`: recognize an
+        /// `input` call at any bracket depth before filtering top-level statement syntax below.
+        if (saw_select_source
+            && t.type === TT.BareWord
+            && t.token.toLowerCase() === 'input'
+            && tokens[i + 1]
+            && tokens[i + 1].type === TT.OpeningRoundBracket) {
+            select_reads_inline_data = true;
+        }
+        if (OPENING_BRACKETS.has(t.type)) {
+            alias_follows = false;
+            ++depth;
+            continue;
+        }
+        if (CLOSING_BRACKETS.has(t.type)) {
+            alias_follows = false;
+            if (depth > 0) --depth;
+            continue;
+        }
+        if (depth !== 0 || t.type !== TT.BareWord) {
+            alias_follows = false;
+            continue;
+        }
+
+        const lower = t.token.toLowerCase();
+        if (!saw_insert) {
+            /// A leading `WITH` may use any bare word as an explicit alias, including `insert`.
+            /// Skip aliases positionally, as `statementIsReadOnly` does, before deciding whether a
+            /// top-level `insert` is the statement keyword.
+            if (leading_with && depth === with_depth) {
+                if (alias_follows) {
+                    alias_follows = false;
+                    continue;
+                }
+                if (lower === 'as') {
+                    alias_follows = true;
+                    continue;
+                }
+                const next = tokens[i + 1];
+                if (next && next.type === TT.BareWord && next.token.toLowerCase() === 'as') continue;
+            }
+            if (lower === 'insert') {
+                saw_insert = true;
+                continue;
+            }
+            /// `ParserInsertQuery` accepts a leading `WITH`; `ParserExplainQuery` can wrap that
+            /// insert. Keep scanning those prefixes until their top-level `INSERT`, while returning
+            /// as soon as they resolve to a non-insert statement such as `WITH ... SELECT`.
+            if (!leading_with && lower === 'with') {
+                leading_with = true;
+                with_depth = depth;
+                continue;
+            }
+            if (!leading_with && !leading_explain && lower === 'explain') {
+                leading_explain = true;
+                continue;
+            }
+            /// Once a leading `WITH` / `EXPLAIN` resolves to any other statement, a later table
+            /// or alias named `insert` cannot make it an `INSERT`. Enumerating the statements that
+            /// can follow is hopeless - `ParserExplainQuery` hands `EXPLAIN AST ...` to the full
+            /// `ParserQuery`, so the surface is the whole language - so the walk instead continues
+            /// only while the prefix itself is still unresolved, and stops at the first token that
+            /// cannot belong to it. A `WITH` prefix has no such tokens left here: its aliases are
+            /// already consumed above, so any other bare word resolves the statement.
+            if (leading_explain && !leading_with) {
+                /// The `EXPLAIN` kinds of `ParserExplainQuery`, spelled as individual words:
+                /// `AST`, `SYNTAX`, `QUERY TREE`, `PIPELINE`, `PLAN`, `ESTIMATE`,
+                /// `TABLE OVERRIDE`, `CURRENT TRANSACTION`, `ANALYZE`, `WHATIF`.
+                if (EXPLAIN_KIND_WORDS.has(lower)) continue;
+                /// The optional settings list `ParserExplainQuery` accepts between the kind and the
+                /// explained query, as in `EXPLAIN PLAN header = 1 INSERT INTO t FORMAT TSV`. Each
+                /// entry is `name = value`, so a settings name is followed by `=` and a bare-word
+                /// value (`true`) is preceded by one.
+                if (tokens[i + 1] && tokens[i + 1].type === TT.Equals) continue;
+                if (tokens[i - 1] && tokens[i - 1].type === TT.Equals) continue;
+            }
+            return tokens;
+        }
+        /// `SELECT`, `WITH`, and `FROM` start the query source of an `INSERT ... SELECT`. Its
+        /// `FORMAT` clauses are SQL unless that source reads inline rows with `input`.
+        if (lower === 'select' || lower === 'with' || lower === 'from') {
+            saw_select_source = true;
+            continue;
+        }
+        if (lower === 'format'
+            && tokens[i + 1]
+            && (tokens[i + 1].type === TT.BareWord || tokens[i + 1].type === TT.QuotedIdentifier)) {
+            if (saw_select_source && !select_reads_inline_data) return tokens;
+            const before_payload = tokens.slice(0, i);
+            /// `SETTINGS` immediately after an input format is ambiguous: it is a real settings
+            /// clause only when `allow_settings_after_format_in_insert` is enabled, but is the
+            /// first inline row with the default grammar. Preserve that fact so the request path
+            /// can reject a framing-affecting ambiguous statement instead of silently assuming
+            /// either grammar.
+            before_payload.has_ambiguous_post_format_settings = tokens[i + 2]
+                && tokens[i + 2].type === TT.BareWord
+                && tokens[i + 2].token.toLowerCase() === 'settings';
+            return before_payload;
+        }
+    }
+    return tokens;
+}
+
+
+/// Detect a real `FORMAT` clause in the query and return `{ name, start, end }` - the format name
+/// (e.g. `JSON`) and the character span of the whole `FORMAT <name>` clause in `query` - or `null`
+/// when there is none. Used by `postImpl` (via `detectExplicitFormat`) to decide whether the page's
+/// default format applies, and by the download handler to strip only the real `FORMAT` clause so the
+/// download's `default_format` applies while the rest of the query is left byte-for-byte intact.
+///
+/// Like `detectFramingSetting`, the detection walks the lexer tokens rather than matching the raw
+/// text, and it counts `FORMAT` only as a real trailing clause: a `BareWord` `format` at bracket
+/// depth 0, PRECEDED by a token that ends an expression (a literal, an identifier, `*`, or a
+/// closing bracket - the clause is tried exactly where an alias could appear, mirroring the server
+/// parser), immediately followed by the format name (a `BareWord`, or a `QuotedIdentifier` - the
+/// server parses it with an identifier parser, so a backquoted name is a real clause), after which the query has
+/// nothing more except an optional statement-terminating `;` or a trailing `SETTINGS` clause (the
+/// `FORMAT` and `SETTINGS` clauses may appear in either order). This ignores a `FORMAT` mention
+/// inside a string literal or a comment and, crucially, a column named `format` in the query body:
+/// a plain regex is fooled by e.g. `SELECT 'FORMAT JSONCompactColumns'` or
+/// `SELECT format JSONCompactColumns FROM values('format UInt8', (1))` (a column aliased as
+/// `JSONCompactColumns`), either of which would make `use_framing` false and silently drop the page's
+/// own `EventStream` request, or (for the download) rewrite the query into a different statement.
+/// The clause span is derived by summing token lengths, which are JS-string offsets into `query`
+/// (the same contiguous token stream `getQueryUnderCursor` relies on). When the lexer cannot produce
+/// a token list - WebAssembly is unavailable, or tokenization failed - the same walk runs over
+/// `fallbackTokenize`'s tokens, so the clause detection (and the span the download strips) is
+/// identical in both paths.
+async function detectExplicitFormatClause(query)
+{
+    const raw_tokens = await tokenizeWithFallback(query);
+
+    /// Annotate the significant tokens with their character offsets in `query`, accumulating the
+    /// length of every token (significant or not) so the offsets track the original string exactly.
+    const all_tokens = [];
+    let offset = 0;
+    for (const t of raw_tokens) {
+        if (t.significant) all_tokens.push({ type: t.type, token: t.token, start: offset, end: offset + t.token.length });
+        offset += t.token.length;
+    }
+    const tokens = tokensBeforeInlineInsertPayload(all_tokens);
+    /// Bare words after which an operand (an expression, or a table/column name) is expected, so a
+    /// following `format` word is that operand, not the `FORMAT` clause keyword. The server tries
+    /// the `FORMAT` clause exactly where an alias could appear - only after a COMPLETE expression -
+    /// so e.g. in `WITH 1 AS format SELECT format JSONCompactColumns SETTINGS max_threads = 1` both
+    /// `format` words are identifiers (the second aliased by the next word), not a clause, even
+    /// though the second one is in trailing position.
+    const OPERAND_EXPECTING_KEYWORDS = new Set([
+        'select', 'from', 'where', 'prewhere', 'having', 'by', 'and', 'or', 'not', 'as', 'on',
+        'using', 'in', 'when', 'then', 'else', 'case', 'distinct', 'all', 'any', 'some', 'join',
+        'union', 'intersect', 'except', 'with', 'settings', 'limit', 'offset', 'top', 'interval',
+        'like', 'ilike', 'between', 'is', 'over', 'global', 'array', 'to', 'if', 'mod', 'div',
+        'cross', 'inner', 'outer', 'left', 'right', 'full', 'asof', 'semi', 'anti', 'paste',
+        'apply', 'lateral', 'sample', 'into', 'values',
+    ]);
+    /// Whether the token ENDS an expression, so the `FORMAT` clause may begin right after it:
+    /// a literal, an identifier, `*`, or a closing bracket. Operators, commas, opening brackets
+    /// and operand-expecting keywords all mean an expression is still being read, so a `format`
+    /// word there is an identifier in the query body.
+    const endsExpression = (tok) => {
+        if (!tok) return false;
+        if (tok.type === TT.Number || tok.type === TT.StringLiteral || tok.type === TT.QuotedIdentifier
+            || tok.type === TT.Asterisk
+            || tok.type === TT.ClosingRoundBracket || tok.type === TT.ClosingSquareBracket
+            || tok.type === TT.ClosingCurlyBrace) {
+            return true;
+        }
+        return tok.type === TT.BareWord && !OPERAND_EXPECTING_KEYWORDS.has(tok.token.toLowerCase());
+    };
+    let depth = 0;
+    for (let i = 0; i + 1 < tokens.length; ++i) {
+        const t = tokens[i];
+        if (OPENING_BRACKETS.has(t.type)) {
+            ++depth;
+        } else if (CLOSING_BRACKETS.has(t.type)) {
+            if (depth > 0) --depth;
+        } else if (depth === 0
+            && t.type === TT.BareWord
+            && t.token.toLowerCase() === 'format'
+            && (tokens[i + 1].type === TT.BareWord || tokens[i + 1].type === TT.QuotedIdentifier)
+            && endsExpression(i > 0 ? tokens[i - 1] : null)) {
+            /// A real `FORMAT` clause is the last clause of the statement: only `;` or a trailing
+            /// `SETTINGS` list may follow the format name.
+            const after = tokens[i + 2];
+            if (!after
+                || after.type === TT.Semicolon
+                || (after.type === TT.BareWord && after.token.toLowerCase() === 'settings')) {
+                /// The server parses the format name with an identifier parser, so a backquoted
+                /// spelling is a real clause too; report the unquoted name while the span keeps the
+                /// quotes so the download strips the whole clause.
+                const name_token = tokens[i + 1];
+                const name = name_token.type === TT.QuotedIdentifier
+                    ? name_token.token.slice(1, -1)
+                    : name_token.token;
+                return { name, start: t.start, end: name_token.end };
+            }
+        }
+    }
+    return null;
 }
 
 
@@ -7236,6 +7509,20 @@ const OPENING_BRACKETS = new Set([TT.OpeningRoundBracket, TT.OpeningSquareBracke
 const CLOSING_BRACKETS = new Set([TT.ClosingRoundBracket, TT.ClosingSquareBracket, TT.ClosingCurlyBrace]);
 
 
+/// The words that make up the `EXPLAIN` kinds of `ParserExplainQuery`: `AST`, `SYNTAX`,
+/// `QUERY TREE`, `PIPELINE`, `PLAN`, `ESTIMATE`, `TABLE OVERRIDE`, `CURRENT TRANSACTION`,
+/// `ANALYZE`, `WHATIF`. Used by `tokensBeforeInlineInsertPayload` to walk an `EXPLAIN` prefix up to
+/// the statement it wraps; an unlisted word only means the walk stops earlier, treating the query
+/// as one that has no inline `INSERT` payload.
+const EXPLAIN_KIND_WORDS = new Set([
+    'ast', 'syntax', 'query', 'tree', 'pipeline', 'plan', 'estimate', 'table', 'override',
+    'current', 'transaction', 'analyze', 'whatif']);
+/// The keywords a query-level settings list may run into: the output clauses of
+/// `ParserQueryWithOutput` (`FORMAT`, `INTO OUTFILE`) and the data of an `INSERT ... SETTINGS ...
+/// VALUES ...`, or the `SELECT` source of `INSERT ... SETTINGS ...`. Used by `detectFramingSetting` to tell a real settings list that begins with a
+/// shorthand entry from an identifier that merely looks like one (see `list_ends_properly`); the
+/// set is deliberately small, because an unlisted keyword only makes the page keep its own framing.
+const SETTINGS_LIST_FOLLOWERS = new Set(['format', 'into', 'values', 'select', 'with', 'from']);
 /// The closing type that matches each opening type.
 const BRACKET_PAIR = {
     [TT.OpeningRoundBracket]:  TT.ClosingRoundBracket,
@@ -7551,6 +7838,7 @@ global.Play = {
     highlightTokensHTML,
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
+    formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,
     queryIsShapeable,

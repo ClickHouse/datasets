@@ -176,7 +176,17 @@ class Runner {
   /* Re-run whatever is on screen, with the cell's current shape applied. */
   rerun() { return this.run(this.sql); }
 
-  url() {
+  /* `extremes=1` asks the server for the result's minimum and maximum, which the table shows as
+     two extra rows. It only makes sense for the format that renders them: appended to a TSV or a
+     CSV it is just two unexplained extra lines after the data, which is why Play asks for it only
+     when the query has not named a format of its own. Deciding that needs the SQL lexer, so it is
+     async - and it falls back to not asking, the harmless direction. */
+  async wantsExtremes() {
+    try { return !(await Play.detectExplicitFormatClause(this.sql)); }
+    catch (e) { return false; }
+  }
+
+  url(extremes) {
     /* `framing_output_format=None` is pinned rather than omitted, as Play does: a framing default
        set server-side would otherwise wrap the response and the line parser below would not
        recognise it. The query cache makes the second visitor's page load free; it cannot be
@@ -189,7 +199,6 @@ class Runner {
       add_http_cors_header: '1',
       framing_output_format: 'None',
       default_format: FORMAT,
-      extremes: '1',
       use_query_cache: '1',
       query_cache_ttl: '300',
       /* Plenty of these examples call now(), rand() or generateUUIDv4, and by default the server
@@ -198,6 +207,7 @@ class Runner {
          the entry expires in five minutes, and nothing here depends on now() being to the second. */
       query_cache_nondeterministic_function_handling: 'save',
     });
+    if (extremes) params.set('extremes', '1');
     return CH + '/?' + params + Play.shapeUrlParams(this.cell);
   }
 
@@ -227,12 +237,30 @@ class Runner {
     this.progress.start();
 
     try {
-      const response = await fetch(this.url(), { method: 'POST', body: this.sql, signal: ctl.signal });
+      const response = await fetch(this.url(await this.wantsExtremes()),
+                                   { method: 'POST', body: this.sql, signal: ctl.signal });
 
       /* A query that fails before producing output has a plain-text body and a non-200 status. */
       if (!response.ok) {
         el.renderError(await response.text());
         this.ended(false);
+        return;
+      }
+
+      /* A query may name its own output format - `FORMAT Pretty`, `FORMAT PNG` - and the server
+         honours that over the `default_format` asked for. It says which it used in a header
+         (CORS-exposed, so the browser can read it), which decides how to render the body: a
+         picture as a picture, and anything else as the text it is. Both renderers are the
+         result element's own; only the choice between them is here. */
+      const format = response.headers.get('X-ClickHouse-Format') || FORMAT;
+      if (!Play.formatIs(format, FORMAT)) {
+        const buffer = await response.arrayBuffer();
+        const mime = Play.imageMimeForFormat(format) ||
+                     Play.imageMimeFromBytes(new Uint8Array(buffer.slice(0, 16)));
+        if (mime) el.renderImage(new Blob([buffer], { type: mime }));
+        else el.updateRaw(new TextDecoder().decode(buffer));
+        this.progress.updateText(0, el.elapsedNs, false);
+        this.ended(true);
         return;
       }
 

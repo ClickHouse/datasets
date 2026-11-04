@@ -51,6 +51,10 @@ SEEDS = [
     'digitGroupUnderlines', 'renderNumberContent', 'escapeHTML', 'prettyPrintJSON',
     'formatReadableBytes', 'formatReadableRows', 'formatReadableTimeNs',
     'queryIsShapeable', 'splitAllQueries', 'getQueryUnderCursor',
+    # Telling one output format from another, and spotting an image among them: the result
+    # element can already render a raw payload (`updateRaw`) or a picture (`renderImage`), but
+    # nothing extracted so far could decide which a response is.
+    'formatIs', 'imageMimeForFormat', 'imageMimeFromBytes', 'detectExplicitFormatClause',
 ]
 
 # Definitions we deliberately do not take, because they belong to the Play application rather
@@ -194,6 +198,7 @@ global.Play = {
     highlightTokensHTML,
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
+    formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,
     queryIsShapeable,
@@ -347,7 +352,19 @@ def main():
                     nxt.append(index[ident])
         frontier = nxt
 
+    # Spans can overlap: a definition's end is found by scanning for the first closer at column
+    # zero, and where that scan runs past a neighbour, the neighbour is also pulled in on its own
+    # and the same lines come out twice - which is a redeclaration, and a SyntaxError that takes
+    # the whole file with it. Merging overlaps guarantees each source line is emitted once.
     included.sort()
+    merged = []
+    for a, b in included:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    included = [tuple(x) for x in merged]
+
     out = [PREFIX_JS % {'version': version}, HOST_SHIMS]
     for a, b in included:
         out.append('\n' + '\n'.join(lines[a:b + 1]) + '\n')
