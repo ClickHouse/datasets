@@ -313,14 +313,19 @@ function runnerFor(host) {
   return host._runner;
 }
 
-/* Run `sql`, showing the result inside `host`, with `button` reflecting progress. */
+/* Run `sql`, showing the result inside `host`. While it is in flight the button becomes the way
+   to stop it, rather than a disabled label: a query against a few hundred billion rows can take
+   a while, and someone who mistyped one should not have to wait it out or reload the page.
+
+   Stopping is just dropping the request. ClickHouse cancels a query whose HTTP client has gone
+   away, which is also all Play's own Stop does. */
 async function runInto(sql, host, button) {
   const runner = runnerFor(host);
-  if (button) { button.disabled = true; button.textContent = 'running'; }
+  if (button) { button.textContent = 'stop'; button.classList.add('stopping'); }
   try {
     await runner.run(sql);
   } finally {
-    if (button) { button.disabled = false; button.textContent = 'run'; }
+    if (button) { button.textContent = 'run'; button.classList.remove('stopping'); }
   }
 }
 
@@ -431,7 +436,13 @@ function queryBox(host, sql, button) {
 
   const input = makeEditor(editor, sql);
   const run = () => runInto(input.value, out, button);
-  if (button) button.addEventListener('click', run);
+  /* The button runs or stops, depending on whether one is in flight. The keyboard always runs:
+     Ctrl/Cmd+Enter on a running query means "never mind, run this instead", and `Runner.run`
+     already drops the previous request before starting. */
+  if (button) button.addEventListener('click', () => {
+    const r = runnerFor(out);
+    if (r.ctl) r.cancel(); else run();
+  });
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
   });

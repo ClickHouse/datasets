@@ -22,6 +22,7 @@
      take a grey tint of the page rather than the dark slab the code blocks use - a black patch
      mid-sentence reads as a redaction. */
   --chip-bg: #ededed; --chip-fg: #000000;
+  --stop: #c62828;
   /* Every heading on the page - section titles, card titles, column headers - shares one
      colour and one weight, so "this is a label, not content" reads the same everywhere. */
   --header: #000000;
@@ -43,6 +44,7 @@ html[data-theme="dark"] {
   --bar-from: #6e6e6e;
   --scroll-thumb: #3a3a3a; --scroll-thumb-hover: #5a5a5a;
   --chip-bg: #1f1f1f; --chip-fg: #e0e0e0;
+  --stop: #ff6e40;
   --header: #ffff00;
   color-scheme: dark;
 }
@@ -326,6 +328,12 @@ table.tables tr.viewrow td { padding: 0; border-bottom: 0; }
    repaint it back to the link colour. */
 .card:has(.editor .play-input:focus) .ico.run {
   background: #ffff00; border-color: #ffff00; color: #000000;
+}
+/* While a query is in flight the button stops it. Listed after the yellow rule, and matching it
+   for specificity, so a running query reads as stoppable even while its editor has focus. */
+.card .ico.run.stopping,
+.card:has(.editor .play-input:focus) .ico.run.stopping {
+  background: var(--bg); border-color: var(--stop); color: var(--stop); font-weight: 700;
 }
 
 button, .ico {
