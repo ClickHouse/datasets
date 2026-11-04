@@ -474,6 +474,15 @@ class Runner {
         return;
       }
 
+      /* A first page that came back short is the whole result: there is no second page, and no
+         first one to speak of either. Dropping the pagination before the pager is built is what
+         keeps it off a two-row answer - the pager is drawn whenever a page is set, and this page
+         sets one on every run. The next run re-applies the default, so the bound is not lost,
+         and a page the reader navigated to is left alone. */
+      if (this.cell.pagination.page === 1 && el.rowCount < this.cell.pagination.size) {
+        Play.resetPagination(this.cell.pagination);
+      }
+
       /* Play's finalize order, which the element's state machine depends on: totals first, so the
          totals row is coloured on the first paint, then pagination, then the measuring passes. */
       el.renderTotals();
