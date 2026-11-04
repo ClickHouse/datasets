@@ -293,6 +293,12 @@ function makeEditor(host, sql) {
     backdrop.innerHTML = html;
     backdrop.style.display = 'block';
     input.classList.add('has-backdrop');
+    /* Reserve the width of the textarea's own scrollbar on the backdrop, as Play does: without
+       it the two have different usable widths and wrap at different columns, so a long line
+       diverges from its highlighting. clientWidth excludes the scrollbar and the borders, and
+       offsetWidth includes the borders - hence the 2. */
+    const scrollbar = input.offsetWidth - input.clientWidth - 2;
+    backdrop.style.paddingRight = scrollbar > 0 ? 'calc(16px + ' + scrollbar + 'px)' : '';
     /* The two layers must scroll together or the colours slide off the text. */
     backdrop.scrollTop = input.scrollTop;
     backdrop.scrollLeft = input.scrollLeft;
