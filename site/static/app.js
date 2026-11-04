@@ -109,7 +109,16 @@ class Runner {
   }
 
   cancel() {
-    if (this.ctl) { this.ctl.abort(); this.ctl = null; this.progress.stop(); }
+    if (this.ctl) { this.ctl.abort(); this.ctl = null; this.ended(false); }
+  }
+
+  /* Every path out of a run goes through here. The gradient means "this much of the query is
+     done", so it belongs to a query that is still running: once one has ended - finished,
+     failed or cancelled - it is cleared, and what remains is the check mark and the counters.
+     `clearBar` is Play's own method for it. */
+  ended(ok) {
+    if (ok) this.progress.finish(); else this.progress.stop();
+    this.progress.clearBar();
   }
 
   /* Re-run whatever is on screen, with the cell's current shape applied. */
@@ -158,7 +167,7 @@ class Runner {
       /* A query that fails before producing output has a plain-text body and a non-200 status. */
       if (!response.ok) {
         el.renderError(await response.text());
-        this.progress.stop();
+        this.ended(false);
         return;
       }
 
@@ -208,7 +217,7 @@ class Runner {
       if (exception !== null) {
         el.finalizeFailedTable(true);
         el.renderError(exception);
-        this.progress.stop();
+        this.ended(false);
         return;
       }
 
@@ -221,11 +230,11 @@ class Runner {
       el.expandSingleValueIfNeeded();
 
       this.progress.updateText(el.rowCount, el.elapsedNs, el.incompleteResult);
-      this.progress.finish();
+      this.ended(true);
     } catch (e) {
       if (e.name === 'AbortError') return;
       el.renderError(String(e));
-      this.progress.stop();
+      this.ended(false);
     } finally {
       if (this.ctl === ctl) this.ctl = null;
     }
