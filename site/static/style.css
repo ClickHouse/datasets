@@ -5,7 +5,7 @@
 /* Monospace throughout - IBM Plex Mono first, then the stack the ClickHouse Web UI itself
    falls back through. One family for prose, figures and SQL means the columns of the list line
    up without tabular-numeral tricks. */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 
 :root {
   --bg: #ffffff; --fg: #000000; --dim: #000000; --line: #c8c8c8;
@@ -22,6 +22,9 @@
      take a grey tint of the page rather than the dark slab the code blocks use - a black patch
      mid-sentence reads as a redaction. */
   --chip-bg: #ededed; --chip-fg: #000000;
+  /* Every heading on the page - section titles, card titles, column headers - shares one
+     colour and one weight, so "this is a label, not content" reads the same everywhere. */
+  --header: #000000;
   /* `color-scheme` is what makes the browser draw its OWN chrome - the page scrollbar, the
      search field's clear button, the focus rings - in the matching theme. The explicit colours
      below only refine what it already gets right; without this line a dark page keeps a white
@@ -40,6 +43,7 @@ html[data-theme="dark"] {
   --bar-from: #6e6e6e;
   --scroll-thumb: #3a3a3a; --scroll-thumb-hover: #5a5a5a;
   --chip-bg: #1f1f1f; --chip-fg: #e0e0e0;
+  --header: #ffff00;
   color-scheme: dark;
 }
 
@@ -102,8 +106,8 @@ td .tag { cursor: pointer; }
    description underneath - so the eye can run down any one column. */
 table.list { width: 100%; border-collapse: collapse; }
 table.list th {
-  text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase;
-  letter-spacing: 0.8px; color: var(--fg); padding: 8px 16px; border-bottom: 1px solid var(--line);
+  text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--header); padding: 8px 16px; border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 table.list th.n, table.list td.n { text-align: right; }
@@ -115,7 +119,7 @@ table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-
 .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .unit { color: var(--dim); font-size: 13px; }
 /* Inline code and markdown table headers. */
-.md th { background: var(--chip-bg); color: var(--chip-fg); font-weight: 500; }
+.md th { background: var(--chip-bg); color: var(--header); font-weight: 700; }
 :not(pre) > code { background: var(--chip-bg); color: var(--chip-fg); padding: 1px 5px; font-size: 14px; }
 
 /* Pure yellow in both themes, so the ink on it is always black. */
@@ -137,9 +141,10 @@ th.sortable::after { content: ' \25BE'; opacity: .25; }
 th.sortable.on { color: var(--accent); }
 th.sortable.on::after { opacity: 1; }
 
-h2 { font-size: 19px; font-weight: 500; margin: 26px 0 10px; padding: 0 16px; letter-spacing: 0.3px; }
+h2 { font-size: 19px; font-weight: 700; color: var(--header); margin: 26px 0 10px; padding: 0 16px; letter-spacing: 0.3px; }
 .md { padding: 0 16px; }
-.md h2 { padding: 0; } .md h3 { font-size: 18px; font-weight: 500; margin: 20px 0 6px; }
+.md h2 { padding: 0; }
+.md h3, .md h4 { font-size: 18px; font-weight: 700; color: var(--header); margin: 20px 0 6px; }
 .md table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
 .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
 .md blockquote { border-left: 3px solid var(--accent); margin: 10px 0; padding-left: 12px; color: var(--dim); }
@@ -159,7 +164,7 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   padding: 10px 16px; background: var(--chip-bg); color: var(--chip-fg);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
-.card > .head .t { font-weight: 500; font-size: 16px; }
+.card > .head .t { font-weight: 700; font-size: 16px; color: var(--header); }
 .qnote {
   background: var(--chip-bg); color: var(--chip-fg);
   font-size: 14.5px; padding: 0 16px 10px;
@@ -317,8 +322,8 @@ table.tables col.i { width: 140px; }
 table.tables td code { overflow-wrap: anywhere; }
 table.tables td { padding: 8px 16px; border-bottom: 1px solid var(--line); }
 table.tables th {
-  text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase;
-  letter-spacing: 0.8px; padding: 6px 16px; border-bottom: 1px solid var(--line);
+  text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--header); padding: 6px 16px; border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 table.tables th.n { text-align: left; }
