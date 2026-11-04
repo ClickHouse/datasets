@@ -187,13 +187,18 @@ class Runner {
     const ctl = new AbortController();
     this.ctl = ctl;
 
-    /* Hold the space the last result took while this one is fetched. Clearing the table
-       collapses the card, the page jumps up under the pointer, and it jumps back when the rows
-       arrive - all for a re-run that usually returns a result the same size. Released in
-       `ended()`, by which point the new rows are already laid out. */
+    /* Hold the space the last run took while this one is fetched. Clearing the table collapses
+       the card, the page jumps up under the pointer, and it jumps back when the rows arrive -
+       all for a re-run that usually returns a result the same size. Released in `ended()`, by
+       which point the new rows are already laid out.
+
+       The measurement is of the WHOLE container, not of the result alone: the progress line
+       lives in here too and `progress.clear()` hides it at the start of a run (Play shows it
+       again on the first packet), so holding only the table's height still let the page move by
+       a line. Measured before anything is cleared. */
     const out = this.result.parentNode;
-    const held = this.result.getBoundingClientRect().height;
-    if (held > 0 && out) out.style.minHeight = held + 'px';
+    const held = out ? out.getBoundingClientRect().height : 0;
+    if (held > 0) out.style.minHeight = held + 'px';
 
     el.queryText = this.sql;
     el.clear();
