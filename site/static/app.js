@@ -119,6 +119,62 @@ function bytes(n) {
 
 const FORMAT = 'JSONStringsEachRowWithProgress';
 
+/* Pretty draws its frame out of box-drawing characters, and the verticals only join if the lines
+   nearly touch: at the inherited line-height each row leaves a gap and the frame comes apart
+   into dashes. The raw output is a <pre>, so tightening it costs nothing else.
+
+   Added to the component's own shadow root rather than to the extracted stylesheet, because that
+   file is regenerated from Play and would lose the edit; and scoped to the raw output, so the
+   table above it keeps its own spacing. */
+const RESULT_SHADOW_CSS = '#data-unparsed { line-height: 1.2; }';
+
+/* Output formats whose body is not text. Painting one as characters gives mojibake, and often
+   megabytes of it, so the browser is handed the bytes as a download instead. The extension is
+   what the file-like endpoint uses for the same format, so a result saved from here and a table
+   downloaded from the list arrive with matching names. */
+const BINARY_FORMATS = {
+  native: 'native', parquet: 'parquet', arrow: 'arrow', arrowstream: 'arrow', orc: 'orc',
+  avro: 'avro', rowbinary: 'bin', rowbinarywithnames: 'bin', rowbinarywithnamesandtypes: 'bin',
+  capnproto: 'capnp', protobuf: 'pb', protobufsingle: 'pb', protobuflist: 'pb',
+  msgpack: 'msgpack', bsoneachrow: 'bson',
+};
+
+/* A format not on the list is still binary if its first bytes say so: a NUL cannot occur in the
+   UTF-8 text formats, so one in the first kilobyte settles it without decoding the whole body. */
+function binaryExtension(format, bytes) {
+  const known = BINARY_FORMATS[String(format).toLowerCase()];
+  if (known) return known;
+  const head = bytes.subarray(0, 1024);
+  for (let i = 0; i < head.length; ++i) if (head[i] === 0) return String(format).toLowerCase();
+  return null;
+}
+
+/* Hand a response body to the browser as a file. */
+function downloadBody(buffer, filename) {
+  const url = URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  /* Long enough for the download to have started; the blob is held in memory until then. */
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function styleResultShadow(el) {
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(RESULT_SHADOW_CSS);
+    el.shadowRoot.adoptedStyleSheets = el.shadowRoot.adoptedStyleSheets.concat(sheet);
+  } catch (e) {
+    /* An engine without constructable stylesheets: append a <style> instead. */
+    const style = document.createElement('style');
+    style.textContent = RESULT_SHADOW_CSS;
+    el.shadowRoot.appendChild(style);
+  }
+}
+
 /* Rows shown at once, and so the size of a page. Play defaults to 1000, which suits a tool you
    drive all day on one big result; on a page of worked examples it is a wall of rows you have
    to scroll past to reach the next one. The rest is not lost - anything longer is paged, and
@@ -138,6 +194,7 @@ class Runner {
     this.progress = $('query-progress', host);
     this.result = $('query-result', host);
     this.result._max_rows = ROWS_PER_PAGE;
+    styleResultShadow(this.result);
     this.cell = Play.newCell(this.result, this.progress);
     this.cell.tab.cancel = () => this.cancel();
     this.sql = '';
@@ -255,10 +312,19 @@ class Runner {
       const format = response.headers.get('X-ClickHouse-Format') || FORMAT;
       if (!Play.formatIs(format, FORMAT)) {
         const buffer = await response.arrayBuffer();
-        const mime = Play.imageMimeForFormat(format) ||
-                     Play.imageMimeFromBytes(new Uint8Array(buffer.slice(0, 16)));
-        if (mime) el.renderImage(new Blob([buffer], { type: mime }));
-        else el.updateRaw(new TextDecoder().decode(buffer));
+        const bytes = new Uint8Array(buffer);
+        const mime = Play.imageMimeForFormat(format) || Play.imageMimeFromBytes(bytes.subarray(0, 16));
+        const ext = mime ? null : binaryExtension(format, bytes);
+        if (mime) {
+          el.renderImage(new Blob([buffer], { type: mime }));
+        } else if (ext) {
+          const name = 'result.' + ext;
+          downloadBody(buffer, name);
+          /* Something has to be said, or a Parquet query looks as though it did nothing. */
+          el.updateRaw(format + ', ' + bytes.length.toLocaleString() + ' bytes \u2014 downloaded as ' + name);
+        } else {
+          el.updateRaw(new TextDecoder().decode(buffer));
+        }
         this.progress.updateText(0, el.elapsedNs, false);
         this.ended(true);
         return;
