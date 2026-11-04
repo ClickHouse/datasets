@@ -96,7 +96,12 @@ def queries():
     for d in sorted(tags):
         for f in sorted(glob.glob(os.path.join(REPO, d, 'queries', '*.sql'))):
             raw = open(f).read()
-            # The leading comment block is documentation; the first line of it is the title.
+            # The leading comment block is the documentation, and it is a PARAGRAPH, hard-wrapped
+            # to the source's line width. The title is therefore its first sentence, not its
+            # first line: splitting on the newline cut titles mid-clause, and the page then drew
+            # the two halves as separate blocks ("...the abstract never" / "mentions the
+            # software..."). A sentence has to be long enough, and be followed by something that
+            # starts a new one, so that an abbreviation or a decimal does not end the title.
             lines = raw.split('\n')
             head, i = [], 0
             while i < len(lines) and (lines[i].startswith('--') or not lines[i].strip()):
@@ -110,8 +115,30 @@ def queries():
                 continue
             base = os.path.basename(f)
             m = re.match(r'(\d+)', base)
-            yield tsv(d, int(m.group(1)) if m else 0, base,
-                      head[0] if head else base, '\n'.join(head[1:]).strip(), sql)
+            # Consecutive comment lines are one hard-wrapped paragraph; a bare `--` ends it.
+            paras, cur = [], []
+            for ln in head:
+                if ln:
+                    cur.append(ln)
+                elif cur:
+                    paras.append(cur)
+                    cur = []
+            if cur:
+                paras.append(cur)
+
+            first = ' '.join(paras[0]) if paras else ''
+            split = re.match(r'(?s)(\S.{11,}?(?<![\s.][A-Za-z])[.!?])\s+(\S.*)', first)
+            if split:
+                title, rest = split.group(1), [split.group(2)]
+                rest += [' '.join(p) for p in paras[1:]]
+            else:
+                # Not prose: a bare label ("TPC-DS query 47"), or a SQL fragment quoted in the
+                # comment. Fall back to the first line, and keep the rest's line breaks - the
+                # fragment is only readable with them.
+                title = paras[0][0] if paras else base
+                rest = ['\n'.join(paras[0][1:])] + ['\n'.join(p) for p in paras[1:]]
+            note = '\n\n'.join(p for p in (x.strip() for x in rest) if p)
+            yield tsv(d, int(m.group(1)) if m else 0, base, title, note, sql)
 
 
 def tables():

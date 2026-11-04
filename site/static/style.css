@@ -147,12 +147,23 @@ h2 { font-size: 19px; font-weight: 500; margin: 26px 0 10px; padding: 0 16px; le
 pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; overflow-x: auto; font-size: 14px; border: 1px solid var(--line); }
 
 .card { border-top: 1px solid var(--line); margin: 0; }
+/* A query's title and its explanation are one paragraph in the source - extract.py splits the
+   leading comment at the first sentence - so they are drawn as ONE block: the same tint, no rule
+   between them, and the padding closed up so the second half reads as the continuation of the
+   first that it is. The chip tint rather than the dark slab, because this is prose on the page;
+   only the code surfaces below it are dark.
+
+   The separator belongs between the prose and the editor, so it is drawn by `.editor` below
+   rather than by whichever of these two happens to come last. */
 .card > .head {
-  padding: 10px 16px; background: var(--code-bg); color: var(--code-fg); border-bottom: 1px solid var(--line);
+  padding: 10px 16px; background: var(--chip-bg); color: var(--chip-fg);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
 .card > .head .t { font-weight: 500; font-size: 16px; }
-.qnote { color: var(--dim); font-size: 14.5px; padding: 10px 16px 0; }
+.qnote {
+  background: var(--chip-bg); color: var(--chip-fg);
+  font-size: 14.5px; padding: 0 16px 10px;
+}
 
 /* A static, non-editable SQL snippet. It carries `.play .play-dark .q-syntax`, so it is painted
    by Play's own dark palette and token rules in both page themes - the snippets stay dark, and
@@ -187,9 +198,24 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
 /* The query editor. Play sizes its single editor at 20vh; here there is one per example and the
    height is set per card from the query's own line count, so that is overridden. Everything else
    about it - the typography, the layering, the colours - comes from play.css untouched. */
+.editor, .card > .sql { border-top: 1px solid var(--line); }
 .editor { margin: 0; }
-.editor .play-input { height: auto; min-height: 3em; font-size: 14px; }
-.editor .play-backdrop { font-size: 14px; }
+/* The editor is a code surface, so it takes the same metrics as a static snippet - `.sql` above.
+   Play's own editor is 11pt with 0.25rem of padding, which left a query starting four pixels
+   from the edge while the snippet beside it started at sixteen.
+
+   The two layers MUST agree on every one of these. The backdrop is a separate element sitting
+   exactly behind the textarea, and any difference in font, size or padding slides the colours
+   off the characters they belong to. */
+.editor .play-input, .editor .play-backdrop {
+  font-size: 14px; line-height: 1.45; padding: 12px 16px;
+}
+.editor .play-input { height: auto; min-height: 3em; }
+
+/* No focus ring on the text fields: the editor already shows focus through its caret, and the
+   ring sat a couple of pixels inside the card's own border, reading as a second border. */
+textarea, input { outline: none; }
+textarea:focus, input:focus { outline: none; }
 
 /* The result area: Play's two components, which bring their own shadow DOM.
 

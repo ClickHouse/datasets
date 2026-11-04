@@ -131,6 +131,11 @@ class Runner {
       extremes: '1',
       use_query_cache: '1',
       query_cache_ttl: '300',
+      /* Plenty of these examples call now(), rand() or generateUUIDv4, and by default the server
+         refuses to cache such a result and raises QUERY_CACHE_USED_WITH_NONDETERMINISTIC_FUNCTIONS
+         rather than answering. 'save' caches it anyway, which is what a page of examples wants:
+         the entry expires in five minutes, and nothing here depends on now() being to the second. */
+      query_cache_nondeterministic_function_handling: 'save',
     });
     return CH + '/?' + params + Play.shapeUrlParams(this.cell);
   }
@@ -370,7 +375,17 @@ function md(src) {
     }
     if (h) { closePara(); closeList(); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
     if (/^\s*([-*_]\s*){3,}$/.test(l)) { closePara(); closeList(); out.push('<hr>'); continue; }
-    if (/^\s*>\s?/.test(l)) { closePara(); closeList(); out.push('<blockquote>' + inline(l.replace(/^\s*>\s?/, '')) + '</blockquote>'); continue; }
+    /* A blockquote is hard-wrapped over several lines in the source, and they are ONE quote:
+       emitting a <blockquote> per line stacked them, each with its own margin, which opened a
+       gap between every pair of lines far larger than the line height around them. */
+    if (/^\s*>\s?/.test(l)) {
+      closePara(); closeList();
+      const quote = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, '')); ++i; }
+      --i;
+      out.push('<blockquote>' + inline(quote.join(' ')) + '</blockquote>');
+      continue;
+    }
 
     /* A table: a header row, a delimiter row of dashes, then the body. */
     if (l.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
@@ -391,6 +406,14 @@ function md(src) {
       const want = ul ? 'ul' : 'ol';
       if (list !== want) { closeList(); out.push('<' + want + '>'); list = want; }
       out.push('<li>' + inline((ul || ol)[1]) + '</li>');
+      continue;
+    }
+    /* A list item hard-wrapped over several lines. The continuation belongs to the item above;
+       treating it as a new paragraph put a <p> inside the <ul>, which the browser spaced with
+       paragraph margins - so one wrapped bullet sat further from its neighbours than any two
+       whole items did. */
+    if (list && l.trim() && out.length && out[out.length - 1].endsWith('</li>')) {
+      out[out.length - 1] = out[out.length - 1].slice(0, -5) + ' ' + inline(l.trim()) + '</li>';
       continue;
     }
     if (!l.trim()) { closePara(); closeList(); continue; }

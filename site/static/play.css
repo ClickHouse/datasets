@@ -251,9 +251,25 @@ html[data-theme="dark"] .play,
 /* The editor, with Play's ids rewritten to classes so a page can hold
    more than one. The typography of .play-input and .play-backdrop must stay
    identical or the highlighted layer drifts out of register with the text. */
-.play-editor
+.play .monospace, .play-input, .play-backdrop
 {
-    position: relative;
+    /* Prefer fonts that have full hinting info. This is important for non-retina displays.
+       Also I personally dislike "Ubuntu" font due to the similarity of 'r' and 'г' (it looks very ignorant). */
+    font-family: DejaVu Sans Mono, Liberation Mono, MonoLisa, Consolas, monospace;
+}
+
+.play-input
+{
+    border: 1px solid var(--border-color);
+    /* The font must be not too small (to be inclusive) and not too large (it's less practical and make general feel of insecurity) */
+    font-size: 11pt;
+    padding: 0.25rem;
+    background-color: var(--element-background-color);
+}
+
+.play-input:focus
+{
+    color: var(--text-color-active);
 }
 
 .play-input
@@ -307,23 +323,7 @@ html[data-theme="dark"] .play,
     background-color: var(--selection-background-color);
 }
 
-.play-input
+.play-editor
 {
-    border: 1px solid var(--border-color);
-    /* The font must be not too small (to be inclusive) and not too large (it's less practical and make general feel of insecurity) */
-    font-size: 11pt;
-    padding: 0.25rem;
-    background-color: var(--element-background-color);
-}
-
-.play-input:focus
-{
-    color: var(--text-color-active);
-}
-
-.play .monospace, .play-input, .play-backdrop
-{
-    /* Prefer fonts that have full hinting info. This is important for non-retina displays.
-       Also I personally dislike "Ubuntu" font due to the similarity of 'r' and 'г' (it looks very ignorant). */
-    font-family: DejaVu Sans Mono, Liberation Mono, MonoLisa, Consolas, monospace;
+    position: relative;
 }

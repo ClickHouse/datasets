@@ -483,16 +483,21 @@ def write_css(lines, version):
                    '   markup in the light DOM as well. */\n' + '\n\n'.join(shadow) + '\n')
 
     # The editor's own rules, with Play's ids rewritten to this site's classes.
-    editor = []
+    # In SOURCE order, not in the order they are listed: rewriting `#query` to `.play-input`
+    # drops an id's worth of specificity, so `#query.has-backdrop` no longer outranks
+    # `input:focus` and only the cascade decides between them. Emitting them out of order made a
+    # focused editor paint its own text opaque over the highlighted backdrop.
+    found = []
     for selector in EDITOR_SELECTORS:
         span = extract_rule(lines, lo, hi, selector)
         if not span:
             print('extract-play: editor rule not found, skipping: ' + selector, file=sys.stderr)
             continue
-        a, b = span
-        body = rule_body(lines, a, b)
+        found.append((span, selector))
+    editor = []
+    for (a, b), selector in sorted(found):
         out_selector = dict(EDITOR_REWRITE).get(selector, selector)
-        editor.append('%s\n{\n%s\n}' % (out_selector, body))
+        editor.append('%s\n{\n%s\n}' % (out_selector, rule_body(lines, a, b)))
     if editor:
         out.append('\n/* The editor, with Play\'s ids rewritten to classes so a page can hold\n'
                    '   more than one. The typography of .play-input and .play-backdrop must stay\n'
