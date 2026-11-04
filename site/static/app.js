@@ -104,8 +104,19 @@ class Runner {
     this.sql = '';
     this.ctl = null;
     /* The element reports server progress packets as an event rather than touching the progress
-       line itself, so one result can be shown with or without one. */
-    this.result.addEventListener('query-progress', e => this.progress.updateProgress(e.detail));
+       line itself, so one result can be shown with or without one.
+
+       BOTH calls are needed, as Play's own handleResultProgress makes them. updateProgress sets
+       the --progress stop that the bar's gradient is drawn from; updateText sets the elapsed
+       text, and that is what reveals the element carrying the gradient - `#progress` ships
+       `display: none` and is shown from JS only once there is a line to put in it. With only
+       the first call the bar was painted on a hidden element for the whole query, and appeared
+       just as it ended, when the final updateText arrived. */
+    this.result.addEventListener('query-progress', e => {
+      this.progress.updateProgress(e.detail);
+      this.progress.updateText(this.result.rowCount, +e.detail.elapsed_ns || 0,
+                               this.result.incompleteResult);
+    });
   }
 
   cancel() {
