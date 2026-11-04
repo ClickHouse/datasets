@@ -330,10 +330,26 @@ function makeEditor(host, sql) {
   input.rows = Math.min(MAX_LINES, Math.max(3, sql.split('\n').length));
 
   function fit() {
-    const lh = parseFloat(getComputedStyle(input).lineHeight) || 20;
+    const cs = getComputedStyle(input);
+    /* `line-height` comes back in pixels from a browser that has laid the element out, but as
+       `normal` or as a bare multiplier otherwise - and parseFloat('1.45') is 1.45, which would
+       put the 24-line cap at 61px and collapse every editor to a sliver. Anything too small to
+       be a pixel height is treated as the multiplier it is. */
+    const fontSize = parseFloat(cs.fontSize) || 14;
+    let lh = parseFloat(cs.lineHeight);
+    if (!(lh > 4)) lh = fontSize * (lh > 0 ? lh : 1.2);
+    /* box-sizing is border-box throughout, so `height` has to cover the padding AND the
+       borders - but scrollHeight covers the padding only. Leaving the borders out left every
+       editor two pixels short of its own text, which is enough to raise a scrollbar; and a
+       scrollbar inside a textarea swallows the page's scroll whenever the pointer is over it. */
+    const border = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     input.style.height = 'auto';
     const needed = input.scrollHeight;
-    if (needed > 0) input.style.height = Math.min(needed, Math.round(lh * MAX_LINES)) + 'px';
+    if (!needed) return;
+    /* The cap is MAX_LINES of text, so it carries the padding and borders as well. */
+    const max = Math.round(lh * MAX_LINES + pad + border);
+    input.style.height = Math.min(needed + border, max) + 'px';
   }
   input.addEventListener('input', fit);
   fit();
