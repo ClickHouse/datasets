@@ -273,7 +273,73 @@ class Runner {
       params.set('extremes', '1');
       return CH + '/?' + params + Play.shapeUrlParams(this.cell);
     }
+    /* A query with its own format is read through FRAMING: the server wraps whatever it is
+       producing in server-sent events, so progress packets arrive alongside the payload. Read
+       plainly, a Pretty table or a PNG is an opaque body that reports nothing until it ends. */
+    params.set('framing_output_format', 'EventStream');
     return CH + '/?' + params;
+  }
+
+  /* Read a framed (EventStream) response: the payload arrives as `data` events carrying base64,
+     and the server's progress reports arrive beside them as `progress` events - which is the
+     whole point, because a Pretty table or a PNG tells you nothing until it is finished.
+
+     Returns the concatenated payload, or null if the query failed or was cancelled (both of
+     which are reported here, since the caller only knows how to render a success). */
+  async readFramed(response, el) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const chunks = [];
+    let buffer = '';
+    let failure = null;
+
+    const event = (name, data) => {
+      if (name === 'data') {
+        chunks.push(Play.base64ToBytes(data));
+      } else if (name === 'progress') {
+        try {
+          const p = JSON.parse(data);
+          this.progress.updateProgress(p);
+          this.progress.updateText(0, +p.elapsed_ns || 0, false);
+        } catch (e) { /* a partial packet is not worth failing a render for */ }
+      } else if (name === 'exception') {
+        try { failure = JSON.parse(data).exception; } catch (e) { failure = data; }
+      }
+      /* `profile_events` and `log` are also offered; the resource meters and the log view are
+         not wired up on this site, so they are let through. */
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      /* Events are separated by a blank line; a field is "name: value". */
+      let sep;
+      while ((sep = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, sep);
+        buffer = buffer.slice(sep + 2);
+        let name = 'message', data = '';
+        for (const line of block.split('\n')) {
+          const colon = line.indexOf(':');
+          if (colon < 0) continue;
+          const field = line.slice(0, colon), rest = line.slice(colon + 1).replace(/^ /, '');
+          if (field === 'event') name = rest;
+          else if (field === 'data') data += rest;
+        }
+        if (name !== 'message' || data) event(name, data);
+      }
+    }
+
+    if (failure !== null) {
+      el.renderError(failure);
+      this.ended(false);
+      return null;
+    }
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    const out = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
   }
 
   async run(sql) {
@@ -333,19 +399,19 @@ class Runner {
          result element's own; only the choice between them is here. */
       const format = response.headers.get('X-ClickHouse-Format') || FORMAT;
       if (!Play.formatIs(format, FORMAT)) {
-        const buffer = await response.arrayBuffer();
-        const bytes = new Uint8Array(buffer);
+        const bytes = await this.readFramed(response, el);
+        if (bytes === null) return;                       // cancelled, or the query failed
         const mime = Play.imageMimeForFormat(format) || Play.imageMimeFromBytes(bytes.subarray(0, 16));
         const ext = mime ? null : binaryExtension(format, bytes);
         if (mime) {
-          el.renderImage(new Blob([buffer], { type: mime }));
+          el.renderImage(new Blob([bytes], { type: mime }));
         } else if (ext) {
           const name = 'result.' + ext;
-          downloadBody(buffer, name);
+          downloadBody(bytes, name);
           /* Something has to be said, or a Parquet query looks as though it did nothing. */
           el.updateRaw(format + ', ' + bytes.length.toLocaleString() + ' bytes \u2014 downloaded as ' + name);
         } else {
-          el.updateRaw(new TextDecoder().decode(buffer));
+          el.updateRaw(new TextDecoder().decode(bytes));
         }
         this.progress.updateText(0, el.elapsedNs, false);
         this.ended(true);

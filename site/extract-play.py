@@ -55,6 +55,10 @@ SEEDS = [
     # element can already render a raw payload (`updateRaw`) or a picture (`renderImage`), but
     # nothing extracted so far could decide which a response is.
     'formatIs', 'imageMimeForFormat', 'imageMimeFromBytes', 'detectExplicitFormatClause',
+    # Framing: the server wraps ANY output format in server-sent events, so progress packets
+    # arrive even for a query that asked for Pretty or PNG. `base64ToBytes` decodes the payload
+    # those events carry.
+    'base64ToBytes',
 ]
 
 # Definitions we deliberately do not take, because they belong to the Play application rather
@@ -199,6 +203,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    base64ToBytes,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,
     queryIsShapeable,

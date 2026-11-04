@@ -6239,6 +6239,32 @@ function logColor(text)
 }
 
 
+/// Parse a framing `EventStream` (HTTP server-sent events) response and drive the result element.
+///
+/// Every packet is an event named after its kind: `data`, `totals`, `extremes`, `progress`, `log`,
+/// `profile_events`, `exception`. Payload packets (`data`/`totals`/`extremes`) carry the output
+/// format bytes split over one `data:` field per line; per the SSE specification the client rebuilds
+/// the payload by joining the `data:` field values with '\n'. Here the output format is the default
+/// line-delimited JSON, so we feed each reconstructed line to `update`, exactly like the non-framed
+/// streaming path. Auxiliary packets are JSON: `progress` updates the progress indicator, `log`
+/// entries go to the logs view, `profile_events` feed the CPU/memory/disk meters, and `exception`
+/// is rendered as an error.
+///
+/// Returns `{ reply, is_image, exception }`: the raw response text (collected only up to the
+/// snapshot-size limit), whether an image was rendered, and whether an `exception` packet arrived
+/// (the query failed even when the HTTP status was already 200); or `{ cancelled: true }` if a
+/// newer request superseded this one.
+/// Decode a base64 string (an `EventStream` payload for a binary output format) into a byte array.
+function base64ToBytes(b64)
+{
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; ++i)
+        bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
+
 /// Output formats that produce an image, mapped to their MIME type. With a framing format the
 /// response `Content-Type` is `text/event-stream`, so the output format is taken from the
 /// `X-ClickHouse-Format` header instead.
@@ -7839,6 +7865,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    base64ToBytes,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,
     queryIsShapeable,
