@@ -60,3 +60,181 @@ usenet_load() {
     rm -f "$stats"
     log "usenet_articles: $(printf "%'d" "$rows") articles from $(table_rows usenet_tapes) tapes"
 }
+
+################################################################################
+# The text Usenet spool, 2003-2021
+#
+# https://archive.org/search?query=identifier%3Atextusenet-backup_*
+#
+# Thirty Internet Archive items, 1,914 gzipped tarballs, 0.98 TB, uploaded in 2022 by the
+# operator of a news server: one tarball per top-level hierarchy, each the server's spool
+# directory for it. About a billion articles - five hundred times the UTZOO tapes - and no
+# overlap with them at all, so the two tables between them cover 1982-1991 and 2003-2021.
+#
+# LOADED A TARBALL AT A TIME, AND APPENDED. 0.98 TB will not be downloaded in one sitting
+# without something going wrong, so every tarball is its own unit: downloaded, parsed into
+# a staging table, moved into usenet_text_articles, written to the usenet_text_tarballs
+# ledger, deleted. Re-running picks up from the ledger. Nothing is ever reloaded whole -
+# a replace would mean cloning a billion rows' worth of objects on R2 (see
+# replace_from_staging in lib/common.sh), which is why the ledger exists at all.
+#
+# RESOLVE THE REDIRECT BEFORE DOWNLOADING. archive.org/download/<item>/<file> is a 302 to the
+# node that actually holds the item. Fetching the redirecting URL gets about 3 MB/s and aria2c
+# will not open a second connection to it at all; fetching the node URL that the Location
+# header names, with eight connections, measured 101 MB/s on rec.tar.gz. That is the
+# difference between three hours and two weeks for this archive.
+################################################################################
+
+USENET_TEXT_ITEMS_URL="${USENET_TEXT_ITEMS_URL:-https://archive.org/advancedsearch.php?q=identifier%3Atextusenet-backup_%2A&fl%5B%5D=identifier&rows=200&output=json}"
+# Connections per tarball. Eight saturates the link; the Archive is a donation-funded
+# nonprofit and only ever has one tarball of ours in flight, so this does not go up.
+USENET_TEXT_CONNS="${USENET_TEXT_CONNS:-8}"
+# Identify the client. This is a donation-funded archive and a terabyte is a lot to ask of
+# it; the least a long download can do is say who it is and how to get it stopped.
+USENET_TEXT_UA="${USENET_TEXT_UA:-ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets)}"
+# Below this, one curl is cheaper than resolving the redirect and starting aria2c.
+USENET_TEXT_ARIA_MIN="${USENET_TEXT_ARIA_MIN:-52428800}"              # 50 MiB
+# Rows per RowBinary chunk. Each is inserted and deleted as the converter finishes it, so this
+# sets the disk the parse needs - about 2.8 KB a row, so 4 M rows is roughly 11 GB.
+USENET_TEXT_CHUNK_ROWS="${USENET_TEXT_CHUNK_ROWS:-4000000}"
+# How much goes into one staging table before it is moved across. A batch is downloaded whole
+# before it is parsed, so this is also the disk the downloads need; anything bigger than it is
+# a batch on its own.
+USENET_TEXT_BATCH_BYTES="${USENET_TEXT_BATCH_BYTES:-4294967296}"      # 4 GiB
+USENET_TEXT_BATCH_FILES="${USENET_TEXT_BATCH_FILES:-200}"
+
+# usenet_text_inventory <dest tsv>
+# item \t tarball \t size \t d1 \t d2 \t dir, for every .tar.gz. Cached: this is
+# thirty metadata requests and the items have not changed since 2022.
+usenet_text_inventory() {
+    local dest="$1"
+    [ -s "$dest" ] && { log "inventory: $(wc -l < "$dest") tarballs (cached)"; return 0; }
+    log "listing the textusenet-backup items"
+    curl -fsS --retry 10 --retry-delay 5 --retry-all-errors --max-time 300 "$USENET_TEXT_ITEMS_URL" \
+        | python3 "$DATASET_DIR/text_inventory.py" > "$dest.tmp" || { rm -f "$dest.tmp"; die "could not list the items"; }
+    [ "$(wc -l < "$dest.tmp")" -gt 1000 ] || { rm -f "$dest.tmp"; die "only $(wc -l < "$dest.tmp") tarballs found; expected about 1,914"; }
+    mv "$dest.tmp" "$dest"
+    log "inventory: $(wc -l < "$dest") tarballs, $(numfmt --to=iec "$(awk -F'\t' '{s+=$3} END{print s}' "$dest")")"
+}
+
+# usenet_text_fetch <tarball> <dest> <bytes> <d1> <d2> <dir>
+# curl for the small ones, aria2c for the big ones; the second mirror if the first will not
+# answer. Both guard against a connection that opens and then stalls, which is the usual way
+# one of these fails - without the speed guard curl sits on it until --max-time.
+usenet_text_fetch() {
+    local tarball="$1" dest="$2" want="$3" d1="$4" d2="$5" dir="$6" host url got
+    [ -s "$dest" ] && [ "$(stat -c%s "$dest")" = "$want" ] && return 0
+    for host in "$d1" "$d2"; do
+        url="https://$host$dir/$tarball"
+        if [ "$want" -lt "$USENET_TEXT_ARIA_MIN" ]; then
+            curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+                 --connect-timeout 30 --speed-limit 2000 --speed-time 60 --max-time 1800 \
+                 -A "$USENET_TEXT_UA" -o "$dest" "$url" || { rm -f "$dest"; continue; }
+        else
+            aria2c -x "$USENET_TEXT_CONNS" -s "$USENET_TEXT_CONNS" -k 50M --continue=true \
+                   --max-tries=5 --retry-wait=10 --timeout=60 --connect-timeout=30 \
+                   --lowest-speed-limit=100K --console-log-level=error \
+                   --file-allocation=none --summary-interval=0 --allow-overwrite=false \
+                   -U "$USENET_TEXT_UA" -d "$(dirname "$dest")" -o "$(basename "$dest")" "$url" >/dev/null \
+                || { rm -f "$dest" "$dest.aria2"; continue; }
+        fi
+        got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
+        [ "$got" = "$want" ] && return 0
+        warn "$tarball: $host gave $got bytes, the item says $want"
+        rm -f "$dest"
+    done
+    return 1
+}
+
+# usenet_text_download_batch <batch file>
+# Fetches every tarball a batch names. Returns non-zero if any of them could not be got.
+usenet_text_download_batch() {
+    local batch="$1" item tarball size d1 d2 dir ok=0
+    while IFS=$'\t' read -r item tarball size d1 d2 dir; do
+        usenet_text_fetch "$tarball" "$WORK_DIR/dl/$tarball" "$size" "$d1" "$d2" "$dir" || ok=1
+    done < "$batch"
+    return "$ok"
+}
+
+# usenet_text_load_batch <batch file>
+# Parses every tarball in the batch into ONE staging table and moves the lot across in a
+# single append, then writes one ledger row per tarball.
+#
+# BATCHED BECAUSE THE SWAP COSTS MORE THAN THE DATA. A staging table, a compaction, a MOVE
+# PARTITION and a drop is about ten seconds of R2 round trips whatever is in it, and 1,705 of
+# these 1,914 tarballs are under 10 MB - together barely a gigabyte. One at a time that is
+# five hours of waiting on object storage to move a rounding error; batched it is minutes.
+# The big hierarchies are a batch of one, which is what they would have been anyway.
+usenet_text_load_batch() {
+    local batch="$1" stage item tarball size d1 d2 dir hier articles undated chunk before after
+    local chunks tally values=() n=0
+    stage="$(create_staging usenet_text_articles)"
+    while IFS=$'\t' read -r item tarball size d1 d2 dir; do
+        hier="${tarball%.tar.gz}"
+        chunks="$WORK_DIR/chunks/$hier"; tally="$WORK_DIR/chunks/$hier.tally"
+        rm -rf "$chunks"; mkdir -p "$chunks"
+        before="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
+        # The converter prints each chunk as it finishes it, so the insert of one overlaps the
+        # parse of the next and only a chunk or two is ever on the disk at a time.
+        if ! python3 "$DATASET_DIR/text_convert.py" "$WORK_DIR/dl/$tarball" "$hier" "$chunks" \
+                     "$USENET_TEXT_CHUNK_ROWS" 2>"$tally" \
+             | while read -r chunk; do ch_insert_file "$stage" "$chunk" RowBinary || exit 1; rm -f "$chunk"; done
+        then
+            warn "$tarball: the conversion or insert failed"
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; rm -rf "$chunks" "$tally"; return 1
+        fi
+        read -r articles undated <<<"$(sed -nE 's/.*articles=([0-9]+).*undated=([0-9]+).*/\1 \2/p' "$tally" | tail -1)"
+        after="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
+        if [ "$((after - before))" != "${articles:-x}" ]; then
+            warn "$tarball: the converter read ${articles:-?} articles but $((after - before)) rows arrived"
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; rm -rf "$chunks" "$tally"; return 1
+        fi
+        rm -rf "$chunks" "$tally"; rm -f "$WORK_DIR/dl/$tarball"
+        values+=("('$item', '$tarball', '$hier', $size, $articles, $undated, now())")
+        n=$((n + 1))
+        [ "$articles" = 0 ] || log "  $tarball: $(printf "%'d" "$articles") articles"
+    done < "$batch"
+    [ "$n" -gt 0 ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; return 0; }
+    append_from_staging usenet_text_articles "$stage"
+    ch_query "INSERT INTO \`$DB\`.\`usenet_text_tarballs\` VALUES $(IFS=,; echo "${values[*]}")"
+    cut -f1,2 "$batch" | tr '\t' '/' >> "$WORK_DIR/loaded.txt"
+}
+
+# usenet_text_load
+# Walks the inventory smallest first, skipping what the ledger already has, in batches.
+# Restartable at any point: a batch that fails leaves its staging table dropped and its
+# tarballs unrecorded, and the next run picks them up again.
+usenet_text_load() {
+    local inv="$WORK_DIR/inventory.tsv" pending="$WORK_DIR/pending.tsv"
+    local batch="$WORK_DIR/batch.tsv" nextb="$WORK_DIR/batch.next.tsv"
+    local item tarball size d1 d2 dir sum=0 n=0 batches=0 failed=0
+    usenet_text_inventory "$inv"
+    mkdir -p "$WORK_DIR/dl" "$WORK_DIR/chunks"
+    ch_query "SELECT item || '/' || tarball FROM \`$DB\`.\`usenet_text_tarballs\`" > "$WORK_DIR/loaded.txt"
+    awk -F'\t' 'NR==FNR{d[$0];next} !(($1"/"$2) in d)' "$WORK_DIR/loaded.txt" "$inv" > "$pending"
+    log "$(wc -l < "$WORK_DIR/loaded.txt") of $(wc -l < "$inv") tarballs already loaded, $(wc -l < "$pending") to go ($(numfmt --to=iec "$(awk -F'\t' '{s+=$3} END{print s+0}' "$pending")"))"
+    [ -s "$pending" ] || return 0
+
+    : > "$batch"
+    while IFS=$'\t' read -r item tarball size d1 d2 dir; do
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$item" "$tarball" "$size" "$d1" "$d2" "$dir" >> "$batch"
+        sum=$((sum + size)); n=$((n + 1))
+        if [ "$sum" -ge "$USENET_TEXT_BATCH_BYTES" ] || [ "$n" -ge "$USENET_TEXT_BATCH_FILES" ]; then
+            usenet_text_run_batch "$batch" || failed=$((failed + 1))
+            batches=$((batches + 1)); : > "$batch"; sum=0; n=0
+        fi
+    done < "$pending"
+    [ "$n" = 0 ] || { usenet_text_run_batch "$batch" || failed=$((failed + 1)); batches=$((batches + 1)); }
+
+    log "usenet_text_articles: $(printf "%'d" "$(table_rows usenet_text_articles)") articles from $(table_rows usenet_text_tarballs) tarballs"
+    [ "$failed" = 0 ] || { warn "$failed of $batches batches failed; re-run populate to retry them"; return 1; }
+}
+
+# usenet_text_run_batch <batch file>   download, then load
+usenet_text_run_batch() {
+    local batch="$1" bytes
+    bytes="$(awk -F'\t' '{s+=$3} END{print s+0}' "$batch")"
+    log "batch: $(wc -l < "$batch") tarball(s), $(numfmt --to=iec "$bytes") - $(cut -f2 "$batch" | tr '\n' ' ' | cut -c1-100)"
+    usenet_text_download_batch "$batch" || { warn "batch: not every tarball downloaded; it will be retried"; return 1; }
+    usenet_text_load_batch "$batch"
+}

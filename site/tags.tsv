@@ -130,7 +130,7 @@ uk_postcodes	geo
 uk_price_paid	finance
 us_wind_turbines	climate
 usa_structures	geo
-usenet	web
+usenet	web,text
 usgs_earthquakes	geo,science,timeseries
 wikipedia_edits	web
 wikistat	web

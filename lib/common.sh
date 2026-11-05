@@ -225,7 +225,7 @@ install_github_release_binary() {
 }
 
 # ensure_prereqs <tool>...  Installs what is missing. Known tools:
-#   clickhouse aws jq curl wget unzip xz zstd parallel git python3 pip websocat scc p7zip pigz s5cmd rclone
+#   clickhouse aws jq curl wget unzip xz zstd parallel aria2 git python3 pip websocat scc p7zip pigz s5cmd rclone
 ensure_prereqs() {
     local apt_pkgs=()
     for tool in "$@"; do
@@ -242,6 +242,10 @@ ensure_prereqs() {
             zpaq)     command -v zpaq     >/dev/null || apt_pkgs+=(zpaq) ;;
             rsync)    command -v rsync    >/dev/null || apt_pkgs+=(rsync) ;;
             parallel) command -v parallel >/dev/null || apt_pkgs+=(parallel) ;;
+            # Many connections to one file. Needed where a single stream is slow and the
+            # object is huge - the Internet Archive serves one tarball at 3 MB/s and eight
+            # at 100 MB/s, which for a 408 GB tarball is the difference between days and an hour.
+            aria2)    command -v aria2c   >/dev/null || apt_pkgs+=(aria2) ;;
             git)      command -v git      >/dev/null || apt_pkgs+=(git) ;;
             python3)  command -v python3  >/dev/null || apt_pkgs+=(python3) ;;
             pip)      command -v pip3     >/dev/null || apt_pkgs+=(python3-pip) ;;
