@@ -52,6 +52,24 @@ ssh -L 8223:localhost:8223 <host>     # then open http://localhost:8223/
 server, and it installs the handlers. Both are local to the serving node, so neither needs a
 publish — only a change to a dataset's README, queries or tags does.
 
+### A published SCHEMA change needs the reader re-attached
+
+A reader picks up new *data* on its own: every table carries a
+`refresh_parts_interval`, and re-listing the bucket is how it learns that a
+publish replaced its parts. It does **not** pick up a new *definition* that way.
+A table's columns are read when the database is attached, so a publish that adds
+a column leaves every running reader still describing the old one — the column is
+in the bucket and invisible.
+
+```
+DETACH DATABASE datasets;
+ATTACH DATABASE datasets;      -- re-reads every table's metadata from db/
+site/install-handlers.sh       -- the handlers probe for the new columns
+```
+
+This is why `install-handlers.sh` probes `system.columns` rather than assuming:
+between a publish and a re-attach, the pages have to work against both schemas.
+
 ### Why the asset URLs carry a hash
 
 The pages are not cached, but the files they pull are, hard — `/static/<hash>/play.js`, where the
