@@ -1,8 +1,9 @@
--- Searching the first decade. The archive contains the origins of a lot of computing culture;
--- this is the shape of a full-text query over it.
-SELECT toYear(date) AS year, newsgroup, `from`, subject
+-- Linus Torvalds on Usenet before Linux. The archive here runs out at the end of 1991 and does
+-- not reach the announcement in comp.os.minix of 25 August; what it does hold is the months
+-- before it, asking about gcc on minix-386 and offering a port of bash.
+SELECT date, newsgroup, `from`, subject
 FROM usenet_articles
-WHERE date > '1979-01-01'
-  AND (subject ILIKE '%linux%' OR body ILIKE '%Linus Benedict Torvalds%')
+WHERE positionCaseInsensitive(`from`, 'torvalds') > 0
+   OR positionCaseInsensitive(body, 'linux') > 0
 ORDER BY date
 LIMIT 1000;
