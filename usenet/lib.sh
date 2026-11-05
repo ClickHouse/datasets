@@ -109,6 +109,11 @@ USENET_TEXT_CHUNK_BYTES="${USENET_TEXT_CHUNK_BYTES:-8589934592}"      # 8 GiB
 # su-sized ones; the server squashes the small blocks back together (min_insert_block_size_*)
 # so the parts are no different.
 USENET_TEXT_INSERT_BLOCK="${USENET_TEXT_INSERT_BLOCK:-16384}"
+# Completed-but-not-yet-inserted chunks the converter may get ahead by. It parses about twice
+# as fast as the insert drains, and nothing else makes it wait - one short line goes down the
+# pipe per chunk - so without this it runs hundreds of gigabytes ahead and fills the disk.
+# Three chunks is at most 24 GiB of them waiting.
+export USENET_TEXT_MAX_PENDING_CHUNKS="${USENET_TEXT_MAX_PENDING_CHUNKS:-3}"
 # How much goes into one staging table before it is moved across. A batch is downloaded whole
 # before it is parsed, so this is also the disk the downloads need; anything bigger than it is
 # a batch on its own.

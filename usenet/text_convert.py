@@ -10,7 +10,15 @@ was filed under is its directory with the slashes turned back into dots.
 Writes `<outdir>/chunk-00000.bin` ... and prints each path to stdout as it is completed, so
 the caller can insert and delete a chunk while the next one is still being written - the
 point of chunking at all, since `rec.tar.gz` is 408 GB compressed and will not fit anywhere
-as one file. A one-line `tarball=... articles=... chunks=...` tally goes to stderr at the end.
+as one file.
+
+AND WAITS FOR THE CALLER TO KEEP UP. Only one short line goes down the pipe per chunk, so the
+pipe is never what blocks this: measured on 24hoursupport.tar.gz, the parse wrote 48 GB of
+chunks in 122 seconds while the insert drained about half that. Left alone it would run a few
+hundred gigabytes ahead, and `rec.tar.gz` expands to roughly 1.2 TB - more disk than there is.
+The caller deletes each chunk once it is in, so the number of chunk files still on disk is
+the backpressure signal, and a new one is not started until that falls below
+USENET_TEXT_MAX_PENDING_CHUNKS. A one-line `tarball=... articles=... chunks=...` tally goes to stderr at the end.
 
 ROWBINARY, NOT TSV. Bodies are arbitrary bytes - 2000s Usenet in a dozen national encodings,
 with raw \\t, \\r and \\n in them - and TSV would need every one of them escaped and unescaped
@@ -30,7 +38,7 @@ inside `_Stream._read`, 2,800 articles a second, which over this archive is four
 nothing but untarring. The format is 512-byte headers and padded data, so it is read directly
 off a pipe from `pigz` instead, which also puts the decompression on another core.
 """
-import sys, os, re, subprocess, calendar, email.utils, email.header
+import sys, os, re, time, subprocess, calendar, email.utils, email.header
 from shutil import which as _which
 
 COLUMNS = 17
@@ -193,6 +201,19 @@ def read_exact(read, n):
     return b
 
 
+# How many completed-but-not-yet-inserted chunks to allow before pausing the parse.
+MAX_PENDING = int(os.environ.get('USENET_TEXT_MAX_PENDING_CHUNKS', '3'))
+
+def wait_for_room(outdir):
+    """Block until the caller has inserted and deleted enough chunks to make room."""
+    waited = 0
+    while len([f for f in os.listdir(outdir)
+               if f.startswith('chunk-') and f.endswith('.bin')]) >= MAX_PENDING:
+        time.sleep(2)
+        waited += 2
+        if waited % 600 == 0:
+            print('waiting %d s for the insert to catch up' % waited, file=sys.stderr)
+
 def convert(tar_path, hierarchy, outdir, chunk_rows, chunk_bytes):
     os.makedirs(outdir, exist_ok=True)
     hier = hierarchy.encode()
@@ -245,6 +266,7 @@ def convert(tar_path, hierarchy, outdir, chunk_rows, chunk_bytes):
             lines = -1
 
         if out is None:
+            wait_for_room(outdir)
             path = os.path.join(outdir, 'chunk-%05d.bin' % chunks)
             out = open(path, 'wb')
 
