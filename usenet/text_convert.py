@@ -5,7 +5,7 @@ A tarball is one top-level hierarchy (`rec.tar.gz`, `de.tar.gz`) holding a news 
 `<hierarchy>/<rest of the group>/.art<N>`, one RFC-822 article per file. The group a file
 was filed under is its directory with the slashes turned back into dots.
 
-    usenet/text_convert.py <tarball> <hierarchy> <outdir> [rows per chunk]
+    usenet/text_convert.py <tarball> <hierarchy> <outdir> [rows per chunk] [bytes per chunk]
 
 Writes `<outdir>/chunk-00000.bin` ... and prints each path to stdout as it is completed, so
 the caller can insert and delete a chunk while the next one is still being written - the
@@ -193,17 +193,18 @@ def read_exact(read, n):
     return b
 
 
-def convert(tar_path, hierarchy, outdir, chunk_rows):
+def convert(tar_path, hierarchy, outdir, chunk_rows, chunk_bytes):
     os.makedirs(outdir, exist_ok=True)
     hier = hierarchy.encode()
     buf = bytearray()
     n = total = chunks = undated = 0
+    written = 0
     nogroup = 0
     out = None
     path = None
 
     def close_chunk():
-        nonlocal out, buf, n, chunks
+        nonlocal out, buf, n, chunks, written
         if out is None:
             return
         out.write(buf); buf.clear()
@@ -211,6 +212,7 @@ def convert(tar_path, hierarchy, outdir, chunk_rows):
         print(path, flush=True)
         chunks += 1
         n = 0
+        written = 0
 
     for name, data in tar_members(tar_path):
         if not name.rsplit('/', 1)[-1].startswith('.art'):
@@ -266,9 +268,12 @@ def convert(tar_path, hierarchy, outdir, chunk_rows):
             + s(name.encode())                                   # path
         )
         n += 1; total += 1
-        if n >= chunk_rows:
+        # Either limit closes the chunk. Rows alone is not enough: at 175 KiB an article,
+        # which is what `su.*` averages, 4 M rows is a 700 GB file.
+        if n >= chunk_rows or written + len(buf) >= chunk_bytes:
             close_chunk()
         elif len(buf) > (1 << 26):
+            written += len(buf)
             out.write(buf); buf.clear()
 
     close_chunk()
@@ -279,4 +284,5 @@ if __name__ == '__main__':
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     convert(sys.argv[1], sys.argv[2], sys.argv[3],
-            int(sys.argv[4]) if len(sys.argv) > 4 else 4_000_000)
+            int(sys.argv[4]) if len(sys.argv) > 4 else 4_000_000,
+            int(sys.argv[5]) if len(sys.argv) > 5 else 8 << 30)

@@ -94,9 +94,21 @@ USENET_TEXT_CONNS="${USENET_TEXT_CONNS:-8}"
 USENET_TEXT_UA="${USENET_TEXT_UA:-ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets)}"
 # Below this, one curl is cheaper than resolving the redirect and starting aria2c.
 USENET_TEXT_ARIA_MIN="${USENET_TEXT_ARIA_MIN:-52428800}"              # 50 MiB
-# Rows per RowBinary chunk. Each is inserted and deleted as the converter finishes it, so this
-# sets the disk the parse needs - about 2.8 KB a row, so 4 M rows is roughly 11 GB.
+# Rows per RowBinary chunk, and the size at which one is closed early. Each chunk is inserted
+# and deleted as the converter finishes it, so these set the disk the parse needs - about
+# 2.8 KB a row on average, so 4 M rows is roughly 11 GB.
+#
+# THE BYTE CAP IS NOT BELT AND BRACES. `su.*` averages 175 KiB an article, not 2.8 KB, and at
+# that size 4 M rows is a 700 GB chunk file.
 USENET_TEXT_CHUNK_ROWS="${USENET_TEXT_CHUNK_ROWS:-4000000}"
+USENET_TEXT_CHUNK_BYTES="${USENET_TEXT_CHUNK_BYTES:-8589934592}"      # 8 GiB
+# Rows in one block of an INSERT. clickhouse-client parses the input itself and forms blocks
+# by ROW COUNT, so the default 1,048,576 is a block of 175,000 * 1,048,576 bytes = 175 GiB on a
+# hierarchy like `su.*` - which is how the client came to be OOM-killed at 181 GB of RSS
+# loading 24hoursupport.tar.gz. 16,384 rows is 46 MB of average articles and 2.8 GB of
+# su-sized ones; the server squashes the small blocks back together (min_insert_block_size_*)
+# so the parts are no different.
+USENET_TEXT_INSERT_BLOCK="${USENET_TEXT_INSERT_BLOCK:-16384}"
 # How much goes into one staging table before it is moved across. A batch is downloaded whole
 # before it is parsed, so this is also the disk the downloads need; anything bigger than it is
 # a batch on its own.
@@ -177,8 +189,12 @@ usenet_text_load_batch() {
         # The converter prints each chunk as it finishes it, so the insert of one overlaps the
         # parse of the next and only a chunk or two is ever on the disk at a time.
         if ! python3 "$DATASET_DIR/text_convert.py" "$WORK_DIR/dl/$tarball" "$hier" "$chunks" \
-                     "$USENET_TEXT_CHUNK_ROWS" 2>"$tally" \
-             | while read -r chunk; do ch_insert_file "$stage" "$chunk" RowBinary || exit 1; rm -f "$chunk"; done
+                     "$USENET_TEXT_CHUNK_ROWS" "$USENET_TEXT_CHUNK_BYTES" 2>"$tally" \
+             | while read -r chunk; do
+                   ch_insert_file "$stage" "$chunk" RowBinary \
+                       --max_insert_block_size="$USENET_TEXT_INSERT_BLOCK" || exit 1
+                   rm -f "$chunk"
+               done
         then
             warn "$tarball: the conversion or insert failed"
             ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; rm -rf "$chunks" "$tally"; return 1
