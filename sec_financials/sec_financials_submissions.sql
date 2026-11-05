@@ -41,10 +41,10 @@ ATTACH TABLE datasets.sec_financials_submissions UUID '4a8bcccd-f3b7-5381-ad6a-9
     wksi Bool,                                  -- well-known seasoned issuer
     fye LowCardinality(String),                 -- fiscal year end, MMDD
     form LowCardinality(String),                -- '10-K', '10-Q', '20-F', ...
-    period Date,                                -- balance sheet date
+    period Date32,                              -- balance sheet date; see ddate in sec_financials.sql
     fy UInt16,                                  -- fiscal year the filing is for; 0 if absent
     fp LowCardinality(String),                  -- 'FY', 'Q1'..'Q4'
-    filed Date,
+    filed Date32,
     accepted DateTime,
     prevrpt Bool,                               -- this filing was later amended
     detail Bool,                                -- contains quantitative disclosures

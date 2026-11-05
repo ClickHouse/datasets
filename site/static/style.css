@@ -190,6 +190,12 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    between two separate things, when the two are one paragraph of one comment. */
 .qnote p { margin: 0; }
 .qnote p + p { margin-top: 0.6em; }
+/* A list in a note is a short glossary - the OEIS keywords, the columns of a wide table - so
+   it gets the paragraph's spacing rather than the browser's 1em and 40px of indent, which in a
+   box this size reads as a separate section rather than part of the sentence above it. */
+.qnote ul, .qnote ol { margin: 0.4em 0 0; padding-left: 1.4em; }
+.qnote li { margin: 0.15em 0; }
+.qnote p + ul, .qnote p + ol { margin-top: 0.4em; }
 /* And the title closes up when a note follows it. */
 .card > .head:has(+ .qnote) { padding-bottom: 2px; }
 

@@ -104,10 +104,18 @@ sec_qtrs() {
     printf "toUInt8(toUInt32OrZero(qtrs) + throwIf(toUInt32OrZero(qtrs) > 255, 'qtrs exceeds 255: widen sec_financials.qtrs to UInt16'))"
 }
 
-# A YYYYMMDD string to a Date, or NULL. Written out rather than left to parseDateTimeBestEffort,
-# which will cheerfully read '20231' or '0' as some date rather than refusing.
+# A YYYYMMDD string to a Date32, or NULL. Written out rather than left to
+# parseDateTimeBestEffort, which will cheerfully read '20231' or '0' as some date rather than
+# refusing.
+#
+# Date32, and the reason is that toDateOrNull does not do what its name suggests. It returns
+# NULL when the string is not a date, and silently SATURATES when the date is out of the type's
+# range: '2201-03-31' becomes 2149-06-06 and '1967-05-31' becomes 1970-01-01, neither with any
+# signal. Filers do typo the year - 22010331 for 20130331, 29120531 - and the SEC passes it
+# through, so 145 facts were stored as 2149-06-06 and read as data. Date32 holds what was
+# actually written, and a reader can see for themselves that it is wrong.
 sec_date() {
-    printf "if(match(%s, '^[0-9]{8}\$'), toDateOrNull(concat(substring(%s,1,4),'-',substring(%s,5,2),'-',substring(%s,7,2))), NULL)" "$1" "$1" "$1" "$1"
+    printf "if(match(%s, '^[0-9]{8}\$'), toDate32OrNull(concat(substring(%s,1,4),'-',substring(%s,5,2),'-',substring(%s,7,2))), NULL)" "$1" "$1" "$1" "$1"
 }
 
 sec_select_sub() {
@@ -117,9 +125,9 @@ SELECT adsh, toUInt32OrZero(cik) AS cik, name, sic,
        countryma, stprma, cityma, zipma, mas1, mas2,
        countryinc, stprinc, ein, former, changed, afs,
        wksi = '1' AS wksi, fye, form,
-       ifNull($(sec_date period), toDate('1970-01-01')) AS period,
+       ifNull($(sec_date period), toDate32('1970-01-01')) AS period,
        toUInt16OrZero(fy) AS fy, fp,
-       ifNull($(sec_date filed), toDate('1970-01-01')) AS filed,
+       ifNull($(sec_date filed), toDate32('1970-01-01')) AS filed,
        parseDateTimeBestEffortOrZero(accepted) AS accepted,
        prevrpt = '1' AS prevrpt, detail = '1' AS detail, instance,
        toUInt16OrZero(nciks) AS nciks, aciks
@@ -141,7 +149,7 @@ sec_select_num() {
     has_segments="$(head -1 "$f" | tr '\t' '\n' | grep -cx segments || true)"
     if [ "${has_segments:-0}" -gt 0 ]; then
         cat <<SQL
-SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate('1970-01-01')) AS ddate,
+SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate32('1970-01-01')) AS ddate,
        $(sec_qtrs) AS qtrs, uom, segments, coreg,
        if(trim(value) = '', NULL, toFloat64OrNull(value)) AS value, footnote
 FROM file('$f', CustomSeparatedWithNames,
@@ -151,7 +159,7 @@ WHERE adsh != '' AND tag != ''
 SQL
     else
         cat <<SQL
-SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate('1970-01-01')) AS ddate,
+SELECT adsh, tag, version, ifNull($(sec_date ddate), toDate32('1970-01-01')) AS ddate,
        $(sec_qtrs) AS qtrs, uom, '' AS segments, coreg,
        if(trim(value) = '', NULL, toFloat64OrNull(value)) AS value, footnote
 FROM file('$f', CustomSeparatedWithNames,

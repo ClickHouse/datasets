@@ -91,6 +91,28 @@ def datasets():
                   mode, script_meta(up, 'schedule') if mode == 'cron' else '', licence)
 
 
+LIST_ITEM = re.compile(r'^\s*([-*+]|\d+[.)])\s+')
+
+
+def join_para(lines):
+    """One hard-wrapped paragraph back into one line - unless it is a list.
+
+    A comment block is prose wrapped to the source's width, so the lines are joined with
+    spaces. A list is the exception: its line breaks are the structure, and joining them
+    turns six glossary entries into one run-on sentence. A wrapped continuation of an item
+    is folded back onto the item it belongs to.
+    """
+    if not any(LIST_ITEM.match(l) for l in lines):
+        return ' '.join(lines)
+    out = []
+    for l in lines:
+        if LIST_ITEM.match(l) or not out:
+            out.append(l.strip())
+        else:
+            out[-1] += ' ' + l.strip()
+    return '\n'.join(out)
+
+
 def queries():
     tags = read_tags()
     for d in sorted(tags):
@@ -126,17 +148,17 @@ def queries():
             if cur:
                 paras.append(cur)
 
-            first = ' '.join(paras[0]) if paras else ''
+            first = join_para(paras[0]) if paras else ''
             split = re.match(r'(?s)(\S.{11,}?(?<![\s.][A-Za-z])[.!?])\s+(\S.*)', first)
             if split:
                 title, rest = split.group(1), [split.group(2)]
-                rest += [' '.join(p) for p in paras[1:]]
+                rest += [join_para(p) for p in paras[1:]]
             else:
                 # Not prose: a bare label ("TPC-DS query 47"), or a SQL fragment quoted in the
                 # comment. Fall back to the first line, and keep the rest's line breaks - the
                 # fragment is only readable with them.
                 title = paras[0][0] if paras else base
-                rest = ['\n'.join(paras[0][1:])] + ['\n'.join(p) for p in paras[1:]]
+                rest = ['\n'.join(paras[0][1:])] + [join_para(p) for p in paras[1:]]
             note = '\n\n'.join(p for p in (x.strip() for x in rest) if p)
             yield tsv(d, int(m.group(1)) if m else 0, base, title, note, sql)
 

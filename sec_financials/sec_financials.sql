@@ -41,7 +41,13 @@ ATTACH TABLE datasets.sec_financials UUID '55416d19-bd4c-5e39-9f09-8b0ebf52bdae'
     -- Which taxonomy the tag is from: 'us-gaap/2023', or the filer's own accession number for a
     -- custom tag they invented. Joins sec_financials_tags on (tag, version).
     version LowCardinality(String),
-    ddate Date,                                 -- the period end the number refers to
+    -- The period end the number refers to. Date32 rather than Date because filers typo the
+    -- year and the SEC passes it through: 22010331 for 20130331, 29120531, and a handful of
+    -- pre-1970 dates. Date tops out at 2149-06-06 and bottoms at 1970-01-01 and `toDateOrNull`
+    -- saturates silently rather than refusing - the `OrNull` means "null if it is not a date",
+    -- not "null if it is out of range" - so 145 facts used to read as 2149-06-06, which looks
+    -- like data. They now read as what the filer actually wrote, which is visibly wrong.
+    ddate Date32,
     -- 0 = instant, 1 = one quarter, 4 = one year, and so on. See above; this is not optional.
     qtrs UInt8,
     uom LowCardinality(String),                 -- 'USD', 'shares', 'USD/shares', 'pure'

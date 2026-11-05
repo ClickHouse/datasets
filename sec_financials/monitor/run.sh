@@ -125,4 +125,13 @@ assert_query "the tag table has both standard and custom elements" "
     SELECT countIf(custom) > 0 AND countIf(NOT custom) > 0
     FROM \`$DB\`.sec_financials_tags FINAL"
 
+# Nothing sits on a type boundary. toDateOrNull saturates rather than refusing, so a filer's
+# typo'd year used to land on 2149-06-06 - the Date maximum - and read as a real period end.
+# The columns are Date32 now and hold what was written; if either boundary reappears, the
+# parse has been narrowed back to Date somewhere.
+assert_query "no fact date sits on the old Date maximum" "
+    SELECT countIf(ddate = toDate32('2149-06-06')) = 0 FROM \`$DB\`.sec_financials"
+assert_query "out-of-range filer dates survive as themselves" "
+    SELECT countIf(ddate > toDate32('2100-01-01')) > 0 FROM \`$DB\`.sec_financials"
+
 monitor_finish
