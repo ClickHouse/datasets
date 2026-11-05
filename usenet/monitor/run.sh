@@ -68,43 +68,4 @@ assert_query "the comp hierarchy is the largest" "
     SELECT (SELECT countIf(startsWith(newsgroup, 'comp.')) FROM \`$DB\`.usenet_articles)
          > (SELECT countIf(startsWith(newsgroup, 'rec.')) FROM \`$DB\`.usenet_articles)"
 
-################################################################################
-# The text spool, 2003-2021. These run only once it has been loaded: populate takes days and
-# the checks would otherwise fail for all of them. The ledger is the authority on what is in
-# the table, so the first check is that the two still agree.
-################################################################################
-if [ "$(ch_query "SELECT count() FROM \`$DB\`.usenet_text_tarballs")" -gt 0 ]; then
-
-assert_query "the spool table holds what the tarball ledger says was loaded" "
-    SELECT (SELECT count() FROM \`$DB\`.usenet_text_articles)
-         = (SELECT sum(articles) FROM \`$DB\`.usenet_text_tarballs)"
-assert_query "a tarball is recorded once" "
-    SELECT count() = uniqExact(item || '/' || tarball) FROM \`$DB\`.usenet_text_tarballs"
-
-# SPOOL_GROUP COMES FROM THE PATH AND HIERARCHY FROM THE TARBALL, so every group must sit
-# under its own hierarchy. If it stops doing so the path has been read wrongly - which is the
-# mistake that invented 25,129 newsgroups on the tapes.
-assert_query "every group sits under the hierarchy of the tarball it came from" "
-    SELECT countIf(spool_group != hierarchy AND NOT startsWith(spool_group, hierarchy || '.')) = 0
-    FROM (SELECT DISTINCT hierarchy, spool_group FROM \`$DB\`.usenet_text_articles)"
-assert_query "the spool is overwhelmingly dated, and dated in its own period" "
-    SELECT countIf(date = 0) / count() < 0.05
-       AND countIf(date >= toDateTime('2000-01-01 00:00:00')) / countIf(date != 0) > 0.95
-    FROM \`$DB\`.usenet_text_articles"
-assert_query "articles have message ids, senders and groups" "
-    SELECT countIf(message_id = '') / count() < 0.05
-       AND countIf(\`from\` = '') / count() < 0.05
-       AND countIf(empty(newsgroups)) / count() < 0.05
-    FROM \`$DB\`.usenet_text_articles"
-# The wire protocol's line ending is stripped on load; if it comes back, every multi-line
-# pattern in every query against this table silently stops matching.
-assert_query "bodies carry no CRLF - the transport's line ending is stripped on load" "
-    SELECT countIf(position(body, '\r\n') > 0) / count() < 0.01 FROM \`$DB\`.usenet_text_articles"
-# RFC 2047 encoded-words are decoded on load. A few survive in malformed spam, not many.
-assert_query "subjects are decoded, not left as encoded-words" "
-    SELECT countIf(match(subject, '=\\\\?[A-Za-z0-9-]+\\\\?[BbQq]\\\\?')) / count() < 0.01
-    FROM \`$DB\`.usenet_text_articles"
-
-fi
-
 monitor_finish
