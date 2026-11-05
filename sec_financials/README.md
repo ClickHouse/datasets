@@ -53,6 +53,25 @@ revenue to its quarterly revenue. In 2024Q1 the split is 1.5 M instants, 1.5 M a
 quarterly, and a tail of 2-, 3- and 5-to-8-quarter spans from transition periods and odd fiscal
 years.
 
+## Filers typo the year, and the typo arrives in two columns
+
+A handful of periods are impossible: `ddate` runs from 1011-12-31 to 2923-12-31, because
+somebody wrote 22011231 where they meant 20131231 and the SEC published it as filed. The same
+typo comes back a second time in `qtrs`, which the SEC *derives* from the declared period — the
+filing with `ddate` 2201-12-31 carries `qtrs` 740, and the worst of them 7,288, which is 1,822
+years of accounting.
+
+Both columns are wide enough to hold what was written: `ddate` is `Date32` and `qtrs` is
+`UInt16`. That is deliberate. `Date` tops out at 2149-06-06 and `toDateOrNull` *saturates*
+rather than refusing — the `OrNull` means "null if this is not a date", not "null if it is out
+of range" — so 145 facts used to sit on exactly 2149-06-06 and read as data. Dates before 1970
+clamped the other way onto 1970-01-01, which is also what the loader uses for "no usable date",
+so the two were indistinguishable. Now a period that cannot be true looks untrue:
+
+```sql
+WHERE ddate BETWEEN '1990-01-01' AND today()   -- the sane ones
+```
+
 ## Value is nullable and about 3.6% of it is null
 
 A filer can tag a fact as present without a number. Null, not zero — a missing liability is not a

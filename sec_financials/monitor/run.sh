@@ -74,12 +74,16 @@ assert_query "between 20% and 70% of recent facts carry a segment" "
     FROM \`$DB\`.sec_financials WHERE ddate >= toDate('2023-01-01')"
 
 # qtrs is a duration in quarters: 0 an instant, 4 a year. It is not bounded at 8 - 0.3% of facts
-# run longer, up to 240, because development-stage filers report inception-to-date figures - so
-# the check is that the long tail stays a tail, and that nothing exceeds the width of the column.
-# 255 is the number that matters: above it toUInt8 would return 0, turning a sixty-year cumulative
+# run longer, because development-stage filers report inception-to-date figures - so the check is
+# that the long tail stays a tail, and that nothing exceeds the width of the column. The width is
+# what matters: a value above it would wrap to something small, turning a sixty-year cumulative
 # into an instant. The loader throws rather than let that happen; this is the second line.
+#
+# The column is UInt16 because the SEC derives qtrs from the period the filer declared, so a
+# typo'd year comes back as a duration: 740 quarters for 0001511164-18-000281, and 7,288 - 1,822
+# years - for the worst of them. It used to be UInt8, and this check used to read 255.
 assert_query "qtrs fits the column and the long durations stay rare" "
-    SELECT max(qtrs) <= 255 AND countIf(qtrs > 8) / count() < 0.01 FROM \`$DB\`.sec_financials"
+    SELECT max(qtrs) <= 65535 AND countIf(qtrs > 8) / count() < 0.01 FROM \`$DB\`.sec_financials"
 assert_query "both instants and durations are present" "
     SELECT countIf(qtrs = 0) > 0 AND countIf(qtrs = 4) > 0 FROM \`$DB\`.sec_financials"
 # Missing values are normal - a filer can tag a fact without a number - but all or none would

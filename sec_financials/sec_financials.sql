@@ -49,7 +49,11 @@ ATTACH TABLE datasets.sec_financials UUID '55416d19-bd4c-5e39-9f09-8b0ebf52bdae'
     -- like data. They now read as what the filer actually wrote, which is visibly wrong.
     ddate Date32,
     -- 0 = instant, 1 = one quarter, 4 = one year, and so on. See above; this is not optional.
-    qtrs UInt8,
+    --
+    -- UInt16 rather than UInt8 for the same reason ddate is Date32. The SEC derives qtrs from
+    -- the period the filer declared, so a typo'd year comes back as a duration: filing
+    -- 0001511164-18-000281 has ddate 22011231 and qtrs 740, which is 185 years of accounting.
+    qtrs UInt16,
     uom LowCardinality(String),                 -- 'USD', 'shares', 'USD/shares', 'pure'
     -- The dimensional qualifier, empty for the consolidated figure. See above.
     segments String,

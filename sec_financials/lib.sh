@@ -101,7 +101,7 @@ sec_check_header() {
 # means "an instant": a cumulative figure would silently become a balance-sheet snapshot. throwIf
 # costs nothing and turns that into a failed quarter with an explanation.
 sec_qtrs() {
-    printf "toUInt8(toUInt32OrZero(qtrs) + throwIf(toUInt32OrZero(qtrs) > 255, 'qtrs exceeds 255: widen sec_financials.qtrs to UInt16'))"
+    printf "toUInt16(toUInt32OrZero(qtrs) + throwIf(toUInt32OrZero(qtrs) > 65535, 'qtrs exceeds 65535: widen sec_financials.qtrs to UInt32'))"
 }
 
 # A YYYYMMDD string to a Date32, or NULL. Written out rather than left to
