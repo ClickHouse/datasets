@@ -29,7 +29,7 @@ if [ "${1:-}" = "--unit" ]; then
     exit $?
 fi
 
-ensure_prereqs clickhouse curl python3
+ensure_prereqs clickhouse curl wget python3 aria2 pigz
 create_tables
 index="$(textusenet_index "$WORK_DIR/hierarchies.tsv")"
 log "$(grep -c . "$index") hierarchies in the collection"

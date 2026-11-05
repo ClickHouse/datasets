@@ -29,6 +29,12 @@
 # entirely. See textusenet_articles.sql.
 
 TEXTUSENET_ITEM_BASE="${TEXTUSENET_ITEM_BASE:-https://archive.org/download}"
+# Connections per tarball, and the size above which they are worth the extra metadata request.
+# The Archive is donation-funded and only ever has one of our tarballs in flight per worker,
+# so this does not go up.
+TEXTUSENET_CONNS="${TEXTUSENET_CONNS:-8}"
+TEXTUSENET_ARIA_MIN="${TEXTUSENET_ARIA_MIN:-52428800}"      # 50 MiB
+TEXTUSENET_UA="${TEXTUSENET_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 # One hierarchy at a time by default: the parse is CPU-bound and the source is the Internet
 # Archive, which is a donation-funded service and not a CDN to hammer.
 TEXTUSENET_JOBS="${TEXTUSENET_JOBS:-2}"
@@ -103,7 +109,40 @@ textusenet_stage_name() {
     printf 'textusenet_stage_%s' "$(printf '%s' "$1" | tr -c 'a-zA-Z0-9_' '_')"
 }
 
-# textusenet_download <url> <dest> <expected bytes> <hierarchy>
+# textusenet_node <item> - prints "<d1> <d2> <dir>", the two storage nodes that hold an item
+# and its path on them, cached per item.
+#
+# The URL is built rather than followed. `archive.org/download/<item>/<file>` is a 302 to
+# whichever node the Archive picks, and from this host it picks European ones that frequently
+# will not accept a connection at all: measured 3 of 4 small tarballs timing out after 30
+# seconds, having already been handed the redirect, while both of the item's own nodes answered
+# in under a second. A tarball that fails on the first node is retried on the second.
+textusenet_node() {
+    local item="$1" cache line
+    cache="$STATE_DIR/nodes/$item"
+    if [ ! -s "$cache" ]; then
+        mkdir -p "$(dirname "$cache")"
+        line="$(curl -sS --fail --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 \
+                     -A "$TEXTUSENET_UA" "https://archive.org/metadata/$item" 2>/dev/null \
+                | python3 -c '
+import json, sys
+m = json.load(sys.stdin)
+s = m.get("workable_servers") or [x for x in (m.get("d1"), m.get("d2")) if x]
+if not s:
+    sys.exit(1)
+print(s[0], s[1] if len(s) > 1 else s[0], m.get("dir", "/items/" + m.get("metadata", {}).get("identifier", "")))
+')" || return 1
+        [ -n "$line" ] || return 1
+        printf '%s\n' "$line" > "$cache"
+    fi
+    cat "$cache"
+}
+
+# textusenet_download <item> <hierarchy> <dest> <expected bytes>
+#
+# aria2c for the big ones, wget for the small. One connection to a node gives about 3 MB/s and
+# eight give 100 MB/s, which on rec.tar.gz at 408 GB is the difference between an hour and a
+# fortnight; below the threshold the extra metadata request costs more than it saves.
 #
 # NOT fetch(), AND NOT `wget -O`. The shared fetch() ends in `wget --continue ... -O "$dest"`,
 # and --continue does nothing when -O is given: wget reopens the output and starts again at byte
@@ -115,19 +154,43 @@ textusenet_stage_name() {
 # properly: truncating a complete file to 12 MB and re-running restores it to a byte-identical
 # copy. Each attempt must make progress or there is no point in another.
 textusenet_download() {
-    local url="$1" dest="$2" expected="$3" hier="$4"
-    local attempt got before
-    for attempt in 1 2 3 4 5 6; do
-        got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
-        [ "$got" = "$expected" ] && return 0
-        [ "$attempt" = 1 ] || log "$hier: resuming at $(numfmt --to=iec "$got")/$(numfmt --to=iec "$expected") (attempt $attempt)"
-        before="$got"
-        wget -q --continue --tries=10 --waitretry=10 --timeout=60 -P "$(dirname "$dest")" "$url" || true
-        got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
-        if [ "$got" = "$before" ] && [ "$attempt" -gt 1 ]; then
-            warn "$hier: download stuck at $(numfmt --to=iec "$got") of $(numfmt --to=iec "$expected")"
-            return 1
+    local item="$1" hier="$2" dest="$3" expected="$4"
+    local d1 d2 dir host url attempt got before
+    read -r d1 d2 dir <<<"$(textusenet_node "$item")"
+    if [ -z "${d1:-}" ]; then
+        warn "$hier: could not read $item's node list; falling back to the redirect"
+        d1=""; d2=""
+    fi
+    for host in "$d1" "$d2" ""; do
+        if [ -n "$host" ]; then
+            url="https://$host$dir/$hier.tar.gz"
+        else
+            [ -n "${d1:-}" ] && continue        # only fall back when the metadata was unreadable
+            url="$TEXTUSENET_ITEM_BASE/$item/$hier.tar.gz"
         fi
+        for attempt in 1 2 3 4 5 6; do
+            got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
+            [ "$got" = "$expected" ] && return 0
+            [ "$attempt" = 1 ] || log "$hier: resuming at $(numfmt --to=iec "$got")/$(numfmt --to=iec "$expected") (attempt $attempt)"
+            before="$got"
+            if [ "$expected" -ge "$TEXTUSENET_ARIA_MIN" ] && command -v aria2c >/dev/null; then
+                aria2c -x "$TEXTUSENET_CONNS" -s "$TEXTUSENET_CONNS" -k 50M --continue=true \
+                       --max-tries=10 --retry-wait=10 --timeout=60 --connect-timeout=30 \
+                       --lowest-speed-limit=100K --console-log-level=error \
+                       --file-allocation=none --summary-interval=0 --allow-overwrite=false \
+                       -U "$TEXTUSENET_UA" -d "$(dirname "$dest")" -o "$(basename "$dest")" "$url" \
+                       >/dev/null 2>&1 || true
+            else
+                wget -q --continue --tries=10 --waitretry=10 --timeout=60 --connect-timeout=30 \
+                     -U "$TEXTUSENET_UA" -P "$(dirname "$dest")" "$url" || true
+            fi
+            got="$(stat -c%s "$dest" 2>/dev/null || echo 0)"
+            [ "$got" = "$expected" ] && return 0
+            if [ "$got" = "$before" ] && [ "$attempt" -gt 1 ]; then
+                warn "$hier: no progress on $host at $(numfmt --to=iec "$got") of $(numfmt --to=iec "$expected")"
+                break                            # try the other node
+            fi
+        done
     done
     [ "$(stat -c%s "$dest" 2>/dev/null || echo 0)" = "$expected" ]
 }
@@ -271,7 +334,7 @@ textusenet_load_hierarchy() {
         return 1
     fi
 
-    textusenet_download "$url" "$tgz" "$expected" "$hier" || return 1
+    textusenet_download "$item" "$hier" "$tgz" "$expected" || return 1
     local got; got="$(stat -c%s "$tgz" 2>/dev/null || echo 0)"
     if [ "$got" != "$expected" ]; then
         warn "$hier: got $(numfmt --to=iec "$got") of $(numfmt --to=iec "$expected") - truncated, not parsing"

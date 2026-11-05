@@ -41,17 +41,88 @@ parsed from the articles themselves, so no header is taken on the index's word.
 READS A LOCAL FILE THAT HAS ALREADY BEEN SIZE-CHECKED. Reading the tarball straight off
 archive.org works until the connection drops, and on this collection it drops often: repeated
 UNEXPECTED_EOF_WHILE_READING from both urllib and curl on the same file. The danger is that the
-failure is SILENT - a truncated gzip stream ends `tarfile` cleanly rather than raising - so a
-half-read hierarchy would look finished. The loader downloads and verifies the byte count first.
+failure is silent - a truncated gzip stream ends cleanly rather than raising - so a half-read
+hierarchy would look finished. The loader downloads and verifies the byte count first.
 """
 import email
 import email.utils
 import os
 import re
+import subprocess
 import sys
-import tarfile
 import time
 from datetime import timezone
+from shutil import which as _which
+
+GZIP = ["pigz", "-dc"] if _which("pigz") else ["gzip", "-dc"]
+
+
+def tar_members(tar_path):
+    """Yield (name, is_regular_file, data) for every member of a gzipped tar, in order.
+
+    The tar is parsed here rather than by `tarfile` for two modest reasons rather than one
+    large one. Measured on a 249 MB tarball of 256,312 articles, this takes the whole parse
+    from 25.7 s to 20.7 s - about a quarter off, because `tarfile` in streaming mode does
+    five buffer-slicing reads per member and these are spools of millions of 2.8 KB files.
+    And it puts the decompression on another core, which is what matters when several
+    hierarchies are in flight at once.
+
+    It is worth being clear that `tarfile` is not the bottleneck here and never was: most of
+    those 20 seconds are `parse()` and writing TSV. Beware one trap if it is ever reinstated
+    though - passing `bufsize=1<<20` to `tarfile.open` makes `_Stream` slice a megabyte on
+    every read and takes the same parse to 91 s.
+
+    Every member is yielded, files and directories alike, because the resume mark counts them
+    all - see "skip-members is how a resume works" above. GNU long-name members and pax
+    headers are folded into the member they describe, which is what tarfile does too, so the
+    count means the same thing either way.
+    """
+    proc = subprocess.Popen(GZIP + [tar_path], stdout=subprocess.PIPE, bufsize=0)
+    read = proc.stdout.read
+    longname = None
+    try:
+        while True:
+            hdr = _read_exact(read, 512)
+            if len(hdr) < 512 or hdr[0] == 0:       # short read, or the end-of-archive blocks
+                return
+            typ = hdr[156:157]
+            raw = hdr[124:136].rstrip(b"\0 ")
+            size = int(raw, 8) if raw else 0
+            data = _read_exact(read, (size + 511) & ~511)[:size]
+            if typ == b"L":                          # GNU long name: names the next member
+                longname = data.rstrip(b"\0").decode("utf-8", "replace")
+                continue
+            if typ in (b"x", b"g"):                  # pax extended headers
+                continue
+            if longname is not None:
+                name, longname = longname, None
+            else:
+                name = hdr[:100].rstrip(b"\0").decode("utf-8", "replace")
+                prefix = hdr[345:500].rstrip(b"\0")
+                if prefix:
+                    name = prefix.decode("utf-8", "replace") + "/" + name
+            yield name, typ in (b"0", b"\0"), data
+    finally:
+        proc.stdout.close()
+        rc = proc.wait()
+        if rc not in (0, -13):                       # -13 is SIGPIPE from closing early
+            raise SystemExit("%s failed on %s (exit %s)" % (GZIP[0], tar_path, rc))
+
+
+def _read_exact(read, n):
+    b = read(n)
+    if len(b) < n:
+        parts = [b]
+        got = len(b)
+        while got < n:
+            more = read(n - got)
+            if not more:
+                break
+            parts.append(more)
+            got += len(more)
+        b = b"".join(parts)
+    return b
+
 
 ART = re.compile(r"^(?P<group>.+)/\.art\d+$")
 
@@ -182,44 +253,39 @@ def main():
         state["index"] += 1
 
     open_slot()
-    with tarfile.open(tar_path, mode="r|gz") as tar:
-        for member in tar:
-            members += 1
-            if members <= skip:
-                continue
-            if not member.isfile():
-                continue
-            m = ART.match(member.name)
-            if not m:
-                continue                       # .db overview indexes and anything else
-            f = tar.extractfile(member)
-            if f is None:
-                continue
-            raw = f.read()
-            group = m.group("group").replace("/", ".")
-            line, bad = parse(raw, hierarchy, member.name)
+    for name, is_file, raw in tar_members(tar_path):
+        members += 1
+        if members <= skip:
+            continue
+        if not is_file:
+            continue
+        m = ART.match(name)
+        if not m:
+            continue                       # .db overview indexes and anything else
+        group = m.group("group").replace("/", ".")
+        line, bad = parse(raw, hierarchy, name)
 
-            t = tallies.setdefault(group, [0, 0, 0])
-            d = state["delta"].setdefault(group, [0, 0, 0])
-            if line is None:
-                t[1] += 1
-                d[1] += 1
-                continue
-            state["fh"].write(line)
-            state["lines"] += 1
-            state["tsv_bytes"] += len(line)
-            t[0] += 1
-            t[2] += len(raw)
-            d[0] += 1
-            d[2] += len(raw)
-            if bad:
-                t[1] += 1
-                d[1] += 1
+        t = tallies.setdefault(group, [0, 0, 0])
+        d = state["delta"].setdefault(group, [0, 0, 0])
+        if line is None:
+            t[1] += 1
+            d[1] += 1
+            continue
+        state["fh"].write(line)
+        state["lines"] += 1
+        state["tsv_bytes"] += len(line)
+        t[0] += 1
+        t[2] += len(raw)
+        d[0] += 1
+        d[2] += len(raw)
+        if bad:
+            t[1] += 1
+            d[1] += 1
 
-            # Cut on the size of the TSV, not of the articles: the TSV is what occupies disk.
-            if state["tsv_bytes"] >= batch_bytes:
-                close_slot()
-                open_slot()
+        # Cut on the size of the TSV, not of the articles: the TSV is what occupies disk.
+        if state["tsv_bytes"] >= batch_bytes:
+            close_slot()
+            open_slot()
 
     if state["lines"] or state["delta"]:
         close_slot()
