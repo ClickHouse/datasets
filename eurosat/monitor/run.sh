@@ -6,7 +6,7 @@ dataset_init
 assert_query "all 27,000 patches are loaded" "SELECT count() = 27000 FROM \`$DB\`.eurosat"
 assert_query "all ten classes are present" "SELECT uniqExact(label) = 10 FROM \`$DB\`.eurosat"
 
-# THE CLASSES ARE NOT BALANCED - 3,000 / 2,500 / 2,000, not 2,700 each - and assuming otherwise
+# The classes are not balanced - 3,000 / 2,500 / 2,000, not 2,700 each - and assuming otherwise
 # is what made the first version of the loader reject every class it fetched. These are the
 # counts the source actually has.
 assert_query "each class has the count the source has" "

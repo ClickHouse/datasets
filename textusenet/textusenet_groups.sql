@@ -1,6 +1,6 @@
 -- The load ledger, one row per (hierarchy, newsgroup) loaded.
 --
--- A UNIT IS A HIERARCHY, and a row here means that hierarchy is completely loaded. The
+-- A unit is a hierarchy, and a row here means that hierarchy is completely loaded. The
 -- newsgroup cannot be the unit however convenient that would be: the spool interleaves a parent
 -- group with its children, so no group can be declared finished before the tar ends. An earlier
 -- loader made the group the unit anyway, inserting and recording each one as it went, and the

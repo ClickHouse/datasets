@@ -11,7 +11,7 @@
 --     WHERE text ILIKE '%flight log%' AND ocr_confidence > 0.8
 --     LIMIT 20
 --
--- THIS IS OCR, NOT THE DOCUMENT. It is better than it first looks, and the difference between
+-- This is OCR, not the document. It is better than it first looks, and the difference between
 -- the two ways of counting is worth stating because each is misleading alone.
 --
 -- BY DOCUMENT the corpus looks half unusable: of 8,150 documents, 2,307 produced no text at all
@@ -25,19 +25,19 @@
 --     FROM datasets.epstein_files
 --
 -- What survives from that is the rule: `ocr_confidence` is not a footnote, and ABSENCE OF A
--- PHRASE FROM THIS TABLE IS NOT EVIDENCE THE PHRASE IS ABSENT FROM THE FILES. Nine thousand
+-- Phrase from this table is not evidence the phrase is absent from the files. Nine thousand
 -- pages are blank or came from a document the engine could not read.
 --
 -- `ocr_confidence` IS PER DOCUMENT, NOT PER PAGE. The source scores a whole document and that
 -- score is repeated on each of its pages, so a high-confidence document may still contain an
 -- illegible page and vice versa. There is no per-page score to be had.
 --
--- THE BATES NUMBER IS THE CITATION and is what makes a row traceable back to the released PDF.
+-- The Bates number is the citation and is what makes a row traceable back to the released PDF.
 -- Most are of the form EFTA00004210. Some documents in the production are court exhibits that
 -- the source identifies by title instead - "A. Evidence List from US v. Maxwell, 1.20-cr-00330
 -- (SDNY 2020)" - so the column is a String and not every value is a stamp.
 --
--- ON WHAT IS AND IS NOT HERE. This is the official DOJ production, which the Department
+-- On what is and is not here. This is the official DOJ production, which the Department
 -- redacted before releasing. Nothing is unredacted here and nothing has been reconstructed:
 -- where the page is blacked out, the OCR reads blackout. No third-party "complete" or
 -- de-redacted compilation is used, and the victims' names the Department withheld stay

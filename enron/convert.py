@@ -3,7 +3,7 @@
 
     convert.py <tar.gz> <out.tsv>        -> writes TSV, prints "files=<n> failures=<n>" to stderr
 
-ONE PASS OVER THE TAR. 517,401 message files in 423 MB compressed; extracting them to the
+One pass over the tar. 517,401 message files in 423 MB compressed; extracting them to the
 filesystem first would be half a million inodes and several gigabytes for no reason, so the
 archive is streamed and each member parsed as it goes.
 
@@ -12,12 +12,12 @@ export, and the headers wrap across lines in the way the standard allows and ad-
 always gets wrong - a To: list of eight people is four physical lines. The standard library
 knows the folding rules.
 
-THE DATE HEADER CARRIES A TIMEZONE AND IT MATTERS. Enron ran on US Central and Pacific time and
+The date header carries a timezone and it matters. Enron ran on US Central and Pacific time and
 the corpus spans two daylight-saving transitions a year, so the offsets are real and varied.
 Every timestamp is converted to UTC; a message whose date cannot be parsed is dropped rather
 than filed at the epoch, and counted as a failure.
 
-THE BODY IS KEPT VERBATIM, including the quoted replies, the forwarded chains and the signature
+The body is kept verbatim, including the quoted replies, the forwarded chains and the signature
 blocks. Stripping them is an analysis decision and this is the corpus, not an analysis of it.
 """
 import email

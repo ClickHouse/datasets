@@ -11,7 +11,7 @@
 --     INNER JOIN datasets.hls_crops_classes AS c ON c.value = dominant_class
 --     GROUP BY c.name ORDER BY nir_late_over_early DESC
 --
--- THE TWO RASTERS ARE UNCOMPRESSED GeoTIFFs AND THE PIXELS ARE REACHABLE BY ARITHMETIC, which
+-- The two rasters are uncompressed GeoTIFFs and the pixels are reachable by arithmetic, which
 -- is what makes the imagery renderable from SQL alone - see queries/06 and queries/07.
 --
 --     image: 1,808,174 bytes. 224 x 224 x 18 bands x 2 = 1,806,336, so 1,838 bytes of header
@@ -21,7 +21,7 @@
 --            unsigned byte per pixel:
 --                1948 + (y * 224 + x)
 --
--- EIGHTEEN BANDS IS SIX BANDS SEEN THREE TIMES. Blue, green, red, narrow near-infrared, and two
+-- Eighteen bands is six bands seen three times. Blue, green, red, narrow near-infrared, and two
 -- shortwave infrared - HLS S30's B02, B03, B04, B8A, B11, B12 - repeated for an early, a middle
 -- and a late observation. So bands 1-6 are the first date, 7-12 the second, 13-18 the third, and
 -- band 4, 10 and 16 are the same near-infrared band three times. Values are surface reflectance
@@ -35,16 +35,16 @@
 --     FROM datasets.hls_crops AS c
 --     INNER JOIN datasets.hls_gapfill_chips AS g USING (chip_id)
 --
--- THE MASK'S EMBEDDED COLOUR TABLE IS WRONG FOR THESE CLASSES. The GeoTIFFs carry the USDA Crop
+-- The mask's embedded colour table is wrong for these classes. The GeoTIFFs carry the USDA Crop
 -- Data Layer's own 256-entry palette, but the fourteen classes here are a remapping of CDL's
 -- hundred-odd categories, so the palette no longer lines up: a viewer that honours it paints
 -- "Natural Vegetation" in CDL's corn yellow and "Forest" in CDL's cotton red. The palette to use
 -- is in hls_crops_classes, and queries/07 draws with it.
 --
--- THE SPLIT IS THE SOURCE'S, NOT ARBITRARY. 3,083 training chips and 771 validation, assigned by
+-- The split is the source's, not arbitrary. 3,083 training chips and 771 validation, assigned by
 -- the authors; a model evaluated on a different split is not comparable to the published ones.
 --
--- THE CHIPS ARE A SAMPLE OF A GRID, NOT A MAP OF THE COUNTRY. 5,000 cells were drawn from a
+-- The chips are a sample of a grid, not a map of the country. 5,000 cells were drawn from a
 -- 6,720 m grid over CONUS to be representative of CDL, and 1,146 were then discarded for cloud,
 -- cloud shadow or missing pixels. So `grid_row` and `grid_col` are sparse, neighbouring chips are
 -- usually absent, and the surviving 3,854 are biased towards clear skies - cloudy regions are

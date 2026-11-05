@@ -9,7 +9,7 @@
 # dataset gets roughly a quarter of its period rounded to a familiar unit — enough that a reader is
 # never far behind, without polling a weekly dataset ten thousand times between two updates.
 #
-# A STATIC DATASET STILL GETS ONE, every twelve hours. Its rows never change, but its PARTS do: the
+# A static dataset still gets one, every twelve hours. Its rows never change, but its PARTS do: the
 # writer goes on merging them in the background, and the next publish rewrites the bucket to the
 # merged layout and drops what came before. A reader that never re-lists keeps the part set it first
 # saw, and the first read after such a publish fails - every part it knows about is gone, which it

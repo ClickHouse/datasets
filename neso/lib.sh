@@ -8,7 +8,7 @@
 # Open Data". It also reserves NESO's right to throttle a client that degrades the service, which
 # is reason enough to fetch twenty-six small files slowly rather than in parallel.
 #
-# WHY THIS AND NOT energy_charts. Great Britain is in energy_charts as country 'uk', with its
+# Why this and not energy_charts. Great Britain is in energy_charts as country 'uk', with its
 # transmission-level generation mix. What is only here is EMBEDDED generation - the ~17 GW of
 # solar and ~6 GW of wind connected to distribution networks, which the operator cannot meter and
 # has to estimate, and which is the whole reason British midday demand now dips on a sunny Sunday.
@@ -94,7 +94,7 @@ neso_check_header() {
 
 # neso_demand_select <csv> - one row per (settlement period, series).
 #
-# THE TIMESTAMP. A settlement day is the LOCAL day and a settlement period is thirty real minutes,
+# The timestamp. A settlement day is the LOCAL day and a settlement period is thirty real minutes,
 # so the day has 46 periods when the clocks go forward and 50 when they go back. Midnight London
 # plus (period - 1) half hours is therefore exact on every day of the year, including both of
 # those - which is not true of any arithmetic that starts from a wall clock. Verified against
@@ -212,7 +212,7 @@ neso_note() {
               VALUES ('$1', $2, $3, $4, $5)" >/dev/null
 }
 
-# NO PARTITION SWAP, AND THEREFORE A HIGH-WATER MARK. neso_demand is unpartitioned, so a year
+# No partition swap, and therefore a high-water mark. neso_demand is unpartitioned, so a year
 # cannot be replaced atomically - it is appended. That is fine for a finished year, which is
 # fetched once and never again, but the CURRENT year's file is republished every day with another
 # day of settlement periods in it, and appending the whole file daily would duplicate everything

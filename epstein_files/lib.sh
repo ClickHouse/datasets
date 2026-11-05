@@ -5,7 +5,7 @@
 # scans with no text layer. This loads an OCR of that production: 8,150 documents, 203,034
 # pages, 300 million characters, in one 316 MB JSONL file.
 #
-# WHY NOT THE PRIMARY SOURCES. They were examined first and none of them is loadable:
+# Why not the primary sources. They were examined first and none of them is loadable:
 #
 #   FBI Vault (vault.fbi.gov/jeffrey-epstein) - durable .gov URLs and officially redacted, but
 #   it is the small 2019 FOIA release, 22 parts of 10 to 44 pages, and the PDFs carry NO text
@@ -21,7 +21,7 @@
 # that make a page citable, and carries a per-document confidence score. It is a derived work
 # and the .sql says so loudly.
 #
-# THE REVISION IS PINNED. A Hugging Face dataset is a git repository and `main` moves. Loading
+# The revision is pinned. A Hugging Face dataset is a git repository and `main` moves. Loading
 # `main` would mean the table silently changed meaning when the author re-ran their OCR, so the
 # commit is named here and recorded in the ledger.
 

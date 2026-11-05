@@ -7,7 +7,7 @@
 -- of t is 1/60 of a second by default, so 0, 45 and 90 gives three quarters of a second a frame.
 --
 -- Bare soil turns green and then back; a forest in the corner stays put all season. THIS DATASET
--- DOES NOT PUBLISH THE THREE DATES - the source says only that each was the clearest scene
+-- Does not publish the three dates - the source says only that each was the clearest scene
 -- available early, mid and late between March and September 2022 - so the interval is not
 -- uniform and differs from chip to chip, and the animation shows an order rather than a rate.
 -- For this chip the dates are in hls_gapfill, which covers 3,845 of the 3,854:

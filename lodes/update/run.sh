@@ -7,7 +7,7 @@
 # ones - so this is a check rather than a refresh: the server is listed, anything not in the
 # ledger is fetched, and in most weeks that is nothing.
 #
-# A RESTATEMENT IS NOT PICKED UP. LEHD revises previous years when it reprocesses, and the ledger
+# A restatement is not picked up. LEHD revises previous years when it reprocesses, and the ledger
 # records a file as done by (dataset, state, part, year) without looking at its vintage stamp. The
 # stamp IS recorded, so a reload is a decision rather than a guess:
 #

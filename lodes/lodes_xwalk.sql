@@ -17,11 +17,11 @@
 --     WHERE o.year = 2023 AND hw.cbsa != hh.cbsa
 --     GROUP BY work_metro, home_metro ORDER BY jobs DESC LIMIT 25
 --
--- IT IS THE NATIONAL FILE, not fifty-two state ones. LEHD publishes a crosswalk per state and one
+-- It is the national file, not fifty-two state ones. LEHD publishes a crosswalk per state and one
 -- for the whole country; they are the same rows, so only the national file is loaded and a block
 -- appears exactly once.
 --
--- THE CODES ARE STRINGS BECAUSE SOME OF THEM ARE NOT NUMBERS. `stusps` is 'RI'; `cbsa` is a
+-- The codes are strings because some of them are not numbers. `stusps` is 'RI'; `cbsa` is a
 -- five-digit code with no leading zeros but `stplc` has them; tribal and military codes are
 -- alphanumeric. Only `tabblk2020` is numeric, because it is the join key and because its digits
 -- are positional - see lodes_od.sql.

@@ -11,7 +11,7 @@
 --     WHERE m.tariff = 'ToU' AND m.kwh IS NOT NULL
 --     GROUP BY t.level
 --
--- THE PRICES ARE NOT IN THE FILE. The source publishes the band and not the pence per kilowatt
+-- The prices are not in the file. The source publishes the band and not the pence per kilowatt
 -- hour that went with it, so neither does this table. The project's own reports give the three
 -- price points; they are not repeated here, because a number this table asserts should be a
 -- number this table was given.

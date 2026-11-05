@@ -6,7 +6,7 @@
 -- lake, the roads and every field boundary are in the same places. That is the whole point of
 -- the dataset - the imagery and the answer, on the same grid.
 --
--- THE PALETTE COMES FROM hls_crops_classes AND NOT FROM THE FILE. The mask GeoTIFFs carry the
+-- The palette comes from hls_crops_classes and not from the file. The mask GeoTIFFs carry the
 -- USDA Crop Data Layer's own 256-entry colour table, but these fourteen classes are a remapping
 -- of CDL's hundred-odd categories and the table was not remapped with them. A viewer that
 -- honours the embedded palette paints "Natural Vegetation" in CDL's corn yellow and "Forest" in

@@ -4,7 +4,7 @@
 # same distribution, same question - min, mean and max per station - at a scale where the answer
 # stops being about how fast you can parse a line and starts being about how you move a terabyte.
 #
-# TWO WAYS TO GET IT, and this loader does both.
+# Two ways to get it, and this loader does both.
 #
 # IMPORT. Coiled published their copy: 100,000 Parquet files of ten million rows each, named
 # measurements-{n}.parquet, in s3://coiled-datasets-rp/1trc, us-east-1. The columns are `station`
@@ -28,7 +28,7 @@
 # benchmark whose answer is min/mean/max per station over a trillion normal draws, those agree to
 # four decimal places. For anything that depends on the exact bytes, they do not.
 #
-# WHAT IT COSTS EITHER WAY. Measured on this machine while six other backfills were running:
+# What it costs either way. Measured on this machine while six other backfills were running:
 # generation runs at about 1.8 million rows a second, so a trillion rows is roughly six days. The
 # table is 1.23 bytes a row, so about 1.2 TB. Importing moves ~2.5 TB over the wire instead and
 # costs the AWS egress. Neither is something to start without meaning to; ONETRC_ROWS exists so

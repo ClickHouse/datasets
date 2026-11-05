@@ -6,7 +6,7 @@ assert_min_rows fcc_amateur_licenses 1600000
 assert_min_rows fcc_amateur_history 5000000
 assert_min_rows fcc_amateur_files 1
 
-# THE CHECK THIS DATASET EXISTS TO PASS.
+# The check this dataset exists to pass.
 #
 # The FCC's file carries the name and home address of every one of 1.7 million licensees, and this
 # table deliberately does not. That decision lives in a loader, and loaders get edited - so it is

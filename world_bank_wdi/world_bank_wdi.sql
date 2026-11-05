@@ -12,7 +12,7 @@
 --       AND country_code IN ('USA', 'CHN', 'JPN', 'DEU', 'IND') AND year >= 2000
 --     ORDER BY year, country_code
 --
--- FORTY-EIGHT OF THE 265 "COUNTRIES" ARE AGGREGATES. 'WLD' is the world, 'EUU' the European
+-- Forty-eight of the 265 "countries" are aggregates. 'WLD' is the world, 'EUU' the European
 -- Union, 'LIC' all low-income countries, and they sit in this table beside Belgium and Chad with
 -- nothing in the observation row to tell them apart. Summing a value across every country_code
 -- therefore counts most of the planet several times over - once as itself, once for its region,
@@ -24,13 +24,13 @@
 --     INNER JOIN datasets.world_bank_wdi_countries AS c USING (country_code)
 --     WHERE w.indicator_code = 'SP.POP.TOTL' AND w.year = 2023 AND NOT c.is_aggregate
 --
--- ABSENCE IS NOT ZERO, AND IT IS THE COMMON CASE. The source is a 398,468 x 66 grid of which 34%
+-- Absence is not zero, and it is the common case. The source is a 398,468 x 66 grid of which 34%
 -- is populated; the empty 66% is "not collected, not reported, or not applicable", which is not a
 -- value and is not stored. A country missing from a year did not report zero. Interpolating
 -- across a gap is a modelling decision, and the gaps are frequent enough that making it by
 -- accident - a LEFT JOIN against a year range, a fillna(0) - changes results.
 --
--- SIX INDICATORS ARE DELIBERATELY ABSENT. WDI is CC BY 4.0 except where a third party's terms
+-- Six indicators are deliberately absent. WDI is CC BY 4.0 except where a third party's terms
 -- apply: the SIPRI military expenditure and arms transfer series (MS.MIL.XPND.*, MS.MIL.MPRT.KD,
 -- MS.MIL.XPRT.KD) carry SIPRI's own licence, which does not grant redistribution. They are
 -- described in world_bank_wdi_series, so you can see what exists and go to SIPRI for it, but no

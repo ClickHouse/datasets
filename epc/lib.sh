@@ -2,7 +2,7 @@
 #
 # https://source.coop/addresscloud/epc  -  Open Government Licence v3.0.
 #
-# THE MIRROR IS A FIVE-COLUMN EXTRACT of a register that has eighty-odd. Addresscloud published
+# The mirror is a five-column extract of a register that has eighty-odd. Addresscloud published
 # UPRN, the two ratings, the authority and a point; floor area, construction age, heating type,
 # CO2 and - the one that hurts - the lodgement date are not there. The full register is at
 # epc.opendatacommunities.org behind a click-through registration, which is why this is what
@@ -12,7 +12,7 @@ EPC_MIRROR_S3="${EPC_MIRROR_S3:-s3://us-west-2.opendata.source.coop/addresscloud
 
 # epc_rebuild - the whole register, through a staging table.
 #
-# THE STRUCTURE IS DECLARED so `geometry` arrives as WKB rather than a parsed Point: the two
+# The structure is declared so `geometry` arrives as WKB rather than a parsed Point: the two
 # coordinates this table wants come out of it with wkbPoint-style offsets, and reading the
 # bytes directly avoids depending on how a given ClickHouse version renders GeoParquet.
 # Little-endian WKB for a point is 1 byte order + 4 type + 8 x + 8 y, so x is bytes 6..13 and

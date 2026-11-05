@@ -14,14 +14,14 @@
 --     FROM datasets.us_wind_turbines WHERE project_year > 0
 --     GROUP BY project_year ORDER BY project_year
 --
--- THE TWO CAPACITY COLUMNS ARE IN DIFFERENT UNITS. `turbine_capacity_kw` is kilowatts and
+-- The two capacity columns are in different units. `turbine_capacity_kw` is kilowatts and
 -- `project_capacity_mw` is megawatts - a 4,200 kW turbine in a 250 MW project. Adding them, or
 -- summing both expecting the same scale, is out by a factor of a thousand. And
 -- project_capacity_mw is repeated on every turbine of the project, so summing it over turbines
 -- counts the project once per turbine: for installed capacity, sum turbine_capacity_kw, or take
 -- any() of project_capacity_mw grouped by project.
 --
--- ABOUT 6% OF TURBINES HAVE NO SPECIFICATION. Manufacturer, model, capacity, hub height and
+-- About 6% of turbines have no specification. Manufacturer, model, capacity, hub height and
 -- rotor diameter are each missing for 6-7% of rows - the turbine was confirmed from imagery but
 -- never matched to a model. Those columns are Nullable so that avg() skips them instead of
 -- averaging in zeroes. `attribute_confidence` and `location_confidence` are the project's own

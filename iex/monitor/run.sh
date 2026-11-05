@@ -18,7 +18,7 @@ assert_query "the ledger and the trade table agree" "
 assert_query "a trading day was loaded once" "
     SELECT count() = uniqExact((date, feed)) FROM \`$DB\`.iex_days FINAL"
 
-# QUOTES ARE COUNTED AND NOT LOADED, and the count is the record of that decision. If it ever
+# Quotes are counted and not loaded, and the count is the record of that decision. If it ever
 # went to zero the parser would have stopped recognising the commonest message in the feed.
 assert_query "quote updates are still being counted" "
     SELECT countIf(quote_updates = 0) = 0 FROM \`$DB\`.iex_days FINAL WHERE trades > 0"
@@ -31,7 +31,7 @@ assert_query "there really are about twenty-five quotes per trade" "
 # weekdays of November 2017 loaded from a 245-byte TOPS 1.5 stub while the real 1.6 capture sat
 # beside it in the index at 619 MB.
 #
-# ON A WEEKDAY, because IEX also publishes weekend captures and those legitimately hold no
+# On a weekday, because IEX also publishes weekend captures and those legitimately hold no
 # trading: 2017-08-26 is 778 KB of session setup and 2019-03-30 carries 8,709 quote updates and
 # 26,155 system events without a single trade. Counting those as failures would mean either
 # living with a permanently red check or dropping the one that found a real twenty-day hole.
@@ -53,7 +53,7 @@ assert_query "prices are exact to four decimals" "
     SELECT countIf(toDecimal64(price * 10000, 0) != price * 10000) = 0
     FROM \`$DB\`.iex_trades WHERE date = (SELECT max(date) FROM \`$DB\`.iex_trades)"
 
-# MARKET HOURS, CHECKED BY THE FLAG RATHER THAN THE CLOCK. The US regular session is 14:30-21:00
+# Market hours, checked by the flag rather than the clock. The US regular session is 14:30-21:00
 # UTC in winter and 13:30-20:00 in summer, so any assertion written against UTC hours is wrong
 # for half the year. The feed flags extended-hours trades itself (bit 0x40), which is both
 # correct and daylight-saving-proof.

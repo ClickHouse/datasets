@@ -21,7 +21,7 @@ assert_query "a published file was loaded once" "
 assert_query "no file was loaded partially" "
     SELECT countIf(rows != source_rows AND rows != 0) = 0 FROM \`$DB\`.acs_pums_files FINAL"
 
-# A NEW VINTAGE CAN ADD COLUMNS, and the tables will not have them. The INSERT names its columns,
+# A new vintage can add columns, and the tables will not have them. The INSERT names its columns,
 # so an unknown one is dropped rather than shifting the rest - the safe failure, but still a
 # column silently missing. The dictionary says what should be there; system.columns says what is.
 assert_query "every variable the dictionary describes has a column to go in" "
@@ -33,7 +33,7 @@ assert_query "every household variable has a column too" "
         SELECT DISTINCT name FROM \`$DB\`.acs_pums_variables FINAL WHERE record_type = 'household'
         EXCEPT SELECT name FROM system.columns WHERE database = '$DB' AND table = 'acs_pums_household')"
 
-# THE SAMPLE IS NOT A CENSUS, AND THE WEIGHTS ARE WHAT MAKE IT ONE. A 1-year file weights up to
+# The sample is not a Census, and the weights are what make it one. A 1-year file weights up to
 # the US population of that year - about 335 million in 2024, of whom 330 million are in the 50
 # states and DC and 3 million in Puerto Rico. If this ever stops being true the weights have been
 # read as something else.
@@ -57,7 +57,7 @@ assert_query "the five-year sample really is about five times the one-year sampl
 assert_query "the eighty replicate weights are there and centred on the main one" "
     SELECT abs(avg((PWGTP1 + PWGTP20 + PWGTP40 + PWGTP60 + PWGTP80) / 5) - avg(PWGTP)) / avg(PWGTP) < 0.05
     FROM \`$DB\`.acs_pums_person WHERE vintage = 2024 AND period = '1-Year'"
-# AND THEY GO NEGATIVE, which is the whole reason they are signed. Successive-difference
+# And they go negative, which is the whole reason they are signed. Successive-difference
 # replication produces the odd negative weight - Alaska 2017 has three, the lowest -8 - while the
 # main weight never does. A load that typed these unsigned fails outright; one that clamped them
 # at zero would silently corrupt every standard error computed from them. Both halves asserted.
@@ -108,7 +108,7 @@ assert_query "household income has a plausible median" "
     SELECT quantileExactWeighted(0.5)(HINCP, WGTP) BETWEEN 50000 AND 120000
     FROM \`$DB\`.acs_pums_household WHERE vintage = 2024 AND period = '1-Year' AND HINCP > 0"
 
-# THE LABELS ARE WHAT MAKE THE CODES READABLE, so they have to actually join.
+# The labels are what make the codes readable, so they have to actually join.
 assert_query "the education codes in the data all have labels" "
     SELECT count() = 0 FROM (
         SELECT DISTINCT SCHL FROM \`$DB\`.acs_pums_person

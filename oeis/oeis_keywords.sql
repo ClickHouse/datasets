@@ -7,7 +7,7 @@
 --
 --     SELECT keyword, count() FROM datasets.oeis_keywords GROUP BY keyword ORDER BY 2 DESC
 --
--- FLAT, NOT AN ARRAY, for the same reason the terms are: `WHERE keyword = 'core'` beats
+-- Flat, not an array, for the same reason the terms are: `WHERE keyword = 'core'` beats
 -- `has(keywords, 'core')` on a sorted column, and a keyword is a fact about a sequence rather
 -- than a property of a row.
 ATTACH TABLE datasets.oeis_keywords UUID 'd6975f22-da24-5f3c-b47d-fdd9cb2bf189'

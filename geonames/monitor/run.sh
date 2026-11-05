@@ -48,7 +48,7 @@ assert_query "every coordinate is on Earth" "
 assert_query "almost nothing sits at exactly (0, 0)" "
     SELECT countIf(latitude = 0 AND longitude = 0) < 1000 FROM \`$DB\`.geonames"
 
-# THE POPULATION TRAP, asserted so it cannot quietly change shape. 96% of places carry 0, which
+# The population trap, asserted so it cannot quietly change shape. 96% of places carry 0, which
 # means "not recorded" - if that ever became 5% or 100% the meaning of every population query
 # written against this table would have changed.
 assert_query "population is recorded for a small minority of places" "
@@ -56,7 +56,7 @@ assert_query "population is recorded for a small minority of places" "
 assert_query "the largest populations are plausible city sizes" "
     SELECT max(population) BETWEEN 1e7 AND 1e9 FROM \`$DB\`.geonames WHERE feature_class = 'P'"
 
-# THE OTHER TRAP: isolanguage is not always a language. wkdt and link carry Wikidata ids and
+# The other trap: isolanguage is not always a language. wkdt and link carry Wikidata ids and
 # URLs, and a search index built without excluding them offers 'Q649' as a name for Moscow.
 # Both kinds must be present; if the pseudo-languages vanished, queries written to exclude them
 # would start silently returning different results.

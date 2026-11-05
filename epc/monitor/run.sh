@@ -5,7 +5,7 @@ dataset_init
 
 assert_min_rows epc 15000000
 
-# THE GEOMETRY IS PARSED BY BYTE OFFSET out of WKB, which is the one thing in this loader that
+# The geometry is parsed by byte offset out of WKB, which is the one thing in this loader that
 # could be wrong without any count noticing. England and Wales run 49.8 to 55.9 north and 6.5
 # west to 1.9 east; a shifted offset puts the whole table in the Atlantic or the Indian Ocean.
 assert_query "every certificate is in England or Wales" "

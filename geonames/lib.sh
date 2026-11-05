@@ -4,7 +4,7 @@
 # 13.5 million places and 19.2 million alternate names, CC BY 4.0, no credentials and no rate
 # limit. Eight files, 600 MB compressed, 2.5 GB of tab-separated text.
 #
-# A FULL SNAPSHOT EVERY TIME. GeoNames rebuilds the dump daily and also publishes daily
+# A full snapshot every time. GeoNames rebuilds the dump daily and also publishes daily
 # modification and deletion deltas. The deltas are not used here: applying a deletion needs a
 # mutation, which a plain_rewritable disk does not support, and a gazetteer that accumulated
 # every place ever registered without ever losing one would drift away from the source in a way
@@ -12,12 +12,12 @@
 # update runs weekly rather than daily because a global gazetteer does not change fast enough to
 # justify rewriting 33 million rows every morning.
 #
-# TAB SEPARATED WITH NO ESCAPING, SO READ IT RAW. The source documents these as plain
+# Tab separated with no escaping, so read it raw. The source documents these as plain
 # tab-delimited UTF-8, and 25 rows of allCountries carry a literal backslash in a place name
 # ('Oliphant \ Ont'). ClickHouse's TabSeparated treats backslash as an escape introducer, which
 # is a silent corruption of exactly those rows; TabSeparatedRaw is what the files actually are.
 #
-# THE FILTERS GO INSIDE A SUBQUERY, BEFORE THE CAST. Written the obvious way -
+# The filters go inside a subquery, before the cast. Written the obvious way -
 #   SELECT toUInt32OrZero(geonameid) AS geonameid ... WHERE geonameid != ''
 # - the alias shadows the source column and the WHERE compares a UInt32 to a string. That is not
 # a no-op that quietly returns everything; it is "Cannot convert string '' to type UInt32" and

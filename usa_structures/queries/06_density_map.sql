@@ -2,7 +2,7 @@
 --
 --     clickhouse client --queries-file 06_density_map.sql > density.png
 --
--- THE CANVAS IS FITTED TO THE DATA'S OWN BOUNDING BOX, so a global dataset draws the world and a
+-- The canvas is fitted to the data's own bounding box, so a global dataset draws the world and a
 -- city one draws the city; nothing has to be known about the extent in advance. Each pixel is a
 -- count of rows falling in it. The box is padded to the canvas's shape rather than stretched to
 -- it, so the geometry is not sheared.
@@ -13,7 +13,7 @@
 WITH 1200 AS w, 600 AS h,
      (SELECT (min(lat), max(lat), min(lon), max(lon)) FROM usa_structures
       WHERE lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180 AND (lat != 0 OR lon != 0)) AS box,
-     -- THE BOX IS PADDED TO THE CANVAS'S SHAPE RATHER THAN STRETCHED TO IT. Fitting a nearly
+     -- The box is padded to the canvas's shape rather than stretched to it. Fitting a nearly
      -- square city into a 2:1 frame by scaling each axis independently shears the streets;
      -- padding the shorter side leaves the geometry alone and puts empty space beside it.
      -- `squeeze` is the convergence of the meridians: a degree of longitude is cos(latitude)

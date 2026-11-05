@@ -179,7 +179,7 @@ crux_load_month() {
     cols="$(cut -f1 "$d" | paste -sd,)"
     log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
 
-    # THE MONTH IS BUILT IN A TABLE OF ITS OWN AND MOVED IN WHEN IT IS COMPLETE.
+    # The month is built in a table of its own and moved in when it is complete.
     #
     # A month is 25 million rows read from Parquet over the network and takes half an hour, and an
     # insert that dies at minute twenty has still committed most of it. Those rows have to go

@@ -7,23 +7,23 @@
 # under masks/, named chip_RRR_CCC_merged.tif and chip_RRR_CCC.mask.tif. 7.2 GB in total, no
 # credentials, and the collection has not changed since August 2023 - this is a static load.
 #
-# THE IMAGERY, THE LABELS AND THE SPLIT ARE THREE SEPARATE READS joined on the chip id, which is
+# The imagery, the labels and the split are three separate reads joined on the chip id, which is
 # recoverable from each one: from the filename for the two rasters, and as the whole line for the
 # split files. ClickHouse fetches the blobs from object storage with its own parallelism; a curl
 # loop over 7,708 objects would take far longer and buy nothing.
 #
-# A TWO-DIGIT PREFIX OF THE ROW IS THE UNIT OF WORK. One insert for all 3,854 chips would hold
+# A two-digit prefix of the row is the unit of work. One insert for all 3,854 chips would hold
 # 7 GB of blobs and the decoded band arrays in memory at once; chip_NN* splits it into 42
 # non-empty groups of at most 212 chips, each independently counted, inserted and resumable. The
 # groups are uneven - the grid rows run 002 to 429 and the sampling is denser in the Midwest -
 # which is fine, because the check is per group against what the mirror lists for that group.
 #
-# EVERYTHING DERIVED FROM THE RASTERS IS DERIVED AT LOAD TIME, because the files are uncompressed
+# Everything derived from the rasters is derived at load time, because the files are uncompressed
 # and so the pixels are reachable with one reinterpret() per row. The band statistics and
 # the per-class pixel counts cost about 30 ms a chip and are what let the table answer most
 # questions without anyone decoding a GeoTIFF. See hls_crops.sql for the offsets.
 #
-# THE POSITION IS TAKEN FROM THE FILE, NOT FROM THE NAME. Each GeoTIFF carries a ModelTiepoint at
+# The position is taken from the file, not from the name. Each GeoTIFF carries a ModelTiepoint at
 # a fixed offset giving its upper-left corner in EPSG:5070, and that is what albers_x/albers_y
 # hold. The chip id also encodes the position - the grid is regular, origin (-2356095, 3172605),
 # cell 6720 m - and the monitor asserts the two agree on all 3,854 chips. If the header layout
@@ -77,7 +77,7 @@ hls_crops_rows() {
 
 # hls_crops_select <group> - the INSERT ... SELECT for one two-digit group.
 #
-# THE ALBERS INVERSE IS SPELLED OUT because ClickHouse has no projection library and the chips
+# The Albers inverse is spelled out because ClickHouse has no projection library and the chips
 # are gridded in EPSG:5070, not in degrees. It is Snyder's closed form for an equal-area conic on
 # the GRS80 ellipsoid with the EPSG:5070 parameters (standard parallels 29.5 and 45.5, origin
 # 23 N 96 W), with the authalic-to-geodetic step done by its series rather than by iteration:
@@ -132,7 +132,7 @@ SELECT
     toFloat32(30) AS resolution_m,
     arrayMap(b -> concat(['B02', 'B03', 'B04', 'B8A', 'B11', 'B12'][modulo(b - 1, 6) + 1],
                          '_t', toString(intDiv(b - 1, 6) + 1)), range(1, 19)) AS band_names,
-    -- ONE DECODE OF THE WHOLE CUBE, AND IT HAS TO BE reinterpret() RATHER THAN substring().
+    -- One decode of the whole cube, and it has to be reinterpret() RATHER THAN substring().
     -- The obvious spelling - arrayMap(p -> reinterpretAsInt16(substring(image, ...)), range(npx))
     -- - reads correctly and cannot run: a String column inside a lambda is replicated once per
     -- array element, so 50,176 pixels x 18 bands x a 1.8 MB blob asked the server for 1.49 TiB

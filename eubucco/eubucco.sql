@@ -11,18 +11,18 @@
 --     FROM datasets.eubucco WHERE country = 'NLD' AND construction_year > 1800
 --     GROUP BY decade ORDER BY decade
 --
--- THE ATTRIBUTES ARE PATCHY BY COUNTRY, NOT BY ACCIDENT. A building has a height, an age or a
+-- The attributes are patchy by country, not by accident. A building has a height, an age or a
 -- type where the cadastre it came from recorded one. The Netherlands has a construction year
 -- for every one of its 9.7 million buildings; Cyprus and Luxembourg have none at all. Across
 -- the whole set the authors report 73% with height, 24% with age and 46% with type. Any
 -- average over a column here is an average over the countries that happen to record it, which
 -- is rarely the question anyone means to ask - group by `country` first.
 --
--- MALTA IS MISSING. The source covers the EU-27 and Switzerland, but what it actually ships is
+-- Malta is missing. The source covers the EU-27 and Switzerland, but what it actually ships is
 -- 26 member states plus Switzerland: there is no MLT file. The monitor asserts the count so
 -- that a future release adding Malta - or losing a country - is noticed.
 --
--- THE GEOMETRY IS DECODED FROM WKB RATHER THAN READ AS A SHAPE, and Italy is why. Its file
+-- The geometry is decoded from WKB rather than read as a shape, and Italy is why. Its file
 -- mixes Polygon and MultiPolygon, so GeoParquet types the column as the catch-all `Geometry`
 -- and ClickHouse reads it as neither - declaring either shape fails on the rows that are the
 -- other one. Reading the column as raw bytes always works, and readWKBPolygon/
@@ -35,7 +35,7 @@
 -- the national classification it was mapped from - '4_1_office', '2_agriculture' - which is
 -- finer but means different things in different countries.
 --
--- CONSTRUCTION YEARS INCLUDE OBVIOUS NONSENSE. The source calls the column `age` and stores a
+-- Construction years include obvious nonsense. The source calls the column `age` and stores a
 -- year; the Dutch cadastre alone offers buildings built in year 5. Values are kept as
 -- published - filtering them is an analysis decision, not a loading one - so filter on a
 -- plausible range before averaging.

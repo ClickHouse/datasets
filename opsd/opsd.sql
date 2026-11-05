@@ -12,13 +12,13 @@
 --     FROM datasets.opsd WHERE country = 'DE' AND zone = '' AND time >= '2020-02-01'
 --     GROUP BY d ORDER BY d
 --
--- IT STOPPED IN 2020. The last package is 2020-10-06 and the data runs to 2020-09-30T23:00Z. OPSD
+-- It stopped in 2020. The last package is 2020-10-06 and the data runs to 2020-09-30T23:00Z. OPSD
 -- was a research project, its funding ended, and nothing has been published since. This is an
 -- archive, not a feed, and the loader says so rather than checking daily for a file that will not
 -- come. For current European data the live equivalents are ENTSO-E's own platform (free, but it
 -- wants an API token), Energy-Charts and SMARD.
 --
--- LONG, NOT WIDE. The source is 300 columns of `DE_50hertz_wind_onshore_generation_actual` against
+-- Long, not wide. The source is 300 columns of `DE_50hertz_wind_onshore_generation_actual` against
 -- 50,401 hourly rows. That shape suits a spreadsheet and nothing else: every new country is a
 -- schema change, every query naming a country names a column, and 70% of the cells are empty
 -- because not every country reports every variable for every year. One row per (hour, country,

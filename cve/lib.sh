@@ -3,7 +3,7 @@
 # https://github.com/CVEProject/cvelistV5  -  free to use per the CVE Program Terms of Use.
 # See cve/LICENSE-cve.txt for all three sources and their terms.
 #
-# THE CVE PROGRAM PUBLISHES THE WHOLE CATALOGUE AS A GITHUB RELEASE, about every hour:
+# The CVE program publishes the whole catalogue as a GitHub release, about every hour:
 #
 #   <date>_all_CVEs_at_midnight.zip.zip   641 MB, the complete set as of midnight UTC
 #   <date>_delta_CVEs_at_<HHMM>Z.zip      ~4 MB, everything changed in the last hour
@@ -13,13 +13,13 @@
 # 413,350 files and 4.1 GiB; ClickHouse reads the whole tree through one glob in ten seconds, so
 # nothing is converted or concatenated first.
 #
-# A CVE RECORD IS AMENDED IN PLACE, which is why every table here is a ReplacingMergeTree. The
+# A CVE record is amended in place, which is why every table here is a ReplacingMergeTree. The
 # delta re-files whole records, not diffs, so loading one is an insert and the engine collapses
 # the old version on merge. The main table replaces on date_updated so the newest filing wins;
 # the child tables have no such column, so their sort keys have to identify a row uniquely
 # rather than merely locate it.
 #
-# THE ENRICHMENT LIVES IN A SEPARATE CONTAINER. containers.cna is what the assigning authority
+# The enrichment lives in a separate container. containers.cna is what the assigning authority
 # filed; containers.adp[] is what others added afterwards - in practice almost entirely CISA's
 # Vulnrichment programme, which supplies CVSS for records whose CNA gave none, plus SSVC
 # decision points and CWE mappings. Both are read, and `container` says which is which.
@@ -275,7 +275,7 @@ cve_load_kev() {
 
 # cve_epss_days [max age in days] - the EPSS score dates not yet loaded, oldest first.
 #
-# NINE DAYS WERE NEVER PUBLISHED and never will be - 2024-12-01 answers with a 111-byte stub, and
+# Nine days were never published and never will be - 2024-12-01 answers with a 111-byte stub, and
 # there are eight others scattered through the history. Without a bound, the hourly job would
 # retry all of them forever and exit non-zero every time because the last one failed. So the
 # hourly path asks only for recent days and the full gap scan belongs to populate, which is run
@@ -293,7 +293,7 @@ cve_epss_days() {
 
 # cve_load_epss <YYYY-MM-DD>
 #
-# THE FILE FORMAT CHANGED TWICE AND THE LOADER HAS TO LOOK, not assume. Three shapes exist
+# The file format changed twice and the loader has to look, not assume. Three shapes exist
 # across the history, and assuming the newest one failed 289 of the 1,654 days:
 #
 #   2021-04   cve,epss                       - EPSS v1: no percentile column, no model line

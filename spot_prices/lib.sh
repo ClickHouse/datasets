@@ -1,11 +1,11 @@
 # Spot instance prices across AWS, Azure and GCP: a live collector and a decade of archive.
 #
-# THE LIVE HALF asks the AWS API for price-change events every five minutes and appends them.
-# THE ARCHIVE HALF is a one-off import of ~/spot-history, 38 GB in five different shapes, which
+# The live half asks the AWS API for price-change events every five minutes and appends them.
+# The archive half is a one-off import of ~/spot-history, 38 GB in five different shapes, which
 # between them reach back to April 2014. They all land in one table; `observation` and `source`
 # say which is which, and spot_prices_sources records what was imported.
 #
-# THE FIVE SHAPES, all of which really are different:
+# The five shapes, all of which really are different:
 #
 #   1. spot.<region>.<date>T00:00:00Z.json     2024-03..06   SpotPriceHistory array, the current
 #                                                            API's JSON. Price-change events.
@@ -21,12 +21,12 @@
 #   5. {azure,gcp}-<YYYY-MM>.zip               same          SpotLake again, hourly, and with
 #                                                            different columns per cloud.
 #
-# THE TWO AWS HALVES DO NOT SHARE A ZONE VOCABULARY. The API returns zone NAMES ('us-east-1a'),
+# The two AWS halves do not share a zone vocabulary. The API returns zone NAMES ('us-east-1a'),
 # SpotLake records zone IDS ('use1-az1'), and a name is only an account-local alias for an id.
 # Both are kept verbatim in `zone` because converting either way needs an account's own mapping,
 # which is not in the data. Do not join the halves on it.
 #
-# THE ARCHIVE IS READ FROM DISK AND IS NOT RE-FETCHABLE. It was assembled by hand from several
+# The archive is read from disk and is not re-fetchable. It was assembled by hand from several
 # publications; SPOT_ARCHIVE points at it. Nothing here downloads it, so a missing archive makes
 # the import a no-op rather than an error.
 
@@ -104,7 +104,7 @@ SQL
 
 # spot_spotlake_select <glob> <cloud> - SpotLake's snapshots. One shape per cloud.
 #
-# THE TIMESTAMP COMES FROM THE PATH, NOT FROM A COLUMN, because the column is not always there.
+# The timestamp comes from the path, not from a column, because the column is not always there.
 # SpotLake changed its CSV header three times for AWS and FIVE times for Azure between January
 # and July 2023: the earliest files carry no time at all, then a lowercase `time` and an `id`
 # appear, and finally a capitalised `Time` moves to the front and the columns are reordered.
@@ -113,7 +113,7 @@ SQL
 # <cloud>-YYYY-MM/DD/HH-MM-SS.csv.gz, is the one thing every generation shares, and wherever a
 # `time` or `Time` column does exist it agrees with the path exactly, so nothing is lost.
 #
-# THAT DRIFT IS INVISIBLE TO CLICKHOUSE, which is the part worth spelling out. A column named in
+# That drift is invisible to ClickHouse, which is the part worth spelling out. A column named in
 # the structure but absent from a CSVWithNames header is NOT an error: it is silently filled with
 # the type's default. Reading the early files with `Time String` in the structure gave an empty
 # string, a zero timestamp, and rows quietly discarded by the WHERE - a third of a month loaded
@@ -203,11 +203,11 @@ spot_done() {
 # Every unit goes through here so that a failure is undone by name rather than leaving half a
 # month in the table, and so that the ledger is written only on success.
 #
-# THE LEDGER'S TIME SPAN IS MEASURED, NOT ASSUMED from the unit's name - an archive whose
+# The ledger's time span is measured, not assumed from the unit's name - an archive whose
 # contents do not match its label is exactly what this is meant to reveal. The date bounds are
 # passed in only to keep the measuring query on the part of the key it can prune.
 #
-# A NON-ZERO ROW COUNT IS NOT ENOUGH TO CALL AN IMPORT GOOD. The SpotLake months are one file
+# A non-zero row count is not enough to call an import good. The SpotLake months are one file
 # per snapshot, so the number of distinct timestamps must equal the number of files; when the
 # header drifted mid-month, ClickHouse defaulted the missing column instead of complaining and
 # two thirds of March 2023 vanished behind a cheerful "33,213,880 rows". Callers that know how
@@ -293,7 +293,7 @@ spot_import_tar() {
 
 # spot_import_tpxz - the 2014-2015 archive.
 #
-# ITS MEMBERS CARRY NO REGION. They are named data-<epoch> - a collection timestamp, not a place
+# Its members carry no region. They are named data-<epoch> - a collection timestamp, not a place
 # - so the region has to come from the zone, by dropping the trailing letter. That is safe here
 # only because local zones, whose names do not reduce that way, did not exist until 2019.
 spot_import_tpxz() {
@@ -343,7 +343,7 @@ spot_archive_units() {
 # Placement scores - the other half of the question, from the FGCS artifact
 ################################################################################
 #
-# WHAT THIS IS AND WHY IT IS NOT IN spot_prices. SpotLake's reproducibility artifact for its
+# What this is and why it is not in spot_prices. SpotLake's reproducibility artifact for its
 # Future Generation Computer Systems paper (doi 10.5281/zenodo.20351146, CC BY 4.0) contains no
 # price history the monthly archive does not already have - the aggregates in it are averages of
 # the same 2023-2024 data. What it does contain, and nothing else published does, is PLACEMENT
@@ -352,10 +352,10 @@ spot_archive_units() {
 # that the authors call the sole surviving copy. A score has no price in it, so it gets its own
 # table rather than a column of nulls in the other one.
 #
-# THEY ARE SAMPLE MONTHS. The artifact backs a paper, not an archive service, so it holds the
+# They are sample months. The artifact backs a paper, not an archive service, so it holds the
 # months the paper needed and nothing between them.
 #
-# THREE STREAMS, THREE SHAPES, as usual:
+# Three streams, three shapes, as usual:
 #
 #   premerge-2025-06/<cloud>/YYYY-MM/DD/HH-MM_sps_<N>.pkl.gz   AWS 2025-06 and 2026-03, Azure
 #                                                              2026-03; gzipped pandas
@@ -477,7 +477,7 @@ spot_csv_files_with_rows() {
 
 # spot_import_sps_azure_csv <unit suffix> <directory> <YYYY-MM> <source> - Azure's CSV streams.
 #
-# THREE DIRECTORIES, ONE SHAPE. The artifact holds the same Azure CSV three times over:
+# Three directories, one shape. The artifact holds the same Azure CSV three times over:
 # `azure-specific-2025-06` (every capacity inside one ten-minute cycle), and the premerge
 # `2025-06-n1` and `2025-06-multi` pair (one node, and many, asked as separate streams). They
 # differ only in which capacities they carry, so they share a loader.

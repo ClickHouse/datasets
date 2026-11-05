@@ -13,16 +13,16 @@
 --     WHERE o.year = 2023 AND intDiv(o.w_geocode, 10000000000) = 36061
 --     GROUP BY home_county ORDER BY jobs DESC LIMIT 20
 --
--- MAIN AND AUX ARE COMPLEMENTS, NOT DUPLICATES. The files are organised by the state the job is
+-- Main and AUX are complements, not duplicates. The files are organised by the state the job is
 -- worked in. `main` holds pairs where the worker also lives in that state; `aux` holds pairs
 -- where they live outside it. Neither contains the other, and the union over all states is every
 -- job exactly once - so summing both is right, unlike the aggregate columns next door. Someone
 -- commuting from New Jersey to Manhattan is in New York's `aux` file and in no other.
 --
--- THE SEGMENT COLUMNS ARE PARTITIONS OF S000, NOT EXTRAS. SA01+SA02+SA03 = S000, and so do the
+-- The segment columns are partitions of S000, not extras. SA01+SA02+SA03 = S000, and so do the
 -- SE and SI groups. Adding them to a sum counts the same job four times.
 --
--- GEOCODES ARE 15-DIGIT 2020 CENSUS BLOCK GEOIDS STORED AS NUMBERS, which loses the leading zero
+-- Geocodes are 15-digit 2020 Census block geoids stored as numbers, which loses the leading zero
 -- that Alabama through Connecticut need. That is deliberate: a UInt64 joins and compresses far
 -- better than a FixedString(15), and the digits are positional, so integer division gets you the
 -- geography without a crosswalk - intDiv(geocode, 1e10) is the county FIPS, intDiv(geocode, 1e4)

@@ -18,25 +18,25 @@
 --
 --     SELECT hierarchy, count() FROM datasets.textusenet_articles GROUP BY hierarchy ORDER BY 2 DESC
 --
--- THE RELAY CHAIN WAS STRIPPED BEFORE THE BACKUP WAS MADE. `route` is the Path header, which
+-- The relay chain was stripped before the backup was made. `route` is the Path header, which
 -- in [usenet](../usenet/) is a bang path naming every machine that carried the article and is
 -- the best map of the pre-internet network anyone has. Here the spool's server rewrote it to
 -- the single token `not-for-mail` on 7,002,664 of dk's 7,002,709 articles. The column is kept
 -- because a few dozen articles did keep a full chain, but this dataset cannot answer who
 -- carried what. The Message-ID domain is the usable substitute - see queries/05.
 --
--- EACH HIERARCHY COVERS THE YEARS ITS SERVER CARRIED IT, and that is not the same span for any
+-- Each hierarchy covers the years its server carried it, and that is not the same span for any
 -- two of them. dk runs 2003-02 to 2021-02 with nothing at all before 2003 and 24 undated
 -- articles in seven million. Do not assume a hierarchy spans Usenet's whole history: check with
 -- queries/01 before reading a trend across hierarchies, because a hierarchy appearing in 2003
 -- is a spool that began in 2003, not a group that was founded then.
 --
--- THE SPOOL IS A diablo/INN TREE, so `path` is the article's position in it -
+-- The spool is a diablo/INN TREE, so `path` is the article's position in it -
 -- `ka/fh/www/.art2` is article 2 of ka.fh.www. The `.db` files beside the articles are binary
 -- NOV overview indexes and are not loaded; everything here is parsed from the articles
 -- themselves, so no header is taken on the index's word.
 --
--- THE GROUP COMES FROM THE HEADER. The spool path gives it too, and the two agree far more
+-- The group comes from the header. The spool path gives it too, and the two agree far more
 -- often than they did for the UTZOO tapes, but the header is what the poster wrote and the
 -- path is where one server happened to file it. Same rule as usenet: a crossposted article is
 -- stored once, so `has(newsgroups, 'x')` is the honest filter and `newsgroup = 'x'` only finds
@@ -50,12 +50,12 @@
 -- not a sample of one: they are the subset of alt that Danes crossposted into. To count what is
 -- really here, group by `hierarchy`.
 --
--- A FEW GROUP NAMES ARE NOT LEGAL GROUP NAMES, because the header is kept as written. Trailing
+-- A few group names are not legal group names, because the header is kept as written. Trailing
 -- semicolons ('dk.livssyn;'), the odd email address, Danish letters in a deliberate
 -- `dk.test.utf8-...` group: 50 articles out of dk's 7,002,709. Not repaired, because guessing
 -- which group a malformed header meant is an edit to the record.
 --
--- ON COPYRIGHT AND CONTENT. Same position as [usenet](../usenet/): these are posts by
+-- On copyright and content. Same position as [usenet](../usenet/): these are posts by
 -- individuals, no licence was ever granted, and the archive is a long-public historical record.
 -- Unlike UTZOO this is recent enough that some authors are alive and findable, and it is a
 -- complete spool rather than a curated one - it carries the spam, the flamewars and the adult

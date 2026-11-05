@@ -12,7 +12,7 @@
 --       AND n.qtrs = 4 AND n.segments = '' AND n.coreg = ''
 --     ORDER BY n.ddate
 --
--- MORE THAN HALF THE ROWS ARE BREAKDOWNS, NOT TOTALS. `segments` carries the dimensional
+-- More than half the rows are breakdowns, not totals. `segments` carries the dimensional
 -- qualifier a filer attached to a number - this revenue is the Americas, this one is iPhone, this
 -- one is the pension plan's level-3 assets - and 1.9 million of 2024Q1's 3.4 million rows have
 -- one. `coreg` does the same for a co-registrant subsidiary filing inside the parent's document.

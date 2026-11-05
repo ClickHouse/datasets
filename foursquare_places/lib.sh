@@ -1,6 +1,6 @@
 # Foursquare Open Source Places.
 #
-# THE ORIGINAL BUCKET NO LONGER HAS THE DATA. This loader used to read
+# The original bucket no longer has the data. This loader used to read
 # s3://fsq-os-places-us-east-1/release/dt=<date>/, and that bucket now contains exactly two
 # objects - LICENSE.txt and NOTICE.txt. Foursquare withdrew the files; the listing that drove
 # the loader returns nothing, which is why `fsq_latest_release` came back empty and every run
@@ -18,7 +18,7 @@
 FSQ_MIRROR="${FSQ_MIRROR:-https://data.source.coop/fused/fsq-os-places}"
 FSQ_MIRROR_S3="${FSQ_MIRROR_S3:-s3://us-west-2.opendata.source.coop/fused/fsq-os-places}"
 
-# THE STRUCTURE IS DECLARED so that `geometry` arrives as the bytes the file holds. Left to
+# The structure is declared so that `geometry` arrives as the bytes the file holds. Left to
 # inference ClickHouse recognises the GeoParquet metadata and hands back a parsed Point, and
 # the `geom` column of this table is the source's own WKB - 21 bytes per point - not a
 # rendering of it. Everything else matches the file's own column order.

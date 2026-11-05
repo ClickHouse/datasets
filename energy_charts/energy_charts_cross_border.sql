@@ -6,7 +6,7 @@
 --     WHERE kind = 'physical' AND country = 'fr' AND neighbour != '' AND toYear(time) = 2025
 --     GROUP BY neighbour ORDER BY net_gwh
 --
--- TWO KINDS, AND THEY DISAGREE ON PURPOSE. `scheduled` is what was commercially traded between two
+-- Two kinds, and they disagree on purpose. `scheduled` is what was commercially traded between two
 -- countries; `physical` is what the wires actually carried. They are not the same number and the
 -- difference is the whole subject of loop flows - power sold from Germany to Austria taking a
 -- detour through Poland and the Czech Republic because electricity follows impedance, not

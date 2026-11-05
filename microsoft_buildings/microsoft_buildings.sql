@@ -11,19 +11,19 @@
 --     FROM datasets.microsoft_buildings
 --     WHERE lat BETWEEN 35.60 AND 35.75 AND lon BETWEEN 139.65 AND 139.85
 --
--- HEIGHT AND CONFIDENCE ARE MOSTLY ABSENT, AND THE SOURCE WRITES THAT AS -1. Microsoft fills
+-- Height and confidence are mostly absent, and the source writes that as -1. Microsoft fills
 -- `height` only where it had stereo imagery to derive it from, and scores `confidence` only for
 -- the regions extracted by the newer models - in a sample of US, Japanese, Nigerian and German
 -- tiles, height was present for two buildings in five thousand. Both are Nullable here and -1 is
 -- NULL, because a building of height -1 is not a building at ground level, and averaging the
 -- sentinel in would put every city underground.
 --
--- EVERY FOOTPRINT IS A SINGLE RING. These are traced roof outlines, so they have no holes - no
+-- Every footprint is a single ring. These are traced roof outlines, so they have no holes - no
 -- courtyards, no inner rings - which is why the column is a `Ring` rather than a `Polygon`. That
 -- is an assumption about the source rather than a law, so the loader rejects a feature with more
 -- than one ring instead of quietly dropping the hole, and the monitor keeps checking.
 --
--- AREA IS DERIVED AND APPROXIMATE. The source gives no area, so it is computed from the ring:
+-- Area is derived and approximate. The source gives no area, so it is computed from the ring:
 -- the Cartesian area in square degrees, scaled by the length of a degree and the cosine of the
 -- latitude. That is an equirectangular approximation, which is accurate to well under a percent
 -- at the size of a building and would not be at the size of a country. It is Float32 because

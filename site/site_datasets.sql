@@ -7,7 +7,7 @@
 --
 --     SELECT name, tags, title FROM datasets.site_datasets WHERE has(tags, 'geo') ORDER BY name
 --
--- SIZES ARE NOT HERE ON PURPOSE. Rows and bytes change every hour and would be stale the moment
+-- Sizes are not here on purpose. Rows and bytes change every hour and would be stale the moment
 -- they were written; the site reads them live from system.tables, which is exact and free.
 ATTACH TABLE datasets.site_datasets UUID '72452724-40fa-5db3-9d74-6a3f78a225be'
 (

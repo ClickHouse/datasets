@@ -20,7 +20,7 @@ done
 assert_query "a published file was loaded once" "
     SELECT count() = uniqExact((dataset, state, part, year)) FROM \`$DB\`.lodes_files FINAL"
 
-# THE CROSSWALK IS THE JOIN KEY FOR EVERYTHING ELSE, so it has to be complete and unique.
+# The crosswalk is the join key for everything else, so it has to be complete and unique.
 assert_query "every census block appears once in the crosswalk" "
     SELECT count() = uniqExact(tabblk2020) FROM \`$DB\`.lodes_xwalk"
 # 52 named states plus the four island territories, which LEHD includes as geography and leaves
@@ -43,7 +43,7 @@ assert_query "block centroids are on Earth, and the Aleutians cross the dateline
 # The digits of a block code are positional - 2 state, 3 county, 6 tract, 4 block - which is what
 # lets a query derive a tract or a block group without joining the crosswalk.
 #
-# EXCEPT IN CONNECTICUT, WHERE IT IS NO LONGER TRUE OF THE COUNTY. Connecticut abolished its
+# Except in connecticut, where it is no longer true of the county. Connecticut abolished its
 # eight counties as statistical units and replaced them with nine Councils of Governments, which
 # the Census Bureau gave new FIPS codes (09110-09190) from the 2022 vintage. The crosswalk's
 # `cty` carries those; the 2020 census block codes still carry the old county FIPS (09001,
@@ -76,7 +76,7 @@ assert_query "workplace blocks are blocks the crosswalk knows" "
          (SELECT count() FROM \`$DB\`.lodes_wac WHERE year = 2023) AS total
     SELECT missing / total < 0.001"
 
-# MAIN AND AUX ARE COMPLEMENTS. Every row of `main` has both ends in the same state; every row of
+# Main and AUX are complements. Every row of `main` has both ends in the same state; every row of
 # `aux` has them in different states. If that ever stops being true the two files have been
 # swapped, and every commute-flow query built on them is reversed.
 assert_query "main is intra-state and aux is not" "
@@ -86,7 +86,7 @@ assert_query "main is intra-state and aux is not" "
                  intDiv(h_geocode, 1000000000000) AS h_state
           FROM \`$DB\`.lodes_od WHERE year = 2023 AND state = 'ri')"
 
-# THE SEGMENT COLUMNS ARE PARTITIONS OF THE TOTAL, which is the single most important thing to
+# The segment columns are partitions of the total, which is the single most important thing to
 # know about these files and the easiest to check: each group must sum to it exactly.
 assert_query "the OD age, earnings and industry groups each sum to the total" "
     SELECT countIf(SA01 + SA02 + SA03 != S000) = 0
@@ -100,7 +100,7 @@ assert_query "the workplace breakdowns each sum to the total" "
        AND countIf(CT01 + CT02 != C000) = 0
        AND countIf(CS01 + CS02 != C000) = 0
     FROM \`$DB\`.lodes_wac WHERE year = 2023"
-# FIRM AGE AND FIRM SIZE ARE PUBLISHED AND EMPTY. Ten columns, CFA01..CFA05 and CFS01..CFS05,
+# Firm age and firm size are published and empty. Ten columns, CFA01..CFA05 and CFS01..CFS05,
 # present in the header of every LODES8 workplace file and zero in every row of every state, year
 # and job type that has been checked. They are kept because they are what the source publishes
 # and because LEHD may fill them in again - and asserted to be zero so that the day they do, this

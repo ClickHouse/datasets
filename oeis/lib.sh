@@ -4,14 +4,14 @@
 # 400,379 of them and is the reference work of its field. CC BY-SA 4.0, and the OEIS Foundation
 # publishes a complete git export of the database, regenerated daily.
 #
-# THE SOURCE IS THE GIT EXPORT, NOT stripped.gz. OEIS publishes two convenient bulk files -
+# The source is the git export, not stripped.gz. OEIS publishes two convenient bulk files -
 # stripped.gz with the terms and names.gz with the names - and neither carries the OFFSET, which
 # is the index of a sequence's first term. Without it the only honest index column is "position
 # in the published list", which is not n: A000040 is 1-indexed because there is no zeroth prime,
 # A000004 starts at 0, and a few sequences start negative. The git export has the %O line, so it
 # is what this reads - one 207 MB tarball against two smaller ones, for a column that is right.
 #
-# B-FILES ARE NOT LOADED. Many entries have a b-file extending them to thousands of terms, and
+# B-files are not loaded. Many entries have a b-file extending them to thousands of terms, and
 # the export references them but keeps their contents in Git LFS, excluded from a clone by
 # default and running to many gigabytes on the OEIS Foundation's own server. Fetching 400,000 of
 # them individually is not something to do to a volunteer-funded project. What is here is the
@@ -67,7 +67,7 @@ oeis_load() {
 # transferring a single object, so this fetches them over plain HTTPS from the public URL the
 # entry itself links to.
 #
-# WHICH MEANS 218,086 REQUESTS TO A VOLUNTEER-FUNDED SERVER, and oeis.org says in its robots.txt
+# Which means 218,086 requests to a volunteer-funded server, and oeis.org says in its robots.txt
 # exactly how fast it will accept them:
 #
 #     User-Agent: *
@@ -129,7 +129,7 @@ oeis_crawl_delay() {
 OEIS_LAST_CODE=""
 oeis_fetch_bfile() {
     local padded="$1" dest="$2" attempt code
-    # EIGHT ATTEMPTS, AND THE BACKOFF IS A MINUTE A STEP WHATEVER WENT WRONG. The earlier five
+    # Eight attempts, and the backoff is a minute a step whatever went wrong. The earlier five
     # attempts with a 30-second step gave the server only about seven minutes to come back, and
     # on 2026-10-29 that was not enough: a run died on a string of HTTP 000 - curl getting no
     # response at all, which is a network or a front-end problem and not a rate limit - and threw
@@ -293,7 +293,7 @@ oeis_load_bfile_slice() {
 
     local qid loaded
     qid="oeis-bf-$prefix-$(date -u +%s)"
-    # READ THE TSV CLIENT-SIDE. This used to be a server-side `file()` on a path under
+    # Read the TSV client-side. This used to be a server-side `file()` on a path under
     # $WORK_DIR, which means /home/ubuntu - and the server runs as `clickhouse`, which cannot
     # traverse a 0750 home directory. It failed with a filesystem Permission denied that reads
     # like a corrupt file rather than a privilege boundary. clickhouse local runs as the user
@@ -317,7 +317,7 @@ oeis_load_bfile_slice() {
     log "$prefix: $(printf "%'d" "$files") b-files, $(printf "%'d" "$terms") terms, $(numfmt --to=iec "$bytes")"
 }
 
-# NO PARTITION SWAP. oeis_bfiles is unpartitioned, so a slice is appended rather than swapped and
+# No partition swap. oeis_bfiles is unpartitioned, so a slice is appended rather than swapped and
 # a failed insert undoes its own parts by name. The ledger is what stops a slice being counted
 # twice: a prefix in oeis_bfiles_loaded is never crawled again, and OEIS_BFILE_REDO=1 is only safe
 # after dropping the table.

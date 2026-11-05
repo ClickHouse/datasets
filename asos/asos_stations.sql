@@ -4,7 +4,7 @@
 -- the source files, which is how this table is built - by reducing those repeated values - so
 -- a station that moved or was re-sited shows its most recent position here.
 --
--- NOT ONLY THE UNITED STATES, despite the network's name. The archive carries 14 countries,
+-- Not only the United States, despite the network's name. The archive carries 14 countries,
 -- largely because the Iowa Mesonet also ingests the military and territorial fields the US
 -- reports for.
 ATTACH TABLE datasets.asos_stations UUID '9598be44-d723-5af9-a664-df23ed92d4a4'

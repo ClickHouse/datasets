@@ -8,7 +8,7 @@
 --     SELECT toYear(grant_date) AS y, operator_class, count() FROM datasets.fcc_amateur_licenses
 --     WHERE grant_date IS NOT NULL GROUP BY y, operator_class ORDER BY y
 --
--- NO NAMES AND NO STREET ADDRESSES ARE IN THIS TABLE, and that is a deliberate departure from the
+-- No names and no street addresses are in this table, and that is a deliberate departure from the
 -- source. The FCC's weekly file carries, for all 1.7 million licensees, their full name, their home
 -- address, and in the amateur record the name of a club's trustee as well. All of it is public
 -- record by statute - it is what every callsign lookup site is built on - but "lawfully public" and

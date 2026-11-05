@@ -4,7 +4,7 @@
 -- codes. This is the table a geocoder searches, and the authoritative version of the truncated
 -- `alternate_names` column on geonames.
 --
--- ONE IN TEN ROWS IS NOT A NAME. `isolanguage` is documented as a language code and mostly is,
+-- One in ten rows is not a name. `isolanguage` is documented as a language code and mostly is,
 -- but GeoNames overloads it to carry other identifiers in the same column:
 --
 --   wkdt   1,114,871   a Wikidata id, 'Q649'

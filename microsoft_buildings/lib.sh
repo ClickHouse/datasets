@@ -5,16 +5,16 @@
 # gzipped files - one per (region, Bing quadkey) - and indexed by a single dataset-links.csv.
 # 117 GB compressed in total, no credentials and no rate limit.
 #
-# A FILE IS THE UNIT OF WORK, because the whole set is far too large to be all-or-nothing and
+# A file is the unit of work, because the whole set is far too large to be all-or-nothing and
 # because the index already divides it into pieces that are independently meaningful. Each file
 # is fetched, parsed, inserted and recorded in microsoft_buildings_files; a failed file undoes
 # its own parts by name and is retried on the next run.
 #
-# THE FILES ARE NAMED .csv.gz AND ARE NOT CSV. Every line is a GeoJSON Feature. Reading them as
+# The files are named .csv.gz and are not CSV. Every line is a GeoJSON Feature. Reading them as
 # CSV appears to work - a line with no comma is one field - and produces a table of JSON text,
 # which is why the parse below is explicit about it.
 #
-# THE INDEX IS THE ONLY LIST, and it is dated. dataset-links.csv points at a release directory
+# The index is the only list, and it is dated. dataset-links.csv points at a release directory
 # (2026-02-03 at the time of writing) and Microsoft reissues the whole collection rather than
 # patching it, so the release is recorded per file and the loader refuses to mix two.
 
@@ -55,7 +55,7 @@ msb_loaded_release() {
 # longitude at this latitude. Equirectangular, which at the size of a building is accurate to
 # far better than the tracing error.
 #
-# HEIGHT AND CONFIDENCE: -1 is the source's "unknown". Mapped to NULL so that an average is an
+# Height and confidence: -1 is the source's "unknown". Mapped to NULL so that an average is an
 # average of the buildings that have one.
 msb_select() {
     local f="$1" country="$2" quadkey="$3"

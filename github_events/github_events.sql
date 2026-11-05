@@ -1,6 +1,6 @@
 -- All public events on GitHub since 2011, flattened into one wide table (7+ billion rows).
 --
--- AN ARCHIVE FOR THE PAST AND A COLLECTOR FOR THE PRESENT, because the archive stopped being
+-- An archive for the past and a collector for the present, because the archive stopped being
 -- complete. [GH Archive](https://www.gharchive.org/) has been losing events since about the
 -- start of 2026 (igrigorik/gharchive.org#310, #312, #320, #323) and the loss is severe - for
 -- 2026-10-21 hour 0 its file holds 11.5 MB where a full capture of that hour runs to hundreds.
@@ -23,7 +23,7 @@
 -- minute-by-minute health, including whether it is keeping up, is in
 -- [github_events_firehose](../github_events/).
 --
--- GITHUB SHRANK THE PAYLOADS IN OCTOBER 2025 AND SOME COLUMNS DIED WITH IT. Per GitHub's
+-- GitHub shrank the payloads in October 2025 and some columns died with it. Per GitHub's
 -- changelog of 2025-08-08, PushEvent no longer carries its commit list or counts, and
 -- PullRequestEvent lost most of its fields - the field count went from over 400 to about 60, and
 -- `payload.pull_request.body` went with it. So `push_size`, `push_distinct_size`, `commits`,
@@ -35,18 +35,18 @@
 -- February 2011 has one and so does everything from 2015. Deduplication is therefore only
 -- possible from 2015 on, which is no loss - the collector only ever sees today.
 --
--- THE IDS ARE HERE SO THAT THINGS CAN BE JOINED, and because a login is not an identity: users
+-- The IDS are here so that things can be joined, and because a login is not an identity: users
 -- are renamed, repositories are transferred, and the only stable handle GitHub gives is the
 -- numeric id. Every entity this table flattens now carries its own - actor, repo, org, issue,
 -- pull request, review, release, comment, label, milestone, fork, and the users behind them.
 --
--- THE ENUM COLUMNS FALL BACK INSTEAD OF FAILING. GitHub adds verbs: this hour alone carries
+-- The enum columns fall back instead of failing. GitHub adds verbs: this hour alone carries
 -- action = 'updated' and 'dismissed', neither of which the original enum had, and an hourly cron
 -- that dies whenever a new one appears is worse than one that records it as the fallback member.
 -- The loader maps anything outside the enum to 'none' (or 'Event', 'unknown', 'NONE'), and the
 -- dataset's monitor counts those rows so a new verb shows up as a number rather than as silence.
 --
--- TWO FAMILIES OF ID ARE DELIBERATELY NOT HERE. `gravatar_id` is an empty string on every event
+-- Two families of ID are deliberately not here. `gravatar_id` is an empty string on every event
 -- in the modern format, and `node_id` is a base64 re-encoding of the type and the numeric id that
 -- only the GraphQL API needs - both would cost billions of rows to carry nothing new.
 ATTACH TABLE datasets.github_events UUID '15db59ac-8101-50a0-9a8a-bf4109823e7b'

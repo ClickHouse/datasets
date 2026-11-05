@@ -14,7 +14,7 @@ assert_query "the ledger and the demand table agree on how many rows there are" 
 assert_query "a year was loaded once" "
     SELECT count() = uniqExact((resource, year)) FROM \`$DB\`.neso_loaded FINAL"
 
-# SETTLEMENT PERIODS AND THE CLOCKS. A settlement day is the local day, so it has 46 periods on
+# Settlement periods and the clocks. A settlement day is the local day, so it has 46 periods on
 # the morning the clocks go forward and 50 on the morning they go back. Both of those have to be
 # in here, and nothing else may be: a year of plain 48s would mean the source had changed, and a
 # day with 49 or 47 would mean the arithmetic had.

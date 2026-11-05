@@ -2,7 +2,7 @@
 --
 --     clickhouse client --queries-file 09_is_the_collector_keeping_up.sql
 --
--- THE WHOLE GH ARCHIVE STORY IS ABOUT LOSS NOBODY NOTICED. Fidelity degraded from early 2026 and
+-- The whole GH archive story is about loss nobody noticed. Fidelity degraded from early 2026 and
 -- was only caught months later by users comparing table sizes (igrigorik/gharchive.org#310,
 -- #312, #320). So the collector writes this table every minute, and this is the query that says
 -- whether to believe the data.

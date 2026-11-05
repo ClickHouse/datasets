@@ -13,24 +13,24 @@ Writes `trades` and `other` to two files named after the input, and a summary of
 counts to stderr. The counts are what the ledger records, which is how the monitor reconciles the
 table against the file.
 
-QUOTES ARE COUNTED AND NOT WRITTEN unless --quotes is given. There are about twenty-five of them
+Quotes are counted and not written unless --quotes is given. There are about twenty-five of them
 per trade and two hundred and seventy billion over the published history, which is more than this
 collection is going to store; the count still goes in the ledger so that what was passed over is
 recorded rather than forgotten. Skipping the formatting is also most of the speed: a day is 1.2 GB
 of quote text against 50 MB of trades.
 
-LAYER 1, PCAP - AND PCAPNG, BECAUSE IEX CHANGED FORMAT MID-HISTORY. The 2016 files are classic
+Layer 1, PCAP - and PCAPNG, because IEX changed format mid-history. The 2016 files are classic
 libpcap (magic a1b2c3d4); by 2020 they are pcapng (magic 0a0d0d0a), which is a different
 container entirely - a chain of typed blocks rather than a flat header and records. Both are
 read here, picked by magic number, because a backfill that silently stopped working somewhere in
 2017 would look exactly like a backfill that was still running.
 
-LAYER 2, IEX-TP. A 40-byte header per segment giving the message protocol, the session, and how
+Layer 2, IEX-TP. A 40-byte header per segment giving the message protocol, the session, and how
 many messages follow. Segments are retransmitted during the day - the same stream offset arrives
 more than once - so the offset is what deduplicates them; taking the packets at face value counts
 some messages twice.
 
-LAYER 3, THE MESSAGES. One byte of type, then a fixed layout per type. Prices are signed 64-bit
+Layer 3, the messages. One byte of type, then a fixed layout per type. Prices are signed 64-bit
 fixed point with four implied decimals; timestamps are nanoseconds since the Unix epoch. Symbols
 are eight bytes, space-padded, and are NOT null-terminated.
 """

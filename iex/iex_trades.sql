@@ -16,13 +16,13 @@
 --     WHERE symbol = 'SPY' AND date = '2020-03-16'
 --     GROUP BY m ORDER BY m
 --
--- ONE VENUE, NOT THE WHOLE MARKET. IEX executes a low single-digit percentage of US equity
+-- One venue, not the whole market. IEX executes a low single-digit percentage of US equity
 -- volume, so this is a sample of the tape rather than the tape. It is a *representative* sample -
 -- IEX trades the same NMS securities as everyone else, under the same rules - but a volume
 -- figure from this table is IEX's volume, not the market's. The consolidated tape is SIP data
 -- and is not free.
 --
--- PRICES ARE DECIMAL, NOT FLOAT. The feed carries them as signed 64-bit integers with four
+-- Prices are decimal, not float. The feed carries them as signed 64-bit integers with four
 -- implied decimal places, which is exactly representable; Float64 is not, and a half-cent that
 -- does not round-trip is a half-cent that breaks a GROUP BY on price.
 ATTACH TABLE datasets.iex_trades UUID '33d4b543-8ab8-5851-8922-54560d9df38f'

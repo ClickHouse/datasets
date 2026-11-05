@@ -1,6 +1,6 @@
 -- Britain's cables to the continent and to Ireland. Positive is import into GB.
 --
--- TWO DIFFERENT FIRST DATES, and the difference is the point. `first_row` is when NESO added the
+-- Two different first dates, and the difference is the point. `first_row` is when NESO added the
 -- column, after which it backfilled every earlier settlement period of that file with a real
 -- zero. `energised` is the first half hour the cable actually carried anything - and that one is
 -- the commissioning history: BritNed 2011, Nemo 2019, NSL and ElecLink 2021, Viking 2023,

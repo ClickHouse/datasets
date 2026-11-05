@@ -10,7 +10,7 @@
 --     SELECT ServiceName, count() FROM datasets.textbench
 --     WHERE hasToken(Body, 'timeout') GROUP BY ServiceName ORDER BY count() DESC
 --
--- IT IS SYNTHETIC, AND THAT IS THE POINT. Nothing here is anyone's production traffic, which is
+-- It is synthetic, and that is the point. Nothing here is anyone's production traffic, which is
 -- why a log corpus this size can be published at all. It is generated, so do not read the
 -- distributions as evidence about real systems - read them as a fixed, repeatable workload that
 -- two search engines can be measured against.
@@ -32,11 +32,11 @@
 -- Phrase and wildcard matching are deliberately outside the benchmark, because Elasticsearch has
 -- them and ClickHouse's text index does not.
 --
--- THE SORT KEY IS THE BENCHMARK'S, (ServiceName, Timestamp), not ours. Queries that pin a
+-- The sort key is the benchmark's, (ServiceName, Timestamp), not ours. Queries that pin a
 -- service and a time range prune to a handful of granules; queries that only search text do not
 -- prune at all and lean entirely on the index. Both are in the benchmark on purpose.
 --
--- THE COLUMN NAMES ARE OpenTelemetry's, in CamelCase, rather than this collection's usual
+-- The column names are OpenTelemetry's, in CamelCase, rather than this collection's usual
 -- snake_case. They are kept exactly as the benchmark and the OTel exporter write them so that
 -- the published queries run against this table unchanged.
 --

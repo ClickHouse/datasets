@@ -7,7 +7,7 @@
 --     SELECT source, min(first_time), max(last_time), sum(rows) FROM datasets.spot_prices_sources
 --     GROUP BY source
 --
--- IT IS ALSO THE COVERAGE MAP. The archive has holes - no 2016, no December 2020, Azure and GCP
+-- It is also the coverage map. The archive has holes - no 2016, no December 2020, Azure and GCP
 -- only for the window SpotLake published, and gaps inside months where collection stopped
 -- (September 2023 ends on the 18th; October 2023 is missing 629 of its 4,320 snapshots) - and
 -- the honest way to see them is to look at what was actually imported rather than to assume the

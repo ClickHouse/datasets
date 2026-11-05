@@ -10,7 +10,7 @@ assert_query "a postcode appears once" "
 assert_query "every row comes from one release" "
     SELECT uniqExact(\`release\`) = 1 FROM \`$DB\`.uk_postcodes"
 
-# THE JOIN KEY. uk_price_paid stores the outward and inward parts separately, and the whole
+# The join key. uk_price_paid stores the outward and inward parts separately, and the whole
 # point of this table is to join them back together: concat(postcode1, ' ', postcode2) has to
 # equal `postcode` exactly. One space, always, is what makes that true.
 assert_query "every postcode has exactly one space" "

@@ -97,18 +97,18 @@ clickhouse local --path "$work/verify" --query "
     SELECT count() FROM system.tables WHERE database = '$DB'" \
     || die "the published database does not attach"
 
-# AND THAT EVERY TABLE WITH ROWS STILL HAS THEM, which attaching does not tell you. A published
+# And that every table with rows still has them, which attaching does not tell you. A published
 # definition that does not match the data on the disk gives a table that attaches cleanly and
 # reads as empty: every part is rejected as unparseable, and the only sign is a row count of
 # zero. wspr_spots was published that way - 11,355,243,459 rows on the writer, 0 to a reader -
 # because its .sql had been rewritten to the unpartitioned form while the table on the disk was
 # still partitioned by toYYYYMM(time), so no part name could be parsed.
 #
-# ONE SESSION, NOT ONE PER TABLE. lazy_load_tables = false loads every table on attach and
+# One session, not one per table. lazy_load_tables = false loads every table on attach and
 # system.parts then holds all the row counts at once; a count() per table would mean several
 # hundred process starts, each re-reading the database metadata out of the bucket.
 log "verifying the published row counts against the writer"
-# ONLY THE TABLES THIS RUN PUBLISHED. The writer carries more than the collection does:
+# Only the tables this run published. The writer carries more than the collection does:
 # staging tables a loader is using, the temporary copy an unpartition migration is filling,
 # and anything held back from this run's dataset list. All of those legitimately have rows on
 # the writer and no published table to compare against, so the set to check is the one named

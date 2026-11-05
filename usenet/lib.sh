@@ -5,16 +5,16 @@
 # Toronto's Department of Zoology - the only surviving record of Usenet's first decade.
 # Distributed as a 1.65 GB squashfs image, 11 GB unpacked.
 #
-# A SQUASHFS, NOT AN ARCHIVE FORMAT ANYTHING STREAMS. There is no way to walk it a file at a
+# A squashfs, not an archive format anything streams. There is no way to walk it a file at a
 # time the way tarfile walks the Enron tarball, so it is unpacked to disk and walked there -
 # 2.1 million files and 11 GB, which is why populate needs the room and cleans up after itself.
 #
-# THE UPLOAD'S DESCRIPTION IS A JOKE. The item is titled "NOT the UtZoo usenet archive" and the
+# The upload's description is a joke. The item is titled "NOT the UtZoo usenet archive" and the
 # description reads "This is absolutely *NOT* the utzoo usenet archive with articles from 1981
 # to 1991. I certainly didn't unpack them all and create a squishfs filesystem". It is, and they
 # did; the disclaimer is about the copyright position described in usenet_articles.sql.
 #
-# NO UPDATE SCRIPT. The tapes stopped in 1991 and were read once. See update/README.md.
+# No update script. The tapes stopped in 1991 and were read once. See update/README.md.
 
 USENET_URL="${USENET_URL:-https://archive.org/download/utzoo-squashed-fs/utzoo.sqsh}"
 

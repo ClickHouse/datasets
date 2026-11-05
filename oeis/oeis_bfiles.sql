@@ -12,7 +12,7 @@
 --     -- The ten-thousandth prime.
 --     SELECT value_str FROM datasets.oeis_bfiles WHERE a_number = 40 AND n = 10000
 --
--- WHICH TABLE SHOULD YOU USE? If the sequence has a b-file, this one: it is a strict superset of
+-- Which table should you use? If the sequence has a b-file, this one: it is a strict superset of
 -- `oeis` for that sequence - same indices, same values, more of them - and the monitor asserts
 -- they agree everywhere they overlap. If it does not, `oeis` is all there is.
 --
@@ -22,7 +22,7 @@
 --     SELECT n, value_str FROM datasets.oeis WHERE a_number = 45
 --       AND a_number NOT IN (SELECT a_number FROM datasets.oeis_bfiles)
 --
--- TWO VALUE COLUMNS, for the reason `oeis` has them: the numbers outgrow every integer type, and
+-- Two value columns, for the reason `oeis` has them: the numbers outgrow every integer type, and
 -- a b-file goes much further out than an entry does, so it outgrows them far more often. `value`
 -- is the number when it fits in 256 bits and NULL when it does not; `value_str` is always exact.
 ATTACH TABLE datasets.oeis_bfiles UUID '50e2ed08-ac53-59fb-badb-adb76b0dbbce'

@@ -12,16 +12,16 @@
 # extension and reinterpret() turns the whole blob into an Array(Int16) in one step; byteSwap()
 # fixes the endianness element by element, which is one instruction per sample.
 #
-# THIS IS NOT PURE SRTM. Tilezen composites fourteen models - SRTM, GMTED2010, ArcticDEM, 3DEP,
+# This is not pure SRTM. Tilezen composites fourteen models - SRTM, GMTED2010, ArcticDEM, 3DEP,
 # EU-DEM, CDEM, ETOPO1 bathymetry and several national ones - so there is data above 60 N where
 # SRTM stops and the oceans carry depth rather than nothing. See elevation_tiles.sql.
 #
-# A LATITUDE BAND IS THE UNIT OF WORK. 360 tiles, about 1 GiB of download and 12,960 rows per
+# A latitude band is the unit of work. 360 tiles, about 1 GiB of download and 12,960 rows per
 # band, 180 bands. One insert per band is enough work for the server to parallelise and small
 # enough that an interrupted run loses at most a band; elevation_files records it tile by tile
 # so a half-finished band is visible.
 #
-# THE SOURCE GRID IS 181 x 361 AND THE EARTH IS 180 x 360. .hgt tiles are named by their
+# The source grid is 181 x 361 and the Earth is 180 x 360. .hgt tiles are named by their
 # south-west corner and cover a whole degree inclusive of both edges, so the mirror indexes them
 # from -90/-180 through +90/+180 - which gives one band and one column too many:
 #
@@ -61,13 +61,13 @@ elev_band_loaded() {
 
 # elev_select <band>
 #
-# THE BLOB NEVER REACHES THE ARRAY JOIN. Thirty-six rows have to come out of each tile, and the
+# The blob never reaches the array join. Thirty-six rows have to come out of each tile, and the
 # obvious spelling - ARRAY JOIN range(36) with raw_blob still in scope - replicates a 26 MB blob
 # thirty-six times per tile. Instead the inner query builds the thirty-six squares as one
 # Array(Array(Int16)) - the same 12.96 million samples, just grouped - and only that is unnested.
 # An Array column is unnested by ARRAY JOIN rather than copied, so the cost is the data itself.
 #
-# THE SUB-TILE INDEX ARITHMETIC: square s (0..35) sits at sub_row = s / 6, sub_col = s % 6, and
+# The sub-tile index arithmetic: square s (0..35) sits at sub_row = s / 6, sub_col = s % 6, and
 # its k-th pixel (0..359,999) is pixel (sub_row * 600 + k / 600, sub_col * 600 + k % 600) of the
 # 3601-wide source, which is 1-based index row * 3601 + col + 1.
 elev_select() {

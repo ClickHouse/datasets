@@ -3,11 +3,11 @@
 --
 --     clickhouse client --queries-file 07_density_map.sql > density.png
 --
--- THE CANVAS IS FITTED TO THE DATA'S OWN BOUNDING BOX, so nothing has to be known about the
+-- The canvas is fitted to the data's own bounding box, so nothing has to be known about the
 -- extent in advance. The box is padded to the canvas's shape rather than stretched to it, so the
 -- geometry is not sheared, and the padding allows for the convergence of the meridians.
 --
--- A ROW HERE IS ALREADY A TILE, not a test, so counting rows would draw Ookla's tiling rather
+-- A row here is already a tile, not a test, so counting rows would draw Ookla's tiling rather
 -- than its traffic: a village with one tile and a city with one tile would look alike. Summing
 -- `tests` draws where people actually ran a speed test.
 --

@@ -7,19 +7,19 @@
 # when its statistical office rebases. So this is a whole-table replace every time, not an append.
 # There is no ledger of units, because there is only ever one unit - the release.
 #
-# THE FILES ARE WIDE AND THE TABLE IS LONG. WDICSV.csv is 398,468 rows of
+# The files are wide and the table is long. WDICSV.csv is 398,468 rows of
 # (country, indicator) against 66 year columns, 34% populated. Stored as published it would be a
 # schema change every January, a query naming a year naming a column, and 17 million empty cells.
 # Unpivoted it is 9 million rows of (indicator, country, year, value), which is the same data in
 # the shape every question about it has.
 #
-# EVERY FILE HAS A UTF-8 BOM. ClickHouse's CSVWithNames matches columns by name, and a name that
+# Every file has a UTF-8 BOM. ClickHouse's CSVWithNames matches columns by name, and a name that
 # does not match is not an error - it is an empty column. The BOM is glued to the first header
 # field, so `Country Code` silently becomes `﻿Country Code`, and the first column of every
 # table would have loaded as empty strings with nothing to show for it. wdi_unpack strips it, and
 # wdi_check_header fails the load if the header is not what this code was written against.
 #
-# THE LICENCE IS PER INDICATOR AND IS READ FROM THE DATA. WDI is CC BY 4.0 except where a third
+# The licence is per indicator and is read from the data. WDI is CC BY 4.0 except where a third
 # party's terms apply - today that is six SIPRI military series. Rather than hardcode six codes,
 # wdi_restricted_codes takes every indicator whose License Type does not begin "CC BY" and the
 # unpivot excludes them, so a series the Bank restricts next year is excluded the first time it is
@@ -213,7 +213,7 @@ SQL
 
 # wdi_select_notes <dir> - the three note files unioned into one table.
 #
-# THE YEAR FIELD IS NOT CLEAN, and both ways it is dirty are silent. The source writes it as
+# The year field is not clean, and both ways it is dirty are silent. The source writes it as
 # 'YR2004', but 28,925 of the 850,111 footnote rows pad it to 'YR2005    ' and 92 write it
 # lowercase as 'yr2005'. substring(Year, 3) on the padded form gives '2005    ', which
 # toUInt16OrZero reads as 0 - a note that quietly belongs to no year - and a LIKE 'YR%' filter

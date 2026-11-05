@@ -6,11 +6,11 @@
 # a staging table; resumes after the last complete month (max(file_time) is instant thanks to the
 # projection).
 #
-# THE MIRROR HOLDS 2015-01 ONWARDS, not 2011 - checked against the bucket, which has 8,760 files
+# The mirror holds 2015-01 onwards, not 2011 - checked against the bucket, which has 8,760 files
 # a year for 2015 through 2026 and nothing before. 2011-2014 exist only at data.gharchive.org and
 # are left to the hourly path; set GHA_FROM to reach for them.
 #
-# THE BACKFILL STOPS WHERE THE COLLECTOR STARTS. A month is loaded wholesale with no check
+# The backfill stops where the collector starts. A month is loaded wholesale with no check
 # against what is already there - that is what makes it fast - so it must not run over a month
 # the firehose collector has been writing into, or every event the two have in common would be
 # duplicated. The cutoff is taken from the table itself.

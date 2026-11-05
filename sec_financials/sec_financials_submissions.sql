@@ -8,7 +8,7 @@
 --     SELECT DISTINCT cik, name, sic FROM datasets.sec_financials_submissions
 --     WHERE name ILIKE '%tesla%'
 --
--- THE ADDRESSES ARE THE COMPANY'S, NOT A PERSON'S. The filers in this dataset are corporations
+-- The addresses are the company's, not a person's. The filers in this dataset are corporations
 -- submitting 10-K, 10-Q and 20-F reports, and the business and mailing addresses are the
 -- registered contact details the SEC publishes with every filing. There is nothing here about
 -- individuals - the insider forms that name people (3, 4, 5) are a different publication and are

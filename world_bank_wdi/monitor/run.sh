@@ -8,7 +8,7 @@ assert_min_rows world_bank_wdi_series 1400
 assert_min_rows world_bank_wdi_countries 250
 assert_min_rows world_bank_wdi_notes 500000
 
-# THE LICENCE CHECK, and the reason it is first. WDI is CC BY 4.0 except where a third party's
+# The licence check, and the reason it is first. WDI is CC BY 4.0 except where a third party's
 # terms apply, and the loader excludes any indicator whose License Type does not begin "CC BY" -
 # today the six SIPRI military expenditure and arms transfer series. This asserts that what was
 # excluded stayed excluded: a future release that renames the column, or a loader change that
@@ -40,7 +40,7 @@ assert_query "every observation's economy is described" "
     SELECT count() = 0 FROM \`$DB\`.world_bank_wdi
     WHERE country_code NOT IN (SELECT country_code FROM \`$DB\`.world_bank_wdi_countries)"
 
-# THE AGGREGATE FLAG, checked from both ends, because every cross-country sum depends on it and
+# The aggregate flag, checked from both ends, because every cross-country sum depends on it and
 # it is derived rather than published. 'WLD' is the world and must be an aggregate; 'BEL' is
 # Belgium and must not be. If the Region column ever stops being the discriminator these fail.
 assert_query "the World is an aggregate and Belgium is not" "

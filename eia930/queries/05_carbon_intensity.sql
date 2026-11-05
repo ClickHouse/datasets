@@ -2,7 +2,7 @@
 -- the emissions series alongside the generation ones, so this needs no emissions factors of our
 -- own - it is their arithmetic, grouped.
 --
--- THE CO2 SERIES NEED READING CAREFULLY. `fuel` carries a vocabulary of its own here:
+-- The CO2 series need reading carefully. `fuel` carries a vocabulary of its own here:
 --
 --   CON   emissions consumed      = generated + imported - exported
 --   IMPR  emissions imported       }  the trade terms

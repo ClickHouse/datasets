@@ -15,7 +15,7 @@
 --             ON c.postcode = concat(p.postcode1, ' ', p.postcode2)
 --     WHERE p.date >= '2024-01-01' GROUP BY c.local_authority_code
 --
--- A THIRD OF THESE POSTCODES NO LONGER EXIST. 918,726 of 2.73 million carry a `terminated`
+-- A third of these postcodes no longer exist. 918,726 of 2.73 million carry a `terminated`
 -- date - postcodes are retired when streets are redeveloped or rounds are reorganised - and
 -- they are kept here because a 1998 house sale happened at a 1998 postcode. For "where can post
 -- be delivered today" the filter is `terminated IS NULL`; for joining historical records it is
@@ -27,7 +27,7 @@
 -- concerned. They are NULL here, and `grid_quality` (the source's own positional quality flag,
 -- 1 best and 9 "no grid reference") says why.
 --
--- THE COLUMN NAMES UPSTREAM CARRY A VINTAGE AND CHANGE EVERY RELEASE. In May 2026 the local
+-- The column names upstream carry a vintage and change every release. In May 2026 the local
 -- authority column was `lad25cd`; in August 2026 it is `lad26cd`, along with six other renames
 -- and two new columns. The names here are stable and the loader matches the source by pattern -
 -- see lib.sh. Where a year is genuinely meaningful, because several vintages coexist, it is

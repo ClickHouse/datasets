@@ -24,7 +24,7 @@ assert_query "every article belongs to a recorded hierarchy" "
     SELECT count() = 0 FROM \`$DB\`.textusenet_articles
     WHERE hierarchy NOT IN (SELECT hierarchy FROM \`$DB\`.textusenet_groups FINAL)"
 
-# THE DUPLICATION BUG THIS LOADER WAS BORN WITH. The spool interleaves a parent group with its
+# The duplication bug this loader was born with. The spool interleaves a parent group with its
 # children - dk.edb and dk.edb.spil alternate in the stream - and an earlier converter reopened
 # each group's output on every visit, delivering 5,041 rows where it had counted 8. The counts
 # agreeing above is the direct check; this is the second one, because a group's articles should
@@ -46,7 +46,7 @@ assert_query "most articles have a Newsgroups header" "
 assert_query "articles carry a well-formed group name" "
     SELECT countIf(newsgroup != '' AND NOT match(newsgroup, '^[a-zA-Z0-9][a-zA-Z0-9+._-]*\$')) / count() < 0.001
     FROM \`$DB\`.textusenet_articles"
-# BY DISTINCT NAME catches wholesale invention. Deriving the group from the spool path once
+# By distinct name catches wholesale invention. Deriving the group from the spool path once
 # produced 25,129 groups that never existed; a check weighted by articles would barely have
 # noticed, because the invented groups were small. Loose, because typo'd names are one-offs and
 # so land disproportionately in the distinct count: dk has 29 of 2,237.
@@ -65,7 +65,7 @@ assert_query "this is the era after the UTZOO tapes end" "
 assert_query "articles carry senders and bodies" "
     SELECT countIf(\`from\` = '') / count() < 0.1 AND countIf(body = '') / count() < 0.2
     FROM \`$DB\`.textusenet_articles"
-# THE RELAY CHAIN IS GONE FROM THIS SPOOL. The server that wrote it rewrote Path to
+# The relay chain is gone from this spool. The server that wrote it rewrote Path to
 # `not-for-mail` - one token, no hops - on 7,002,664 of dk's 7,002,709 articles. So `route` is
 # present but empty of information, and asserting "most articles carry a Path" would pass
 # forever while telling us nothing.

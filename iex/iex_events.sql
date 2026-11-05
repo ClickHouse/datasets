@@ -13,7 +13,7 @@
 --     WHERE kind = 'trading_status' AND date BETWEEN '2020-03-01' AND '2020-03-31'
 --     ORDER BY time LIMIT 50
 --
--- THE PAYLOAD IS KEPT AS HEX, DELIBERATELY. IEX has added message types over the years and will
+-- The payload is kept as hex, deliberately. IEX has added message types over the years and will
 -- add more; a loader that decoded only the ones it knew would silently drop the rest. `kind` is
 -- decoded from the leading byte and `payload` is the whole message as published, so a type this
 -- parser has not learned is still in the table, in full, waiting for someone to decode it.

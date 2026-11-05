@@ -1,7 +1,7 @@
 -- The economies, and which of them are not countries.
 --
 -- 265 rows: 217 countries and territories, and 48 aggregates. THE AGGREGATES ARE THE REASON THIS
--- TABLE MATTERS. 'WLD' (World), 'EUU' (European Union), 'LIC' (Low income), 'SSF' (Sub-Saharan
+-- Table matters. 'WLD' (World), 'EUU' (European Union), 'LIC' (Low income), 'SSF' (Sub-Saharan
 -- Africa) and 44 others are published through the same API, in the same files, with the same
 -- shape as Belgium - and every one of them is a sum over countries that are also present. A query
 -- that aggregates across country_code without excluding them counts most of the world four or

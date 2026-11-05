@@ -69,7 +69,7 @@ assert_query "the Himalaya are above 7,000 m" "
     WHERE lat BETWEEN 27 AND 29 AND lon BETWEEN 86 AND 88"
 
 log "tiles loaded: $(ch_query "SELECT count() FROM \`$DB\`.elevation_files FINAL") of 65,341"
-# THE EXTREMES ARE QUALIFIED BY THE SQUARE'S OWN MEAN, because a single corrupt pixel is enough
+# The extremes are qualified by the square's own mean, because a single corrupt pixel is enough
 # to make max_m 8,845 m in a square off the coast of Western Australia whose mean is -4,000.
 # Real high ground is surrounded by high ground; an artifact is not. Without the qualification
 # these two lines report the composite's worst pixel every time instead of the planet's.

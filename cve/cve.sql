@@ -8,7 +8,7 @@
 --     SELECT cvss_severity, count() FROM datasets.cve
 --     WHERE date_published >= '2026-01-01' GROUP BY cvss_severity ORDER BY count() DESC
 --
--- A CVE IS NOT A VULNERABILITY REPORT, IT IS A NAME. The record says who assigned the identifier
+-- A CVE is not a vulnerability report, it is a name. The record says who assigned the identifier
 -- and when, what they said about it, and what products they listed. It does not say whether
 -- anyone was ever attacked: for that, join [cve_kev](../cve/) for the ones CISA has seen
 -- exploited in the wild, and [cve_epss](../cve/) for the daily probability that each one will be.
@@ -19,13 +19,13 @@
 -- almost every analysis wants `state = 'PUBLISHED'`, and a count of "CVEs in 2024" that forgets
 -- it is 4.5% too high.
 --
--- THE CVSS COLUMNS ARE ONE SCORE CHOSEN OUT OF SEVERAL, because a record may carry four. A CNA
+-- The CVSS columns are one score chosen out of several, because a record may carry four. A CNA
 -- can file CVSS v2, v3.0, v3.1 and v4.0 at once, and CISA's enrichment programme adds more in an
 -- ADP container. `cvss_*` here is the newest version available, preferring the CNA's own score
 -- over an enricher's at the same version, and `cvss_source` says which container it came from.
 -- Every score, including the ones not chosen, is in [cve_metrics](../cve/).
 --
--- THE SSVC COLUMNS ARE CISA'S, NOT THE CNA'S. Stakeholder-Specific Vulnerability Categorization
+-- The SSVC columns are CISA's, not the CNA's. Stakeholder-Specific Vulnerability Categorization
 -- is the decision model CISA publishes alongside the record: `ssvc_exploitation` is their reading
 -- of whether exploitation is happening, and it is their judgement at the time they looked.
 --

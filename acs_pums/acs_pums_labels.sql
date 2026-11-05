@@ -12,7 +12,7 @@
 --     WHERE p.vintage = 2024 AND p.period = '1-Year' AND p.AGEP BETWEEN 25 AND 64
 --     GROUP BY education ORDER BY people DESC
 --
--- RANGES ARE NOT ENUMERATIONS. The Bureau uses the same VAL rows for both: a coded variable has
+-- Ranges are not enumerations. The Bureau uses the same VAL rows for both: a coded variable has
 -- one row per value with lo = hi, while a continuous one like income has a single row covering
 -- its whole range. `is_range` says which, so a join on lo = value does not silently match a
 -- bucket boundary and call it a category.

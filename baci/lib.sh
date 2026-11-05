@@ -6,7 +6,7 @@
 # permits redistribution with attribution. 2.3 GB compressed for HS92, 8.4 GB unpacked, 258.6
 # million rows.
 #
-# WHY NOT ALL SEVEN REVISIONS. CEPII publishes the same trade in HS92, HS96, HS02, HS07, HS12,
+# Why not all seven revisions. CEPII publishes the same trade in HS92, HS96, HS02, HS07, HS12,
 # HS17 and HS22. These are not seven datasets, they are one dataset in seven classifications -
 # the Harmonized System is renumbered every few years and CEPII reclassifies the whole history
 # into each - so loading all of them would be 1.5 billion rows of which six sevenths are
@@ -15,11 +15,11 @@
 # what a long panel needs. BACI_HS is settable if another is ever wanted; the tables are keyed by
 # it so a second revision can be appended without recreating anything.
 #
-# A YEAR IS THE UNIT OF WORK. Nine million rows and 300 MB of CSV each, recorded in baci_years.
+# A year is the unit of work. Nine million rows and 300 MB of CSV each, recorded in baci_years.
 # The load appends and a failed year undoes its own parts by name - no table in this collection is
 # partitioned - so the ledger is what says whether a year is in.
 #
-# A NEW RELEASE RESTATES EVERYTHING. CEPII re-estimates the reconciliation from scratch each
+# A new release restates everything. CEPII re-estimates the reconciliation from scratch each
 # January, so V202501 and V202401 disagree about 2010. Mixing them in one table would be
 # indefensible, and appending the new one would double every year. baci_load therefore refuses to
 # add a year from a version different from the one already loaded, and the update script's answer

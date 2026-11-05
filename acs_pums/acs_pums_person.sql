@@ -12,7 +12,7 @@
 --     WHERE vintage = 2024 AND period = '1-Year' AND WKHP >= 35 AND WAGP > 0
 --     GROUP BY SOCP HAVING count() > 500 ORDER BY women / men LIMIT 25
 --
--- NOTHING HERE IS A COUNT UNTIL YOU WEIGHT IT. A row is one sampled person standing in for
+-- Nothing here is a count until you weight it. A row is one sampled person standing in for
 -- PWGTP real ones; the sample is deliberately not proportional, so an unweighted average over
 -- this table is an average over the Census Bureau's sampling design rather than over America.
 -- Use sum(PWGTP) where you would count and avgWeighted(x, PWGTP) where you would average. For a

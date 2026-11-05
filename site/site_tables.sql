@@ -12,7 +12,7 @@ ATTACH TABLE datasets.site_tables UUID 'e195105b-2ed4-50d2-a93c-00fc467a652b'
     dataset String,
     name String,
     attach_sql String COMMENT 'ATTACH TABLE ... with the public disk inlined',
-    -- SIZES ARE RECORDED HERE BECAUSE A READER CANNOT SEE THEM. The published database is
+    -- Sizes are recorded here because a reader cannot see them. The published database is
     -- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
     -- nobody has touched yet - 515 of 519 of them - and a page that trusted it showed zeroes.
     -- These are measured on the writer when the metadata is refreshed; the site prefers a live

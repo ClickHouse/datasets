@@ -25,7 +25,7 @@ msb_guard_release "$index"
 
 # What is already in, as "country<TAB>quadkey", so the comparison is a plain join on sorted text
 # rather than 30,000 round trips.
-# TWO COLUMNS, NOT A CONCATENATION. Written as `country || '\t' || quadkey` the tab is inside a
+# Two columns, not a concatenation. Written as `country || '\t' || quadkey` the tab is inside a
 # value, and TSV output escapes it to the two characters backslash-t - so nothing ever matched
 # the real tab Python builds, every file looked unloaded, and the whole set reloaded on top of
 # itself. The ledger hid it, being a ReplacingMergeTree keyed on exactly (country, quadkey):

@@ -5,11 +5,11 @@
 # Loads the whole CVE catalogue from the CVE Program's daily bundle, plus CISA's known-exploited
 # list and the full history of EPSS scores.
 #
-# THE BUNDLE IS THE WHOLE CATALOGUE EVERY TIME, so this is a replace rather than an append: the
+# The bundle is the whole catalogue every time, so this is a replace rather than an append: the
 # four record-derived tables are truncated and refilled. They are ReplacingMergeTrees for the
 # hourly deltas' benefit, not this one's.
 #
-# EPSS IS THE LONG PART. One file a day since 2021-04-14 - about 1,650 of them and a few hundred
+# EPSS is the long part. One file a day since 2021-04-14 - about 1,650 of them and a few hundred
 # million rows - and it resumes by date, so stopping and restarting costs only the day in flight.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init

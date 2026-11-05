@@ -4,7 +4,7 @@
 -- here; uniqExact(cve_id) is the honest "how many vulnerabilities" number and count() is "how
 -- many claims".
 --
--- THE LEADERBOARD IS A MEASURE OF CNA DILIGENCE AS MUCH AS OF CODE QUALITY. The Linux kernel
+-- The leaderboard is a measure of CNA diligence as much as of code quality. The Linux kernel
 -- dominates because the kernel CNA assigns a CVE to essentially every fix it backports, and
 -- WordPress plugins dominate the mid-table because Patchstack and Wordfence systematically
 -- report them. Software nobody audits produces no CVEs at all.

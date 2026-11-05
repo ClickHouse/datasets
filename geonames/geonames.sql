@@ -9,13 +9,13 @@
 --     WHERE country_code = 'JP' AND feature_class = 'P' AND population > 0
 --     ORDER BY population DESC LIMIT 10
 --
--- POPULATION IS 0 FOR 96% OF PLACES AND THAT MEANS "NOT RECORDED". It is not Nullable in the
+-- Population is 0 for 96% of places and that means "not recorded". It is not Nullable in the
 -- source and never empty - GeoNames writes 0 - so `AVG(population)` over a country returns
 -- something close to zero, `WHERE population < 1000` returns thirteen million rows, and "the
 -- smallest towns" are the ones nobody has counted. Only 78,253 of 13.5 million carry a figure.
 -- Every query that means it filters `population > 0`.
 --
--- THE ADMIN CODES ARE NOT KEYS ON THEIR OWN. admin1_code is '06', admin2_code is '101' - they
+-- The admin codes are not keys on their own. admin1_code is '06', admin2_code is '101' - they
 -- are only unique within their parent. geonames_admin_divisions is keyed by the composite the
 -- source uses, 'AD.06' and 'AE.01.101', so the join is:
 --

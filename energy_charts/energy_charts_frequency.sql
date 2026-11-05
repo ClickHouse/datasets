@@ -11,12 +11,12 @@
 --     WHERE toMinute(time) = 0 AND time >= '2025-01-01'
 --     GROUP BY s ORDER BY s
 --
--- ONE SENSOR, NOT A NETWORK. This is measured at Fraunhofer ISE in Freiburg, Germany. Because the
+-- One sensor, not a network. This is measured at Fraunhofer ISE in Freiburg, Germany. Because the
 -- synchronous area is rigidly coupled, a measurement anywhere in it is a measurement of all of it
 -- to within a few millihertz - which is why one sensor is enough and why there is no location
 -- column. During a split, which is the interesting case, it is a measurement of Freiburg's half.
 --
--- WHY A SECOND MATTERS. The deterministic-frequency-deviation story - the sawtooth that appears
+-- Why a second matters. The deterministic-frequency-deviation story - the sawtooth that appears
 -- at every quarter-hour as market schedules step and generators ramp - is invisible at minute
 -- resolution and obvious at one second. So is the inertia question: how steeply frequency falls
 -- in the first seconds after a unit trips is the measurement of how much spinning mass is left on

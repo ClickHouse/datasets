@@ -94,7 +94,7 @@ WITH
     (SELECT lower(hex(cityHash64(arraySort(groupArray(cityHash64(body))))))
      FROM site.assets FINAL) AS ver,
 
-    -- A LIVE SIZE IF THE READER HAS ONE, THE RECORDED SIZE OTHERWISE. The published database is
+    -- A live size if the reader has one, the recorded size otherwise. The published database is
     -- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
     -- nobody has touched - which is nearly all of them - and reading it alone showed zeroes on
     -- every row. site_tables carries the figure measured on the writer at refresh time.
@@ -129,7 +129,7 @@ WITH
     (SELECT sum(rows) FROM sizes)  AS all_rows,
     (SELECT sum(bytes) FROM sizes) AS all_bytes,
     (SELECT sum(bytes_uncompressed) FROM sizes) AS all_bytes_uncompressed
--- THE DATA GOES IN LAST, and the order is not arbitrary. The JSON carries every README
+-- The data goes in last, and the order is not arbitrary. The JSON carries every README
 -- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
 -- data first and the counters afterwards would rewrite the inside of somebody's documentation.
 -- replaceAll rather than replaceOne because the templates use a placeholder more than once.

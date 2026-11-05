@@ -4,7 +4,7 @@
 # timeout: 24h
 # Loads the ASOS/METAR archive, one year at a time, from the Source Cooperative mirror.
 #
-# A YEAR IS THE UNIT. The mirror is partitioned year=1940 .. year=2026, one Parquet file each,
+# A year is the unit. The mirror is partitioned year=1940 .. year=2026, one Parquet file each,
 # and the recent ones are large - 2024 alone is 59.7 million observations. Loading year by year
 # means an interrupted run resumes at the year it reached rather than at the beginning, and the
 # ledger is the observations table itself: a year already present is skipped.

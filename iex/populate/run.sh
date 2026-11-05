@@ -11,7 +11,7 @@
 #   IEX_ONLY=20200316    just this day
 #   IEX_REDO=1           ignore the ledger
 #
-# DISK IS THE CONSTRAINT, not bandwidth. A recent capture is 14 GB gzipped and expands to a
+# Disk is the constraint, not bandwidth. A recent capture is 14 GB gzipped and expands to a
 # multiple of that in TSV, so each worker deletes its download before parsing and its TSVs before
 # returning. Four workers peak at perhaps 120 GB; raising IEX_JOBS much past that fills the disk
 # faster than ClickHouse drains it.

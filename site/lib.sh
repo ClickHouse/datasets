@@ -4,7 +4,7 @@
 # update/run.sh's header for the cadence, queries/*.sql for the examples, site/tags.tsv for the
 # tags. This loads what it emits.
 #
-# NEVER TRUNCATE A PUBLISHED TABLE, and the reason is narrower than it first looks.
+# Never truncate a published table, and the reason is narrower than it first looks.
 #
 # TRUNCATE itself is safe: old_parts_lifetime is 86400 here, and a truncated part stays in object
 # storage for a day - measured, 838 objects before and 837 after. What is not safe is what a

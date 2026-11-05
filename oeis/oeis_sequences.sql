@@ -6,7 +6,7 @@
 --     INNER JOIN datasets.oeis_keywords k ON k.a_number = s.a_number
 --     WHERE k.keyword = 'core' ORDER BY s.a_number
 --
--- THE NAME IS THE SEQUENCE'S DEFINITION, and it is prose rather than notation: "The prime
+-- The name is the sequence's definition, and it is prose rather than notation: "The prime
 -- numbers.", "Number of groups of order n.", "a(n) = n*(n+1)/2.". Searching it is how most
 -- people find things when they do not have the terms to hand.
 ATTACH TABLE datasets.oeis_sequences UUID 'ab6ea6f6-1724-594c-ad81-b94c79b3c606'

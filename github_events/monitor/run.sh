@@ -28,10 +28,10 @@ assert_query "the ledger never claims more new events than the file had" "
     SELECT countIf(gharchive_new_events > gharchive_events) = 0
     FROM \`$DB\`.github_events_hours FINAL"
 
-# THE MERGE'S OWN INVARIANT. Deduplication is by event id within the hour, so inside one hour an
+# The merge's own invariant. Deduplication is by event id within the hour, so inside one hour an
 # id may not repeat. (Across hours it still can, because an archive files an event by when it
 # collected it, not by created_at - that is measured separately below rather than asserted.)
-# GH ARCHIVE PUBLISHES THE SAME EVENT TWICE SOMETIMES - a known quirk of theirs
+# GH archive publishes the same event twice sometimes - a known quirk of theirs
 # (igrigorik/gharchive.org#296). The loader now deduplicates within the file as well as against
 # the table, but 149 such rows were loaded before it did, spread over 25 hours between
 # 2026-09-01 and 2026-10-16. They are 0.0000002% of the table and removing them would mean a
@@ -86,7 +86,7 @@ log "event ids seen in more than one hour, last 7 days: $(ch_query "
         WHERE file_time >= now() - INTERVAL 7 DAY AND id > 0
         GROUP BY id HAVING uniqExact(file_time) > 1)")"
 
-# THE COLLECTOR'S OWN HEALTH. These are warnings about capture, not about the table, and they
+# The collector's own health. These are warnings about capture, not about the table, and they
 # are the checks the whole GH Archive saga went without for months.
 assert_query "the collector reported in the last hour" "
     SELECT count() > 0 FROM \`$DB\`.github_events_firehose WHERE minute >= now() - INTERVAL 1 HOUR"

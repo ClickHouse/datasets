@@ -11,7 +11,7 @@
 #   OEIS_BFILE_ONLY=A000     just this slice
 #   OEIS_BFILE_REDO=1        ignore the ledger
 #
-# TWENTY-FIVE DAYS, AND THAT IS THE CORRECT ANSWER. There is no bulk download for the b-files -
+# Twenty-five days, and that is the correct answer. There is no bulk download for the b-files -
 # the git export carries only Git LFS pointers - so every one of the 218,086 files is an HTTP
 # request to oeis.org, and oeis.org's robots.txt says:
 #

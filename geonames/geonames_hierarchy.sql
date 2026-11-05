@@ -9,7 +9,7 @@
 --     INNER JOIN datasets.geonames AS g ON g.geonameid = h.child_id
 --     WHERE h.parent_id = 3017382 AND h.relation_type = 'ADM'
 --
--- IT IS NOT COMPLETE AND NOT A TREE. Most of the 13.5 million places have no edge here at all -
+-- It is not complete and not a tree. Most of the 13.5 million places have no edge here at all -
 -- the hierarchy covers administrative divisions and notable features, not every stream - and a
 -- child can have more than one parent. Walking up from an arbitrary place will usually find
 -- nothing; the admin1/admin2 codes on geonames are the fallback, with the join described there.

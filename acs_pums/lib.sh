@@ -5,7 +5,7 @@
 # wide. It is the largest individual-level survey microdata any government publishes for free
 # download, and almost every statistic about Americans is ultimately computed from it.
 #
-# WHAT IS LOADED, AND WHY NOT MORE. 1-year files for 2017 onwards, plus the newest 5-year. Two
+# What is loaded, and why not more. 1-year files for 2017 onwards, plus the newest 5-year. Two
 # boundaries, both deliberate:
 #
 #   - 2017 is where the Census Bureau's MACHINE-READABLE data dictionary starts. Before that the
@@ -21,7 +21,7 @@
 # disruption to data collection made them unfit to publish. The gap is real and the loader skips
 # it rather than failing.
 #
-# THE SCHEMA DRIFTS AND IS NOT HARMONISED. ST became STATE in 2023, RELP became RELSHIPP in 2019,
+# The schema drifts and is not harmonised. ST became STATE in 2023, RELP became RELSHIPP in 2019,
 # JWTR became JWTRNS, ACCESS became ACCESSINET, MLPI and MLPK merged into MLPIK. Only ST/STATE is
 # reconciled, into the derived `state` column, because it is a pure rename with identical codes
 # and it is the key every query needs. The rest are NOT merged, because the code lists changed
@@ -181,11 +181,11 @@ pums_note() {
               VALUES ($1, '$2', '$3', '$4', $5, $6, $7, $8)" >/dev/null
 }
 
-# NO PARTITION SWAP. The tables are unpartitioned - see acs_pums_person.sql - so a unit of work is
+# No partition swap. The tables are unpartitioned - see acs_pums_person.sql - so a unit of work is
 # no longer a partition and cannot be replaced atomically. It is appended instead, and a failed
 # insert undoes its own parts by name through drop_parts_of.
 #
-# WHICH MEANS A RE-LOAD WOULD DOUBLE A FILE. The ledger is what prevents that: a (vintage, period,
+# Which means a re-load would double a file. The ledger is what prevents that: a (vintage, period,
 # record type, state) already in acs_pums_files is never fetched again, and PUMS_REDO=1 is only
 # safe after dropping the tables. That is an acceptable trade here because the Census Bureau does
 # not revise a PUMS file once it is published - a vintage is immutable, unlike the energy feeds

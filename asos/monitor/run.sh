@@ -16,7 +16,7 @@ assert_query "the station counts add up to the observations" "
     SELECT (SELECT sum(observations) FROM \`$DB\`.asos_stations)
          = (SELECT count() FROM \`$DB\`.asos_observations)"
 
-# THE TWO UNIT PAIRS MUST AGREE, which is the sharpest check this data allows: tmpf and tmpc are
+# The two unit pairs must agree, which is the sharpest check this data allows: tmpf and tmpc are
 # the same reading, so if a load ever mixed up columns or shifted them along, this is what
 # notices. 1.8 * C + 32 = F, within a rounding step of the source's own one-decimal values.
 assert_query "Fahrenheit and Celsius agree" "

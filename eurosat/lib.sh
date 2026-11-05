@@ -2,16 +2,16 @@
 #
 # https://source.coop/nlebovits/eurosat-ms  -  the original is CC BY 4.0 (Helber et al., 2019).
 #
-# THE IMAGERY AND THE METADATA ARE TWO SEPARATE READS, JOINED ON THE TILE DIRECTORY. The mirror
+# The imagery and the metadata are two separate reads, joined on the tile directory. The mirror
 # lays each patch out as <class>/<class>-<n>/data.tif beside <class>-<n>.json, so there is no
 # single file carrying both. ClickHouse fetches each set in parallel from object storage - the
 # blobs as RawBLOB, the STAC as JSONAsString - and `_path` is what ties them together: the
 # directory name is the tile id and its parent is the label.
 #
-# NO CURL LOOP. 27,000 patches means 54,000 objects, and fetching them one at a time over HTTPS
+# No curl loop. 27,000 patches means 54,000 objects, and fetching them one at a time over HTTPS
 # would take most of an hour; the server does it with its own parallelism in a few minutes.
 #
-# A CLASS IS THE UNIT. Ten of them, 2,700 patches each, loaded and counted separately so an
+# A class is the unit. Ten of them, 2,700 patches each, loaded and counted separately so an
 # interrupted run resumes at the class it reached.
 EUROSAT_MIRROR="${EUROSAT_MIRROR:-https://data.source.coop/nlebovits/eurosat-ms}"
 EUROSAT_LABELS="${EUROSAT_LABELS:-annual-crop forest herbaceous-vegetation highway industrial pasture permanent-crop residential river sea-lake}"
@@ -81,7 +81,7 @@ eurosat_load_label() {
     fi
 
     rows="$(inserted_rows "$qid")"
-    # THE CLASSES ARE NOT BALANCED, which is easy to assume and wrong: EuroSAT's 27,000 patches
+    # The classes are not balanced, which is easy to assume and wrong: EuroSAT's 27,000 patches
     # are split 3,000 / 2,500 / 2,000 across the ten labels, not 2,700 each. So the count to
     # check against is the number of STAC files the class actually has, asked for separately -
     # the join that builds the rows could drop a patch whose metadata or image is missing, and

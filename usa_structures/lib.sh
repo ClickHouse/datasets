@@ -2,7 +2,7 @@
 #
 # https://source.coop/wherobots/usa-structures  -  CC BY 4.0 / US government work.
 #
-# A FILE IS THE UNIT. The mirror holds the whole country as eleven GeoParquet parts of about
+# A file is the unit. The mirror holds the whole country as eleven GeoParquet parts of about
 # 1.7 GB each; the other two directories are a 84 GB pmtiles pyramid and an Iceberg copy of the
 # same rows, neither of which is what a table wants. Each part is loaded, counted against the
 # rows the file says it has, and recorded - so a run that dies half way resumes at the part it
@@ -23,7 +23,7 @@ usas_loaded() {
 
 # usas_load_file <file>
 #
-# THE GEOMETRY COLUMN IS LEFT TO INFERENCE here, unlike the other loaders in this collection,
+# The geometry column is left to inference here, unlike the other loaders in this collection,
 # because inference is what gets it right: the files carry GeoParquet metadata and ClickHouse
 # returns a MultiPolygon, which is exactly the type the table holds. Declaring it String would
 # hand back WKB that still had to be parsed.

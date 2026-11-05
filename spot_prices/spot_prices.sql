@@ -10,7 +10,7 @@
 --     WHERE cloud = 'aws' AND region = 'eu-west-1' AND instance_type = 'm5.large'
 --       AND product = 'Linux/UNIX' GROUP BY m ORDER BY m
 --
--- THERE ARE TWO KINDS OF ROW IN HERE AND MIXING THEM SILENTLY IS THE MISTAKE TO AVOID.
+-- There are two kinds of row in here and mixing them silently is the mistake to avoid.
 -- `observation` says which:
 --
 --   'event'     AWS told us the price CHANGED to this, at this instant. Irregular by nature -
@@ -23,7 +23,7 @@
 -- changes, not an average over time, and the two differ whenever a price sits still. For a
 -- time-weighted answer use the snapshots, or weight events by how long each lasted.
 --
--- AZURE HAS EIGHT DAYS WITH NO REGION, and they are in here with `region` empty rather than
+-- Azure has eight days with no region, and they are in here with `region` empty rather than
 -- dropped. Between 2023-06-16 08:00 and 2023-06-24 15:00 SpotLake's Azure collector emitted a
 -- CSV with no Region column at all - 200 hourly files, 4,663,200 otherwise-good observations.
 -- The place is not recoverable from the file or from its path, so the choice was to lose them
@@ -33,23 +33,23 @@
 --
 -- `zone` IS NOT THE SAME KIND OF NAME IN BOTH HALVES, and this is an AWS trap rather than one of
 -- ours. The API half carries AVAILABILITY ZONE NAMES ('us-east-1a'); the SpotLake half carries
--- AVAILABILITY ZONE IDS ('use1-az1'). They are not interchangeable: a zone NAME is a per-account
+-- Availability zone IDS ('use1-az1'). They are not interchangeable: a zone NAME is a per-account
 -- alias, so one account's us-east-1a is a different building from another's, while the ID is
 -- stable for everybody. Joining the two halves on `zone` silently compares different places.
 -- Region, instance type and time join fine.
 --
--- PRICES ARE USD PER HOUR as the provider published them, with no currency conversion and no
+-- Prices are USD per hour as the provider published them, with no currency conversion and no
 -- correction for the on-demand price moving underneath. `savings_pct` is the provider's own
 -- arithmetic where it gave one, not ours.
 --
--- WHAT IS AND IS NOT COVERED. AWS is continuous except for ONE GAP, from 2015-08-24 to
+-- What is and is not covered. AWS is continuous except for ONE GAP, from 2015-08-24 to
 -- 2016-12-04 - fifteen months for which no archive was available. Everything either side is
 -- present, month by month, from 2014-02-16 to now. December 2020 is NOT missing, despite what
 -- the shape of the yearly tars suggests.
 -- Azure and GCP exist only for 2023-01 to 2024-05, the window SpotLake published. Azure regions
 -- are SpotLake's display names ('EU North'), not Azure region ids ('northeurope').
 --
--- COUNTING EVENTS ACROSS NOVEMBER 2017 MEASURES AWS'S PRICING MODEL, NOT THE MARKET. Until then
+-- Counting events across November 2017 measures AWS's pricing model, not the market. Until then
 -- spot was a real auction and the clearing price moved constantly: 36.9 million price changes in
 -- November 2017. AWS then replaced bidding with prices that "adjust gradually", and December
 -- 2017 has 3.0 million and January 2018 has 738 thousand - a fiftyfold collapse in six weeks

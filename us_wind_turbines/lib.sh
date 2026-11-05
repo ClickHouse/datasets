@@ -6,11 +6,11 @@
 # correct way to take it: a release restates the whole database, including corrections to
 # turbines recorded years ago and the removal of ones that turned out not to exist.
 #
-# THE FILE NAME CARRIES THE VERSION AND CHANGES EVERY RELEASE - uswtdb_V9_1_20260928.csv - so
+# The file name carries the version and changes every release - uswtdb_V9_1_20260928.csv - so
 # nothing here names it. The zip is unpacked and whatever single CSV it contains is loaded, with
 # the version taken from the file name for the record.
 #
-# EVERY NUMERIC COLUMN IS OPTIONAL. 6-7% of turbines were confirmed from aerial imagery but
+# Every numeric column is optional. 6-7% of turbines were confirmed from aerial imagery but
 # never matched to a model, so manufacturer, capacity, hub height and rotor diameter are simply
 # absent. They are read as strings and converted to NULL rather than 0, because a turbine of
 # unknown size is not a turbine of no size and would drag every average down.

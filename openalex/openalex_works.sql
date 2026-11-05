@@ -9,7 +9,7 @@
 --     SELECT publication_year AS y, countIf(is_oa) / count() AS oa_share, count()
 --     FROM datasets.openalex_works WHERE publication_year BETWEEN 2000 AND 2025 GROUP BY y ORDER BY y
 --
--- WHAT IS AND IS NOT IN THIS TABLE. The source Parquet carries about fifty columns, several of
+-- What is and is not in this table. The source Parquet carries about fifty columns, several of
 -- them large nested arrays, and 744 GB of the 800 GB snapshot is this one entity. Putting all of
 -- it in one table would make every query pay for the parts it does not want, so the three biggest
 -- arrays live beside it instead and join on `id`:

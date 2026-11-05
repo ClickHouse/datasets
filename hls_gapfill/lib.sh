@@ -8,20 +8,20 @@
 # copies of the validation ones, 20,048 single-band cloud masks of 50,588 bytes, and two
 # catalogue CSVs. No credentials, and the collection has not changed since 2024 - a static load.
 #
-# THE SAME SHAPE AND THE SAME GRID AS hls_crops, from the same group - which is why the loaders
+# The same shape and the same grid as hls_crops, from the same group - which is why the loaders
 # look alike, and why chip_id joins the two tables. 3,845 of hls_crops' 3,854 chips are here,
 # 3,841 of them as the byte-identical GeoTIFF. That the grid really is shared is checked rather
 # than assumed: the monitor compares the tie point each file carries against the grid its name
 # encodes, the same assertion hls_crops makes.
 #
-# THE CATALOGUE IS THE ONLY SOURCE OF THE DATES, and it also lists things that are not there.
+# The catalogue is the only source of the dates, and it also lists things that are not there.
 # chip_catalog.csv has 7,852 rows but one has no file under its own name (see below);
 # cloud_catalog.csv has 21,648 rows of which the 1,600 marked 'validate' were never published.
 # So the catalogue is joined to the files with an INNER JOIN in the direction of the files, and
 # each group is counted against the files the mirror lists rather than against the catalogue.
 #
-# THE VALIDATION CHIPS ARE MISFILED AT SOURCE, BY EXACTLY ONE POSITION, AND THIS LOADER DOES NOT
-# TRUST THE FILENAME BECAUSE OF IT.
+# The validation chips are misfiled at source, by exactly one position, and this loader does not
+# Trust the filename because of it.
 #
 # Sort the 1,621 validation chip ids; the file named v[i] holds the imagery of v[i+1]. This
 # holds for 1,619 of 1,619 consecutive pairs, for the ground truth and the masked copy alike,
@@ -43,7 +43,7 @@
 # stays visible and reproducible, and the masked copy is joined on that name rather than on the
 # chip id, because it carries the same wrong one.
 #
-# A TWO-DIGIT PREFIX OF THE GRID ROW IS THE UNIT OF WORK, as in hls_crops: 42 groups of at most
+# A two-digit prefix of the grid row is the unit of work, as in hls_crops: 42 groups of at most
 # 415 chips, and 34 of at most 2,076 masks, each independently counted and resumable. One insert
 # for all of it would hold the whole 16.9 GiB and its decoded arrays in memory at once.
 
@@ -87,13 +87,13 @@ hls_gapfill_cloud_rows() { ch_query "SELECT count() FROM \`$DB\`.hls_gapfill_clo
 
 # hls_gapfill_chip_select <group>
 #
-# THE MASKED COPY IS JOINED WITH ITSELF MISSING, which is how masked_pixels avoids a special
+# The masked copy is joined with itself missing, which is how masked_pixels avoids a special
 # case. A training chip has no masked file, so the LEFT JOIN yields '' and `mk` below falls back
 # to the chip's own imagery - whereupon the two all-zero-pixel counts are identical and the
 # difference is exactly zero, which is the right answer. Writing it as if(empty(masked), ...)
 # would not help: ClickHouse's if() evaluates both branches for every row.
 #
-# THE CATALOGUE IS READ WHOLE RATHER THAN FILTERED TO THE GROUP. The group is a prefix of the
+# The catalogue is read whole rather than filtered to the group. The group is a prefix of the
 # published filename, and a misfiled validation chip resolves to an id that may sit in the next
 # prefix, so filtering the catalogue by the same prefix would drop it. It is 7,852 rows.
 hls_gapfill_chip_select() {
@@ -116,7 +116,7 @@ WITH
                substring(f, 1, length(f) - 4) AS source_filename,   -- strip '.tif'
                raw_blob AS image,
                -- The ModelTiepointTag's fourth and fifth doubles: the upper-left corner in
-               -- EPSG:5070. THIS, NOT THE FILENAME, SAYS WHICH CELL THE RASTER IS.
+               -- EPSG:5070. This, not the filename, says which cell the raster is.
                toInt32(reinterpretAsFloat64(substring(raw_blob, 1717, 8))) AS albers_x,
                toInt32(reinterpretAsFloat64(substring(raw_blob, 1725, 8))) AS albers_y,
                toUInt16(intDiv(albers_x + 2356095, 6720)) AS grid_col,

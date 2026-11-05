@@ -10,20 +10,20 @@
 --     SELECT mask_id, cloud_pct FROM datasets.hls_gapfill_cloud_masks
 --     WHERE cloud_pct BETWEEN 0.3 AND 0.35 ORDER BY rand() LIMIT 1
 --
--- THE MASK IS UNCOMPRESSED: 50,588 bytes, of which 412 are TIFF header and 50,176 are one byte
+-- The mask is uncompressed: 50,588 bytes, of which 412 are TIFF header and 50,176 are one byte
 -- per pixel. reinterpret(substring(mask, 413), 'Array(UInt8)') is the whole raster, and the
 -- class of pixel (x, y) is at 1-based index y * 224 + x + 1.
 --
--- THE NUMBER IN THE NAME IS NOT A TIME STEP, which is the natural reading and is wrong. It runs
+-- The number in the name is not a time step, which is the natural reading and is wrong. It runs
 -- 0 to 5 and only distinguishes masks drawn from the same grid cell from one another; the
 -- source calls it T and says so in one line of its README. `variant` holds it under a name that
 -- cannot be misread.
 --
--- THESE MASKS ARE NOT MEANT TO STAY WHERE THEY CAME FROM. Each was observed over a particular
+-- These masks are not meant to stay where they came from. Each was observed over a particular
 -- cell, which is why it has coordinates, but the training recipe is to pair masks with chips at
 -- random. The position tells you where this cloud was, not where it belongs.
 --
--- THE TRAINING DISTRIBUTION IS NOT THE VALIDATION DISTRIBUTION. `bin` is the source's own
+-- The training distribution is not the validation distribution. `bin` is the source's own
 -- decile of coverage. The validation set was deliberately equalised across the ten bins; the
 -- training set was left as observed, and it is bimodal - 6,023 of these 20,048 masks blank 90%
 -- of the chip or more, against 2,305 that blank under 10%, with a median of 0.57. So training

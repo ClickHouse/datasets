@@ -8,7 +8,7 @@
 --     SELECT station, min(temperature), round(avg(temperature), 1), max(temperature)
 --     FROM datasets.one_trillion_row_challenge GROUP BY station ORDER BY station
 --
--- THIS IS GENERATED, NOT IMPORTED, and the README says why at length. Coiled's copy lives in
+-- This is generated, not imported, and the README says why at length. Coiled's copy lives in
 -- s3://coiled-datasets-rp/1trc - 100,000 Parquet files of ten million rows each - and that bucket
 -- is requester-pays, so reading it needs AWS credentials and costs the reader the egress on a few
 -- terabytes. The data itself is a random sample of weather stations with normally distributed

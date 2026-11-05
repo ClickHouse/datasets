@@ -1,6 +1,6 @@
 -- How well the firehose collector is keeping up, one row a minute.
 --
--- THE WHOLE GH ARCHIVE STORY IS ABOUT LOSS NOBODY NOTICED. Event fidelity degraded from early
+-- The whole GH archive story is about loss nobody noticed. Event fidelity degraded from early
 -- 2026 and was only caught months later, by users comparing table sizes
 -- (igrigorik/gharchive.org#310, #312, #320). A collector that cannot say whether it is keeping
 -- up is the same trap, so this table is written by the collector itself every minute.

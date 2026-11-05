@@ -5,16 +5,16 @@
 # timeout: 48h
 # Imports the historical archive, then backfills the 90 days the AWS API still remembers.
 #
-# THE ARCHIVE IS THE LONG PART and it needs no credentials: it is read from SPOT_ARCHIVE
+# The archive is the long part and it needs no credentials: it is read from SPOT_ARCHIVE
 # (~/spot-history by default), 38 GB in five formats covering 2014 to 2024. Each unit - a year's
 # tar, a month of SpotLake, a month of API JSON - is imported once and recorded in
 # spot_prices_sources, so an interrupted run resumes at the unit it reached.
 #
-# THE PLACEMENT SCORES ARE A THIRD THING, in their own table: fourteen months of "could I
+# The placement scores are a third thing, in their own table: fourteen months of "could I
 # actually get N of these", from SpotLake's FGCS reproducibility artifact on Zenodo. 5.4 GB,
 # fetched once, and it reaches to August 2026 - well past where the price archive stops.
 #
-# THE API BACKFILL NEEDS AWS CREDENTIALS and only reaches back 90 days, which is all
+# The API backfill needs AWS credentials and only reaches back 90 days, which is all
 # describe-spot-price-history will return. Without credentials it is skipped with a warning
 # rather than failing the run: the archive is the part that cannot be re-fetched.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
@@ -24,7 +24,7 @@ ensure_prereqs clickhouse unzip xz wget python3
 pip_install pandas
 create_tables
 
-# EVERYTHING BELOW IS INSIDE main() ON PURPOSE. bash reads a script incrementally, by byte
+# Everything below is inside main() ON PURPOSE. bash reads a script incrementally, by byte
 # offset, while running it, so editing this file during a run that takes an hour makes it resume
 # in the middle of a word - which is exactly what happened on 2026-10-24, ten minutes after the
 # edit and right at the end of the archive loop. A function body is parsed in full before any of
@@ -48,7 +48,7 @@ main() {
         warn "no archive at $SPOT_ARCHIVE; skipping the historical import"
     fi
 
-    # THE PLACEMENT SCORES ARE A SEPARATE ARCHIVE and a separate table: they say whether you can get
+    # The placement scores are a separate archive and a separate table: they say whether you can get
     # the capacity, not what it costs. 5.4 GB from Zenodo, fetched once. A failure here must not
     # fail the run - the prices above are the part that cannot be re-fetched.
     if spot_sps_unpack; then

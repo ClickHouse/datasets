@@ -5,7 +5,7 @@
 # two zips of the same 167 million readings - one 11 GB CSV, or 168 files of a million rows each.
 # This loader takes the partitioned one, because 168 units of work are resumable and one is not.
 #
-# THE ARCHIVE IS PARTITIONED BY HOUSEHOLD, not by time: each file holds about 35 consecutive
+# The archive is partitioned by household, not by time: each file holds about 35 consecutive
 # household ids in ascending order, so a file is a clean unit of work and the load is an append.
 #
 # Not quite perfectly, though - the split is on a round million rows rather than on a household,
@@ -14,7 +14,7 @@
 # table and finds no household-timestamp twice), but it is why the ledger's household counts sum
 # to 5,733 against the table's 5,566.
 #
-# THE CSVs ARE AWKWARD IN THREE WAYS and all three are handled positionally rather than by name:
+# The csvs are awkward in three ways and all three are handled positionally rather than by name:
 #
 #   - CRLF line endings, and a trailing space in the header
 #   - every value carries a leading space: ", 0.055 "
@@ -26,7 +26,7 @@
 # A reading the meter did not take is published as the string `Null`; toFloat32OrNull keeps it
 # apart from a reading of zero.
 #
-# AND THEY HAVE EXPORT SEAMS. Every 31 days, at 00:00, one reading per household appears twice -
+# And they have export seams. Every 31 days, at 00:00, one reading per household appears twice -
 # byte for byte identical, values included. Twenty-one such rows per household over the period,
 # 0.07% of the data, and they are the publisher stitching monthly extracts together rather than
 # two measurements. SELECT DISTINCT removes them; a pair that is NOT identical would survive, and

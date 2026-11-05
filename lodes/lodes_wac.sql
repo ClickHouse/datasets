@@ -9,9 +9,9 @@
 --            CNS10 AS finance, CNS12 AS professional, CNS16 AS health
 --     FROM datasets.lodes_wac WHERE year = 2023 ORDER BY jobs DESC LIMIT 20
 --
--- EVERY BREAKDOWN IS A PARTITION OF C000, not an addition to it - see lodes_rac.sql.
+-- Every breakdown is a partition of C000, not an addition to it - see lodes_rac.sql.
 --
--- EXCEPT FIRM AGE AND FIRM SIZE, WHICH ARE EMPTY. CFA01..CFA05 and CFS01..CFS05 are in the header
+-- Except firm age and firm size, which are empty. CFA01..CFA05 and CFS01..CFS05 are in the header
 -- of every LODES8 workplace file and are zero in every row of every state, year and job type
 -- checked - California, Texas, New York and Rhode Island, 2010 through 2023, JT00 and JT01. LEHD
 -- publishes the columns and does not populate them. They are kept because they are what the

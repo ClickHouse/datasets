@@ -7,7 +7,7 @@
 # 1-year file and in December for the 5-year, so this finds something twice a year and nothing
 # the other fifty weeks.
 #
-# A NEW VINTAGE MAY ADD COLUMNS, and the tables will not have them. The loader names its columns
+# A new vintage may add columns, and the tables will not have them. The loader names its columns
 # in the INSERT, so an unknown one is dropped rather than shifting everything right - which is
 # the safe failure, but it is still a column silently missing. acs_pums_variables records what
 # the dictionary said, so the check is:

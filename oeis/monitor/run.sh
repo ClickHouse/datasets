@@ -24,7 +24,7 @@ assert_query "the entry's term count matches the terms loaded" "
 assert_query "a term appears once" "
     SELECT count() = uniqExact((a_number, n)) FROM \`$DB\`.oeis"
 
-# THE TWO VALUE COLUMNS. value_str is always present and exact; value is the same number when it
+# The two value columns. value_str is always present and exact; value is the same number when it
 # fits in 256 bits and NULL when it does not. Both halves of that have to hold, or one of the
 # columns is quietly lying.
 assert_query "every term has an exact string" "
@@ -45,7 +45,7 @@ assert_query "the terms that overflow are a tiny minority, and there are some" "
 assert_query "every string is a signed integer and nothing else" "
     SELECT countIf(NOT match(value_str, '^-?[0-9]+\$')) = 0 FROM \`$DB\`.oeis"
 
-# THE INDEX IS THE SEQUENCE'S OWN n, taken from the entry's offset rather than from the row's
+# The index is the sequence's own n, taken from the entry's offset rather than from the row's
 # position. So the first term of a sequence must sit at its declared offset, and the terms must
 # run consecutively from there.
 assert_query "each sequence starts at its declared offset" "
@@ -98,7 +98,7 @@ assert_query "every sequence has a name" "
 assert_query "the A-numbers are dense and start at one" "
     SELECT min(a_number) = 1 AND max(a_number) > 390000 FROM \`$DB\`.oeis_sequences"
 # ----------------------------------------------------------------------------------------
-# THE B-FILES. Crawled slowly rather than downloaded in bulk, so a partial crawl is a normal
+# The b-files. Crawled slowly rather than downloaded in bulk, so a partial crawl is a normal
 # state and these checks are written to hold at any point in it - except the last one, which
 # only fires once it has finished.
 # ----------------------------------------------------------------------------------------
@@ -121,7 +121,7 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
         SELECT countIf(toString(value) != value_str) = 0
         FROM \`$DB\`.oeis_bfiles WHERE value IS NOT NULL"
 
-    # THE CHECK THAT MAKES THE TWO TABLES TRUSTWORTHY TOGETHER. A b-file is supposed to be a
+    # The check that makes the two tables trustworthy together. A b-file is supposed to be a
     # strict superset of the entry's terms: same sequence, same indices, same values, just more
     # of them. Where they overlap they must agree exactly - if they ever disagree, one of the
     # two is stale or the index arithmetic is wrong, and every query that picks between them is

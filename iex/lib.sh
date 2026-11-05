@@ -5,7 +5,7 @@
 # combination is rare and is the reason this dataset exists: NASDAQ ITCH and NYSE TAQ are both
 # commercial products whose free "samples" are there so a buyer can test a parser before paying.
 #
-# ATTRIBUTION IS A CONDITION OF USE and must travel with the data:
+# Attribution is a condition of use and must travel with the data:
 #
 #   Data provided for free by IEX. By accessing or using IEX Historical Data, you agree to the
 #   IEX Historical Data Terms of Use.
@@ -14,10 +14,10 @@
 # It is in every table's comment and in the README, which is where a reader of the published
 # tables will look.
 #
-# WHAT IS LOADED. Trades and session events from the TOPS feed, every trading day from
+# What is loaded. Trades and session events from the TOPS feed, every trading day from
 # 2016-12-12. About five billion trades and seventy million events.
 #
-# WHAT IS NOT. Quote updates. There are roughly twenty-five per trade and about TWO HUNDRED AND
+# What is not. Quote updates. There are roughly twenty-five per trade and about two hundred and
 # SEVENTY BILLION over the published history - measured, not guessed: 18.0 M on 2016-12-12 from a
 # 672 MB capture, 10.5 M on 2020-01-02, and the daily file has grown from 0.67 GB to 14.6 GB
 # since. The parser will emit them for a date range with --quotes if someone wants a window of
@@ -27,7 +27,7 @@
 # Also not loaded: the DEEP (full depth of book), DPLS and DPLC feeds, which are another 15 TB
 # between them.
 #
-# ONE VENUE, NOT THE MARKET. IEX executes a low single-digit percentage of US equity volume. This
+# One venue, not the market. IEX executes a low single-digit percentage of US equity volume. This
 # is a representative sample of the tape - the same securities under the same rules - but a
 # volume figure from it is IEX's volume. The consolidated tape is SIP data and is not free.
 
@@ -59,7 +59,7 @@ for day in sorted(d):
 
 # iex_entry <date> - 'link<TAB>version<TAB>size' for that day's capture.
 #
-# THE BIGGEST ENTRY FOR THE FEED, NOT THE FIRST. A day can list the same feed twice, because
+# The biggest entry for the feed, not the first. A day can list the same feed twice, because
 # IEX published both versions through the TOPS 1.5 -> 1.6 changeover in late 2017 - and the 1.5
 # file for those days is a stub of about 245 bytes while the 1.6 file is the real capture:
 #

@@ -3,12 +3,12 @@
 #
 # https://source.coop/dynamical/asos-parquet  -  one Parquet file per year, 1940 to now.
 #
-# THE SOURCE IS A MIRROR, and that is deliberate rather than convenient. The Mesonet serves this
+# The source is a mirror, and that is deliberate rather than convenient. The Mesonet serves this
 # through a CGI that builds a CSV per request - fine for one station and a month, hopeless for
 # ninety years of the whole network - while the mirror is the same data already in Parquet,
 # partitioned by year, on object storage ClickHouse reads directly.
 #
-# THE STRUCTURE IS DECLARED, NOT INFERRED. The files carry GeoParquet metadata and a `geometry`
+# The structure is declared, not inferred. The files carry GeoParquet metadata and a `geometry`
 # column; left to inference ClickHouse returns a parsed Point, and the columns this dataset
 # wants are the plain latitude and longitude that sit beside it. Declaring the structure also
 # fixes `valid` as DateTime64(6) - the files store microseconds, all of them zero - so that the

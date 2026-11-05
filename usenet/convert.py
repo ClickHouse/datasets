@@ -3,11 +3,11 @@
 
     convert.py <root> <out.tsv> <stats.tsv>
 
-ONE FILE IS ONE ARTICLE, in RFC 1036 form: headers, a blank line, then the body. Parsed with
+One file is one article, in RFC 1036 form: headers, a blank line, then the body. Parsed with
 email.parser for the same reason Enron is - the folding rules are the standard's and hand-rolled
 splitting gets References and Newsgroups wrong on the long ones.
 
-THE GROUP COMES FROM THE HEADER, NOT THE PATH. The archive's directory layout is not
+The group comes from the header, not the path. The archive's directory layout is not
 consistent: `b127/comp/ai/4268.txt` puts the group straight under the tape, while
 `news079f1/b99/news/sysadmin/783.txt` has a volume directory (b99) in between, and the
 Scavenged tree is two levels deep again. Deriving the group from the path means encoding three
@@ -16,7 +16,7 @@ earlier version of this did, inventing 25,129 newsgroups where the archive has a
 The `Newsgroups` header is present on 99.5% of articles and is authoritative; the path is kept
 only as provenance, and the tape is still taken from it.
 
-THESE HEADERS ARE FROM 1982. A dozen incompatible news implementations wrote them, the tapes
+These headers are from 1982. A dozen incompatible news implementations wrote them, the tapes
 decayed, and about 2.7% of articles have no parseable Date or no Message-ID. They are kept: an
 article with a corrupt header is still an article, and dropping it would quietly shrink the only
 surviving record of the period. A zero date marks them, and the stats file counts them so the

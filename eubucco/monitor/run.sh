@@ -7,7 +7,7 @@ dataset_init
 # quote - the remainder is rows the source drops for having no usable outline.
 assert_min_rows eubucco 195000000
 
-# TWENTY-SEVEN: 26 EU member states plus Switzerland. There is no Malta file in the source at
+# Twenty-seven: 26 EU member states plus Switzerland. There is no Malta file in the source at
 # all, so asserting the exact number means a release that adds it - or loses a country - is
 # noticed rather than quietly changing what "Europe" means in this table.
 assert_query "all 27 countries are loaded" "
@@ -22,7 +22,7 @@ assert_query "Italy is complete" "
 assert_query "Italy's multipolygons survived the decode" "
     SELECT countIf(length(footprint) > 1) BETWEEN 900 AND 1100
     FROM \`$DB\`.eubucco WHERE country = 'ITA'"
-# FRANCE, NOT GERMANY. The obvious guess is wrong: France contributes 47.8 million building
+# France, not Germany. The obvious guess is wrong: France contributes 47.8 million building
 # records to Germany's 43.6 million, because the French cadastre splits into more individual
 # structures than the German one, not because France has more buildings.
 assert_query "France and Germany are the two largest" "
@@ -59,7 +59,7 @@ assert_query "footprint areas are plausible" "
 assert_query "the median building is house-sized" "
     SELECT median(area_m2) BETWEEN 50 AND 300 FROM \`$DB\`.eubucco"
 
-# THE ATTRIBUTES ARE PATCHY AND THAT IS THE POINT. The authors report 73% with height, 24%
+# The attributes are patchy and that is the point. The authors report 73% with height, 24%
 # with age and 46% with type; these are loose bands around those, so that a load which lost a
 # column entirely - as inference does to `type` in the countries where it is all NULL - fails
 # here instead of looking like a country that simply does not record it.

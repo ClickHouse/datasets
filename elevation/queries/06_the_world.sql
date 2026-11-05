@@ -2,7 +2,7 @@
 --
 --     clickhouse client --queries-file 06_the_world.sql > world.png
 --
--- THE GRID AND THE CANVAS ARE THE SAME SHAPE, which is the happy accident that makes this
+-- The grid and the canvas are the same shape, which is the happy accident that makes this
 -- cheap. There are 360 x 6 = 2,160 squares of longitude and 180 x 6 = 1,080 of latitude, so a
 -- 2160 x 1080 canvas is exactly one pixel per row of this table. No sampling, no aggregation,
 -- no array is read: the image is `mean_m` of 2.35 million rows, plotted where each belongs.
@@ -10,14 +10,14 @@
 -- It is an equirectangular projection - the one that stretches the poles sideways - because
 -- that is what plotting raw degrees gives you.
 --
--- THE COLOURS ARE A HYPSOMETRIC TINT, the convention atlases use: blues by depth, then green
+-- The colours are a hypsometric tint, the convention atlases use: blues by depth, then green
 -- lowland through brown upland to white above the snow line. The ocean is coloured from real
 -- bathymetry rather than filled flat, which is why the mid-ocean ridges and the trenches show.
 WITH
     -- Linear interpolation between two colours.
     (a, b, t) -> toUInt8(greatest(0, least(255, a + (b - a) * greatest(0, least(1, t))))) AS mix,
     mean_m AS h
--- THE PIXEL INDEX IS INTEGER ARITHMETIC, NOT (west + 180) * 6. The square's west edge is
+-- The pixel index is integer arithmetic, not (west + 180) * 6. The square's west edge is
 -- lon_deg + sub_col/6, and six times that lands on 648.99998 rather than 649 often enough that
 -- truncating collapses every other column onto its neighbour - the first version of this drew
 -- the world with vertical stripes through it. lon_deg and sub_col are already the integers the

@@ -26,7 +26,7 @@ assert_query "every page has a citation and a page number" "
 assert_query "most pages carry a Bates stamp rather than a title" "
     SELECT countIf(match(bates_number, '^EFTA[0-9]+$')) / count() > 0.9 FROM \`$DB\`.epstein_files"
 
-# THE QUALITY OF THE OCR, which is the single most important property of this table and the
+# The quality of the OCR, which is the single most important property of this table and the
 # thing a reader must not be allowed to forget. It is bimodal: a large block of pages produced
 # nothing at all, and a large block is near-perfect. If either disappeared, the corpus would
 # have been re-OCR'd and every query written against it would mean something different.

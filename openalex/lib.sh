@@ -21,7 +21,7 @@
 #
 #   total        586,176,148 records   800.89 GB
 #
-# WHY FOUR PASSES OVER works COST ONE READ
+# Why four passes over works cost one read
 #
 # works is 93% of the snapshot and feeds four tables. Reading it four times sounds like four times
 # the egress and is not, because each pass asks for different columns and Parquet is columnar.
@@ -36,7 +36,7 @@
 # openalex_abstracts never pays for the 36% of the corpus that is abstracts. That is the entire
 # reason the tables are split the way they are.
 #
-# THE SNAPSHOT IS A SNAPSHOT
+# The snapshot is a snapshot
 #
 # Partitioning by updated_date means a work appears exactly once in a release - in the partition
 # for the day OpenAlex last touched it - so there is nothing to deduplicate. It also means an

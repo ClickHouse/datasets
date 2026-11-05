@@ -10,7 +10,7 @@
 --            round(avgIf(value, series = 'CARBON_INTENSITY')) AS g_co2_per_kwh
 --     FROM datasets.neso_generation_mix GROUP BY y ORDER BY y
 --
--- THREE KINDS IN ONE COLUMN, and the `kind` column is what keeps them apart. 'fuel' is a
+-- Three kinds in one column, and the `kind` column is what keeps them apart. 'fuel' is a
 -- generating technology; 'total' is one of the source's own aggregates (GENERATION, FOSSIL,
 -- RENEWABLE, LOW_CARBON, ZERO_CARBON), each of which is a sum of the fuels beside it; 'intensity'
 -- is CARBON_INTENSITY, which is not megawatts at all. Summing this column without filtering on
@@ -23,7 +23,7 @@
 ATTACH TABLE datasets.neso_generation_mix UUID '0ec2e376-8a4d-5f55-9e75-af77fba7c6b1'
 (
     time DateTime,                              -- start of the half hour, UTC
-    -- GAS, COAL, NUCLEAR, WIND, WIND_EMB, HYDRO, IMPORTS, BIOMASS, OTHER, SOLAR, STORAGE,
+    -- Gas, coal, nuclear, wind, wind_EMB, HYDRO, IMPORTS, BIOMASS, OTHER, SOLAR, STORAGE,
     -- the five aggregates, and CARBON_INTENSITY.
     series LowCardinality(String),
     kind LowCardinality(String),                -- 'fuel', 'total' or 'intensity'

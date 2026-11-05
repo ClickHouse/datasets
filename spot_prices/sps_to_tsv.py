@@ -51,7 +51,7 @@ def convert(path):
         return ""
     # AWS calls it AZ and fills it with an availability zone ID; Azure calls it
     # AvailabilityZone and fills it with '1', '2', '3' or 'Single'. BOTH ARE REAL AND BOTH ARE
-    # PART OF WHAT MAKES A ROW UNIQUE - an earlier version of this read only AWS's column and
+    # Part of what makes a row unique - an earlier version of this read only AWS's column and
     # hard-coded Azure's zone to empty, because the first three rows of the file it was written
     # against happened to say 'Single'. That collapsed 146,169 Azure rows per file onto 61,078
     # keys and the ReplacingMergeTree silently ate the rest.

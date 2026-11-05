@@ -8,7 +8,7 @@
 # (already edited) .sql under a temporary name, INSERT ... SELECTs into it, drops the original and
 # renames. One pass over the data, no network.
 #
-# THE UUID CHANGES, and the .sql is rewritten to match. A table's UUID is fixed at creation and
+# The UUID changes, and the .sql is rewritten to match. A table's UUID is fixed at creation and
 # the original holds the canonical one until it is dropped, so preserving it would mean copying
 # twice - out to a temporary table and back again. Nothing in the repository depends on the UUID
 # being the uuid-v5 of the table name (lib/table-uuid.sh is an authoring convenience and
@@ -18,7 +18,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 
-# THE WHOLE BODY IS A FUNCTION, AND IT IS CALLED AT THE END OF THE FILE.
+# The whole body is a function, and it is called at the end of the file.
 #
 # bash reads a script incrementally, by byte offset, while it runs it. Editing this file during a
 # migration therefore shifts the ground under the running copy: it resumes at whatever now sits at

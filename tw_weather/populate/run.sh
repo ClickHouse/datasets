@@ -12,13 +12,13 @@ r2_upload preprocessed.tar.gz "$(r2_raw_prefix preprocessed_weather_daily_1896_2
 tar xzf preprocessed.tar.gz
 s="$(create_staging tw_weather)"
 
-# THE STRUCTURE IS DECLARED, NOT INFERRED. The first run of this loader died on
+# The structure is declared, not inferred. The first run of this loader died on
 # CANNOT_PARSE_NUMBER two thirds of the way through a 9.8 GB file: inference reads a sample,
 # commits to a type from the rows that have values, and then meets an empty field - and most
 # fields here are empty, because a station reports a handful of the thirty measurements. The 30
 # columns below are in the order the file's header gives them.
 #
-# EMPTY MEANS NULL, which is what input_format_csv_empty_as_default = 1 does for a Nullable
+# Empty means null, which is what input_format_csv_empty_as_default = 1 does for a Nullable
 # column - its default is NULL. With 0, as this had, ClickHouse tries to parse "" as a number.
 #
 # The source also has a column named "Cloud Amount" with a space in it, and writes -99.8 as a

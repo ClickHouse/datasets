@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # runner: inline
-# THE CHECK THAT MATTERS HERE IS COMPLETENESS, NOT FRESHNESS.
+# The check that matters here is completeness, not freshness.
 #
 # Most of this table is an archive that will never change, and the one way it has actually gone
 # wrong is a month that loaded part of itself and said it had finished: SpotLake altered its CSV
@@ -10,7 +10,7 @@
 # The snapshot halves are one file per snapshot, so counting DISTINCT TIMESTAMPS and comparing
 # against the file count the import recorded detects that directly, which counting rows cannot.
 #
-# IT HAS TO BE THE FILE COUNT AND NOT THE CADENCE. The obvious check - 4,464 ten-minute slots in
+# It has to be the file count and not the cadence. The obvious check - 4,464 ten-minute slots in
 # a 31-day month - fails on data that is perfectly loaded, because the archive itself has holes:
 # September 2023 stops on the 18th and October 2023 is missing 629 of its snapshots. Those are
 # the source's outages, not ours, and a monitor that cries about them is a monitor nobody reads.

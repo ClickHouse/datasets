@@ -4,7 +4,7 @@
 -- living vegetation a pixel holds. Band 4 is the near infrared and band 3 the red of the first
 -- observation; bands 10 and 9, and 16 and 15, are the same two bands at the second and third.
 --
--- THIS HAS TO BE DONE PER PIXEL, NOT PER CHIP. `band_mean` is tempting and useless here: it is a
+-- This has to be done per pixel, not per chip. `band_mean` is tempting and useless here: it is a
 -- chip-wide average, and no chip is a monoculture. The median chip's commonest class covers only
 -- 26% of its ground, and exactly one of the 3,854 reaches 70%, so averaging band_mean by
 -- `dominant_class` would describe mixed farmland fourteen different ways. The mask is a label
@@ -14,7 +14,7 @@
 -- One chip in twenty, about 190 of them and 9.7 million pixels, which takes a few seconds. Drop
 -- the WHERE for all 193 million.
 --
--- WINTER WHEAT IS THE ONLY CLASS THAT GOES BACKWARDS, and that is the crop calendar showing
+-- Winter wheat is the only class that goes backwards, and that is the crop calendar showing
 -- through: it is sown in autumn, green by spring, and cut in midsummer - so it browns while
 -- everything else is still greening. Corn and soybeans do the opposite, starting near-bare
 -- ground in the first scene. Forest and wetland are high all season and barely move. Open water

@@ -28,7 +28,7 @@ emit() { # emit <disk name> <prefix>
     printf '      endpoint: %s/%s\n' "$R2_BUCKET_URL" "$2"
     printf '      access_key_id: %s\n      secret_access_key: %s\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY"
     printf '      region: auto\n'
-    # NOTHING HERE PINS THE MULTIPART SIZE ANY MORE, and that is a finding rather than a
+    # Nothing here pins the multipart size any more, and that is a finding rather than a
     # removal. Cloudflare R2 rejects a multipart upload whose parts are not all the same size,
     # and this disk carried `strict_upload_part_size: 16777216` to prevent that. 26.11 began
     # validating disk configuration and refused to start:
@@ -70,7 +70,7 @@ emit() { # emit <disk name> <prefix>
     # the published bucket: attaching datasets.cve and counting it went 5.7 s -> 0.46 s.
     # ClickHouse 26.11 (PR #121431).
     #
-    # IT IS ON BY DEFAULT and this only sets the delay. The default is one second, which suits a
+    # It is on by default and this only sets the delay. The default is one second, which suits a
     # small disk and not this one: the file covers the WHOLE disk, so every rewrite costs the size
     # of the entire state, and a populate commits continuously for hours. A minute of staleness
     # costs a reader nothing - readers already work on a delayed state bounded by

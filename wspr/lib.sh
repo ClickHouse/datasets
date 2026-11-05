@@ -15,7 +15,7 @@
 # server-side query so `written_rows` in query_log is the real count, and a month is a single
 # statement that either lands or does not.
 #
-# THE ARCHIVE HAS STOPPED. The newest file is wsprspots-2026-05.csv.gz and it holds three hours of
+# The archive has stopped. The newest file is wsprspots-2026-05.csv.gz and it holds three hours of
 # data - 2026-05-01 00:00 to 02:59 - with a modification time of 2026-05-24. Everything after that
 # is 404. The data did not stop; the volunteer-run job that cuts the monthly files did, some time
 # on 1 May 2026. So this dataset is complete to 2026-05-01 and then ends, and the update script

@@ -10,7 +10,7 @@
 --     FROM datasets.lodes_rac WHERE year = 2023
 --     GROUP BY block_group HAVING jobs > 500 ORDER BY degree_share DESC LIMIT 20
 --
--- EVERY BREAKDOWN IS A PARTITION OF C000, not an addition to it. The three age groups sum to
+-- Every breakdown is a partition of C000, not an addition to it. The three age groups sum to
 -- C000; so do the three earnings bands, the twenty NAICS sectors, the six race categories, the
 -- two ethnicity categories and the two sexes. Add them all together and you have counted each job
 -- eight times. The one exception is education, which is published only for workers aged 30 and

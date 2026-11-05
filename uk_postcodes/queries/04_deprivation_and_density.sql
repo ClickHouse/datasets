@@ -5,7 +5,7 @@
 -- different LSOA boundaries. They are not a time series, which is why both are kept as distinct
 -- columns rather than one column with a year beside it.
 --
--- THE RURAL/URBAN CODES ARE NOT THE SAME IN EVERY NATION. England and Wales use letters -
+-- The rural/urban codes are not the same in every nation. England and Wales use letters -
 -- 'UN1' and 'UF1' are urban, 'RSN1', 'RLN1', 'RSF1', 'RLF1' rural - while Scotland uses a
 -- numeric scheme in the same column. Testing for a leading 'U' therefore measures England and
 -- Wales only, which is also the extent of the English IMD this is grouped by.

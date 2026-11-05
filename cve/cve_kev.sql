@@ -9,13 +9,13 @@
 --     LEFT JOIN datasets.cve AS c ON c.cve_id = k.cve_id
 --     WHERE k.known_ransomware_campaign_use = 'Known' ORDER BY k.date_added DESC
 --
--- IT IS A US GOVERNMENT REMEDIATION LIST, NOT A RANKING OF SEVERITY. An entry means CISA has
+-- It is a US government remediation list, not a ranking of severity. An entry means CISA has
 -- reliable evidence of active exploitation, and `due_date` is the deadline by which US federal
 -- civilian agencies must patch it under Binding Operational Directive 22-01. Plenty of 9.8-rated
 -- CVEs are not on it, and plenty of entries score below 7 - exploitation and severity are
 -- different questions, which is the whole reason this table exists separately.
 --
--- ABSENCE IS NOT EVIDENCE OF SAFETY. The catalogue records what CISA knows and has chosen to
+-- Absence is not evidence of safety. The catalogue records what CISA knows and has chosen to
 -- publish; a CVE not on it may simply not have been seen yet. See [cve_epss](../cve/) for the
 -- forward-looking version of the same question.
 --

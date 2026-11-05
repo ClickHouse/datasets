@@ -6,7 +6,7 @@
 --
 -- A pixel is 30 x 30 m, which is 0.09 hectares.
 --
--- THIS IS NOT THE CROP AREA OF THE UNITED STATES. The chips are a sample drawn to be
+-- This is not the crop area of the United States. The chips are a sample drawn to be
 -- representative of the Crop Data Layer and then filtered for cloud, so the proportions here are
 -- the sample's, not the country's.
 SELECT

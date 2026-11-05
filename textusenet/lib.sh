@@ -4,27 +4,27 @@
 # A news spool dumped in 2022: 1,914 hierarchy tarballs across 30 items, 0.98 TB compressed.
 # One file per article in a diablo/INN directory tree.
 #
-# DOWNLOAD, VERIFY THE SIZE, THEN PARSE - streaming was tried first and is wrong for this
+# Download, verify the size, then parse - streaming was tried first and is wrong for this
 # source. Reading the tarball straight off archive.org through tarfile works until the
 # connection drops, and on this collection it drops often: repeated
 # UNEXPECTED_EOF_WHILE_READING from both urllib and curl on the same file. The danger is that
 # the failure is SILENT - a truncated gzip stream ends tarfile cleanly rather than raising - so
 # a half-read hierarchy would look finished and every group in it would be recorded complete.
 #
-# A UNIT IS A HIERARCHY, AND IT IS ALL OR NOTHING. The newsgroup cannot be the unit: the spool
+# A unit is a hierarchy, and it is all or nothing. The newsgroup cannot be the unit: the spool
 # interleaves a parent group with its children, so no group can be declared finished before the
 # tar ends (see convert.py). So rows go to a per-hierarchy staging table as they are parsed and
 # are moved into textusenet_articles in one step at the end, with the ledger written from the
 # same pass. The main table therefore never holds a hierarchy the ledger does not describe,
 # which is what the monitor checks.
 #
-# RESUMING IS BY TAR MEMBER, NOT BY GROUP. gzip cannot be seeked, so a restart reads the stream
+# Resuming is by tar member, not by group. gzip cannot be seeked, so a restart reads the stream
 # again from the beginning - but the checkpoint in $STATE_DIR/ckpt/<hier> records how many
 # members were consumed by the last acknowledged batch, and the converter drops everything below
 # that mark without parsing it. The staged rows, the per-group tallies and the mark all advance
 # together, so a 408 GB hierarchy survives an interruption without re-inserting anything.
 #
-# WHAT IS MISSING. The 30 items are named for the first letter of the hierarchy and the ones for
+# What is missing. The 30 items are named for the first letter of the hierarchy and the ones for
 # a, c, e, g, h, n and u were never uploaded, so alt.*, comp.*, news.* and uk.* are absent
 # entirely. See textusenet_articles.sql.
 
@@ -197,7 +197,7 @@ textusenet_download() {
 
 # textusenet_append_staging <table> <staging>  - returns non-zero if anything failed.
 #
-# COMPACT FIRST, AND THE REASON IS A PART COUNT, NOT A BYTE COUNT. Merges are stopped on the
+# Compact first, and the reason is a part count, not a byte count. Merges are stopped on the
 # staging table for the whole load so that a failed batch can be undone by part name, which
 # means parts only ever accumulate: each 4 GB batch flushes roughly sixteen of them, because
 # min_insert_block_size_bytes cuts a block every 256 MB. rec reached 2,791 parts, and
@@ -390,7 +390,7 @@ textusenet_load_hierarchy() {
 $bad"
                 failed=1; break
             fi
-            # A FAILED INSERT IS RETRIED; A WRONG COUNT IS NOT. Object storage throws transient
+            # A failed insert is retried; a wrong count is not. Object storage throws transient
             # errors, and over a hierarchy the size of rec it will: this load died on batch 12
             # with "Multipart upload failed with a transient error (InvalidPart)" after three
             # quarters of an hour. Abandoning a 408 GB hierarchy for that is wrong, so the batch

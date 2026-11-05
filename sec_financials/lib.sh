@@ -5,12 +5,12 @@
 # num (the numbers), pre (where each number appeared) and tag (what each element means). Public
 # domain, no credentials, no registration. About 8 GB of zips and 220 million facts in total.
 #
-# THE SEC WANTS TO KNOW WHO YOU ARE. Requests without a descriptive User-Agent carrying contact
+# The SEC wants to know who you are. Requests without a descriptive User-Agent carrying contact
 # details get 403, and their published guidance asks for no more than ten requests a second. One
 # file at a time, which is what SEC_JOBS=1 means and why it is not higher: the download is a
 # couple of minutes a quarter and the parse is the slow part anyway.
 #
-# THE FILES ARE NOT QUITE TSV, AND THE DIFFERENCE IS 304 ROWS A QUARTER. The SEC calls them
+# The files are not quite TSV, and the difference is 304 rows a quarter. The SEC calls them
 # tab-delimited, and almost every row is. But a `segments` value that contains a tab is wrapped
 # in double quotes CSV-style, and 2024Q1 has 304 of them - investment identifiers like
 #   "InvestmentIdentifier=Ocular Therapeutix, Inc.,<TAB>Pharma-ceuticals, First Lien ...;"
@@ -23,7 +23,7 @@
 # backslashes. Verified against the whole of 2024Q1 - 3,428,694 records, exactly the line count.
 # ClickHouse refuses CSV format with a tab delimiter outright, which is how you end up here.
 #
-# EVERY FIELD IS READ AS A STRING AND CONVERTED EXPLICITLY. Inference reads a sample and commits,
+# Every field is read as a string and converted explicitly. Inference reads a sample and commits,
 # and these files are full of columns that are numeric for thousands of rows and then are not -
 # `fy` is blank for some filers, `value` is blank for 3.6% of facts, `period` is occasionally
 # absent. A column inferred from the first chunk and then contradicted fails the load a long way

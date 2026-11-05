@@ -3,18 +3,18 @@
 -- The denominator for everything in energy_charts: 60 GW of German solar generating 30 GW at noon
 -- is a different statement from 30 GW generating 30 GW, and this is the table that says which.
 --
--- THE TIMESTAMP IS THE END OF THE PERIOD. Every other table here labels an interval by its start.
+-- The timestamp is the end of the period. Every other table here labels an interval by its start.
 -- This one does not, and the source says so: the value against 2024 is the capacity installed at
 -- the *end* of 2024. `period` is the first day of the labelled year or month, so that it sorts and
 -- joins, but the value belongs to the period's end.
 --
--- IT RUNS INTO THE FUTURE, ON PURPOSE. Germany's series reach 2030 because several of them -
+-- It runs into the future, on purpose. Germany's series reach 2030 because several of them -
 -- `wind_onshore_planned_eeg_2023`, `solar_planned_eeg_2023`, `wind_offshore_planned_windseeg` -
 -- are statutory expansion targets rather than measurements. They are kept because the gap between
 -- a target and the build-out beside it is the interesting part, and they are named `_planned_` so
 -- that nothing mistakes one for the other.
 --
--- THREE UNITS. GW for capacity, GWh for battery storage capacity (the one series measuring energy
+-- Three units. Gw for capacity, GWh for battery storage capacity (the one series measuring energy
 -- rather than power), and MW for the monthly installation and decommissioning figures. `unit` is
 -- per row and carries the answer.
 ATTACH TABLE datasets.energy_charts_installed UUID '771dd2d6-b4f0-5107-a4a6-377af7f6c40e'

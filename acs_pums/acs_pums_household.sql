@@ -9,10 +9,10 @@
 --     WHERE vintage = 2024 AND period = '1-Year' AND TEN IN ('3') AND HINCP > 0
 --     GROUP BY STATE ORDER BY pct_burdened DESC
 --
--- WEIGHT WITH WGTP, not PWGTP - this table counts housing units, not people. A vacant unit has
+-- Weight with WGTP, not PWGTP - this table counts housing units, not people. A vacant unit has
 -- no people and still has a row. See acs_pums_person.sql on weighting generally.
 --
--- GROUP QUARTERS HAVE NO HOUSEHOLD RECORD WORTH THE NAME. A person in a prison, nursing home or
+-- Group quarters have no household record worth the name. A person in a prison, nursing home or
 -- dormitory gets a person record and a placeholder housing record whose SERIALNO contains 'GQ'.
 -- Filter on that if a question is about homes rather than about people.
 ATTACH TABLE datasets.acs_pums_household UUID '79a18c3e-1d06-566a-998a-e3d204cca541'

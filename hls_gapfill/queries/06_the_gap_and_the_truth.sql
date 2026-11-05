@@ -6,7 +6,7 @@
 -- actually saw; the bottom is `masked_image`, the same three with a real cloud shape zeroed
 -- out of one or more of them. Reconstructing the black is the whole problem.
 --
--- THE PIXELS ARE REACHABLE BY ARITHMETIC: 1,838 bytes of TIFF header and then 903,168
+-- The pixels are reachable by arithmetic: 1,838 bytes of TIFF header and then 903,168
 -- little-endian Int16, pixel-interleaved, so band b of pixel (x, y) is at 1-based index
 -- (y * 224 + x) * 18 + b. reinterpret() converts the whole range in one step - do not reach for
 -- substring() per pixel, which replicates the 1.8 MB blob once per array element.
@@ -14,7 +14,7 @@
 -- Both channels of the comparison are built as arrays while the row is still one row; only the
 -- arrays reach the ARRAY JOIN. The blob is never unnested.
 --
--- A FIXED STRETCH, not one anchored on the chip's own mean: the two rows have to be comparable
+-- A fixed stretch, not one anchored on the chip's own mean: the two rows have to be comparable
 -- to each other, and a mean computed over an image with a hole in it is not the same number as
 -- one computed over the image whole. These are surface reflectance scaled by 10,000, so 2,000
 -- is about 20% reflectance.

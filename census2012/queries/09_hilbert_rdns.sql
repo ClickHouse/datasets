@@ -1,7 +1,7 @@
 -- The reverse DNS of the whole internet, as a picture: which parts of IPv4 have PTR records.
 --     clickhouse client --queries-file 09_hilbert_rdns.sql > ipv4.png
 --
--- THE WHOLE IPv4 SPACE AS ONE 4096x4096 IMAGE, in the arrangement reversedns.space uses. Each
+-- The whole IPv4 space as one 4096x4096 image, in the arrangement reversedns.space uses. Each
 -- pixel is a /24 - 4096 x 4096 is 2^24 pixels and IPv4 is 2^32 addresses - and the pixels are
 -- laid out along a HILBERT CURVE rather than in reading order.
 --
@@ -14,7 +14,7 @@
 -- `hilbertDecode` is the whole of the geometry; the address shifted right by 8 bits IS the
 -- pixel's index along the curve.
 --
--- COLOURED BY WHAT FRACTION OF EACH /24 ANSWERS, not by how many rows fell in it: every address
+-- Coloured by what fraction of each /24 answers, not by how many rows fell in it: every address
 -- was looked up exactly once, so a count would draw the census's own coverage rather than the
 -- internet's. Black is a /24 with no PTR at all, red a tenth of it, yellow two thirds, white a
 -- block where every address resolves - the signature of a hosting provider that names each one.

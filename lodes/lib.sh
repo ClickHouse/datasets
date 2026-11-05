@@ -7,7 +7,7 @@
 # blocks, roughly three billion origin-destination pairs. No key, no registration, plain gzipped
 # CSV over HTTPS.
 #
-# VERSION 8, WHICH MEANS 2020 BLOCKS THROUGHOUT. LEHD restates its whole history on each decennial
+# Version 8, which means 2020 blocks throughout. LEHD restates its whole history on each decennial
 # geography; LODES7 is the same jobs on 2010 blocks. Loading both would be two incompatible
 # geographies in one table, so this takes LODES8 only and the crosswalk is the 2020 one.
 #
@@ -18,12 +18,12 @@
 # segment files (SA01, SE02, ...) are subsets whose contents are already columns of the S000/C000
 # file, so only the totals files are read.
 #
-# MAIN AND AUX. The OD files are organised by the state a job is worked in. `main` is the pairs
+# Main and AUX. The OD files are organised by the state a job is worked in. `main` is the pairs
 # whose worker also lives in that state, `aux` the pairs whose worker lives elsewhere. They are
 # complements: the union over all states is every job exactly once, and neither contains the
 # other. Both are loaded and `part` says which.
 #
-# THE CROSSWALK IS THE NATIONAL FILE. LEHD publishes one per state and one for the country; they
+# The crosswalk is the national file. LEHD publishes one per state and one for the country; they
 # hold the same rows, so only us_xwalk is read and a block appears once.
 
 LODES_BASE="${LODES_BASE:-https://lehd.ces.census.gov/data/lodes/LODES8}"

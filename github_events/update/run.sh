@@ -4,13 +4,13 @@
 # Keeps github_events current from both ends: the firehose continuously, the hourly archive
 # behind it.
 #
-# ONE DAEMON, TWO JOBS, because they run at completely different rates and neither may block the
+# One daemon, two jobs, because they run at completely different rates and neither may block the
 # other. The collector polls GitHub every second or so and must never pause; an archive pass
 # downloads and inserts an hourly file and takes minutes. So the collector is a child process
 # that runs uninterrupted, and this script - the parent - does an archive pass between naps and
 # restarts the child if it ever dies.
 #
-# NEEDS A TOKEN TO BE USEFUL. Unauthenticated the events API allows 60 requests an hour, which is
+# Needs a token to be useful. Unauthenticated the events API allows 60 requests an hour, which is
 # one a minute against a 300-event buffer - a few percent of the stream. Put one or more tokens
 # in GITHUB_TOKENS (comma or space separated) in config.env. Without one the collector still runs
 # and still inserts, and says plainly in the log and in github_events_firehose.authenticated that
@@ -43,7 +43,7 @@ start_collector() {
     collector=$!
     log "collector started (pid $collector, $([ -n "${GITHUB_TOKENS:-}" ] && echo authenticated || echo UNAUTHENTICATED))"
 }
-# THE NAP HAS TO BE KILLABLE, which a bare `sleep` is not. lib/common.sh holds the dataset lock
+# The NAP has to be killable, which a bare `sleep` is not. lib/common.sh holds the dataset lock
 # on an open descriptor and flock follows the descriptor, not the process - so every child
 # inherits the lock and keeps it alive. Kill this script during a plain `sleep 1800` and the
 # sleep is reparented to init, still holding the lock, and every restart for the next half hour

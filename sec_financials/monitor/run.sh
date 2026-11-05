@@ -62,7 +62,7 @@ assert_query "every presentation row belongs to a known filing" "
 assert_query "a filing appears once" "
     SELECT count() = uniqExact(adsh) FROM \`$DB\`.sec_financials_submissions"
 
-# THE CONSOLIDATED/BREAKDOWN DISTINCTION, which is the one thing a reader of this table has to
+# The consolidated/breakdown distinction, which is the one thing a reader of this table has to
 # understand. More than half the rows carry a `segments` qualifier and are components of a
 # figure that is also present; summing a tag without excluding them roughly doubles it. If a
 # future release stopped populating segments, every query written against this dataset would

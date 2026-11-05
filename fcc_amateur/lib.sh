@@ -5,7 +5,7 @@
 # every Sunday. The FCC serves only the current week and keeps no archive of past ones, so each
 # snapshot replaces the last.
 #
-# WHAT IS DELIBERATELY NOT LOADED
+# What is deliberately not loaded
 #
 # EN.dat carries, for all 1.7 million licensees, the full name and home street address; AM.dat
 # carries the name of a club licence's trustee; HD.dat carries the name of the person who certified
@@ -18,7 +18,7 @@
 # republish, unredacted, exactly what the table takes care not to - and it would build an archive
 # of weekly snapshots of it, which the FCC itself does not keep.
 #
-# THE FILE FORMAT
+# The file format
 #
 # Pipe-delimited, no header, no quoting, one record type per file, and CRLF line endings - so the
 # last field of every record carries a trailing carriage return. Field counts are fixed and uniform

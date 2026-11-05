@@ -10,13 +10,13 @@
 --     GROUP BY a_number
 --     HAVING first_terms = ['1','1','2','5','14','42']
 --
--- FLAT, NOT NESTED. The source publishes a sequence as one line of comma-separated terms, and
+-- Flat, not nested. The source publishes a sequence as one line of comma-separated terms, and
 -- every tool that has ever loaded it has made an array column. A row per term instead: it makes
 -- "the 40th term of every sequence" an ordinary WHERE rather than an arrayElement, lets the
 -- sort key do the work, and means a query for one term of one sequence reads one granule
 -- instead of a whole array.
 --
--- TWO VALUE COLUMNS, BECAUSE THE NUMBERS OUTGROW ANY INTEGER TYPE. Of the 17,807,561 terms here,
+-- Two value columns, because the numbers outgrow any integer type. Of the 17,807,561 terms here,
 -- 17,805,555 fit in an Int256 and 2,006 do not - the longest is 285 digits. `value` is the
 -- number when it fits and NULL when it does not; `value_str` is always exact. Arithmetic goes
 -- through `value`; equality, prefix matching and anything that must never be wrong goes through

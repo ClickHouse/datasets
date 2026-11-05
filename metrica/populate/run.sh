@@ -10,7 +10,7 @@ create_tables
 
 # metrica_cols <table> <what> - the read structure, or the SELECT list, for one table.
 #
-# THE TABLE HAS 128 COLUMNS AND THE FILE HAS 133, and both numbers are right. hits_v1 carries
+# The table has 128 columns and the file has 133, and both numbers are right. hits_v1 carries
 # `ParsedParams Nested(Key1 String, ..., ValueDouble Float64)`. The file serialises that as six
 # tab-separated array fields; the table holds it as ONE column - this schema was ATTACHed, so
 # the Nested was taken literally rather than flattened into six arrays, and it is stored as

@@ -8,7 +8,7 @@
 --     SELECT toYear(time) AS y, round(avg(value) / 1000, 1) AS mean_gw
 --     FROM datasets.neso_demand WHERE series = 'ND' GROUP BY y ORDER BY y
 --
--- EMBEDDED GENERATION IS AN ESTIMATE, AND IT IS THE INTERESTING PART. Britain has about 17 GW of
+-- Embedded generation is an estimate, and it is the interesting part. Britain has about 17 GW of
 -- solar and 6 GW of wind connected to distribution networks rather than to the transmission
 -- system, which means the operator cannot see it: it shows up as demand that did not happen. The
 -- EMBEDDED_SOLAR_GENERATION and EMBEDDED_WIND_GENERATION series are NESO's own estimate of it,
@@ -18,7 +18,7 @@
 -- demand, which adds station transformer load, pumping and interconnector exports. Neither is
 -- what the country consumed; for that, add the embedded estimates.
 --
--- LONG, NOT WIDE, because the source is not. Interconnectors arrive: IFA2 and NSL in 2021,
+-- Long, not wide, because the source is not. Interconnectors arrive: IFA2 and NSL in 2021,
 -- ElecLink in 2022, Viking in 2023, Greenlink in 2024. The published CSV grows a column each
 -- time and backfills the old years with `NA`, so a wide table here would be a schema change every
 -- time Britain plugged in another cable. A row per (time, series), and `NA` is stored as nothing

@@ -3,14 +3,14 @@
 
     convert.py <local tar.gz> <hierarchy> <work-dir> <skip-members> <batch-bytes>
 
-INCREMENTAL, BECAUSE THE BIGGEST HIERARCHY DOES NOT FIT. An earlier version wrote one TSV per
+Incremental, because the biggest hierarchy does not fit. An earlier version wrote one TSV per
 newsgroup and emitted them all once the tar had been read, which meant the whole hierarchy
 existed as TSV before a single row was inserted: dk's 8 GB tarball produced 17 GB of TSV, and
 `rec` at 408 GB would have wanted roughly 870 GB on top of the tarball itself. This version
 writes a fixed-size batch, hands it over, waits for it to be consumed, and reuses the file. Peak
 disk is the tarball plus two batches whatever the hierarchy's size.
 
-A BATCH IS NOT A NEWSGROUP, and it cannot be. The spool interleaves a parent group with its
+A batch is not a newsgroup, and it cannot be. The spool interleaves a parent group with its
 children - `dk/edb/.art1` and `dk/edb/spil/.art1` alternate - so a group is visited, left and
 returned to, and there is no point in the stream at which any group can be declared finished
 before the tar ends. Trying to make a group the unit is what produced the bug this loader was
@@ -18,7 +18,7 @@ born with: a converter that reopened each group's file on every visit reported 8
 dk.edb and delivered 5,041. So batches are cut on a byte budget, articles land in whatever batch
 they fall into, and per-group totals are only final at EOF.
 
-THE HANDOVER IS THE ABSENCE OF A FILE. Two slots, batch-0.tsv and batch-1.tsv, used alternately.
+The handover is the absence of a file. Two slots, batch-0.tsv and batch-1.tsv, used alternately.
 After filling one this prints a BATCH line naming it and moves to the other; before reusing a
 slot it waits for the loader to delete that file, which is the loader's acknowledgement that the
 rows are in the staging table. Two slots rather than one so the parse of the next batch overlaps
@@ -29,7 +29,7 @@ appends them to a durable file after the insert succeeds, so the running total s
 without this process having to checkpoint anything itself. The deltas are what make that work:
 a snapshot of every group's running total would have to be rewritten on every batch.
 
-SKIP-MEMBERS IS HOW A RESUME WORKS. gzip cannot be seeked, so resuming means reading the stream
+Skip-members is how a resume works. gzip cannot be seeked, so resuming means reading the stream
 again from the start - but members below the mark are counted and dropped without being parsed,
 extracted or written. Every member is counted, including directories and the .db overview files,
 so the mark means the same thing on every pass.
@@ -38,7 +38,7 @@ ARTICLES ONLY. The `.db` files beside the articles are binary NOV overview index
 copy of each article's Subject, From, Date and Message-ID. They are skipped: everything here is
 parsed from the articles themselves, so no header is taken on the index's word.
 
-READS A LOCAL FILE THAT HAS ALREADY BEEN SIZE-CHECKED. Reading the tarball straight off
+Reads a local file that has already been size-checked. Reading the tarball straight off
 archive.org works until the connection drops, and on this collection it drops often: repeated
 UNEXPECTED_EOF_WHILE_READING from both urllib and curl on the same file. The danger is that the
 failure is silent - a truncated gzip stream ends cleanly rather than raising - so a half-read
@@ -137,7 +137,7 @@ def esc(s):
 def arr(items):
     """A ClickHouse array literal of group names or message ids.
 
-    WHITESPACE IS REMOVED FROM EVERY ELEMENT, and that is not tidying - it is what keeps a
+    Whitespace is removed from every element, and that is not tidying - it is what keeps a
     malformed header from splitting a TSV row in half. Headers fold across lines, and a few
     clients fold them in the middle of a token rather than at a comma:
 

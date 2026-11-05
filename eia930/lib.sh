@@ -6,7 +6,7 @@
 # Measured 2026-10-17: downloaded in 15 seconds at 45 MB/s, and the copy on the server was stamped
 # the previous evening, so it is live rather than an archive.
 #
-# THE SHAPE OF THE FILE. One line per series, and the line carries its own data:
+# The shape of the file. One line per series, and the line carries its own data:
 #
 #   {"series_id":"EBA.BANC-ALL.NG.SUN.H", "name":"Net generation from solar for …",
 #    "units":"megawatthours", "start":"20190101T00", "end":"20261016T06",
@@ -50,10 +50,10 @@ print(m.get('last_updated', '')[:10])" "$1"
 # in three of them - see eia930.sql. Written once here and used by both the fact and the series
 # table, so the two cannot disagree about what a series is.
 #
-#   EBA.PJM-BC.D.H          -> ba=PJM  subregion=BC  measure=D
-#   EBA.CISO-ALL.NG.SUN.H   -> ba=CISO measure=NG    fuel=SUN
+#   EBA.PJM-BC.d.h          -> ba=PJM  subregion=BC  measure=D
+#   EBA.CISO-all.NG.sun.h   -> ba=CISO measure=NG    fuel=SUN
 #   EBA.TEC-FPC.ID.H        -> ba=TEC  counterparty=FPC measure=ID
-#   EBA.CPLW.CO2.EM.OIL.H   -> ba=CPLW measure=CO2   fuel=OIL
+#   EBA.CPLW.CO2.EM.oil.h   -> ba=CPLW measure=CO2   fuel=OIL
 eia930_id_columns() {
     cat <<'SQL'
     splitByChar('.', series_id) AS p,

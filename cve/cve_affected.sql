@@ -6,14 +6,14 @@
 --     SELECT vendor, product, count() FROM datasets.cve_affected
 --     WHERE vendor != '' GROUP BY vendor, product ORDER BY count() DESC LIMIT 20
 --
--- THE VERSION FIELDS ARE PROSE AS OFTEN AS THEY ARE VERSIONS. The format allows a range
+-- The version fields are prose as often as they are versions. The format allows a range
 -- (`version` with `less_than`), a single affected version, or free text - '2026.2.3 and all
 -- previous versions' is a real and common value. There is no version comparison that works
 -- across all of them, which is why they are kept verbatim rather than parsed into something
 -- that would be wrong a third of the time. `version_type` ('semver', 'custom', 'git', ...) is
 -- the CNA's own hint about how to read them.
 --
--- AN ENTRY WITH NO VERSIONS STILL GETS A ROW, with the version columns empty, because "this
+-- An entry with no versions still gets a row, with the version columns empty, because "this
 -- product is affected" is a claim worth keeping even when nobody said which releases.
 --
 -- `default_status` INVERTS THE MEANING OF THE LIST. Where it is 'affected', the versions listed

@@ -5,7 +5,7 @@ dataset_init
 
 assert_min_rows usa_structures 120000000
 
-# THE TWO AREA COLUMNS MUST AGREE. They are the same measurement in two units, so this is what
+# The two area columns must agree. They are the same measurement in two units, so this is what
 # notices a load that shifted a column along: 1 m2 = 10.7639 sq ft.
 assert_query "square metres and square feet agree" "
     SELECT countIf(abs(area_sqft - area_m2 * 10.7639) > greatest(1, area_sqft * 0.001)) / count() < 0.001

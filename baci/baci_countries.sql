@@ -9,7 +9,7 @@
 --     INNER JOIN datasets.baci_countries AS c ON c.country_code = b.exporter
 --     WHERE b.year = 2023 GROUP BY c.country_name ORDER BY exports_billion_usd DESC LIMIT 15
 --
--- NOT EVERY CODE IS AN M49 COUNTRY. CEPII adds codes for territories that M49 folds into their
+-- Not every code is an M49 country. CEPII adds codes for territories that M49 folds into their
 -- metropolitan state but that file customs returns of their own, and keeps historical reporters
 -- that no longer exist - Czechoslovakia, Serbia and Montenegro, the Netherlands Antilles - which
 -- is correct for a panel starting in 1995 and surprising if you expect a current country list.

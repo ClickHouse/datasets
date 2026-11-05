@@ -8,12 +8,12 @@
 --     SELECT label, round(avg(band_mean[8]), 0) AS nir, round(avg(band_mean[4]), 0) AS red
 --     FROM datasets.eurosat GROUP BY label ORDER BY nir / red DESC
 --
--- THE IMAGE IS A 107 KB CLOUD-OPTIMIZED GeoTIFF in `image`, uint16, thirteen bands, in the
+-- The image is a 107 KB cloud-optimized GeoTIFF in `image`, uint16, thirteen bands, in the
 -- UTM projection the Sentinel-2 tile was delivered in - so `crs` differs between rows and is
 -- not WGS 84. `lat` and `lon` are the patch centre in degrees, computed from the STAC bbox,
 -- and are the right thing to join or map on.
 --
--- THE PIXELS ARE REACHABLE WITHOUT A TIFF DECODER, which is what makes the imagery in this
+-- The pixels are reachable without a TIFF decoder, which is what makes the imagery in this
 -- table renderable from SQL alone. The files are uncompressed: 64 x 64 x 13 bands x 2 bytes is
 -- 106,496 and the files are 107,244, so 748 bytes of header and then the samples, pixel
 -- interleaved - all thirteen bands of one pixel, then the next. Sample b of pixel (x, y) is a
@@ -25,12 +25,12 @@
 -- every pixel of forest-1 gives a mean of 1149.479 against the 1149.535 the source states, and
 -- all thirteen bands track. queries/06 renders a patch from it and queries/07 renders 256.
 --
--- THE BAND STATISTICS ARE PRECOMPUTED, which is what makes this table useful without decoding
+-- The band statistics are precomputed, which is what makes this table useful without decoding
 -- anything: band_mean[4] is the mean of band 4 over the patch's 4,096 pixels. The arrays are
 -- parallel and thirteen long, in Sentinel-2 band order - B01 coastal aerosol through B12 SWIR,
 -- with B08A as the ninth. Most questions about this dataset can be answered from them alone.
 --
--- THE CLASSES ARE NOT BALANCED, which is the natural assumption and is wrong. The ten labels
+-- The classes are not balanced, which is the natural assumption and is wrong. The ten labels
 -- split 3,000 / 2,500 / 2,000 - annual-crop, forest, herbaceous-vegetation, residential and
 -- sea-lake have 3,000 each; highway, industrial, permanent-crop and river 2,500; pasture 2,000 -
 -- so a classifier's accuracy here is mildly inflated by the prior, and a per-label count of

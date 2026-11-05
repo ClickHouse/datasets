@@ -16,22 +16,22 @@
 --     WHERE b.hs = 'HS92' AND b.year = 2023 AND b.exporter = 156
 --     GROUP BY p.description ORDER BY billion_usd DESC LIMIT 10
 --
--- VALUES ARE THOUSANDS OF US DOLLARS, NOT DOLLARS. A flow of 1.25 is $1,250. This is CEPII's
+-- Values are thousands of US dollars, not dollars. A flow of 1.25 is $1,250. This is CEPII's
 -- unit and it is kept, because changing it would make every published figure computed from BACI
 -- disagree with this table by a factor of a thousand. Quantities are metric tons.
 --
--- QUANTITY IS MISSING FOR ABOUT 2.5% OF FLOWS AND THAT IS NOT ZERO. The value is always known -
+-- Quantity is missing for about 2.5% of flows and that is not zero. The value is always known -
 -- a customs declaration has a price - but the tonnage is often not reported, and 275,073 of
 -- 2020's 10.6 million flows have none. Nullable, so that avg(quantity) and sum(quantity) skip
 -- them rather than averaging in zeroes, and so that unit values (value/quantity) are null rather
 -- than infinite.
 --
--- THE PRODUCT CODE IS A STRING BECAUSE OF ITS LEADING ZERO. 347 of the 5,022 HS6 codes begin
+-- The product code is a string because of its leading zero. 347 of the 5,022 HS6 codes begin
 -- with 0 - chapter 01 is live animals, 09 is coffee and spice - and read as a number '010111'
 -- becomes 10111, which matches no product in baci_products and silently drops every live horse
 -- from the analysis.
 --
--- ONE NOMENCLATURE, HS92. CEPII publishes the same trade seven times, once per Harmonized System
+-- One nomenclature, HS92. CEPII publishes the same trade seven times, once per Harmonized System
 -- revision (HS92, HS96, HS02, HS07, HS12, HS17, HS22), because the HS is renumbered every five
 -- years or so. They are not seven datasets - they are one dataset in seven classifications, and
 -- summing across them would count world trade seven times. HS92 is loaded because it is the only

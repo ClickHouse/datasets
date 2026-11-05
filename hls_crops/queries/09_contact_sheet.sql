@@ -7,7 +7,7 @@
 -- irrigation circles on the high plains, then dryland wheat in squares a mile on a side, then
 -- the braided Missouri and Mississippi, then the humid east.
 --
--- THE STRETCH IS FIXED HERE AND ADAPTIVE IN queries/06, and the difference is the point. Dividing
+-- The stretch is fixed here and adaptive in queries/06, and the difference is the point. Dividing
 -- by each band's own mean flatters a single chip and destroys the comparison between chips: a
 -- bare field and a forest both come out mid-grey, and the colour balance of every cell is
 -- different. Dividing every chip by the same number - these are surface reflectance scaled by

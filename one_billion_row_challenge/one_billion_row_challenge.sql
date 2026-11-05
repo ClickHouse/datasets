@@ -14,7 +14,7 @@
 --     SELECT station, min(temperature), round(avg(temperature), 1), max(temperature)
 --     FROM datasets.one_billion_row_challenge GROUP BY station ORDER BY station
 --
--- NOT STORED AS THE ORIGINAL TEXT, on purpose. 1BRC ships a generator rather than a file, and the
+-- Not stored as the original text, on purpose. 1BRC ships a generator rather than a file, and the
 -- file it generates is 13 GB of `Hamburg;12.0` lines whose only interesting property is that it is
 -- slow to parse. Preserving that would mean preserving the parsing problem rather than the data.
 -- What is kept is the measurement.

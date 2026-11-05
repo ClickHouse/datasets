@@ -14,7 +14,7 @@ assert_query "every article file found on a tape became a row" "
 assert_query "a tape is recorded once" "
     SELECT count() = uniqExact(tape) FROM \`$DB\`.usenet_tapes FINAL"
 
-# THE GROUP COMES FROM THE HEADER, NOT THE PATH, and this is the assertion that enforces it.
+# The group comes from the header, not the path, and this is the assertion that enforces it.
 # An earlier version derived it from the directory and invented 25,129 newsgroups - `b1.advising`
 # for a group called `advising` - because the archive interposes a volume directory on some
 # tapes and not others. Usenet had a few thousand groups in 1991, not twenty-five thousand.
@@ -48,7 +48,7 @@ assert_query "the archive starts in the early eighties" "
     SELECT min(date) < toDateTime('1984-01-01 00:00:00')
     FROM \`$DB\`.usenet_articles WHERE date > toDateTime('1979-01-01 00:00:00')"
 
-# THE UUCP PATH is what this archive has that nothing else does. If it stopped being populated
+# The UUCP path is what this archive has that nothing else does. If it stopped being populated
 # the dataset would lose the thing that makes it a record of the pre-internet network.
 assert_query "most articles carry their UUCP bang path" "
     SELECT countIf(route != '') / count() > 0.9 FROM \`$DB\`.usenet_articles"

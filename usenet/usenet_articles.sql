@@ -11,7 +11,7 @@
 --     WHERE newsgroup IN ('comp.sys.amiga', 'comp.sys.mac', 'comp.sys.ibm.pc')
 --     GROUP BY y, newsgroup ORDER BY y, newsgroup
 --
--- A FIFTH OF ARTICLES ARE CROSSPOSTED, AND THE ARCHIVE STORES THEM ONCE. 21% carry more than
+-- A fifth of articles are crossposted, and the archive stores them once. 21% carry more than
 -- one group in their `Newsgroups` header, but each is filed under a single directory and
 -- appears here once - unlike the Enron corpus, counting rows does not double anything. The
 -- consequence is the other way round: `newsgroup` is the ONE group the tape filed it under,
@@ -25,7 +25,7 @@
 -- is the actual store-and-forward hop list a message took across the pre-internet network, read
 -- right to left. It is a map of how machines were connected in 1989.
 --
--- ABOUT 2.7% OF ARTICLES HAVE NO USABLE DATE OR MESSAGE-ID. These are 1980s messages written by
+-- About 2.7% of articles have no usable date or message-ID. These are 1980s messages written by
 -- dozens of incompatible news implementations, recovered from decaying tapes; some headers are
 -- truncated or corrupt. An article whose Date cannot be parsed is loaded with a zero date
 -- rather than dropped, because the article is still the archive's content - but a time series

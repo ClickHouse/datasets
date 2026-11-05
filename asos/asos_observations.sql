@@ -8,21 +8,21 @@
 --     SELECT toYear(valid) AS y, round(avg(tmpc), 2) FROM datasets.asos_observations
 --     WHERE station = 'ORD' AND tmpc IS NOT NULL GROUP BY y ORDER BY y
 --
--- NULL MEANS THE SENSOR DID NOT REPORT, and that is most of this table. A station reports the
+-- Null means the sensor did not report, and that is most of this table. A station reports the
 -- fields its instruments carry: gust only when there was one, p01m only when the hour was
 -- metered, mslp only where a barometer is reduced to sea level. Every measurement is Nullable
 -- and an average over a column is an average over the stations that report it, which is not
 -- the same as an average over the network.
 --
--- THE SAME READING APPEARS TWICE IN TWO UNITS, because METAR is an aviation format and the US
+-- The same reading appears twice in two units, because METAR is an aviation format and the US
 -- aviation world is imperial while the science is metric: tmpf/tmpc, dwpf/dwpc and p01i/p01m
 -- are exact conversions of each other. Both are kept - they are the source's own columns, and
 -- a column that is a linear function of its neighbour costs almost nothing once compressed.
 --
--- UNITS ARE THE AVIATION ONES WHERE THERE IS NO METRIC TWIN. Wind speed is knots, altimeter is
+-- Units are the aviation ones where there is no metric twin. Wind speed is knots, altimeter is
 -- inches of mercury, visibility is statute miles, sea level pressure is millibars.
 --
--- SUB-MINUTE DUPLICATES ARE REAL. A station issues a routine hourly METAR and a SPECI when
+-- Sub-minute duplicates are real. A station issues a routine hourly METAR and a SPECI when
 -- conditions change sharply, so two rows a minute apart for one station are two observations,
 -- not a double insert.
 ATTACH TABLE datasets.asos_observations UUID '702ca4a5-af73-5ccc-92d4-f568e48d7b03'

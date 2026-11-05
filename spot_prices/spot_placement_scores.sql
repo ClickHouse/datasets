@@ -6,7 +6,7 @@
 -- - so it shows capacity tightening and loosening in a way a price curve does not. Companion to
 -- [spot_prices](../spot_prices/), which has the prices.
 --
--- IT IS SAMPLE MONTHS, NOT A CONTINUOUS SERIES, and that is the first thing to know before
+-- It is sample months, not a continuous series, and that is the first thing to know before
 -- plotting anything from it. The source is a paper's reproducibility artifact rather than an
 -- archive service, so it contains the months the paper needed: JUNE 2025 and MARCH 2026 for the
 -- scores, plus six days of JANUARY 2024 for the AWS target-capacity probe. There is nothing in
@@ -21,7 +21,7 @@
 -- instance type in the same zone scores 3 for one machine and 1 for fifty; every query that does
 -- not pin or group by it is mixing those together. The archive asked for 1, 5, 10, ... 50.
 --
--- AND THE CAPACITIES ARE NOT SIMULTANEOUS, which is the trap that follows from it. The main
+-- And the capacities are not simultaneous, which is the trap that follows from it. The main
 -- stream asks for ONE capacity per ten-minute slot and rotates through the eleven, so a given
 -- instant carries exactly one `target_capacity` and two capacities are always an hour and fifty
 -- minutes apart. Comparing them is comparing different moments; over a month that averages out,
@@ -30,12 +30,12 @@
 -- `spotlake-targetcapacity` rows, the January 2024 AWS probe, which asked for 2, 3, 4, 5, 20 and
 -- 30 together. Those two are where a same-instant comparison is actually sound.
 --
--- SCORE -1 IS NOT A LOW SCORE. It is the vendor declining to answer - Azure's
+-- Score -1 is not a low score. It is the vendor declining to answer - Azure's
 -- `RestrictedSkuNotAvailable` and `DataNotFoundOrStale`, which mean the subscription may not
 -- buy that SKU there at all, rather than that capacity is tight. It is 42% of the Azure rows.
 -- Exclude it from averages; counting it is a measure of catalogue coverage, not of capacity.
 --
--- THE SCALE IS ORDINAL, NOT A PROBABILITY. 3 is "very likely", 1 is "unlikely", and the vendors
+-- The scale is ordinal, not a probability. 3 is "very likely", 1 is "unlikely", and the vendors
 -- publish no mapping to a success rate. Azure's own stream spells them 'High'/'Medium'/'Low',
 -- which this table stores as 3/2/1; the paper's provisioning experiments are what tie them to
 -- real outcomes, and they are not in here.
@@ -52,7 +52,7 @@
 -- (doi 10.5281/zenodo.20351146) rather than the monthly archive, and the January 2024 AWS probe
 -- in it is, in the authors' words, the sole surviving copy.
 --
--- THE SOURCE CARRIES TWO COLUMNS THIS TABLE DELIBERATELY DROPS. Its `T3` and `T2` are the
+-- The source carries two columns this table deliberately drops. Its `T3` and `T2` are the
 -- largest capacity still scoring 3 and still scoring 2 - but within one file they are just
 -- `target_capacity` repeated wherever the score matches, verified exactly, so they are
 -- recomputable here with max(target_capacity) and carry nothing a row does not already say.

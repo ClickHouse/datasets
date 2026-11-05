@@ -12,7 +12,7 @@
 --            sumIf(value, fuel = 'SUN') / sumIf(value, measure = 'NG' AND fuel = '') AS solar_share
 --     FROM datasets.eia930 WHERE ba = 'CISO' AND measure = 'NG' GROUP BY m ORDER BY m
 --
--- THE SERIES ID IS THE SCHEMA. EIA encodes everything in a dotted string and this table takes it
+-- The series ID is the schema. EIA encodes everything in a dotted string and this table takes it
 -- apart, because `EBA.PJM-BC.D.H` is not something anyone should have to parse in a WHERE clause:
 --
 --   EBA.<ba>-ALL.D.H            demand                       ba=PJM  measure=D

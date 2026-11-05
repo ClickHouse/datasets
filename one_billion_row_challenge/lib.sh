@@ -1,6 +1,6 @@
 # The One Billion Row Challenge dataset. https://github.com/gunnarmorling/1brc
 #
-# THERE IS NO FILE TO DOWNLOAD. 1BRC ships a generator, not a dataset: everyone who takes part runs
+# There is no file to download. 1BRC ships a generator, not a dataset: everyone who takes part runs
 # CreateMeasurements.java and gets their own billion rows. So this dataset is generated too - by
 # ClickHouse, server-side, from the same 413 stations and the same distribution - and the generator
 # is reproduced here faithfully rather than approximated.

@@ -3,17 +3,17 @@
 
     convert.py <all_ocr.jsonl> <out.tsv>   -> TSV; prints "documents=N pages=N empty=N" to stderr
 
-ONE ROW PER PAGE, NOT PER DOCUMENT. The source gives one record per document with the pages run
+One row per page, not per document. The source gives one record per document with the pages run
 together and separated by `=== Page N ===` markers. A document averages 25 pages and the longest
 run to hundreds, so document-level rows would be unqueryable blobs; page-level rows are what a
 citation refers to anyway.
 
-THE MARKERS ARE THE ONLY PAGE BOUNDARY and they are trusted, but not blindly: the number in the
+The markers are the only page boundary and they are trusted, but not blindly: the number in the
 marker is used rather than a running counter, so a document whose markers skip or repeat keeps
 the source's own numbering rather than silently renumbering to something tidier that would not
 match the PDF.
 
-A DOCUMENT WITH NO MARKERS AND NO TEXT IS STILL A PAGE. 2,307 of 8,150 documents OCR'd to
+A document with no markers and no text is still a page. 2,307 of 8,150 documents OCR'd to
 nothing. Dropping them would make the table smaller and the corpus a lie: the page exists in the
 production, it is simply unreadable, and a query that finds nothing needs to be able to tell
 "not in the files" from "not legible". They are emitted with empty text and confidence 0.

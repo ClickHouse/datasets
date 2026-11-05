@@ -3,7 +3,7 @@
 
   convert.py <oeisdata.tar.gz> <out-prefix>
 
-THE SOURCE IS 400,379 SMALL FILES IN A TARBALL, one per sequence, in the OEIS internal format -
+The source is 400,379 small files in a tarball, one per sequence, in the OEIS internal format -
 a line-oriented thing where each line is `%X Annnnnn <content>` and X says what the content is.
 Only five of the twenty-odd line types are needed here:
 
@@ -17,7 +17,7 @@ Only five of the twenty-odd line types are needed here:
 The tarball is read as a STREAM. Extracting it first would be 400,379 inodes and several minutes
 of filesystem; tarfile walks it in one pass.
 
-TWO VALUE COLUMNS. Of 17.8 million terms, 2,006 do not fit in an Int256 - the longest is 285
+Two value columns. Of 17.8 million terms, 2,006 do not fit in an Int256 - the longest is 285
 digits. `value` is empty (NULL) for those and `value_str` always carries the exact digits. The
 test is by VALUE, not by digit count: Int256 holds every 76-digit number and only some 77-digit
 ones, so counting digits would wrongly reject about a thousand terms that fit perfectly well.

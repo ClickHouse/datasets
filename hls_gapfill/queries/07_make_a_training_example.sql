@@ -12,7 +12,7 @@
 -- of that date set to zero wherever the mask is 1. The mask chosen here covers 34% of the
 -- frame, which is about as much as you can blank and still see what the picture was.
 --
--- THE MASK IS A SCALAR SUBQUERY, which is what keeps this cheap: one row of
+-- The mask is a scalar subquery, which is what keeps this cheap: one row of
 -- hls_gapfill_cloud_masks is read, decoded to a 50,176-element array once, and captured by the
 -- lambda. Joining the two tables and then unnesting would copy a blob per canvas pixel.
 --

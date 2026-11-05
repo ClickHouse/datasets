@@ -62,7 +62,7 @@ EOF
         esac
         printf '%s %s cd %s && lib/run.sh %s update --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
-    # MONITORS ARE STAGGERED ACROSS THE HOUR, one minute apart, and that is not tidiness.
+    # Monitors are staggered across the hour, one minute apart, and that is not tidiness.
     #
     # They all used to default to the same "30 6 * * *". With the 27 datasets this machine
     # scheduled until 2026-11-01 that was survivable; at 105 it was not. Every monitor queries
@@ -88,7 +88,7 @@ EOF
         printf '%s %s cd %s && lib/run.sh %s monitor --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
     # Aggregated monitoring report (records results into the datasets.monitoring table).
-    # NO DATASET LIST HERE, deliberately. cron refuses a line longer than about a kilobyte with
+    # No dataset list here, deliberately. cron refuses a line longer than about a kilobyte with
     # "Error: command too long" and then ignores the ENTIRE FILE - every other job stops being
     # scheduled, silently. Naming 105 datasets made a 1,136-character line and did exactly that
     # on 2026-11-01. monitor-all.sh falls back to DATASETS_CRON_DATASETS, which is the same list.

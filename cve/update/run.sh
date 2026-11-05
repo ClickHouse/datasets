@@ -6,12 +6,12 @@
 # Applies the CVE Program's hourly delta, refreshes CISA's known-exploited list, and takes the
 # day's EPSS scores.
 #
-# THE DELTA IS WHOLE RECORDS, NOT DIFFS. Every CVE that changed in the last hour appears in full,
+# The delta is whole records, not diffs. Every CVE that changed in the last hour appears in full,
 # so applying it is an ordinary insert and the ReplacingMergeTree collapses the older copy on
 # merge. That is also why the child tables' sort keys identify a row rather than merely locate
 # it: a re-filed record must replace its own rows, not add to them.
 #
-# A DELETED CLAIM STILL NEEDS FINAL. If a CNA removes a product from a record, the old row has
+# A deleted claim still needs final. If a CNA removes a product from a record, the old row has
 # nothing to replace it and survives until a full reload from populate. Deletions are rare and a
 # periodic populate is the remedy; this is the cost of taking the cheap path hourly.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"

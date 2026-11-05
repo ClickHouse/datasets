@@ -20,7 +20,7 @@ assert_query "every year loaded exactly what its file contained" "
 assert_query "a year is loaded once" "
     SELECT count() = uniqExact((hs, year)) FROM \`$DB\`.baci_years FINAL"
 
-# ONE RELEASE ONLY. CEPII re-estimates the whole reconciliation each January, so two releases in
+# One release only. CEPII re-estimates the whole reconciliation each January, so two releases in
 # one table means 2010 is partly V202501 and partly V202401 - wrong in a way no row count sees.
 assert_query "every year comes from the same CEPII release" "
     SELECT uniqExact(version) = 1 FROM \`$DB\`.baci_years FINAL"
@@ -53,7 +53,7 @@ assert_query "every product is in the nomenclature" "
     SELECT count() = 0 FROM \`$DB\`.baci AS b
     WHERE (b.hs, b.product) NOT IN (SELECT (hs, product) FROM \`$DB\`.baci_products)"
 
-# THE LEADING ZERO. 347 of the 5,022 HS6 codes begin with 0, and if the column were ever read as
+# The leading zero. 347 of the 5,022 HS6 codes begin with 0, and if the column were ever read as
 # a number they would silently become five-character codes matching nothing. Checking the code
 # table alone is not enough - the referential check above would still pass if BOTH sides lost the
 # zero - so this checks the width of the codes actually used by flows.

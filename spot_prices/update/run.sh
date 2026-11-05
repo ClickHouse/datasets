@@ -6,7 +6,7 @@
 # timeout: 30m
 # Fetches prices published since the latest timestamp in the table.
 #
-# ONLY THE EVENT FEED IS LIVE. The archive half of this table stops in 2024 and is imported once
+# Only the event feed is live. The archive half of this table stops in 2024 and is imported once
 # by populate; this keeps the AWS price-change events current. max(time) is therefore taken over
 # the aws-api rows alone - the SpotLake snapshots would otherwise set the cursor to wherever
 # their archive happened to end.

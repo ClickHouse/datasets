@@ -3,12 +3,12 @@
 
     collect.py          reads its configuration from the environment; see firehose/run.sh
 
-WHY THIS EXISTS. GH Archive has been losing most of the events since early 2026
+Why this exists. GH Archive has been losing most of the events since early 2026
 (igrigorik/gharchive.org#310, #312, #320, #323) and its hourly files are the only public record,
 so the only way to have a complete present is to collect it ourselves. This is a from-scratch
 reimplementation of what the archive's crawler does, not a port of it.
 
-WHAT THE API GIVES YOU, measured rather than assumed:
+What the API gives you, measured rather than assumed:
 
   - /events returns 100 events a page and THREE PAGES, and that is the server's limit rather
     than a choice made here. Page 4 is HTTP 422, "In order to keep the API fast for everyone,
@@ -26,14 +26,14 @@ WHAT THE API GIVES YOU, measured rather than assumed:
   - 60 requests an hour unauthenticated, 5,000 a token. Sixty an hour is one a minute, which is
     the x-poll-interval case: USABLE COVERAGE NEEDS A TOKEN.
 
-THE SHAPE OF THE LOOP. Fetch page 1. Every event we have not seen goes in the batch. If page 1
+The shape of the loop. Fetch page 1. Every event we have not seen goes in the batch. If page 1
 was entirely new, the window has moved further than one page and we fetch page 2, and the same
 for page 3 - so in the steady state this is one request a cycle and it deepens by itself exactly
 when it is falling behind. That is also the signal for the interval: a cycle that found no
 overlap at all is a cycle that lost events, and the poll gets faster; a cycle that was mostly
 overlap is wasting quota, and it gets slower.
 
-IT DOES NOT TRANSFORM ANYTHING. The batch is the raw event JSON exactly as GitHub sent it, piped
+It does not transform anything. The batch is the raw event JSON exactly as GitHub sent it, piped
 into a wrapper script that hands it to the same SQL the hourly archive loader uses. There is one
 definition of the eighty columns and the firehose cannot drift from the files.
 """
@@ -70,7 +70,7 @@ def log(msg):
 class Budget:
     """What one credential is allowed to spend, straight from the response headers.
 
-    THE LIMIT IS THE ONLY THING THAT BOUNDS THE POLL RATE, so it is tracked rather than assumed:
+    The limit is the only thing that bounds the poll rate, so it is tracked rather than assumed:
     every response carries x-ratelimit-remaining and x-ratelimit-reset, and the interval is held
     at whatever spreads what is left over the time left. Exhausting the hour would mean a gap of
     up to an hour, which is far worse than polling slightly slower.
@@ -96,7 +96,7 @@ class Budget:
 def last_page(headers):
     """The last page number the server says exists, from the Link header.
 
-    THE PAGE COUNT IS THE SERVER'S TO DECIDE. Hardcoding 3 would be right today and wrong the
+    The page count is the server's to decide. Hardcoding 3 would be right today and wrong the
     day GitHub changes it in either direction - too few pages wastes the buffer, too many spends
     quota on 422s. Link gives the answer on every response.
     """
@@ -251,7 +251,7 @@ def main():
         while len(seen) > SEEN_MAX:
             seen.popitem(last=False)
 
-        # THE INTERVAL FOLLOWS THE OVERLAP. No overlap at all means the window moved past us and
+        # The interval follows the overlap. No overlap at all means the window moved past us and
         # events were lost; plenty of overlap means we are paying for data we already have.
         if new_here and not overlap_here:
             interval = max(MIN_INTERVAL, interval / 2)

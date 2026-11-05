@@ -2,13 +2,13 @@
 #
 # https://source.coop/abry-tudelft/eubucco  -  ODbL, inherited from OpenStreetMap.
 #
-# A COUNTRY IS THE UNIT. The mirror publishes the same buildings twice: `country/`, 27 files of
+# A country is the unit. The mirror publishes the same buildings twice: `country/`, 27 files of
 # 106 GB, and `h3/`, 3,198 files of 66 GB cut into H3 cells. The H3 tree is more granular and
 # would load in smaller pieces, but it carries no country column, and the country is the
 # dimension this data is actually about - attribute coverage varies by national cadastre, not
 # by hexagon. So the country files are the source and the ISO code comes from the filename.
 #
-# THE GEOMETRY IS READ AS RAW BYTES AND DECODED PER ROW. This is the part that matters.
+# The geometry is read as raw bytes and decoded per row. This is the part that matters.
 # Italy's file mixes Polygon and MultiPolygon in one column; GeoParquet types that as the
 # catch-all `Geometry`, and ClickHouse then reads it as neither:
 #
@@ -47,7 +47,7 @@ eubucco_rows() {
 
 # eubucco_load_country <ISO3>
 #
-# AREA IS CARTESIAN AND SCALED BY LATITUDE, the same approximation microsoft_buildings uses:
+# Area is cartesian and scaled by latitude, the same approximation microsoft_buildings uses:
 # the ring's area in square degrees times the length of a degree of longitude at this latitude.
 # Equirectangular, which at the size of a building is accurate to far better than the tracing
 # error, and it avoids reprojecting 200 million polygons to measure them. It is taken over the
@@ -81,7 +81,7 @@ eubucco_load_country() {
                    -- 3 is a WKB polygon, 6 a multipolygon; a polygon becomes a one-part
                    -- multipolygon so every row has the same shape.
                    --
-                   -- EACH READER IS FED A SHAPE IT CAN READ, which is why the condition
+                   -- Each reader is fed a shape it can read, which is why the condition
                    -- appears twice. if() is not short-circuit: both branches are evaluated
                    -- for every row, so readWKBMultiPolygon sees the polygons too and stops
                    -- the query with: expected geometry type MultiPolygon, got variant index 3.

@@ -5,11 +5,11 @@
 # domain by way of the Federal Energy Regulatory Commission, which made the mailboxes public
 # during its investigation into Enron's collapse.
 #
-# ONE UNIT OF WORK, because the corpus is one file and has not changed in a decade. The table is
+# One unit of work, because the corpus is one file and has not changed in a decade. The table is
 # replaced whole; there is nothing incremental to do and no ledger of parts, only a record of
 # what the single load contained.
 #
-# THE ARRAYS GO IN AS LITERALS. convert.py emits `['a@b','c@d']` for the address columns and the
+# The arrays go in as literals. convert.py emits `['a@b','c@d']` for the address columns and the
 # TSV reader parses those as Array(String) directly, which is why the escaping in convert.py has
 # to handle both TSV and ClickHouse string quoting.
 

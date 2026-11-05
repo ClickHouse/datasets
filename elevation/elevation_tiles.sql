@@ -10,7 +10,7 @@
 --     SELECT tile, round(lat, 3) AS lat, round(lon, 3) AS lon, min_m, max_m
 --     FROM datasets.elevation_tiles ORDER BY max_m DESC LIMIT 1
 --
--- THIS IS NOT SRTM, THOUGH IT CONTAINS IT. The source is the Mapzen/Tilezen Terrain Tiles
+-- This is not SRTM, though it contains it. The source is the Mapzen/Tilezen Terrain Tiles
 -- service, which composites fourteen elevation models into one seamless surface: SRTM for the
 -- land between roughly 60 N and 56 S, GMTED2010 elsewhere, ArcticDEM above 60 N, 3DEP in the
 -- United States, EU-DEM across Europe, CDEM in Canada, national models for the UK, Austria,
@@ -19,7 +19,7 @@
 -- the resolution of a given pixel depends on which source covered it. `tile` is the key to the
 -- provenance: Tilezen publishes a footprints database naming the source images per area.
 --
--- EVERY ROW IS AN ARRAY OF 360,000 Int16, ROW-MAJOR FROM THE NORTH-WEST CORNER. Height of the
+-- Every row is an array of 360,000 Int16, row-major from the north-west corner. Height of the
 -- pixel at (row, col), row counting south from the top:
 --
 --     elevation[row * 600 + col + 1]
@@ -45,7 +45,7 @@
 --
 --     arrayFilter(x -> x > -12000 AND x < 9000, elevation)
 --
--- THAT FILTER CANNOT CATCH EVERYTHING, AND min_m/max_m SHOULD BE READ WITH THAT IN MIND. A
+-- That filter cannot catch everything, and min_m/max_m should be read with that in mind. A
 -- global threshold cannot tell 8,774 m in Nepal, which is real, from 8,774 m in the Philippines,
 -- which is not - and the latter is in N01E122, a tile whose mean is -2,585 m because it is
 -- mostly the Celebes Sea and which has exactly two pixels above 3,000 m in 12.97 million. The
@@ -53,7 +53,7 @@
 -- single pixel, check it against the neighbourhood rather than trusting min_m or max_m; for
 -- anything aggregate, mean_m over 360,000 samples is not measurably moved by one of them.
 --
--- THE SOURCE OVERLAPS ITSELF TWICE OVER AND THIS TABLE DOES NOT, so summing over it counts
+-- The source overlaps itself twice over and this table does not, so summing over it counts
 -- every point on Earth exactly once.
 --
 --   Within a tile: a .hgt is 3601 x 3601 and covers a whole degree inclusive of both edges, so

@@ -5,13 +5,13 @@
 -- 600 x 600 heights become a 600 x 600 image, one pixel per sample - no scaling, because the
 -- canvas is set to the raster rather than the other way round.
 --
--- IT IS HILLSHADE, NOT JUST COLOUR. A hypsometric tint alone makes a mountain range look like a
+-- It is hillshade, not just colour. A hypsometric tint alone makes a mountain range look like a
 -- stain; what makes relief legible is lighting it. The slope is the difference between a pixel
 -- and its neighbour to the west and to the north, and the shade is how much that slope faces a
 -- sun in the north-west - the direction cartographers always use, because a light from the
 -- south-east makes valleys read as ridges to most people.
 --
--- THE ARRAY IS NEVER ARRAY JOINed WITH THE ROW. The three channels are built as arrays while the
+-- The array is never array joined with the row. The three channels are built as arrays while the
 -- row is still one row; only they are unnested.
 SELECT modulo(i - 1, 600) AS x,
        intDiv(i - 1, 600) AS y,

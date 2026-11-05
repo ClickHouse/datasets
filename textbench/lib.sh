@@ -5,11 +5,11 @@
 # straight out of S3 by the server and written to the dataset's own disk, so the load needs no
 # scratch space beyond what ClickHouse uses for merges.
 #
-# ONE FILE IS ONE UNIT, and the ledger records it when it lands. That matters more here than
+# One file is one unit, and the ledger records it when it lands. That matters more here than
 # anywhere else in this collection: a run of this size will be interrupted, and restarting two
 # terabytes from the beginning is not an option.
 #
-# THE BENCHMARK'S OWN CREATE STATEMENT IS NOT QUITE THE PARQUET. It omits TimestampTime, which is
+# The benchmark's own create statement is not quite the parquet. It omits TimestampTime, which is
 # in every file. The columns are named explicitly below rather than relying on SELECT *, so a
 # change at either end is a loud error instead of a silent column shift.
 

@@ -12,12 +12,12 @@
 --     WHERE country = 'de' AND time >= '2025-06-21' AND time < '2025-06-22'
 --     GROUP BY h ORDER BY h
 --
--- ONE ROW PER MEASUREMENT, not per timestamp. The source returns a column per production type and
+-- One row per measurement, not per timestamp. The source returns a column per production type and
 -- the set of types differs by country and by year - Germany has lignite and offshore wind, Cyprus
 -- has neither - so a wide table would be a schema change every time a country commissioned a new
 -- kind of power station. A row per (country, time, series) is the same data with none of that.
 --
--- WHAT IS MISSING IS NOT ZERO. A country that does not report geothermal has no geothermal row,
+-- What is missing is not zero. A country that does not report geothermal has no geothermal row,
 -- rather than a row of zero: the source sends null and a null is kept as an absence. Geothermal
 -- output of zero and no geothermal plants are different facts and they look identical once you
 -- store the second as the first.

@@ -15,7 +15,7 @@ for a in "$@"; do case "$a" in --record) record=1 ;; *) selected+=("$a") ;; esac
 # With nothing named, fall back to DATASETS_CRON_DATASETS - the datasets this machine actually
 # has - exactly as lib/cron.sh does, and only then to every monitor in the repository.
 #
-# THE FALLBACK EXISTS BECAUSE THE CRON LINE CANNOT CARRY THE LIST. Naming 105 datasets makes a
+# The fallback exists because the cron line cannot carry the list. Naming 105 datasets makes a
 # 1,136-character command, and cron refuses a line that long with "Error: command too long" and
 # then IGNORES THE WHOLE FILE - every other job in it silently stops being scheduled. Keep this
 # command short.

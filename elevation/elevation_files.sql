@@ -6,7 +6,7 @@
 --
 --     SELECT count(), formatReadableSize(sum(bytes)) FROM datasets.elevation_files
 --
--- THE UNIT OF WORK IS A LATITUDE BAND, not a tile: 'N44' is 361 tiles and one insert. A band is
+-- The unit of work is a latitude band, not a tile: 'N44' is 361 tiles and one insert. A band is
 -- recorded here tile by tile all the same, so a band that fails half way can be told from one
 -- that was never started.
 ATTACH TABLE datasets.elevation_files UUID '38acf3ef-bd6f-5d31-9379-605e4c64b3c0'

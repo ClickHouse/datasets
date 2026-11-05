@@ -5,7 +5,7 @@
 # Loads the global one-arc-second elevation model, one latitude band at a time: 181 bands of 361
 # tiles, 65,341 tiles in all, 189 GiB of gzipped .hgt in and 2,352,276 rows of 600x600 heights out.
 #
-# RESUMES BY BAND. elevation_files records every tile loaded, so a band whose tile count already
+# Resumes by band. elevation_files records every tile loaded, so a band whose tile count already
 # matches the mirror is skipped; a band that failed half way has fewer and is redone whole, which
 # is safe because the insert that failed was undone by name.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"

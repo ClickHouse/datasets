@@ -5,7 +5,7 @@
 # back to 2015, no key and no registration - which is the thing that makes it worth loading, since
 # the same numbers from ENTSO-E's own transparency platform need a token.
 #
-# TWO APIS, ON PURPOSE. v2 is self-describing: stable series ids, per-series units, a `license`
+# Two APIS, on purpose. v2 is self-describing: stable series ids, per-series units, a `license`
 # field, `available_from`. v1 returns parallel arrays and nothing else. v2 is also thirty times
 # more expensive to serve - measured 2026-10-17, one year of German public power is 5.4 MB in
 # 2.9 s from v1 and 21 MB in 93 s from v2 - and this is a research institute's free service. So
@@ -131,7 +131,7 @@ with open(sys.argv[4], 'w') as out:
 
 # ec_map_file <endpoint> - name -> (id, unit) for convert.py, out of energy_charts_series.
 #
-# ACROSS ALL COUNTRIES, not one. The mapping from a human name to a stable id is a property of the
+# Across all countries, not one. The mapping from a human name to a stable id is a property of the
 # API, not of a country: "Fossil gas" is `fossil_gas` everywhere. Which countries have which
 # series is data, and it changes over time - Switzerland reported fossil gas in 2015 and does not
 # now, so a map built from Switzerland's metadata today cannot read Switzerland's 2015.
@@ -157,7 +157,7 @@ ec_map_file() {
 # Loading one unit: a year of one country from one endpoint.
 ################################################################################
 
-# NO PARTITION SWAP, AND THEREFORE A HIGH-WATER MARK. The tables are unpartitioned - see
+# No partition swap, and therefore a high-water mark. The tables are unpartitioned - see
 # energy_charts.sql - so a country-year cannot be replaced atomically; it is appended, and a
 # failed insert undoes its own parts by name.
 #
@@ -191,7 +191,7 @@ ec_note() {
 # One request, one conversion, one append, one ledger row. Everything the populate and update
 # scripts do is this in a loop.
 #
-# THE YEAR IS A UTC YEAR, and the request says so in ISO 8601 with a Z. Asked for `start=2025-01-01`
+# The year is a UTC year, and the request says so in ISO 8601 with a Z. Asked for `start=2025-01-01`
 # the API reads the date in the country's own timezone, so a German year begins at 23:00 UTC on
 # 31 December and the response spills eighty-four quarter-hours into the previous year - which
 # would have them loaded once as the tail of 2025 and again as the head of 2024. convert.py then

@@ -5,7 +5,7 @@
 # quarterly (February, May, August, November), each release a complete restatement, so every
 # load replaces the table whole.
 #
-# THE COLUMN NAMES CHANGE EVERY RELEASE AND THAT IS THE HARD PART.
+# The column names change every release and that is the hard part.
 #
 # ONS puts the vintage of each boundary set into its column name. Between May 2026 and August
 # 2026 seven columns were renamed - cty25cd to cty26cd, lad25cd to lad26cd, wd25cd to wd26cd,

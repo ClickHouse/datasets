@@ -9,7 +9,7 @@
 # because that is one HTTP request a week and the alternative is finding out by accident, but it
 # expects to find nothing. See opsd.sql.
 #
-# THE COLUMN NAMES ARE THE SCHEMA, and they do not parse with a regex. A column is
+# The column names are the schema, and they do not parse with a regex. A column is
 # <CC>_<rest>, and <rest> is either a variable or a zone followed by a variable - but the zones
 # are 50hertz, amprion, tennet, transnetbw (German TSOs), NORD, CSUD, SICI, BRNN and a dozen more
 # (Italian bidding zones), 1 to 5 (Norwegian and Swedish zones), sem (the all-Ireland market), GBN

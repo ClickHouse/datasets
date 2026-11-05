@@ -20,7 +20,7 @@ assert_query "both rasters are little-endian TIFFs" "
     SELECT countIf(substring(image, 1, 2) != 'II' OR substring(mask, 1, 2) != 'II') = 0
     FROM \`$DB\`.hls_crops"
 
-# THE TIE POINT MUST AGREE WITH THE CHIP ID. albers_x/albers_y are read out of the GeoTIFF at a
+# The tie point must agree with the chip ID. albers_x/albers_y are read out of the GeoTIFF at a
 # fixed byte offset, which is only valid while every file has the same header layout; the chip id
 # encodes the same position through the authors' grid - origin (-2356095, 3172605), cell 6720 m.
 # If the header ever shifted, these would stop matching and every chip would be somewhere else.

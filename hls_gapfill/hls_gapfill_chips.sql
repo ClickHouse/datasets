@@ -11,7 +11,7 @@
 --     SELECT dateDiff('day', image_dates[1], image_dates[3]) AS span, count()
 --     FROM datasets.hls_gapfill_chips GROUP BY span ORDER BY span
 --
--- THIS IS WHERE hls_crops' MISSING DATES LIVE. The two datasets are from the same group and sit
+-- This is where hls_crops' MISSING DATES LIVE. The two datasets are from the same group and sit
 -- on the same CONUS grid, and 3,845 of hls_crops' 3,854 chips are here too - 3,841 of them byte
 -- for byte the same GeoTIFF, the other four being cells where the two papers picked different
 -- scenes. hls_crops publishes no acquisition dates; this table does, and `chip_id` joins them:
@@ -23,13 +23,13 @@
 -- The overlap is not a copy of one dataset into the other: 4,006 chips here are not in
 -- hls_crops, and 9 of hls_crops' are not here.
 --
--- THE RASTERS ARE UNCOMPRESSED AND THE PIXELS ARE REACHABLE BY ARITHMETIC. `image` and
+-- The rasters are uncompressed and the pixels are reachable by arithmetic. `image` and
 -- `masked_image` are 1,808,174 bytes: 1,838 of TIFF header and then 903,168 signed
 -- little-endian Int16, pixel-interleaved, so band b of pixel (x, y) is at 1-based index
 -- (y * 224 + x) * 18 + b of reinterpret(substring(image, 1839), 'Array(Int16)'). Do not reach
 -- for substring() per pixel - see hls_crops.sql for why that cannot run.
 --
--- EIGHTEEN BANDS IS SIX BANDS SEEN THREE TIMES: B02, B03, B04, B8A, B11, B12 at each of
+-- Eighteen bands is six bands seen three times: B02, B03, B04, B8A, B11, B12 at each of
 -- image_dates[1], [2] and [3]. Bands 1-6 are the first date, 7-12 the second, 13-18 the third.
 -- Surface reflectance scaled by 10,000.
 --
@@ -39,7 +39,7 @@
 -- is why there are 20,048 masks and only 1,620 masked chips. Where it is present it is the same
 -- GeoTIFF with every band of the masked time steps set to zero over the cloud.
 --
--- THE SOURCE'S OWN COUNTS ARE SLIGHTLY OFF, in both directions, and the numbers here are what
+-- The source's own counts are slightly off, in both directions, and the numbers here are what
 -- the files say. The README claims 7,852 chips; the catalogue lists 7,852 but chip_421_329 has
 -- no file, so there are 7,851. It claims 20,042 cloud masks; there are 20,048.
 --
@@ -48,7 +48,7 @@ ATTACH TABLE datasets.hls_gapfill_chips UUID 'e84c74e2-93cb-5093-9b4c-2a62f87c21
 (
     -- 'chip_003_062'. The same identifier, and the same grid cell, as in hls_crops.
     --
-    -- DERIVED FROM THE RASTER'S OWN TIE POINT, NOT FROM THE FILENAME, because the source
+    -- Derived from the raster's own tie point, not from the filename, because the source
     -- misfiles its validation set by one position - see source_filename below.
     chip_id String,
     -- The name the file is actually published under, without '.tif'. Equal to chip_id for all
@@ -72,7 +72,7 @@ ATTACH TABLE datasets.hls_gapfill_chips UUID 'e84c74e2-93cb-5093-9b4c-2a62f87c21
     -- The HLS tile the scenes came from, e.g. '10UEV'. Military grid, not the chip grid.
     hls_tile LowCardinality(String),
     -- The three acquisition dates, early to late. Between 1 and 200 days apart, and DIFFERENT
-    -- FOR EVERY CHIP - "time step 2" is not a date and two chips' second observations may be
+    -- For every chip - "time step 2" is not a date and two chips' second observations may be
     -- four months apart.
     image_dates Array(Date),
     width UInt16,

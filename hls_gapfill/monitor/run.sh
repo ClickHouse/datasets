@@ -27,7 +27,7 @@ assert_query "the rasters are little-endian TIFFs" "
 assert_query "the cloud masks are little-endian TIFFs" "
     SELECT countIf(substring(mask, 1, 2) != 'II') = 0 FROM \`$DB\`.hls_gapfill_cloud_masks"
 
-# THE CHIP ID IS DERIVED FROM THE TIE POINT, so "the tie point matches the id" is true by
+# The chip ID is derived from the tie point, so "the tie point matches the id" is true by
 # construction and worth nothing. What is worth something is that the tie point lands exactly
 # on the grid - intDiv would silently round an off-grid corner into the wrong cell - and that
 # the source's own catalogue coordinates, which are independent of the raster, agree with it.

@@ -8,13 +8,13 @@ glm_load_hour() {
     keys="$(curl -sS "https://$sat.s3.amazonaws.com/?list-type=2&prefix=$prefix&max-keys=1000" | grep -oE '<Key>[^<]*</Key>' | sed -E 's/<\/?Key>//g')"
     [ -n "$keys" ] || return 2
     rm -rf gl && mkdir gl
-    # DOUBLE QUOTES AROUND $(basename {}), NOT SINGLE. In single quotes the substitution never
+    # Double quotes around $(basename {}), NOT SINGLE. In single quotes the substitution never
     # runs, so curl was handed a literal path - gl/$(basename GLM-L2-LCFA/2025/179/04/OR_...nc) -
     # whose embedded slashes name directories that do not exist, and every granule failed with
     #     curl: (23) client returned ERROR on write of 16384 bytes
     # one line per granule, 2.29 million of them in a single run, ending in "No data to insert"
     # because nothing ever reached the pipe. This loader had never fetched a file.
-    # EACH CONVERTER WRITES ITS OWN FILE; THE INSERT READS THEM AFTERWARDS. They used to share one
+    # Each converter writes its own file; the insert reads them afterwards. They used to share one
     # stdout piped straight into the insert, and a pipe only guarantees atomic writes up to
     # PIPE_BUF (4 KiB on Linux) while Python flushes in 8 KiB blocks - so with -P 24 the blocks
     # interleaved and spliced one granule's half-written row into another's:

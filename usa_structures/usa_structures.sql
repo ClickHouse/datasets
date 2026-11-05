@@ -8,21 +8,21 @@
 --     SELECT occupancy, sum(area_m2) FROM datasets.usa_structures
 --     WHERE state = 'LA' GROUP BY occupancy ORDER BY 2 DESC
 --
--- THE FOOTPRINT IS A MultiPolygon AND THAT IS NOT PEDANTRY HERE. Most buildings are one ring,
+-- The footprint is a MultiPolygon and that is not pedantry here. Most buildings are one ring,
 -- but 0.8% have holes - courtyards, light wells, the gap inside a ring-shaped block - and
 -- 0.07% are genuinely several pieces under one record. Keeping only the outer ring, as
 -- [microsoft_buildings](../microsoft_buildings/) does, would silently fill in every courtyard
 -- in the country. `footprint[1][1]` is the outer ring of the first part when that is all you
 -- want.
 --
--- OCCUPANCY IS A GUESS WITH A METHOD ATTACHED. `occupancy` is one of nine classes and
+-- Occupancy is a guess with a method attached. `occupancy` is one of nine classes and
 -- `validation_method` says how it was arrived at - from a parcel database, from imagery, or
 -- not at all. A building whose class came from imagery alone is a building nobody checked.
 --
--- THE SAME AREA IS GIVEN TWICE, in square metres and square feet, exactly convertible. Both
+-- The same area is given twice, in square metres and square feet, exactly convertible. Both
 -- are the source's columns and the pair is what the monitor uses to notice a column shift.
 --
--- ELEVATION IS OF THE GROUND, NOT THE ROOF. `elev_high` and `elev_low` are the adjacent ground
+-- Elevation is of the ground, not the roof. `elev_high` and `elev_low` are the adjacent ground
 -- at the building's highest and lowest corner - a flood model wants the low one - while
 -- `height` is the structure itself.
 ATTACH TABLE datasets.usa_structures UUID '61018323-6639-5ef6-9d24-a4e7097d9624'

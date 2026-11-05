@@ -12,14 +12,14 @@
 --     FROM datasets.london_smart_meters
 --     WHERE kwh IS NOT NULL GROUP BY half_hour ORDER BY half_hour
 --
--- IT IS AN EXPERIMENT, NOT A SURVEY. UK Power Networks put about 1,100 of these households on a
+-- It is an experiment, not a survey. UK Power Networks put about 1,100 of these households on a
 -- dynamic time-of-use tariff for the whole of 2013 and left the rest on a flat rate. `tariff` is
 -- which arm a household was in - 'Std' or 'ToU' - and london_smart_meters_tariff says which price
 -- band was in force in each half hour of 2013. The ToU households are therefore NOT a random
 -- sample of London, and the difference between the two arms is the point of the dataset rather
 -- than a confound to be controlled away.
 --
--- A GAP IS NOT A ZERO. The source writes the string `Null` where a meter did not report - about
+-- A gap is not a zero. The source writes the string `Null` where a meter did not report - about
 -- one reading in thirty thousand - and that is kept as NULL rather than as 0. A half hour of no
 -- consumption and a half hour of no reading are different facts about a house.
 ATTACH TABLE datasets.london_smart_meters UUID 'f40bc1eb-8e93-5edb-9916-5f5e910b9234'

@@ -52,7 +52,7 @@ assert_query "every CVE that claims affected products has rows for them" "
     SELECT count() = 0 FROM (
         SELECT cve_id FROM \`$DB\`.cve WHERE affected_count > 0
           AND cve_id NOT IN (SELECT cve_id FROM \`$DB\`.cve_affected))"
-# THE CHILD TABLES CANNOT SHRINK ON A DELTA, and this is the measurement of it. If a CNA
+# The child tables cannot shrink on a delta, and this is the measurement of it. If a CNA
 # removes a product - or rejects the record outright, as happened to CVE-2026-115516 the day
 # after it was published - the old child rows have nothing to replace them and survive until the
 # next full populate. It is rare and it is bounded; a sharp rise means deltas have been applied

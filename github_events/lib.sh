@@ -1,12 +1,12 @@
 # GitHub events, from the hourly archive and from the firehose directly.
 #
-# GH ARCHIVE STOPPED BEING COMPLETE. Event fidelity has been degrading since about the start of
+# GH archive stopped being complete. Event fidelity has been degrading since about the start of
 # 2026 (igrigorik/gharchive.org#310, #312, #320, #323) and by October the loss is most of the
 # data: for 2026-10-21 hour 0, data.gharchive.org serves 11.5 MB where a complete capture of the
 # same hour runs to several hundred. The archive is still the only source of history, so it
 # stays - but for anything current this dataset collects the firehose itself.
 #
-# TWO SOURCES THAT DO DIFFERENT JOBS:
+# Two sources that do different jobs:
 #
 #   gharchive  hourly .json.gz, 2011-02 onwards, incomplete from 2026   -> history
 #   firehose   api.github.com/events, polled continuously                -> now
@@ -14,7 +14,7 @@
 # They land in the same table and are deduplicated on the event id, so an hour the archive
 # publishes later cannot double up with what the collector already captured. `source` says which.
 #
-# WHAT THE FIREHOSE ACTUALLY IS, measured rather than assumed (2026-10-23):
+# What the firehose actually is, measured rather than assumed (2026-10-23):
 #
 #   - 100 events a page and THREE PAGES, and that is the server's limit rather than a choice
 #     made here. Page 4 answers HTTP 422, "In order to keep the API fast for everyone,
@@ -36,18 +36,18 @@
 #
 # See github_events/collect.py for the collector and firehose/run.sh for the knobs.
 #
-# THE OLD ARCHIVE FORMAT HAS NO EVENT id. 2012 through 2014 use actor_attributes/repository and
+# The old archive format has no event id. 2012 through 2014 use actor_attributes/repository and
 # carry no id field at all (February 2011 does, and everything from 2015 does). Those rows get
 # id = 0 and are not deduplicated, which costs nothing - the firehose only ever sees today.
 #
-# THE S3 MIRROR ONLY GOES BACK TO 2015. The ClickHouse mirror used by the monthly backfill holds
+# The S3 mirror only goes back to 2015. The ClickHouse mirror used by the monthly backfill holds
 # 2015-01 onwards (8,760 files a year, 2015 through 2026); 2011-2014 are only at
 # data.gharchive.org and are fetched hour by hour, which is why GHA_FROM defaults to 2015.
 
 GHA="https://data.gharchive.org"
 GHA_MIRROR="https://clickhouse-public-datasets.s3.amazonaws.com/gharchive/original"
 
-# OPEN DIGGER IS THE COMPLETE ARCHIVE AGAIN, and it is now the preferred source for every hour
+# OpenDigger is the complete archive again, and it is now the preferred source for every hour
 # it covers. It was tried and abandoned on 2026-10-23 because its single instance was capped at
 # 5 Mbit/s for all of its users at once - measured 2,727 / 3,271 / 3,330 B/s, which put a 433 MB
 # hourly file at about 36 hours and made a backfill impossible. On 2026-10-24 the maintainers
@@ -55,13 +55,13 @@ GHA_MIRROR="https://clickhouse-public-datasets.s3.amazonaws.com/gharchive/origin
 # (igrigorik/gharchive.org#323). Re-measured 2026-11-03: 145 MB/s, which is 44,000 times faster
 # and puts an hourly file at three seconds.
 #
-# WHAT IT IS WORTH, measured rather than taken on trust - the same hour from each source:
+# What it is worth, measured rather than taken on trust - the same hour from each source:
 #
 #   2026-10-20 00:00   data.gharchive.org   9,650,647 B     open-digger  478,255,461 B   50x
 #   2026-10-20 12:00   data.gharchive.org  12,830,353 B     open-digger  535,322,171 B   42x
 #   2026-09-15 06:00   data.gharchive.org  28,203,323 B     open-digger  284,659,875 B   10x
 #
-# IT DOES NOT GO BACK FAR. Coverage starts 2026-09-06 and 2025-06-10 is a 404, so this does not
+# It does not go back far. Coverage starts 2026-09-06 and 2025-06-10 is a 404, so this does not
 # replace GH Archive - it replaces it for the window where GH Archive has been losing most of the
 # data. Earlier hours still come from data.gharchive.org, and the hole where GH Archive is
 # already degraded but Open Digger does not yet reach (roughly 2026-01 to 2026-09) is a hole
@@ -71,7 +71,7 @@ GHA_OD_FROM="${GHA_OD_FROM:-2026-09-06 00:00:00}"
 
 # The JSON structure read from GH Archive files (both the old 2011-2014 format and the current one).
 #
-# EVERY NUMERIC ID IS READ AS Nullable(String) AND CAST LATER. GitHub sends the event id as a JSON
+# Every numeric ID is read as Nullable(String) and cast later. GitHub sends the event id as a JSON
 # string and every other id as a number, and a few of the old files disagree with themselves about
 # which; reading them all as strings and converting with toUInt64OrZero is the only spelling that
 # survives both. gravatar_id and node_id are deliberately not read - the first is an empty string
@@ -146,7 +146,7 @@ gha_enum() {
 #
 # The 80 columns of github_events, in the table's own order - ch_insert_local inserts positionally.
 #
-# EVERY ID GOES THROUGH toUInt64OrZero. The event id arrives as a JSON string, the rest as JSON
+# Every ID goes through toUInt64OrZero. The event id arrives as a JSON string, the rest as JSON
 # numbers, the old format omits most of them, and an absent id has to become 0 rather than NULL
 # because the columns are not Nullable. One spelling handles all four cases.
 gha_select() {
@@ -266,13 +266,13 @@ ghe_count() {
 
 # ghe_archive_insert <hour> <query id>
 #
-# THE DEDUP HAS TO RUN ON THE SERVER, which is why this reads the file over the network rather
+# The dedup has to run on the server, which is why this reads the file over the network rather
 # than from the copy on disk. The anti-join asks what the table already holds for this hour, and
 # the table only exists on the server - the first version ran the SELECT in clickhouse-local and
 # produced nothing at all, because `datasets.github_events` is not there. The local copy is still
 # downloaded, because it is what gets mirrored to R2 and counted.
 #
-# THE ARCHIVE NEVER OVERWRITES THE FIREHOSE. An hour the collector already captured will be
+# The archive never overwrites the firehose. An hour the collector already captured will be
 # published by GH Archive later, usually with fewer events; inserting it wholesale would double
 # every event the two have in common. So archive rows whose id is already in the table for that
 # hour are dropped, and `source` stays 'firehose' for them - which makes
@@ -285,7 +285,7 @@ ghe_count() {
 ghe_archive_insert() {
     local t="$1" qid="$2" src="${3:-gharchive}" base="${4:-$GHA}" f dedup=""
     f="$(ghe_file "$t")"
-    # GH ARCHIVE PUBLISHES THE SAME EVENT TWICE SOMETIMES - a known quirk of theirs
+    # GH archive publishes the same event twice sometimes - a known quirk of theirs
     # (igrigorik/gharchive.org#296). LIMIT 1 BY id removes it, but ONLY where ids exist: the
     # 2012-2014 format has none, every row carries id = 0, and one LIMIT 1 BY would collapse a
     # whole hour to a single event.
@@ -320,7 +320,7 @@ ghe_load_hour() {
     url_exists "$base/$f" || return 1
     fetch "$base/$f" "$gha"
     gbytes="$(stat -c%s "$gha")"
-    # ONLY GH ARCHIVE'S FILES ARE MIRRORED. Open Digger's are forty to fifty times larger - an
+    # Only GH archive's files are mirrored. Open Digger's are forty to fifty times larger - an
     # hour is about half a gigabyte, so mirroring them is 4 TB a year, a quarter again on top of
     # this whole bucket, for raw JSON whose events are already in the table. Open Digger is
     # itself on durable object storage, so the copy buys little. The small GH Archive files stay
@@ -349,7 +349,7 @@ ghe_load_hour() {
 
 # ghe_wrapper <script path> <query> - a tiny executable that pipes stdin into one query.
 #
-# WHY A GENERATED SCRIPT AND NOT A COMMAND LINE. The collector is Python and has to reach
+# Why a generated script and not a command line. The collector is Python and has to reach
 # ClickHouse, but the connection details live in config.env behind lib/common.sh's `ch`. Rather
 # than teach Python about any of that, bash writes a wrapper that already knows, and Python
 # simply pipes into it. The paths are absolute because the wrapper runs from wherever the
@@ -382,7 +382,7 @@ ghe_columns() {
 
 # ghe_firehose_insert <script path>
 #
-# THE COLLECTOR DOES NO TRANSFORMATION AT ALL. It buffers the raw event JSON exactly as GitHub
+# The collector does no transformation at all. It buffers the raw event JSON exactly as GitHub
 # sent it and pipes it here; input() hands that to the same gha_select the archive loaders use,
 # so the eighty columns are derived in one place and the firehose cannot drift from the files.
 #
@@ -400,14 +400,14 @@ ghe_firehose_stats() {
 
 # ghe_archive_catchup - load every GH Archive hour after the last one loaded, up to an hour ago.
 #
-# THE ARCHIVE IS THE BACKSTOP, NOT THE SOURCE OF TRUTH, from 2026 onwards: it runs behind and
+# The archive is the backstop, not the source of truth, from 2026 onwards: it runs behind and
 # incomplete, so whatever its file holds that the collector did not already have is precisely
 # what the firehose missed. That difference is what github_events_hours records.
 #
 # GHE_FROM starts at a given hour instead of after the last one loaded; GHE_UNTIL stops early.
 ghe_archive_catchup() {
     local t until_t last f rc
-    # THE CURSOR IS THE LEDGER, AND IT LOOKS FOR THE FIRST HOLE RATHER THAN THE HIGH-WATER MARK.
+    # The cursor is the ledger, and it looks for the first hole rather than the high-water mark.
     #
     # Two reasons. The collector writes rows at the current hour, so max(file_time) of the TABLE
     # runs ahead of the archive by however long the collector has been up - using it skipped a
@@ -418,7 +418,7 @@ ghe_archive_catchup() {
     if [ -n "${GHE_FROM:-}" ]; then
         t="$(sql_scalar "toDateTime('$GHE_FROM')")"
     else
-        # AN HOUR RECORDED IS NOT NECESSARILY AN HOUR DONE. Everything loaded from GH Archive
+        # An hour recorded is not necessarily an hour done. Everything loaded from GH Archive
         # since early 2026 holds about 2% of that hour's events, so any such hour that Open
         # Digger now covers is treated as a hole and re-read from there; the dedup on event id
         # means the second pass adds only what was missing and costs nothing where it was not.

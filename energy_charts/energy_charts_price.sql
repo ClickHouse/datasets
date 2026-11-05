@@ -4,7 +4,7 @@
 --     SELECT toYear(time) AS y, countIf(price < 0) AS negative_hours, round(min(price)) AS floor
 --     FROM datasets.energy_charts_price WHERE bidding_zone = 'DE-LU' GROUP BY y ORDER BY y
 --
--- NOT EVERY ZONE IS HERE, AND THAT IS A LICENCE QUESTION. The API returns a `license` field with
+-- Not every zone is here, and that is a licence question. The API returns a `license` field with
 -- every price response, and for most bidding zones it reads:
 --
 --     "The data provided herein is for private and internal use only. The utilization of any

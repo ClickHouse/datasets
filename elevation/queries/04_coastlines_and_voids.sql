@@ -5,13 +5,13 @@
 -- planet: about 65% of squares are entirely below sea level, 32% entirely above, and under 4%
 -- are coast.
 --
--- THERE ARE NO VOIDS IN THIS COMPOSITE - not one pixel of -32768 in 839.8 billion. SRTM alone is
+-- There are no voids in this composite - not one pixel of -32768 in 839.8 billion. SRTM alone is
 -- full of them, mostly where its radar failed on steep terrain, but Tilezen fills every gap from
 -- another model. `void_pixels` is kept because the .hgt format allows the value and a future
 -- release could reintroduce it; today it is 0 everywhere, and that is itself worth knowing
 -- before anyone writes a void-handling branch they do not need.
 --
--- THE ARTIFACTS, THOUGH, ARE WHERE YOU WOULD GUESS: 180,537 of the 181,409 anomalous pixels are
+-- The artifacts, though, are where you would guess: 180,537 of the 181,409 anomalous pixels are
 -- in coastal squares. That is the seam. A coastal square is where a terrestrial model has to be
 -- stitched to ETOPO1 bathymetry, and the places this composite disagrees with itself are the
 -- places two models meet.

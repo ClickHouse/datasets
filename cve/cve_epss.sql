@@ -8,17 +8,17 @@
 --     SELECT score_date, epss, percentile FROM datasets.cve_epss
 --     WHERE cve_id = 'CVE-2021-44228' ORDER BY score_date
 --
--- THE SCORE IS A FORECAST AND THE HISTORY IS THE POINT. A single day's scores are available from
+-- The score is a forecast and the history is the point. A single day's scores are available from
 -- FIRST directly; what a table of every day gives you is the shape - how fast the model reacted
 -- to a disclosure, which CVEs it was early on, and how its opinion of an old CVE decays. Taking
 -- one day and treating it as a fact about the CVE throws that away.
 --
--- SCORES ARE NOT COMPARABLE ACROSS MODEL VERSIONS. EPSS has been retrained several times (v1,
+-- Scores are not comparable across model versions. EPSS has been retrained several times (v1,
 -- v2, v3, and the dated v2026.x series) and each retraining moves every score at once - a jump
 -- on a particular date is usually the model changing its mind about the world, not the world
 -- changing. `model_version` is recorded per row so a series can be read with that in view.
 --
--- NINE DAYS ARE MISSING AND ALWAYS WILL BE: 2021-04-22 through 26, 2021-06-07, 2021-06-18,
+-- Nine days are missing and always will be: 2021-04-22 through 26, 2021-06-07, 2021-06-18,
 -- 2022-07-14 and 2024-12-01. FIRST never published a file for them - 2024-12-01 answers with a
 -- 111-byte stub - so a gap in the series on those dates is the source's, not the loader's.
 --

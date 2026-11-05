@@ -209,7 +209,7 @@ def main():
                 points += 1
                 if v is None:
                     continue
-                # THE MONTHLY LABEL IS 'MM.YYYY', NOT ISO. The API sends '2024' for a yearly
+                # The monthly label is 'MM.YYYY', not ISO. The API sends '2024' for a yearly
                 # step and '01.2002' - German order, dot separated - for a monthly one. Appending
                 # '-01' to that produced '01.2002-01', which ClickHouse rejected outright; the
                 # value of this being a hard parse rather than a concatenation is that a third

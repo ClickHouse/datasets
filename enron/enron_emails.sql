@@ -10,14 +10,14 @@
 --     SELECT toStartOfMonth(date) AS month, count() FROM datasets.enron_emails
 --     WHERE date >= '2000-06-01' AND date < '2002-06-01' GROUP BY month ORDER BY month
 --
--- ONE ROW IS ONE FILE, NOT ONE MESSAGE, AND HALF THE CORPUS IS DUPLICATES. A message sent to
+-- One row is one file, not one message, and half the corpus is duplicates. A message sent to
 -- eight colleagues appears in the sender's `_sent_mail`, in each recipient's inbox, and again in
 -- the `all_documents` folder most mailboxes carry. 517,394 files hold 255,163 distinct messages -
 -- 2.03 copies each. That is not noise to be cleaned away, because which mailbox a copy sat in
 -- and which folder its owner filed it under is what makes the corpus worth having. But COUNTING
--- EMAILS BY COUNTING ROWS OVERSTATES THE TRAFFIC TWOFOLD.
+-- Emails by counting rows overstates the traffic twofold.
 --
--- DO NOT DEDUPLICATE ON message_id. Every one is unique, and that is an artefact: the ids all
+-- Do not deduplicate on message_id. Every one is unique, and that is an artefact: the ids all
 -- look like `<29805840.1075855692795.JavaMail.evans@thyme>` because they were minted by the
 -- JavaMail-based tool that extracted the mailboxes from Enron's PST files, not by the mail
 -- system that delivered them. Two copies of one message carry two different ids. The content is
@@ -27,17 +27,17 @@
 --            uniqExact((date, `from`, subject, cityHash64(body))) AS distinct_messages
 --     FROM datasets.enron_emails          -- 517,394 and 255,163
 --
--- A THOUSAND MESSAGES ARE DATED OUTSIDE ENRON'S LIFETIME. 961 fall before 1998 and 81 after
+-- A thousand messages are dated outside enron's lifetime. 961 fall before 1998 and 81 after
 -- 2003 - including some in 1980 and one in 2044 - because the Date header is whatever the
 -- sending client's clock said. They are 0.2% of the corpus and are kept as sent; a time series
 -- wants a sanity bound on the date, not a trust in it.
 --
--- THE ADDRESS LISTS ARE ARRAYS BECAUSE THE SOURCE IS A COMMA-SEPARATED HEADER that routinely
+-- The address lists are arrays because the source is a comma-separated header that routinely
 -- wraps across lines. `to`, `cc` and `bcc` are parsed into arrays of addresses; `x_to`, `x_cc`
 -- and `x_bcc` keep Enron's own display-name forms, which carry the internal routing
 -- ("Tim Belden/Enron@EnronXGate") that the plain address does not.
 --
--- THESE ARE REAL PEOPLE'S EMAILS, INCLUDING PERSONAL ONES. The corpus was made public by a US
+-- These are real people's emails, including personal ones. The corpus was made public by a US
 -- regulator and has been a standard research dataset for two decades; Carnegie Mellon removed a
 -- number of messages at the request of individuals named in them. It is kept here as CMU
 -- distributes it, with no further redaction and none added - what is here is what the public
