@@ -181,9 +181,12 @@ function styleResultShadow(el) {
    the pages are cut by the server (see `shapeUrlParams`), so this is fewer rows at a time
    rather than less data.
 
-   It is the element's own `_max_rows`, which Play derives the page size from, rather than a
-   pre-set pagination: `resetPagination` zeroes the page on every sort and filter, so a
-   pagination set once would not survive the first click on a column. */
+   Applied as the cell's pagination, NOT as the element's `_max_rows`. Both bound the first
+   page, and `_max_rows` looks like the simpler of the two, but it is also the ceiling Play
+   clamps "Per page" against - `_pageSize()` is `min(_max_rows, ...)` and `_setPageSize` caps
+   what is typed at it. Pinning it to 25 left the control inert: every number above 25 snapped
+   silently back. Play's own 1,000 is the real limit of what the element can render at once,
+   and that is what the control should offer. */
 const ROWS_PER_PAGE = 25;
 
 class Runner {
@@ -193,10 +196,15 @@ class Runner {
     host.innerHTML = '<query-progress></query-progress><query-result tabindex="0"></query-result>';
     this.progress = $('query-progress', host);
     this.result = $('query-result', host);
-    this.result._max_rows = ROWS_PER_PAGE;
     styleResultShadow(this.result);
     this.cell = Play.newCell(this.result, this.progress);
     this.cell.tab.cancel = () => this.cancel();
+    /* The page size in force, which survives what `resetPagination` clears. A sort or a filter
+       zeroes the cell's pagination - the rows and their order are different, so the page the
+       reader was on no longer denotes the same slice - and the default is re-applied on the
+       next run. Without remembering it here, that default would be 25 again and a reader who
+       had asked for 200 would be put back to 25 by their next click on a column. */
+    this.pageSize = ROWS_PER_PAGE;
     this.sql = '';
     this.ctl = null;
     /* The element reports server progress packets as an event rather than touching the progress
@@ -371,9 +379,12 @@ class Runner {
        filter - without this a sorted billion-row table would go back to streaming in full. Not
        set at all for a query that named its own format: there the rows ARE the output. */
     const plain = await this.hasOwnFormat();
-    if (!plain && !(this.cell.pagination.size >= 1)) {
+    /* A size already set is the reader's own choice - "Per page" sets it and re-runs - so it is
+       taken as the new default rather than overwritten. */
+    if (this.cell.pagination.size >= 1) { this.pageSize = this.cell.pagination.size; }
+    else if (!plain) {
       this.cell.pagination.page = 1;
-      this.cell.pagination.size = ROWS_PER_PAGE;
+      this.cell.pagination.size = this.pageSize;
     }
 
     el.queryText = this.sql;
