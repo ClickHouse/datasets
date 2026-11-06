@@ -153,7 +153,7 @@ this project writes to the bucket.
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [arxiv](arxiv/) | arXiv | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
-| [asos](asos/) | US airfield weather observations since 1940 (ASOS/METAR) | `asos_observations`, `asos_stations` | static |
+| [asos](asos/) | asos — every hour at every American airfield since 1940 | `asos_observations`, `asos_stations` | static |
 | [baci](baci/) | BACI — reconciled bilateral trade, every country pair and every product | `baci`, `baci_countries`, `baci_products`, `baci_years` | cron `20 6 1 * *` |
 | [backblaze](backblaze/) | Backblaze Drive Stats | `backblaze_drive_stats`, `backblaze_files` | cron `0 7 5 2,5,8,11 *` |
 | [bgp](bgp/) | BGP | `bgp_collectors`, `bgp_files`, `bgp_ribs`, `bgp_updates` | cron `15 2 * * *` |
@@ -168,23 +168,26 @@ this project writes to the bucket.
 | [clickhouse_git](clickhouse_git/) | ClickHouse git history | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
 | [coffeeshop](coffeeshop/) | Coffee shop benchmark | `coffeeshop_dim_locations`, `coffeeshop_dim_products`, `coffeeshop_fact_sales_1b`, `coffeeshop_fact_sales_500m`, `coffeeshop_fact_sales_5b` | static |
 | [companies](companies/) | Companies | `companies` | static |
+| [courtlistener](courtlistener/) | American case law | `courtlistener_citation_map`, `courtlistener_citations`, `courtlistener_clusters`, `courtlistener_courts`, `courtlistener_dockets`, `courtlistener_opinions` | cron `0 5 12 1,4,7,10 *` |
 | [covid19](covid19/) | COVID-19 Open Data | `covid19` | static |
+| [cricsheet](cricsheet/) | Cricsheet | `cricsheet_deliveries`, `cricsheet_matches` | cron `0 5 * * *` |
 | [criteo](criteo/) | Criteo 1 TB click logs | `criteo` | static |
 | [crossref](crossref/) | Crossref | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
-| [cve](cve/) | Every CVE ever issued, with CISA known-exploited and the full EPSS history | `cve`, `cve_affected`, `cve_epss`, `cve_kev`, `cve_metrics`, `cve_references` | cron `25 * * * *` |
+| [cve](cve/) | cve — every CVE ever issued, and whether anyone is actually using it | `cve`, `cve_affected`, `cve_epss`, `cve_kev`, `cve_metrics`, `cve_references` | cron `25 * * * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings | `dbpedia` | static |
 | [discogs](discogs/) | Discogs | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs | `edgar_logs`, `edgar_logs_days` | static |
 | [eia930](eia930/) | EIA-930 — how the US grid actually ran, hour by hour | `eia930`, `eia930_series` | cron `20 11 * * *` |
+| [elevation](elevation/) | elevation — the height of every point on Earth | `elevation_files`, `elevation_tiles` | static |
 | [energy_charts](energy_charts/) | Energy-Charts — European electricity, and the continent's heartbeat | `energy_charts`, `energy_charts_cross_border`, `energy_charts_frequency`, `energy_charts_installed`, `energy_charts_loaded`, `energy_charts_price`, `energy_charts_series` | cron `35 5 * * *` |
-| [elevation](elevation/) | The height of every point on Earth at one arc-second, sea floor included | `elevation_files`, `elevation_tiles` | static |
 | [enron](enron/) | Enron — half a million real corporate emails | `enron_emails`, `enron_files` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors | `sensors` | cron `0 14 * * *` |
-| [epc](epc/) | Energy Performance Certificates for England and Wales | `epc` | static |
+| [epc](epc/) | epc — every Energy Performance Certificate in England and Wales, mapped | `epc` | static |
 | [epstein_files](epstein_files/) | Epstein files — the DOJ production, OCR'd | `epstein_files`, `epstein_files_sources` | static |
-| [eubucco](eubucco/) | European buildings with height, age and use (EUBUCCO) | `eubucco` | static |
-| [eurosat](eurosat/) | EuroSAT — 27,000 labelled Sentinel-2 patches, imagery included | `eurosat` | static |
+| [eubucco](eubucco/) | eubucco — 200 million European buildings, with height, age and use | `eubucco` | static |
+| [eurosat](eurosat/) | eurosat — 27,000 labelled satellite patches, imagery included | `eurosat` | static |
+| [f1db](f1db/) | Formula One | `f1db_circuits`, `f1db_constructor_standings`, `f1db_constructors`, `f1db_driver_standings`, `f1db_drivers`, `f1db_pit_stops`, `f1db_qualifying_results`, `f1db_race_results`, `f1db_races` | cron `0 4 * * 2` |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [gaia](gaia/) | Gaia DR3 | `gaia_files`, `gaia_source` | static |
@@ -192,15 +195,15 @@ this project writes to the bucket.
 | [gdelt](gdelt/) | GDELT | `gdelt_events`, `gdelt_files`, `gdelt_gkg`, `gdelt_gkg_v1`, `gdelt_mentions` | cron `25 * * * *` |
 | [geonames](geonames/) | GeoNames — 13.5 million named places on Earth | `geonames`, `geonames_admin_divisions`, `geonames_alternate_names`, `geonames_countries`, `geonames_feature_codes`, `geonames_hierarchy` | cron `50 4 * * 3` |
 | [github_api](github_api/) | GitHub repository and user metadata (REST API snapshots) | `github_repos`, `github_users` | cron `0 2 * * *` |
-| [github_events](github_events/) | GitHub events — the archive for history, our own collector for now | `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
+| [github_events](github_events/) | GitHub events — an archive for the past, a collector for the present | `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
 | [github_repositories](github_repositories/) | GitHub repository archives | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [glam](glam/) | GLAM — aggregated Firefox telemetry | `glam_metrics`, `glam_requests` | cron `40 7 * * *` |
 | [goes_glm](goes_glm/) | GOES GLM lightning | `glm_lightning` | cron `10 * * * *` |
 | [gtfs](gtfs/) | GTFS-Realtime vehicle positions | `gtfs_vehicle_positions` | continuous |
 | [gutenberg](gutenberg/) | Project Gutenberg | `gutenberg_books` | cron `0 4 * * 2` |
 | [hackernews](hackernews/) | Hacker News | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
-| [hls_crops](hls_crops/) | HLS crop chips — satellite imagery with a crop label on every pixel | `hls_crops`, `hls_crops_classes` | static |
-| [hls_gapfill](hls_gapfill/) | HLS cloud-gap imputation — imagery with holes, and the answer underneath | `hls_gapfill_chips`, `hls_gapfill_cloud_masks` | static |
+| [hls_crops](hls_crops/) | hls_crops — satellite imagery with the right answer attached | `hls_crops`, `hls_crops_classes` | static |
+| [hls_gapfill](hls_gapfill/) | hls_gapfill — satellite imagery with holes in it, and the answer underneath | `hls_gapfill_chips`, `hls_gapfill_cloud_masks` | static |
 | [iex](iex/) | IEX — every trade on a US stock exchange, for a decade, nanosecond-stamped | `iex_days`, `iex_events`, `iex_trades` | cron `40 10 * * *` |
 | [inaturalist](inaturalist/) | iNaturalist observations | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [ip2asn](ip2asn/) | IP to AS | `ip2asn_dbip`, `ip2asn_files`, `ip2asn_prefixes`, `ip2asn_ranges` | cron `30 6 * * *` |
@@ -211,6 +214,7 @@ this project writes to the bucket.
 | [kontur_population](kontur_population/) | Kontur population | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M | `laion_400m` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) | `laion_5b_100m` | static |
+| [lichess](lichess/) | Lichess | `lichess_games` | cron `0 7 8 * *` |
 | [lodes](lodes/) | LODES — every commute in America, 2002 to 2023 | `lodes_files`, `lodes_od`, `lodes_rac`, `lodes_wac`, `lodes_xwalk` | cron `10 8 * * 2` |
 | [london_smart_meters](london_smart_meters/) | Low Carbon London — 167 million half hours of what London households actually did | `london_smart_meters`, `london_smart_meters_files`, `london_smart_meters_tariff` | cron `15 6 * * 1` |
 | [mawi](mawi/) | MAWI | `mawi_files`, `mawi_packet_sizes`, `mawi_protocols`, `mawi_traces` | cron `50 12 * * *` |
@@ -229,6 +233,7 @@ this project writes to the bucket.
 | [ncbi_genomes](ncbi_genomes/) | NCBI genomes | `ncbi_ani`, `ncbi_assemblies`, `ncbi_checkm`, `ncbi_fcs`, `ncbi_species_genome_size`, `ncbi_taxonomy` | cron `40 5 * * *` |
 | [ndbc_buoys](ndbc_buoys/) | NOAA buoys | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
 | [neso](neso/) | NESO — Great Britain's grid, half hour by half hour since 2001 | `neso_demand`, `neso_generation_mix`, `neso_loaded` | cron `50 7 * * *` |
+| [nflverse](nflverse/) | nflverse | `nflverse_plays` | cron `0 9 * * 3` |
 | [noaa](noaa/) | NOAA Global Historical Climatology Network Daily (GHCN-D) | `noaa`, `noaa_stations` | cron `0 5 * * *` |
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh` | cron `0 4 * * *` |
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |
@@ -251,21 +256,23 @@ this project writes to the bucket.
 | [rbn](rbn/) | Reverse Beacon Network — who was on the air, heard by whom, since 2009 | `rbn_files`, `rbn_spots` | cron `50 6 * * *` |
 | [rdns](rdns/) | Reverse DNS of the IPv4 address space | `rdns` | cron `0 0 1 */6 *` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
+| [retrosheet](retrosheet/) | Baseball | `retrosheet_ejections`, `retrosheet_games`, `retrosheet_parks`, `retrosheet_people`, `retrosheet_plays`, `retrosheet_teams` | cron `0 6 3 * *` |
 | [ripe_atlas](ripe_atlas/) | RIPE Atlas | `atlas_anchor_measurements`, `atlas_anchors`, `atlas_connections`, `atlas_files`, `atlas_measurements`, `atlas_probes` | cron `10 11 * * *` |
 | [rir_delegations](rir_delegations/) | RIR delegated statistics | `rir_delegation_files`, `rir_delegations` | cron `40 7 * * *` |
 | [rpki](rpki/) | RPKI | `rpki_files`, `rpki_roas` | cron `50 8 * * *` |
 | [rum_archive](rum_archive/) | RUM Archive | `rum_archive_days`, `rum_archive_page_loads`, `rum_archive_resources` | cron `20 6 * * *` |
 | [sec_financials](sec_financials/) | SEC Financial Statement Data Sets — every number in every US public company's filings | `sec_financials`, `sec_financials_presentation`, `sec_financials_quarters`, `sec_financials_submissions`, `sec_financials_tags` | cron `10 7 * * 2` |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents | `sfpd_incidents` | cron `0 9 * * *` |
-| [site](site/) | The website's own metadata, served by ClickHouse via CREATE HANDLER | `site_datasets`, `site_queries`, `site_tables` | manual |
+| [site](site/) | site — the website, served by ClickHouse itself | `site_datasets`, `site_queries`, `site_tables` | static |
 | [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
-| [spot_prices](spot_prices/) | Spot instance prices across AWS, Azure and GCP, back to 2014 | `spot_prices`, `spot_prices_sources` | cron `*/5 * * * *` |
+| [soccer](soccer/) | Soccer match events | `soccer_competitions`, `soccer_events`, `soccer_matches`, `soccer_players`, `soccer_tags`, `soccer_teams` | cron `0 6 1 * *` |
+| [spot_prices](spot_prices/) | Spot instance prices | `spot_placement_scores`, `spot_prices`, `spot_prices_sources` | cron `*/5 * * * *` |
 | [ssb](ssb/) | Star Schema Benchmark (SSB, scale factor 100) | `ssb_customer`, `ssb_date`, `ssb_lineorder`, `ssb_lineorder_flat`, `ssb_part`, `ssb_supplier` | static |
 | [stackoverflow](stackoverflow/) | Stack Overflow | `stackoverflow_badges`, `stackoverflow_comments`, `stackoverflow_posthistory`, `stackoverflow_postlinks`, `stackoverflow_posts`, `stackoverflow_users`, `stackoverflow_votes` | cron `0 3 1 * *` |
 | [stocks](stocks/) | Stock market data, collected by Andy Pavlo | `stocks_daily`, `stocks_intraday`, `stocks_intraday_symbols`, `stocks_listings`, `stocks_symbols` | static |
 | [tennis](tennis/) | Tennis | `tennis_matches`, `tennis_players`, `tennis_rankings` | cron `20 6 * * *` |
-| [textbench](textbench/) | TextBench — 50 bn synthetic OpenTelemetry logs, full-text indexed | `textbench`, `textbench_files` | static |
-| [textusenet](textusenet/) | Usenet's long decline — a 2022 spool backup of 1,914 text hierarchies | `textusenet_articles`, `textusenet_groups` | static |
+| [textbench](textbench/) | TextBench — fifty billion log lines, full-text indexed | `textbench`, `textbench_files` | static |
+| [textusenet](textusenet/) | textusenet — a news spool of the text hierarchies | `textusenet_articles`, `textusenet_groups` | static |
 | [tpcds_sf1](tpcds_sf1/) | TPC-DS, scale factor 1 | `tpcds_sf1_call_center`, `tpcds_sf1_catalog_page`, `tpcds_sf1_catalog_returns`, `tpcds_sf1_catalog_sales`, `tpcds_sf1_customer`, `tpcds_sf1_customer_address`, `tpcds_sf1_customer_demographics`, `tpcds_sf1_date_dim`, `tpcds_sf1_household_demographics`, `tpcds_sf1_income_band`, `tpcds_sf1_inventory`, `tpcds_sf1_item`, `tpcds_sf1_promotion`, `tpcds_sf1_reason`, `tpcds_sf1_ship_mode`, `tpcds_sf1_store`, `tpcds_sf1_store_returns`, `tpcds_sf1_store_sales`, `tpcds_sf1_time_dim`, `tpcds_sf1_warehouse`, `tpcds_sf1_web_page`, `tpcds_sf1_web_returns`, `tpcds_sf1_web_sales`, `tpcds_sf1_web_site` | static |
 | [tpcds_sf10](tpcds_sf10/) | TPC-DS, scale factor 10 | `tpcds_sf10_call_center`, `tpcds_sf10_catalog_page`, `tpcds_sf10_catalog_returns`, `tpcds_sf10_catalog_sales`, `tpcds_sf10_customer`, `tpcds_sf10_customer_address`, `tpcds_sf10_customer_demographics`, `tpcds_sf10_date_dim`, `tpcds_sf10_household_demographics`, `tpcds_sf10_income_band`, `tpcds_sf10_inventory`, `tpcds_sf10_item`, `tpcds_sf10_promotion`, `tpcds_sf10_reason`, `tpcds_sf10_ship_mode`, `tpcds_sf10_store`, `tpcds_sf10_store_returns`, `tpcds_sf10_store_sales`, `tpcds_sf10_time_dim`, `tpcds_sf10_warehouse`, `tpcds_sf10_web_page`, `tpcds_sf10_web_returns`, `tpcds_sf10_web_sales`, `tpcds_sf10_web_site` | static |
 | [tpcds_sf100](tpcds_sf100/) | TPC-DS, scale factor 100 | `tpcds_sf100_call_center`, `tpcds_sf100_catalog_page`, `tpcds_sf100_catalog_returns`, `tpcds_sf100_catalog_sales`, `tpcds_sf100_customer`, `tpcds_sf100_customer_address`, `tpcds_sf100_customer_demographics`, `tpcds_sf100_date_dim`, `tpcds_sf100_household_demographics`, `tpcds_sf100_income_band`, `tpcds_sf100_inventory`, `tpcds_sf100_item`, `tpcds_sf100_promotion`, `tpcds_sf100_reason`, `tpcds_sf100_ship_mode`, `tpcds_sf100_store`, `tpcds_sf100_store_returns`, `tpcds_sf100_store_sales`, `tpcds_sf100_time_dim`, `tpcds_sf100_warehouse`, `tpcds_sf100_web_page`, `tpcds_sf100_web_returns`, `tpcds_sf100_web_sales`, `tpcds_sf100_web_site` | static |
@@ -277,7 +284,7 @@ this project writes to the bucket.
 | [uk_postcodes](uk_postcodes/) | UK postcodes — the ONS Postcode Directory | `uk_postcodes` | cron `15 5 8 * *` |
 | [uk_price_paid](uk_price_paid/) | UK property prices (HM Land Registry Price Paid Data) | `uk_price_paid` | cron `0 4 * * 2` |
 | [us_wind_turbines](us_wind_turbines/) | US wind turbines — every utility-scale turbine in the United States | `us_wind_turbines` | cron `30 5 12 * *` |
-| [usa_structures](usa_structures/) | Every US building over 450 sq ft (ORNL/FEMA) | `usa_structures` | static |
+| [usa_structures](usa_structures/) | usa_structures — every building in America over 450 square feet | `usa_structures` | static |
 | [usenet](usenet/) | Usenet — the first decade, 1982–1991 | `usenet_articles`, `usenet_tapes` | static |
 | [usgs_earthquakes](usgs_earthquakes/) | USGS earthquakes | `usgs_earthquakes` | cron `40 * * * *` |
 | [wikipedia_edits](wikipedia_edits/) | Wikipedia recent changes | `wikipedia_edits` | continuous |

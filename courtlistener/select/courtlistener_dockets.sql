@@ -1,0 +1,20 @@
+SELECT
+    toUInt64OrZero(id) AS id,
+    court_id,
+    case_name, case_name_short, case_name_full,
+    docket_number, docket_number_core,
+    toDate32OrZero(date_filed) AS date_filed,
+    toDate32OrZero(date_terminated) AS date_terminated,
+    toDate32OrZero(date_argued) AS date_argued,
+    toDate32OrZero(date_reargued) AS date_reargued,
+    toDate32OrZero(date_cert_granted) AS date_cert_granted,
+    toDate32OrZero(date_cert_denied) AS date_cert_denied,
+    toDate32OrZero(date_last_filing) AS date_last_filing,
+    cause, nature_of_suit, jury_demand, jurisdiction_type,
+    assigned_to_str, referred_to_str, panel_str, appeal_from_str,
+    toUInt8OrZero(source) AS source,
+    pacer_case_id,
+    toUInt32OrZero(view_count) AS view_count,
+    slug,
+    parseDateTimeBestEffortOrZero(date_created) AS date_created
+FROM table
