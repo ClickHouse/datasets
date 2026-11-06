@@ -6,7 +6,7 @@ SELECT
     source,
     count() AS units,
     formatReadableSize(sum(bytes)) AS downloaded,
-    formatReadableQuantity(sum(rows)) AS rows,
+    formatReadableQuantity(sum(rows)) AS total_rows,
     min(loaded_at) AS first_loaded,
     max(loaded_at) AS last_loaded
 FROM openintel_loads FINAL
