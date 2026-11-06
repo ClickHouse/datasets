@@ -5,4 +5,4 @@ SELECT
     toDate(min(epoch)) AS earliest_epoch,
     toDate(max(epoch)) AS latest_epoch,
     uniqExact(toDate(retrieved_at)) AS days_collected
-FROM celestrak_gp;
+FROM celestrak_gp FINAL ;

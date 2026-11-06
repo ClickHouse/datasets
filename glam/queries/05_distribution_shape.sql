@@ -5,7 +5,7 @@ SELECT toFloat64OrNull(b.1) AS bucket, round(b.2, 5) AS density,
        bar(b.2, 0, 0.2, 40) AS shape
 FROM (
     SELECT arrayJoin(arrayZip(histogram.bucket, histogram.density)) AS b
-    FROM glam_metrics
+    FROM glam_metrics FINAL
     WHERE product = 'fog' AND channel = 'nightly'
       AND metric = 'performance_pageload_load_time'
     ORDER BY build_id DESC LIMIT 1

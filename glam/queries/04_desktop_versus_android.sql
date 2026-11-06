@@ -5,7 +5,7 @@ SELECT metric, product,
        round(median(p50) / 1e6, 2) AS median_p50_ms,
        round(median(p95) / 1e6, 2) AS median_p95_ms,
        formatReadableQuantity(max(total_users)) AS peak_clients
-FROM glam_metrics
+FROM glam_metrics FINAL
 WHERE metric_type = 'timing_distribution' AND channel = 'nightly' AND p50 IS NOT NULL
 GROUP BY metric, product
 HAVING uniqExact(product) > 0

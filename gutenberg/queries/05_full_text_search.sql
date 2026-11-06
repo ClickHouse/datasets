@@ -4,7 +4,7 @@
 SELECT
     title, authors[1] AS author, downloads,
     countMatches(text, 'whale') AS mentions
-FROM gutenberg_books
+FROM gutenberg_books FINAL
 WHERE text != '' AND position(text, 'whale') > 0
 ORDER BY mentions DESC
 LIMIT 15;

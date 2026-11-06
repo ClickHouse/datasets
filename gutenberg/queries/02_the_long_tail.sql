@@ -9,6 +9,6 @@ SELECT
     count() AS books,
     round(100 * count() / sum(count()) OVER (), 1) AS pct,
     bar(count(), 0, 40000, 40) AS chart
-FROM gutenberg_books
+FROM gutenberg_books FINAL
 GROUP BY band
 ORDER BY min(downloads);

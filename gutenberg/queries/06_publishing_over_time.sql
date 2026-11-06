@@ -6,6 +6,6 @@ SELECT
     uniqExact(language) AS languages,
     countIf(language != 'en') AS not_in_english,
     bar(count(), 0, 6000, 40) AS chart
-FROM gutenberg_books
+FROM gutenberg_books FINAL
 WHERE issued > toDate32('1971-01-01')
 GROUP BY year ORDER BY year;

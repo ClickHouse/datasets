@@ -6,7 +6,7 @@ SELECT build_id, version, total_users,
        round(p75 / 1e6, 1) AS p75_ms,
        round(p95 / 1e6, 1) AS p95_ms,
        round(p99 / 1e6, 1) AS p99_ms
-FROM glam_metrics
+FROM glam_metrics FINAL
 WHERE product = 'fog' AND channel = 'nightly'
   AND metric = 'performance_pageload_load_time' AND p50 IS NOT NULL
 ORDER BY build_id DESC LIMIT 1000;

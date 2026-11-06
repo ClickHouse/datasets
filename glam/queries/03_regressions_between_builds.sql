@@ -4,7 +4,7 @@
 WITH ranked AS (
     SELECT metric, build_id, p95,
            row_number() OVER (PARTITION BY metric ORDER BY build_id DESC) AS rn
-    FROM glam_metrics
+    FROM glam_metrics FINAL
     WHERE product = 'fog' AND channel = 'nightly' AND metric_type = 'timing_distribution'
       AND p95 IS NOT NULL AND p95 > 0
 )

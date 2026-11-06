@@ -6,6 +6,6 @@ SELECT
     type,
     substring(title, 1, 90) AS title,
     container_title AS venue
-FROM crossref_works
+FROM crossref_works FINAL
 ORDER BY citations DESC
 LIMIT 1000;

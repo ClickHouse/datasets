@@ -7,7 +7,7 @@ SELECT
     round(avg(reading_ease), 1) AS mean_reading_ease,
     round(quantile(0.5)(reading_ease), 1) AS median,
     bar(avg(reading_ease), 0, 100, 40) AS chart
-FROM gutenberg_books
+FROM gutenberg_books FINAL
 WHERE reading_ease IS NOT NULL AND length(lcc) > 0
 GROUP BY lc_class
 HAVING books > 200

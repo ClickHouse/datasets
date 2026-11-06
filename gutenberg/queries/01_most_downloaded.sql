@@ -4,7 +4,7 @@ SELECT
     book_id, title, authors[1] AS author, language, downloads,
     reading_ease,
     formatReadableSize(length(text)) AS size
-FROM gutenberg_books
+FROM gutenberg_books FINAL
 WHERE type = 'Text'
 ORDER BY downloads DESC
 LIMIT 25;

@@ -6,6 +6,6 @@ SELECT
     round(avg(reference_count), 1) AS avg_references,
     round(avg(is_referenced_by_count), 1) AS avg_citations,
     round(countIf(notEmpty(abstract)) / count(), 3) AS with_abstract
-FROM crossref_works
+FROM crossref_works FINAL
 GROUP BY type
 ORDER BY works DESC;
