@@ -15,14 +15,16 @@ files with the **Public Domain Mark** accordingly: no attribution clause, no con
 
 ## Tables
 
-| Table | Description |
-|---|---|
-| `courtlistener_opinions` | one opinion document: its text, its author, its type |
-| `courtlistener_clusters` | one decided case: parties, date, judges, how often it is cited |
-| `courtlistener_dockets` | the court's own file: docket number, court, dates, cause |
-| `courtlistener_citation_map` | which opinion cites which — the graph |
-| `courtlistener_citations` | the reporter citations a case is printed at |
-| `courtlistener_courts` | every court covered, federal to tribal to defunct |
+| Table | Rows | Description |
+|---|---|---|
+| `courtlistener_citation_map` | 78,404,647 | which opinion cites which — the graph |
+| `courtlistener_dockets` | 72,998,758 | the court's own file: docket number, court, dates, cause |
+| `courtlistener_citations` | 18,130,235 | the reporter citations a case is printed at |
+| `courtlistener_opinions` | 10,903,928 | one opinion document: its text, its author, its type |
+| `courtlistener_clusters` | 10,174,551 | one decided case: parties, date, judges, how often it is cited |
+| `courtlistener_courts` | 3,361 | every court covered, federal to tribal to defunct |
+
+45 GiB on disk in total, of which the opinion text is 34 GiB.
 
 ## An opinion is not a case
 
@@ -53,6 +55,12 @@ An eighth upstream column, `html_with_citations`, is CourtListener's own re-rend
 hyperlinks inserted. It is not loaded: it duplicates whichever of the seven is set and would
 double the size of the table for nothing.
 
+**There is no text index**, so a search over the whole corpus reads the column: 34 GiB of
+ZSTD(9) is about three minutes to decompress, and `hasToken` is no faster than
+`positionCaseInsensitive` because the cost is the decompression rather than the matching.
+`06_searching_ten_million_opinions.sql` scopes itself to one court for that reason and says
+so. A `tokenbf_v1` skip index would be the obvious improvement and is not here yet.
+
 ## The CSV is not CSV
 
 The bulk files are written by PostgreSQL `COPY TO ... WITH (FORMAT csv, ESCAPE '\')`. That
@@ -69,6 +77,17 @@ files yourself somewhere else, this is the part to get right.
 The other practical note: bzip2 decompresses at 7.7 MB/s on one core here, which is two hours
 for the opinions file alone. `lbzip2` does the same bytes in six minutes across 32 cores and
 was verified byte-identical on the complete files.
+
+## Most of what the Supreme Court files is not a decision
+
+Counting rows where `court_id = 'scotus'` gives 115,243 for the 1990s. The Court decides
+fewer than a hundred cases a year. The difference is the orders list: a cluster is created
+for every denial of certiorari, and those rows have a case name, a date and a U.S. Reports
+citation, so nothing about them says "this is not a decision". What does is that nobody ever
+cites one — `citation_count > 0` separates them, and recovers the real merits docket, which
+peaked in the early 1980s and has fallen by three quarters since. The same contamination
+affects any average taken over the table: the median SCOTUS opinion in the 1980s is 34
+characters long, because most of them are one-line orders.
 
 ## Seven bad dates in ten million
 
