@@ -19,4 +19,4 @@ ATTACH TABLE datasets.soccer_matches UUID 'daf04322-515b-56a6-aa4d-73e8b3ea7f82'
 )
 ENGINE = MergeTree
 ORDER BY (competition, date, match_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

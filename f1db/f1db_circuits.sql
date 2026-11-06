@@ -20,4 +20,4 @@ ATTACH TABLE datasets.f1db_circuits UUID '970186a4-1572-5d3a-91a7-0fbdd11df2fb'
 )
 ENGINE = MergeTree
 ORDER BY (id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

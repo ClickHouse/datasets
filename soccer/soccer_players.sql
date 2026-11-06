@@ -17,4 +17,4 @@ ATTACH TABLE datasets.soccer_players UUID '28e3b6a0-ec38-5cbf-bec0-1b5450582945'
 )
 ENGINE = MergeTree
 ORDER BY (player_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -36,4 +36,4 @@ ATTACH TABLE datasets.cricsheet_deliveries UUID '83596f6b-9381-5fed-93a8-eaac0b8
 )
 ENGINE = MergeTree
 ORDER BY (match_id, innings, over, ball)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

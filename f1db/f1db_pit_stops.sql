@@ -22,4 +22,4 @@ ATTACH TABLE datasets.f1db_pit_stops UUID '498f524c-87cd-50b6-afab-985f7331da44'
 )
 ENGINE = MergeTree
 ORDER BY (year, round, driver_id, stop)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

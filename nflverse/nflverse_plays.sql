@@ -58,4 +58,4 @@ ATTACH TABLE datasets.nflverse_plays UUID 'dff9bee3-8095-5b83-8bfe-298a9233089d'
 )ENGINE = MergeTree
 -- Season first: almost every question is about one year or a range of them.
 ORDER BY (season, game_id, play_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

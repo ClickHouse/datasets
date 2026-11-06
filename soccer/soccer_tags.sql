@@ -11,4 +11,4 @@ ATTACH TABLE datasets.soccer_tags UUID '114f9677-43eb-53cd-8c56-4479508032d2'
 )
 ENGINE = MergeTree
 ORDER BY (tag)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -42,4 +42,4 @@ ATTACH TABLE datasets.f1db_race_results UUID 'd07eca17-ab00-5673-9432-2e4327952c
 )
 ENGINE = MergeTree
 ORDER BY (year, round, position_display_order)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

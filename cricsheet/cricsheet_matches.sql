@@ -34,4 +34,4 @@ ATTACH TABLE datasets.cricsheet_matches UUID 'a2661e81-05c7-5e1a-bb0a-3f194afa7b
 )
 ENGINE = MergeTree
 ORDER BY (match_type, date, match_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

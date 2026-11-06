@@ -14,4 +14,4 @@ ATTACH TABLE datasets.f1db_driver_standings UUID '4f68d091-13af-550d-b208-912798
 )
 ENGINE = MergeTree
 ORDER BY (year, position_display_order)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

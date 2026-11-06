@@ -15,4 +15,4 @@ ATTACH TABLE datasets.f1db_constructor_standings UUID '8945b8c0-2021-5fcb-9795-3
 )
 ENGINE = MergeTree
 ORDER BY (year, position_display_order)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

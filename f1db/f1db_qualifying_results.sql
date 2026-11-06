@@ -32,4 +32,4 @@ ATTACH TABLE datasets.f1db_qualifying_results UUID '901cf1ae-a7c3-52c1-b561-2382
 )
 ENGINE = MergeTree
 ORDER BY (year, round, position_display_order)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

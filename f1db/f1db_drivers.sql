@@ -40,4 +40,4 @@ ATTACH TABLE datasets.f1db_drivers UUID '77c9890a-231d-5f62-847f-5dd9c6e09543'
 )
 ENGINE = MergeTree
 ORDER BY (id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;
