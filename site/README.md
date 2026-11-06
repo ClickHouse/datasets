@@ -133,6 +133,32 @@ a cell yields the digits alone.
 Everything the pages run sets `use_query_cache = 1`, so the second visitor to a page gets the
 example answers without touching the data.
 
+## The typeface
+
+**Ioskeley Mono**, self-hosted: four faces — regular, italic, bold, bold italic — 408 KB of
+woff2 under the [SIL Open Font License 1.1](static/IoskeleyMono-LICENSE.txt), which is served
+beside them because the licence asks for it to travel with the font. It is an
+[Iosevka configuration](https://github.com/ahatem/IoskeleyMono) built to mimic Berkeley Mono.
+
+Before this the stylesheet asked for `"IBM Plex Mono", "Liberation Mono", Hack, monospace` and
+shipped none of them, so what a visitor saw was whichever they happened to have installed and
+for most people that was the browser's default. The site is now the same for everyone.
+
+Two things to know if it is ever changed:
+
+- **The `@font-face` urls are relative.** A relative `url()` resolves against the stylesheet's
+  own address, and the stylesheet is served from `/static/<hash>/style.css`, so the fonts come
+  from the same versioned, immutable prefix with nothing substituted into the file — which the
+  CSS handler does not do anyway, unlike the page handlers.
+- **One name, `--mono`, covers the Play components too.** They declare `DejaVu Sans Mono`
+  inside their shadow roots, but a shadow root inherits `font-family` from its host, so naming
+  it on the host carries the typeface in without touching the generated `play.css`.
+
+Adding any static file also means adding a handler, **and a matching `DROP HANDLER IF EXISTS`
+at the top of `handlers/site.sql`** — without it the next `install-handlers.sh` fails with
+`HANDLER_ALREADY_EXISTS` and every handler after the failure is left uninstalled. The favicon
+went in without its drops and broke reinstallation until the fonts were added.
+
 ## The front end
 
 Two files, and the division between them is the point.
