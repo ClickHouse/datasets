@@ -36,6 +36,12 @@ DROP HANDLER IF EXISTS site_js;
 DROP HANDLER IF EXISTS site_play_css;
 DROP HANDLER IF EXISTS site_play_js;
 DROP HANDLER IF EXISTS site_image;
+DROP HANDLER IF EXISTS site_favicon_svg;
+DROP HANDLER IF EXISTS site_favicon_png;
+DROP HANDLER IF EXISTS site_favicon_ico;
+DROP HANDLER IF EXISTS site_apple_icon;
+DROP HANDLER IF EXISTS site_font;
+DROP HANDLER IF EXISTS site_font_licence;
 
 -- The static files. One handler each rather than one parameterised handler, because the
 -- Content-Type has to be a constant: http_response_headers is a setting, and a setting cannot
@@ -100,6 +106,26 @@ FORMAT RawBLOB;
 CREATE HANDLER site_apple_icon URL REGEXP '/apple-touch-icon(-precomposed)?[.]png' AS
 SELECT body FROM site.assets FINAL WHERE path = 'apple-touch-icon.png'
 SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
+-- Ioskeley Mono, self-hosted. The page has always asked for a monospace stack, but it named
+-- fonts it did not ship - IBM Plex Mono, Hack - so what a visitor actually saw was whichever of
+-- them they happened to have, and usually the browser's default. Four faces, 408 KB, under the
+-- SIL Open Font License 1.1; the licence text is served beside them because the licence asks
+-- for it to travel with the font.
+--
+-- One handler for the four, with the face captured from the path: the Content-Type is the same
+-- for all of them, so it can stay the constant that http_response_headers requires.
+CREATE HANDLER site_font URL REGEXP '/static/[0-9a-f]+/(?P<face>IoskeleyMono-[A-Za-z]+)[.]woff2' AS
+SELECT body FROM site.assets FINAL WHERE path = concat({face:String}, '.woff2')
+SETTINGS http_response_headers = {'Content-Type': 'font/woff2',
+                                  'Cache-Control': 'max-age=31536000, immutable'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_font_licence URL REGEXP '/static/[0-9a-f]+/IoskeleyMono-LICENSE[.]txt' AS
+SELECT body FROM site.assets FINAL WHERE path = 'IoskeleyMono-LICENSE.txt'
+SETTINGS http_response_headers = {'Content-Type': 'text/plain; charset=UTF-8',
+                                  'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
 CREATE HANDLER site_play_js URL REGEXP '/static/[0-9a-f]+/play[.]js' AS

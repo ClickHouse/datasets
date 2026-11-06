@@ -37,6 +37,8 @@ CONTENT_TYPES = {
     '.png': 'image/png',
     '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
     '.webp': 'image/webp', '.gif': 'image/gif',
+    '.woff2': 'font/woff2',
+    '.txt': 'text/plain; charset=UTF-8',
 }
 # Rebuilt rather than merged into: the files come from the repository every time, so a stale row
 # for a file that has been renamed or removed has no reason to survive - and keeping the table

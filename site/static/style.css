@@ -1,3 +1,33 @@
+/* Ioskeley Mono, self-hosted: four faces, 408 KB, SIL Open Font License 1.1. The stack below
+   has always asked for a monospace font and named ones the site did not ship, so what a visitor
+   actually got was whichever of them they happened to have installed - usually none, and so the
+   browser's default. These are served beside this stylesheet.
+
+   The urls are relative on purpose. A relative url() in CSS resolves against the stylesheet's
+   own address, and this stylesheet is served from /static/<hash>/style.css, so the fonts come
+   from the same versioned, immutable prefix without the handler having to substitute anything
+   into the file. */
+@font-face {
+  font-family: "Ioskeley Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("IoskeleyMono-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Ioskeley Mono"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("IoskeleyMono-Italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Ioskeley Mono"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("IoskeleyMono-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Ioskeley Mono"; font-style: italic; font-weight: 700; font-display: swap;
+  src: url("IoskeleyMono-BoldItalic.woff2") format("woff2");
+}
+
+/* One place to change the typeface, including for the Play components below, which carry their
+   own stack inside a shadow root. */
+:root { --mono: "Ioskeley Mono", "IBM Plex Mono", "Liberation Mono", Hack, monospace; }
+
 /* The site's own chrome. Everything to do with SQL and results - the editor, the token colours,
    the result table - is in play.css, extracted from the ClickHouse Play UI; this file must not
    restate any of it, or the two would drift. Load order is play.css then this one. */
@@ -65,11 +95,15 @@ html::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 html::-webkit-scrollbar-corner { background: var(--bg); }
 body {
   background: var(--bg); color: var(--fg);
-  font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
+  font-family: var(--mono);
   font-size: 15px; line-height: 1.55; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); text-decoration: none; }
+/* Play's result table and editor declare DejaVu Sans Mono inside their shadow roots. A shadow
+   root inherits font-family from its host, so naming it on the host is enough to carry the
+   typeface in without touching the generated play.css. */
+.play, query-result, query-progress { font-family: var(--mono); }
 a:hover { text-decoration: underline; }
 
 .wrap { max-width: none; margin: 0; padding: 0; }
@@ -205,7 +239,7 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
 .sql {
   background: var(--element-background-color); color: var(--syntax-default);
   padding: 12px 16px; white-space: pre; font-size: 14px; line-height: 1.45;
-  font-family: "IBM Plex Mono", "Liberation Mono", Hack, monospace;
+  font-family: var(--mono);
   /* Sixteen lines, then scroll. "Attach just this dataset" is one CREATE per table, which for a
      dataset with a dozen of them ran to several screens and pushed everything below it off the
      page. The padding is in the figure because box-sizing is border-box throughout. */
