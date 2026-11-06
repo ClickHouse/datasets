@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="datasets">
+  <!-- A closed book seen front-on: spine at the left, page block at the fore edge, and the
+       ClickHouse mark on the cover. The mark is the one Play draws - four full-height bars
+       and a short fifth, on a 9x9 grid. -->
+  <!-- the page block at the fore edge, with two leaves picked out so it reads as paper -->
+  <path d="M23 4.5 h3.5 a1.5 1.5 0 0 1 1.5 1.5 v20 a1.5 1.5 0 0 1 -1.5 1.5 h-3.5 z" fill="#EDE7D6"/>
+  <rect x="23" y="10.5" width="5" height="0.9" fill="#C9C1AB"/>
+  <rect x="23" y="20.5" width="5" height="0.9" fill="#C9C1AB"/>
+  <!-- the cover -->
+  <path d="M5 3.5 h18.5 v25 h-18.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-22 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#1B1B1B"/>
+  <!-- the spine, darker, with the hinge line that makes it a spine rather than a margin -->
+  <path d="M5 3.5 h3.2 v25 h-3.2 a1.5 1.5 0 0 1 -1.5 -1.5 v-22 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#0D0D0D"/>
+  <rect x="8.2" y="3.5" width="0.5" height="25" fill="#2B2B2B"/>
+  <!-- the ClickHouse mark, centred on what is left of the cover -->
+  <g fill="#FAFF69" transform="translate(11.1 10.6) scale(1.29)">
+    <path d="M0,0 h1 v8 h-1 z"/>
+    <path d="M2,0 h1 v8 h-1 z"/>
+    <path d="M4,0 h1 v8 h-1 z"/>
+    <path d="M6,0 h1 v8 h-1 z"/>
+    <path d="M8,3.25 h1 v1.5 h-1 z"/>
+  </g>
+</svg>

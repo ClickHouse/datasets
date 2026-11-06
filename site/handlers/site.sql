@@ -72,6 +72,36 @@ SETTINGS http_response_headers = {'Content-Type': 'image/png',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
+-- The favicon: a book with the ClickHouse mark on the cover. Four files and four handlers,
+-- because two of the paths cannot carry the version stamp - a browser asks for /favicon.ico and
+-- /apple-touch-icon.png at the root whatever the page says, so those two are cached for a day
+-- rather than for ever, and the hashed pair the <link> points at are immutable like everything
+-- else under /static/.
+--
+-- /favicon.ico is answered with a PNG. Every browser that is still asking for a .ico by that
+-- name accepts one, and an actual ICO would mean a second format for the same drawing.
+CREATE HANDLER site_favicon_svg URL REGEXP '/static/[0-9a-f]+/favicon[.]svg' AS
+SELECT body FROM site.assets FINAL WHERE path = 'favicon.svg'
+SETTINGS http_response_headers = {'Content-Type': 'image/svg+xml',
+                                  'Cache-Control': 'max-age=31536000, immutable'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_favicon_png URL REGEXP '/static/[0-9a-f]+/favicon[.]png' AS
+SELECT body FROM site.assets FINAL WHERE path = 'favicon.png'
+SETTINGS http_response_headers = {'Content-Type': 'image/png',
+                                  'Cache-Control': 'max-age=31536000, immutable'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_favicon_ico URL REGEXP '/favicon[.]ico' AS
+SELECT body FROM site.assets FINAL WHERE path = 'favicon.png'
+SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_apple_icon URL REGEXP '/apple-touch-icon(-precomposed)?[.]png' AS
+SELECT body FROM site.assets FINAL WHERE path = 'apple-touch-icon.png'
+SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
 CREATE HANDLER site_play_js URL REGEXP '/static/[0-9a-f]+/play[.]js' AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
