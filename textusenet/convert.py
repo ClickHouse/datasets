@@ -159,7 +159,18 @@ def arr(items):
 
 
 def parse(raw, hierarchy, path):
-    """One article to a TSV line, or None if it is not parseable at all."""
+    """One article to a TSV line, or None if it is not parseable at all.
+
+    Nothing in here is allowed to raise. A spool of twenty years of Usenet contains articles
+    built to defeat parsers, and one of them should cost one row rather than a hierarchy: `it`
+    staged 40,735,901 rows and then died on a RecursionError, which threw all of them away."""
+    try:
+        return _parse(raw, hierarchy, path)
+    except Exception:
+        return None, True
+
+
+def _parse(raw, hierarchy, path):
     try:
         msg = email.message_from_string(raw.decode("utf-8", "replace"))
     except Exception:
@@ -192,7 +203,16 @@ def parse(raw, hierarchy, path):
         lines = -1
     body = msg.get_payload()
     if isinstance(body, list):
-        body = "\n".join(str(p) for p in body)
+        # A multipart: str() on each part re-serialises that part's whole subtree, and on a
+        # deeply nested one it recurses until Python gives up. Falling back to the raw body
+        # keeps such an article instead of losing the hierarchy it is in - it reads slightly
+        # differently from the others, boundaries and all, but there are a handful of them.
+        try:
+            body = "\n".join(str(p) for p in body)
+        except RecursionError:
+            sep = raw.find(b"\r\n\r\n")
+            body = (raw[sep + 4:].replace(b"\r\n", b"\n") if sep >= 0
+                    else raw[raw.find(b"\n\n") + 2:]).decode("utf-8", "replace")
 
     return "\t".join((
         esc(hierarchy), esc(groups[0] if groups else ""), arr(groups), when,
