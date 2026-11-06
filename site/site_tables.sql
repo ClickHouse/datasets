@@ -20,8 +20,13 @@ ATTACH TABLE datasets.site_tables UUID 'e195105b-2ed4-50d2-a93c-00fc467a652b'
     rows UInt64,
     bytes UInt64 COMMENT 'on disk, compressed',
     bytes_uncompressed UInt64,
-    loaded_at DateTime
+    -- The ReplacingMergeTree version, and it has to default to now(): site_refresh
+    -- names only the extracted columns in its INSERT, so without a default every row
+    -- arrived with 1970-01-01 and every version was equal. Which row FINAL then kept
+    -- was arbitrary, and a re-run could leave the old one standing - edited tags did
+    -- not reach the site.
+    loaded_at DateTime DEFAULT now()
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (dataset, name)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

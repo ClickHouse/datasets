@@ -13,8 +13,13 @@ ATTACH TABLE datasets.site_queries UUID '96a0153f-c130-50dc-9e97-a5d0c7efd1b4'
     title String COMMENT 'First line of the leading comment',
     note String COMMENT 'The rest of the leading comment, as markdown',
     sql String COMMENT 'The statement, with the leading comment removed',
-    loaded_at DateTime
+    -- The ReplacingMergeTree version, and it has to default to now(): site_refresh
+    -- names only the extracted columns in its INSERT, so without a default every row
+    -- arrived with 1970-01-01 and every version was equal. Which row FINAL then kept
+    -- was arbitrary, and a re-run could leave the old one standing - edited tags did
+    -- not reach the site.
+    loaded_at DateTime DEFAULT now()
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (dataset, seq, file)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

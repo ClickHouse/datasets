@@ -86,7 +86,15 @@ def interval_for(period):
 # merge followed by a publish is a few hours of staleness instead of an unreadable table.
 STATIC = 12 * 3600
 
+# The website's own metadata is not a dataset on a schedule. `lib/run.sh site populate` rewrites
+# site_datasets, site_tables and site_queries whenever a README, an example query or a tag is
+# edited, and until a reader re-lists, the edit is simply not on the site - twelve hours of that
+# is no use for content. Three small tables, so a listing every five minutes costs nothing.
+OWN_METADATA = {"site": 300}
+
 def wanted(dataset):
+    if dataset in OWN_METADATA:
+        return OWN_METADATA[dataset]
     update = os.path.join(repo, dataset, "update", "run.sh")
     if not os.path.exists(update):
         return STATIC

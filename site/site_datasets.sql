@@ -20,8 +20,13 @@ ATTACH TABLE datasets.site_datasets UUID '72452724-40fa-5db3-9d74-6a3f78a225be'
     update_mode LowCardinality(String) COMMENT 'static, cron or daemon',
     schedule String COMMENT 'The cron expression, where there is one',
     licence String COMMENT 'Name of the LICENCE file in the dataset, where it has one',
-    loaded_at DateTime
+    -- The ReplacingMergeTree version, and it has to default to now(): site_refresh
+    -- names only the extracted columns in its INSERT, so without a default every row
+    -- arrived with 1970-01-01 and every version was equal. Which row FINAL then kept
+    -- was arbitrary, and a re-run could leave the old one standing - edited tags did
+    -- not reach the site.
+    loaded_at DateTime DEFAULT now()
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY name
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;
