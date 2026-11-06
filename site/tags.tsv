@@ -21,9 +21,10 @@ cisco_umbrella	network
 clickhouse_git	software
 coffeeshop	benchmark
 companies	finance
+courtlistener	government,text
 covid19	government
-criteo	logs
 cricsheet	sport
+criteo	logs
 crossref	science
 crux	network
 cve	security,software
@@ -66,6 +67,7 @@ jsonbench	benchmark
 kontur_population	geo
 laion_400m	images
 laion_5b_100m	images
+lichess	sport
 lodes	transport
 london_smart_meters	energy
 mawi	network
@@ -107,14 +109,15 @@ pwned_passwords	security
 rbn	radio,timeseries
 rdns	network
 redset	benchmark
+retrosheet	sport
 ripe_atlas	network
 rir_delegations	network
 rpki	network,security
 rum_archive	network
 sec_financials	finance
 sfpd_incidents	government
-soccer	sport
 snowset	benchmark,logs
+soccer	sport
 spot_prices	cloud,finance,timeseries
 ssb	benchmark
 stackoverflow	web
