@@ -4,8 +4,11 @@
 SELECT country,
        min(time) AS first_hour,
        max(time) AS last_hour,
-       uniqExact(series) AS series,
-       formatReadableQuantity(count()) AS rows,
+       -- Aliased series_count, not series: an alias is visible to the other expressions in
+       -- the same SELECT and beats the column, so `uniqExact(series)` below would have been
+       -- uniqExact of an aggregate.
+       uniqExact(series) AS series_count,
+       formatReadableQuantity(count()) AS total_rows,
        round(dateDiff('minute', min(time), max(time)) / (count() / uniqExact(series))) AS minutes_per_interval
 FROM energy_charts
 WHERE scope = 'country'
