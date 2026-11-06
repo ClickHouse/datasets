@@ -112,6 +112,7 @@ rpki	network,security
 rum_archive	network
 sec_financials	finance
 sfpd_incidents	government
+soccer	sport
 snowset	benchmark,logs
 spot_prices	cloud,finance,timeseries
 ssb	benchmark
