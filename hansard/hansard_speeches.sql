@@ -26,4 +26,4 @@ ATTACH TABLE datasets.hansard_speeches UUID '4244e00f-334a-5d1c-be37-8bd4290efe3
 )
 ENGINE = MergeTree
 ORDER BY (chamber, date, seq)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;

@@ -13,10 +13,14 @@
 # letter for a date is loaded; an older one is a file of nothing but redirects, and
 # convert.py recognises it by latest="no" and emits nothing.
 #
-# HANSARD_JOBS is 4. mySociety is a small charity and this is their bandwidth.
+# HANSARD_JOBS is 2, with a pause between files. mySociety is a small charity, this is
+# their bandwidth, and they rate-limit rather than just slowing down.
 
 HANSARD_BASE="${HANSARD_BASE:-https://www.theyworkforyou.com/pwdata/scrapedxml}"
-HANSARD_JOBS="${HANSARD_JOBS:-4}"
+HANSARD_JOBS="${HANSARD_JOBS:-2}"
+# Seconds to pause after each file. mySociety rate-limits: four workers going flat out
+# earned 35 HTTP 503s in a quarter of an hour and eight days that had to be retried.
+HANSARD_PAUSE="${HANSARD_PAUSE:-0.3}"
 HANSARD_UA="${HANSARD_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 
 # directory  chamber  filename-prefix
@@ -66,8 +70,9 @@ hansard_one() {
     url="$HANSARD_BASE/$dir/$prefix$date$ver.xml"
     xml="$WORK_DIR/$chamber-$date.xml"; tsv="$WORK_DIR/$chamber-$date.tsv"
     stats="$WORK_DIR/$chamber-$date.stats"
-    curl -fsS --max-time 300 --retry 4 --retry-delay 5 --retry-all-errors \
+    curl -fsS --max-time 300 --retry 6 --retry-delay 15 --retry-all-errors \
          -A "$HANSARD_UA" -o "$xml" "$url" || { rm -f "$xml"; warn "$chamber $date: download failed"; return 1; }
+    sleep "$HANSARD_PAUSE"
     python3 "$DATASET_DIR/convert.py" "$chamber" "$date" "${ver:-a}" < "$xml" > "$tsv" 2>"$stats" \
         || { rm -f "$xml" "$tsv" "$stats"; warn "$chamber $date: parse failed"; return 1; }
     speeches="$(sed -nE 's/.*speeches=([0-9]+).*/\1/p' "$stats")"

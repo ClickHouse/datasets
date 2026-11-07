@@ -12,4 +12,4 @@ ATTACH TABLE datasets.hansard_files UUID 'bfcc79b1-9b58-51d5-85d1-ace43e9d2b88'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (chamber, date)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
