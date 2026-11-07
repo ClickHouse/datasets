@@ -27,6 +27,16 @@
 -- A query has to apply the same rotation to its probe, with the same seed. The stride of 256
 -- puts each group of 256 dimensions in its own set of streams, so a query can read the first
 -- N dimensions and no more.
+--
+-- Measured over the million rows: `vector` is 5.73 GiB on disk and `vector_qbit` 1.43 GiB,
+-- four times smaller, and a brute-force scan of all of it at four precisions at once takes
+-- about fourteen seconds.
+--
+-- The stride is not free on object storage. Six groups of eight bit planes is 48 streams
+-- where an unstrided QBit would be 8, and each stream is a file: a part of this table holds
+-- about 120 of them, and on a plain_rewritable disk every one is a path-map entry to rewrite.
+-- Swapping the staging table in took 75 minutes for 16 parts, against a few minutes before
+-- the column existed. File count, not bytes, is what costs here.
 ATTACH TABLE datasets.dbpedia UUID '8380e2b2-9193-5c21-a3a8-4c02977ca352'
 (
     id String,
