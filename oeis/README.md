@@ -168,3 +168,9 @@ Wiederhake's [OEIS fun facts](https://benwiederhake.github.io/oeis-funfacts/), w
 the first uninteresting number and the rest of these records come from. Every figure in both
 queries agrees with his, bar the count of the most common term, where this snapshot is a few
 days behind his.
+
+[`12_uninteresting_with_the_bfiles.sql`](queries/12_uninteresting_with_the_bfiles.sql) is the
+part his page cannot ask, because it works from the `stripped` file and the b-files are 265
+million terms rather than 18 million. Counting them, the first uninteresting number is not
+20,990 but **500,753**, and of the first million integers the number missing from the
+encyclopedia falls from 670,804 to 3,824.
