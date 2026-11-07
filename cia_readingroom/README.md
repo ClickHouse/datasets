@@ -46,12 +46,16 @@ is the quickest way to tell a document from a redacted cover sheet.
 
 Titles are in capitals because that is how the cover sheets were typed.
 
-## `doc_date` is often missing
+## The dates are a Cold War curve
 
-About a third of the collection has no usable document date — the CIA's own catalogue does
-not record one — and those rows carry the `Date32` zero, `1900-01-01`. `released_at` is the
-Internet Archive publication date and is always present, but it is a proxy for the
-declassification release rather than the release itself.
+`doc_date` is present for 98% of the collection — only 19,977 of 1,003,512 rows carry the
+`Date32` zero, `1900-01-01` — and what it shows is the shape of the thing: 277,704 documents
+from the 1950s, 233,464 from the 1960s, then a long decline. After 1990 it nearly stops, at
+21,456 for the whole decade, because declassification runs on a twenty-five-year clock and
+the 1990s have only just started arriving.
+
+`released_at` is the Internet Archive publication date, always present, and is a proxy for
+the declassification release rather than the release itself.
 
 ## See also
 

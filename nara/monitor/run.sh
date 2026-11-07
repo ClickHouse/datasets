@@ -11,8 +11,13 @@ assert_query "the table holds what the ledger counted" "
              - toInt64((SELECT sum(descriptions) FROM \`$DB\`.nara_prefixes FINAL))) < 1000"
 assert_query "a prefix is loaded once" "
     SELECT count() = uniqExact(prefix) FROM \`$DB\`.nara_prefixes FINAL"
-assert_query "na_ids are unique" "
-    SELECT count() = uniqExact(na_id) FROM \`$DB\`.nara_descriptions"
+# na_id is not globally unique, and that is NARA's structure rather than a double load: a
+# description can sit in more than one collection, and the bucket then publishes it under
+# each. 2,769 of 34,185,486 on the first full load - na_id 1066640 appears in both the Truman
+# confidential file and his president's secretary's file. The ceiling is here so that a real
+# double load, which would duplicate whole prefixes, still fails.
+assert_query "na_ids are near enough unique" "
+    SELECT (count() - uniqExact(na_id)) / count() < 0.001 FROM \`$DB\`.nara_descriptions"
 
 # The archival hierarchy. Everything is one of these levels, and the great majority are the
 # bottom two - a record group holds series, which hold file units, which hold items.
@@ -35,9 +40,10 @@ assert_query "titles are present" "
 assert_query "dates are plausible where they are given" "
     SELECT countIf(start_date > today()) / count() < 0.001
     FROM \`$DB\`.nara_descriptions WHERE start_date > '1900-01-01'"
-assert_query "access restrictions are the four NARA uses" "
+assert_query "access restrictions are the five NARA uses" "
     SELECT countIf(access_restriction NOT IN
-        ('Unrestricted','Restricted - Possibly','Restricted - Fully','Undetermined','')) = 0
+        ('Unrestricted','Restricted - Possibly','Restricted - Fully','Restricted - Partly',
+         'Undetermined','')) = 0
     FROM \`$DB\`.nara_descriptions"
 
 monitor_finish

@@ -20,17 +20,33 @@ hierarchy, the dates it covers, whether anyone may see it, and whether it has be
 ## This is a finding aid, not the records
 
 A row tells you that something exists, what it is, and where it is held. It does not contain
-the document. `digital_objects` counts the scans NARA has made — 0 for the great majority —
-and `na_id` resolves at `https://catalog.archives.gov/id/<na_id>`, which is where the images
-are if there are any.
+the document. `na_id` resolves at `https://catalog.archives.gov/id/<na_id>`, which is where
+the images are.
+
+More of it is digitised than you might expect: **19,080,476 of the 34,185,486 descriptions —
+55.8% — have at least one scan**, and 503,390,397 scans in total. That is concentrated at
+the bottom of the hierarchy, where it belongs: no record group, collection or series has a
+scan of its own, because those are containers. Every digitised thing is a file unit or an
+item.
 
 ## The hierarchy is flattened, not nested
 
 American federal records are organised into **record groups** (18 is the Army Air Forces),
-which hold **series**, which hold **file units**, which hold **items**. In the source each
+which hold **series**, which hold **file units**, which hold **items**. 554 record groups,
+5,174 collections, 282,469 series, 26.9 million file units and 7.0 million items. The
+largest single record group is 94, the Adjutant General's Office, at 6.1 million
+descriptions. In the source each
 description carries an `ancestors` array with the whole path; here the useful parts of it are
 columns — `record_group`, `record_group_title`, `series_title`, `parent_na_id`, `depth` — so
 a box can find its series and its record group without a recursive join.
+
+## `na_id` is not quite a primary key
+
+A description can belong to more than one collection, and the bucket publishes it under each,
+so 2,769 of 34,185,486 rows share an `na_id` with another row — `1066640` is in both the
+Truman confidential file and his president's secretary's file. `source_prefix` says which
+copy you are looking at. Deduplicate with `LIMIT 1 BY na_id` if you are counting records
+rather than catalogue entries.
 
 ## 1900-01-01 means "no date", not 1900
 
