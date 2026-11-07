@@ -51,7 +51,31 @@ redirects, which is how the loader recognises it.
 
 `hansard_files` records the version it loaded, so an update re-fetches a day whose version
 has moved on and leaves the rest alone. That matters: 52,000 small files is a lot of requests
-to make of a small charity, and `HANSARD_JOBS` is 4 for the same reason.
+to make of a small charity, and `HANSARD_JOBS` is 2 for the same reason.
+
+## What is loaded right now
+
+The nine series offer 40,838 sitting days between them, and the first backfill is still
+working through them in series order:
+
+| Series | Days available | Range |
+|---|---|---|
+| Commons debates | 16,066 | 1919-02-04 to 2026-11-06 |
+| Lords | 4,006 | 1999-11-17 to 2026-11-06 |
+| Lords written answers | 4,732 | 1999-11-18 to 2026-11-07 |
+| Commons written answers | 4,703 | 2001-06-21 to 2026-11-07 |
+| Commons written statements | 3,414 | 2002-11-14 to 2026-11-05 |
+| Lords written statements | 3,195 | 2004-01-05 to 2026-11-05 |
+| Westminster Hall | 2,670 | 2000-11-29 to 2026-11-05 |
+| Northern Ireland Assembly | 1,230 | 1998-07-01 to 2026-11-04 |
+| Scottish Parliament | 822 | 1999-05-12 to 2015-05-22 |
+
+Commons is complete. Query `hansard_files` for where the rest has reached — it is the
+loader's ledger and the table and the ledger are written together.
+
+A run that mySociety stops serving now gives up rather than walking the remainder of the
+queue turning each day into a warning. The threshold is 50 consecutive failures, not one,
+because a single 503 under load is ordinary and the retry gets it.
 
 ## See also
 

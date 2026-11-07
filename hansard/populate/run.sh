@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # runner: inline
 # mode: once
-# timeout: 24h
+# timeout: 48h
 # Every sitting day of nine parliamentary series: Commons, Lords, Westminster Hall, Holyrood,
 # Stormont, and the written answers and statements of each. 52,000 files, about 20 GB.
 # Resumable from hansard_files, which also records the scrape version, so a day that Hansard

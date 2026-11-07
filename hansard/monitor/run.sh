@@ -20,6 +20,12 @@ assert_query "the record runs from 1919 to the present" "
 assert_query "the Commons is the bulk of it" "
     SELECT countIf(chamber = 'commons') / count() > 0.4 FROM \`$DB\`.hansard_speeches"
 
+# All nine series, or the backfill stopped part-way and nothing else here would say so: the
+# row counts, the date range and the Commons share are all satisfied by Commons alone. This
+# is the check that catches a load that gave up in the middle.
+assert_query "all nine series are loaded" "
+    SELECT uniqExact(chamber) = 9 FROM \`$DB\`.hansard_files FINAL"
+
 # Only the newest scrape of a day should be present. An older one is a file of redirects and
 # would contribute nothing, so a day with speeches from two versions means the index picked
 # the wrong file.

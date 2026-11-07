@@ -15,6 +15,13 @@ assert_query "the table holds what the ledger counted" "
 assert_query "a batch is loaded once" "
     SELECT count() = uniqExact(batch) FROM \`$DB\`.chronicling_america_batches FINAL"
 
+# The archive is 3,064 batch tarballs. Nothing else here notices a load that stopped early -
+# every other check is satisfied by a tenth of the archive - so this is the one that says the
+# collection is still short. The Library adds batches as partners finish digitising, so the
+# floor is the count rather than equality.
+assert_query "every batch in the archive is loaded" "
+    SELECT count() >= 3064 FROM \`$DB\`.chronicling_america_batches FINAL"
+
 # The National Digital Newspaper Program's own boundaries. Nothing in the archive predates the
 # first American newspapers, and copyright is why it stops in 1963.
 assert_query "dates fall inside the programme's range" "

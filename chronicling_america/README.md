@@ -57,6 +57,20 @@ This is a public institution giving away its own collection.
 
 The load is resumable from `chronicling_america_batches` and can be stopped at any time.
 
+### What is loaded right now
+
+1,236 of the 3,064 batches, 9.5 million pages. On 2026-11-07, 19 hours and 1.1 TB in, the
+whole of `/data/` started answering `HTTP 429` with a `cf-mitigated: challenge` header —
+Cloudflare bot protection, so there is no `Retry-After` to wait on and retrying does not get
+through. The rest of the host now redirects to `www.loc.gov`, but `/data/` is still the bulk
+route, so this is a block to sit out rather than a move to follow.
+
+A run that is refused now stops and says so. The first 429 raises a marker in the work
+directory, the other worker exits without making a request, and the run ends as a failure
+carrying the count it reached. Before that fix it spent five retries on every remaining batch
+and finished reporting success, which is how a transient block turns into a dataset that is
+quietly missing 60% of the archive.
+
 ## See also
 
 - [`textusenet`](../textusenet/) — the other large text archive here, and the other one where

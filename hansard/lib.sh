@@ -22,6 +22,25 @@ HANSARD_JOBS="${HANSARD_JOBS:-2}"
 # earned 35 HTTP 503s in a quarter of an hour and eight days that had to be retried.
 HANSARD_PAUSE="${HANSARD_PAUSE:-0.3}"
 HANSARD_UA="${HANSARD_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
+# How many downloads may fail in a row before the run gives up. A 503 here and there is
+# mySociety throttling one request and the retry gets it; 50 in a row is the site telling us
+# to go away, and continuing just walks the rest of the queue turning every day into a
+# warning. The first backfill ended that way on 2026-11-07 - it had loaded Commons and part
+# of the Lords, then 503'd through the remaining seven series and stopped with no "done".
+HANSARD_MAX_FAILS="${HANSARD_MAX_FAILS:-50}"
+
+hansard_fail_log()     { printf '%s/consecutive-fails' "$WORK_DIR"; }
+hansard_blocked_mark() { printf '%s/blocked' "$WORK_DIR"; }
+
+# hansard_note_failure <why> - count it, and raise the marker if they are piling up.
+hansard_note_failure() {
+    printf 'x\n' >> "$(hansard_fail_log)"
+    local n; n="$(wc -c < "$(hansard_fail_log)" 2>/dev/null || echo 0)"
+    if [ "$n" -ge "$HANSARD_MAX_FAILS" ]; then
+        : > "$(hansard_blocked_mark)"
+        warn "$HANSARD_MAX_FAILS downloads failed in a row ($1); stopping the run"
+    fi
+}
 
 # directory  chamber  filename-prefix
 #
@@ -70,8 +89,12 @@ hansard_one() {
     url="$HANSARD_BASE/$dir/$prefix$date$ver.xml"
     xml="$WORK_DIR/$chamber-$date.xml"; tsv="$WORK_DIR/$chamber-$date.tsv"
     stats="$WORK_DIR/$chamber-$date.stats"
+    [ -e "$(hansard_blocked_mark)" ] && return 1
     curl -fsS --max-time 300 --retry 6 --retry-delay 15 --retry-all-errors \
-         -A "$HANSARD_UA" -o "$xml" "$url" || { rm -f "$xml"; warn "$chamber $date: download failed"; return 1; }
+         -A "$HANSARD_UA" -o "$xml" "$url" \
+        || { rm -f "$xml"; warn "$chamber $date: download failed"
+             hansard_note_failure "the latest was $chamber $date"; return 1; }
+    : > "$(hansard_fail_log)"
     sleep "$HANSARD_PAUSE"
     python3 "$DATASET_DIR/convert.py" "$chamber" "$date" "${ver:-a}" < "$xml" > "$tsv" 2>"$stats" \
         || { rm -f "$xml" "$tsv" "$stats"; warn "$chamber $date: parse failed"; return 1; }
@@ -92,6 +115,7 @@ hansard_one() {
 hansard_backfill() {
     local limit="${1:-0}" list dir chamber prefix
     list="$WORK_DIR/pending.txt"; mkdir -p "$WORK_DIR"; : > "$list"
+    rm -f "$(hansard_blocked_mark)" "$(hansard_fail_log)"
     while read -r dir chamber prefix; do
         [ -n "$chamber" ] || continue
         if [ -n "${HANSARD_ONLY:-}" ]; then grep -qw -- "$chamber" <<<"$HANSARD_ONLY" || continue; fi
@@ -104,5 +128,13 @@ hansard_backfill() {
     [ -s "$list" ] || return 0
     export DATASETS_NO_LOCK=1
     xargs -P "$HANSARD_JOBS" -L1 "$DATASET_DIR/populate/run.sh" --day < "$list" || true
-    log "done: $(table_rows hansard_speeches) speeches"
+    log "$(table_rows hansard_speeches) speeches from $(ch_query \
+        "SELECT count() FROM \`$DB\`.hansard_files FINAL") sitting day(s)"
+    if [ -e "$(hansard_blocked_mark)" ]; then
+        rm -f "$(hansard_blocked_mark)" "$(hansard_fail_log)"
+        die "mySociety stopped serving us part-way through. What is loaded is recorded and
+     the rest is untouched; re-run later to continue - do not raise HANSARD_JOBS."
+    fi
+    rm -f "$(hansard_fail_log)"
+    log "done"
 }

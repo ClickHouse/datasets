@@ -130,9 +130,9 @@ Seven datasets, in the order they were added:
 | Dataset | What the survey said | What it turned out to be |
 |---|---|---|
 | `courtlistener` | 61 GB, four tables | six tables, 10.9 M opinions, 40 GiB |
-| `chronicling_america` | "2.7 TB, a week of downloading" | 2.7 TB but **169 MB/s**, so five hours — and only 2.8% of it is the text, the rest is ALTO XML |
+| `chronicling_america` | "2.7 TB, a week of downloading" | 2.7 TB but **169 MB/s**, so five hours — and only 2.8% of it is the text, the rest is ALTO XML. Nineteen hours and 1,236 of 3,064 batches in, the Library put a Cloudflare challenge on `/data/`; see the completeness audit |
 | `fec` | "302 redirect, worth another look" | the redirect lands in a public GovCloud bucket; 23 GB, seven file kinds, 1980 onward |
-| `hansard` | "8 GB, an afternoon" | 20 GB across nine series, and mySociety rate-limits |
+| `hansard` | "8 GB, an afternoon" | 20 GB across nine series, and mySociety rate-limits. 40,838 sitting days rather than the 20,171 the probe counted, because the probe only listed `debates/` and `lordspages/`; a day or so of loading, not an afternoon |
 | `govinfo` | "15 collections" | BILLSTATUS is the one worth having: 600 MB, five tables, every bill since 2003 |
 | `nara` | "949 GB, the harder schema problem" | it was, but the bucket is public so ClickHouse reads it in place and nothing is downloaded |
 | `cia_readingroom` | "a million items fetched one at a time is the problem" | the catalogue is ~100 requests via the Archive's scrape API; only the OCR is a million |
@@ -146,3 +146,14 @@ same standard this collection already applies to OEIS and OpenINTEL.
 
 **USAspending stays out** for the reason first given: the download page is a JavaScript
 application and the file index 404s.
+
+**Two of the seven are still loading, and both loaders had the same flaw.** A download that
+the source refuses is a failure for that unit, and both runs treated the next unit as an
+independent attempt — so a block that lasted an hour consumed the whole remaining queue as
+warnings and the run ended reporting success. `chronicling_america` burned 1,828 batches that
+way on 2026-11-07 and made 1,325 refused requests doing it. Both now stop: on the first 429
+for the Library of Congress, which does not throttle so much as challenge, and after fifty
+consecutive failures for mySociety, which does throttle a request at a time. Both monitors
+gained the check that would have caught it — the batch count against the archive's 3,064,
+and nine distinct series in `hansard_files` — because every other check in both files is
+satisfied by a fraction of the data.
