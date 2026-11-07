@@ -35,4 +35,4 @@ ATTACH TABLE datasets.fec_operating_expenditures UUID 'f33dac24-d647-5cd8-9851-4
 )
 ENGINE = MergeTree
 ORDER BY (cycle, cmte_id, date, sub_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

@@ -30,4 +30,4 @@ ATTACH TABLE datasets.fec_committee_contributions UUID '992a6069-fa3c-5e44-b397-
 )
 ENGINE = MergeTree
 ORDER BY (cycle, cand_id, date, sub_id)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

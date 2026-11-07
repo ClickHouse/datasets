@@ -12,4 +12,4 @@ ATTACH TABLE datasets.fec_files UUID '21a41876-2839-55e4-b557-6c651bde1ce7'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (kind, cycle)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

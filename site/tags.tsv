@@ -17,6 +17,8 @@ caida	network
 celestrak	astronomy
 cell_towers	geo
 census2012	security
+chronicling_america	text,news
+cia_readingroom	government,text
 cisco_umbrella	network
 clickhouse_git	software
 coffeeshop	benchmark
@@ -42,6 +44,7 @@ eubucco	geo
 eurosat	images
 f1db	sport,transport
 fcc_amateur	government
+fec	government,finance
 foursquare_places	geo
 gaia	astronomy
 gbif	science
@@ -52,9 +55,11 @@ github_events	logs,software
 github_repositories	software
 glam	logs
 goes_glm	climate
+govinfo	government,text
 gtfs	transport
 gutenberg	web
 hackernews	web
+hansard	government,text
 hls_crops	images
 hls_gapfill	images
 iex	finance
@@ -82,6 +87,7 @@ mongodb_samples	benchmark
 movebank	transport
 musicbrainz	music
 mylnikov	geo,network
+nara	government
 nasa_firms	climate
 ncbi_genomes	science
 ndbc_buoys	climate

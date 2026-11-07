@@ -19,4 +19,4 @@ ATTACH TABLE datasets.fec_candidates UUID 'c77e82e4-017d-5b1d-b8fe-9c9836ef9792'
 )
 ENGINE = MergeTree
 ORDER BY (cand_id, cycle)
-SETTINGS disk = 'datasets', refresh_parts_interval = 43200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

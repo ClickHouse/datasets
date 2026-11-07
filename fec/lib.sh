@@ -77,27 +77,45 @@ fec_fetch() {
     echo "$txt"
 }
 
-# fec_kind <kind> <table> <prefix> - every cycle of one kind, into a staging table, swapped in
-# at the end. A cycle that is not published is skipped quietly; the FEC did not file every
+# fec_kind <kind> <table> <prefix> - every cycle of one kind, into a staging table, swapped
+# in at the end. A cycle that is not published is skipped quietly; the FEC did not file every
 # kind in every year.
+#
+# Each cycle's row count is checked against the line count of the file it came from. That is
+# not belt and braces: on the first full run every cycle from 2012 on loaded a fraction of
+# its rows - 470 of 3,372,139 for 2012 - with no error anywhere, the server logging
+# QueryFinish for exactly the short count. Re-running the identical pipeline by hand loaded
+# all of it, so whatever truncated the stream was transient and happened under load. An
+# insert that exits zero having written a fiftieth of the rows is the failure this collection
+# is built to catch, and nothing here was catching it.
 fec_kind() {
     local kind="$1" table="$2" prefix="$3"
-    local struct stage cycle txt n total=0 cycles_loaded=0
+    local struct stage cycle txt dir lines before after got total cycles_loaded=0
     struct="$(fec_structure "$kind")"
     stage="$(create_staging "$table")"
     while read -r cycle; do
         txt="$(fec_fetch "$prefix" "$cycle")" || continue
+        dir="$(dirname "$txt")"
+        lines="$(wc -l < "$txt")"
+        before="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
         if ! sed -e 's/\\/\\\\/g' -e 's/\t/\\t/g' "$txt" | tr -d '\r' | tr '|' '\t' \
              | clickhouse local --input-format TSV --structure "$struct" \
                  --input_format_null_as_default 1 --param_cycle "$cycle" \
                  --query "$(cat "$DATASET_DIR/select/$table.sql") FORMAT Native" \
              | ch --query "INSERT INTO \`$DB\`.\`$stage\` FORMAT Native"; then
-            rm -rf "$(dirname "$txt")"
+            rm -rf "$dir"
             ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"
             die "$kind $cycle: the load failed"
         fi
-        rm -rf "$(dirname "$txt")"
+        after="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
+        got=$((after - before))
+        rm -rf "$dir"
+        if [ "$got" != "$lines" ]; then
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"
+            die "$kind $cycle: the file has $lines rows and $got were inserted"
+        fi
         cycles_loaded=$((cycles_loaded + 1))
+        log "$kind $cycle: $got rows"
     done < <(fec_cycles)
 
     total="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
@@ -108,7 +126,7 @@ fec_kind() {
     replace_from_staging "$table" "$stage"
     ch_query "INSERT INTO \`$DB\`.fec_files (cycle, kind, rows_loaded)
               SELECT cycle, '$kind', count() FROM \`$DB\`.\`$table\` GROUP BY cycle"
-    log "$table: $(printf "%'d" "$total") rows from $cycles_loaded cycle(s)"
+    log "$table: $total rows from $cycles_loaded cycle(s)"
 }
 
 # fec_load - every kind. FEC_ONLY restricts it.

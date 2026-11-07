@@ -1,6 +1,11 @@
-# Large open government and national-archive datasets we don't have yet
+# Large open government and national-archive datasets
 
-A survey, probed on 2026-11-06. Every size and count below was measured from this machine
+A survey, probed on 2026-11-06, **acted on 2026-11-07**: six of the candidates below are now
+datasets in the collection — [`courtlistener`](../courtlistener/),
+[`chronicling_america`](../chronicling_america/), [`nara`](../nara/),
+[`cia_readingroom`](../cia_readingroom/), [`govinfo`](../govinfo/), [`fec`](../fec/) and
+[`hansard`](../hansard/). What is left below is the record of why each was or was not taken,
+and what was learned probing it. Every size and count below was measured from this machine
 anonymously — bucket listings summed with `aws s3 ls --no-sign-request`, file sizes taken from
 `Content-Length`, record counts from the sources' own APIs. Nothing here is quoted from a
 press release.
@@ -118,10 +123,26 @@ requires attribution, which is a condition this collection already meets elsewhe
 - **EUR-Lex.** The Cellar SPARQL endpoint answers, which is the documented bulk route, but
   the whole corpus through SPARQL paging is the same politeness problem as Discovery.
 
-## What to do first
+## What was built, and what the probing got wrong
 
-CourtListener. 61 GB, public domain, publicly listable, four tables, and the citation graph is
-a query that does not currently exist anywhere a person can run it. Then NARA's catalogue,
-which is the harder schema problem but the more unusual dataset. Chronicling America is the
-biggest and should wait until [`lichess`](../lichess/) and [`textusenet`](../textusenet/) are
-done, because all three are rate-limited downloads and running them together helps nobody.
+Seven datasets, in the order they were added:
+
+| Dataset | What the survey said | What it turned out to be |
+|---|---|---|
+| `courtlistener` | 61 GB, four tables | six tables, 10.9 M opinions, 40 GiB |
+| `chronicling_america` | "2.7 TB, a week of downloading" | 2.7 TB but **169 MB/s**, so five hours — and only 2.8% of it is the text, the rest is ALTO XML |
+| `fec` | "302 redirect, worth another look" | the redirect lands in a public GovCloud bucket; 23 GB, seven file kinds, 1980 onward |
+| `hansard` | "8 GB, an afternoon" | 20 GB across nine series, and mySociety rate-limits |
+| `govinfo` | "15 collections" | BILLSTATUS is the one worth having: 600 MB, five tables, every bill since 2003 |
+| `nara` | "949 GB, the harder schema problem" | it was, but the bucket is public so ClickHouse reads it in place and nothing is downloaded |
+| `cia_readingroom` | "a million items fetched one at a time is the problem" | the catalogue is ~100 requests via the Archive's scrape API; only the OCR is a million |
+
+**NASA NTRS was dropped.** 648,559 records and no bulk route: the search API caps `size` at
+10 however it is asked, `rows`, `limit`, `perPage` and `pageSize` are all ignored, there is
+no OAI-PMH endpoint despite `/oai` answering 200 with the site's own JavaScript, and
+`/api/citations/{id}` is a 404. That is 65,000 requests to a public search API for metadata
+alone, which is the same objection that rules out UK Discovery and EUR-Lex below, and the
+same standard this collection already applies to OEIS and OpenINTEL.
+
+**USAspending stays out** for the reason first given: the download page is a JavaScript
+application and the file index 404s.
