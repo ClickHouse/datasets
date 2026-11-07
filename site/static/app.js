@@ -634,7 +634,17 @@ function makeEditor(host, sql) {
     if (!needed) return;
     /* The cap is MAX_LINES of text, so it carries the padding and borders as well. */
     const max = Math.round(lh * MAX_LINES + pad + border);
-    input.style.height = Math.min(needed + border, max) + 'px';
+    let h = Math.min(needed + border, max);
+    input.style.height = h + 'px';
+    /* `scrollHeight` is an integer and the laid-out text is not: seven lines at a line-height
+       of 20.8px is 145.6, reported as 145, and that missing fraction is a pixel of overflow
+       and a scrollbar. Rather than add a blind +1 everywhere, measure what is still
+       overflowing and add exactly that. `clientHeight` excludes the borders and
+       `scrollHeight` includes the padding, so the difference between them is the shortfall. */
+    if (h < max) {
+      const short = input.scrollHeight - input.clientHeight;
+      if (short > 0) input.style.height = Math.min(h + short, max) + 'px';
+    }
   }
   input.addEventListener('input', fit);
   fit();
