@@ -159,3 +159,12 @@ The export is a complete snapshot regenerated daily, so there is nothing increme
 three tables are replaced whole on every run. The loader refuses to replace them if the
 conversion yields fewer than 300,000 sequences or 10 million terms — the encyclopedia does not
 shrink, so a short parse is a parse that has stopped understanding the format.
+
+## Credits
+
+[`10_uninteresting_numbers.sql`](queries/10_uninteresting_numbers.sql) and
+[`11_the_extremes.sql`](queries/11_the_extremes.sql) reproduce the questions asked by Ben
+Wiederhake's [OEIS fun facts](https://benwiederhake.github.io/oeis-funfacts/), which is where
+the first uninteresting number and the rest of these records come from. Every figure in both
+queries agrees with his, bar the count of the most common term, where this snapshot is a few
+days behind his.

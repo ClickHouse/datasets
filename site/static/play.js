@@ -580,12 +580,14 @@ class QueryProgressElement extends HTMLElement
             rows && total_rows ? (100 * rows / total_rows) + '%' : '0%');
     }
 
-    updateText(rowCount, elapsedNs, incomplete)
+    /// `more` is "there are rows after these", not "the result was truncated" - see
+    /// QueryResultElement.hasMoreRows, which is what every caller passes.
+    updateText(rowCount, elapsedNs, more)
     {
         let progress_text = '';
         if (rowCount)
         {
-            progress_text += `${rowCount}${incomplete ? '+' : ''} rows in result`;
+            progress_text += `${rowCount}${more ? '+' : ''} rows in result`;
             if (elapsedNs) progress_text += ', ';
         }
         if (elapsedNs) { progress_text += `${(elapsedNs / 1e9).toFixed(2)} sec.`; }
@@ -2552,6 +2554,19 @@ class QueryResultElement extends HTMLElement
     get elapsedNs() { return this._elapsed_ns; }
     set elapsedNs(v) { this._elapsed_ns = v; }
     get incompleteResult() { return this._incomplete_result; }
+    /// Whether the result has rows beyond the ones on screen, which is what the "N+ rows in result"
+    /// line means. Two different facts answer that, and which one applies depends on how the rows got
+    /// here: an unpaginated result is cut off at the display limit and says so (`_incomplete_result`),
+    /// while a paginated one asked the server for exactly a page and so is never "cut off" - there a
+    /// full page is the signal, the same one renderPagination uses to decide whether to offer a next
+    /// page. Using the pager's own rule keeps the count and the pager from disagreeing: a result
+    /// showing "Page: 1 2" used to be labelled a flat "25 rows in result".
+    get hasMoreRows()
+    {
+        const { page, size } = this._pagination;
+        if (page >= 1 && size >= 1) { return this.rowCount >= size; }
+        return this._incomplete_result;
+    }
     get isExplainGraph() { return this._is_explain_graph; }
     get explainGraph() { return this._explain_graph; }
     /// Every path that shows a result in this element - a live run and both restore paths (the tab's

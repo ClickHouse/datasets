@@ -219,7 +219,7 @@ class Runner {
     this.result.addEventListener('query-progress', e => {
       this.progress.updateProgress(e.detail);
       this.progress.updateText(this.result.rowCount, +e.detail.elapsed_ns || 0,
-                               this.result.incompleteResult);
+                               this.result.hasMoreRows);
     });
   }
 
@@ -502,7 +502,7 @@ class Runner {
       el.transposeIfNeeded();
       el.expandSingleValueIfNeeded();
 
-      this.progress.updateText(el.rowCount, el.elapsedNs, el.incompleteResult);
+      this.progress.updateText(el.rowCount, el.elapsedNs, el.hasMoreRows);
       this.ended(true);
     } catch (e) {
       if (e.name === 'AbortError') return;
