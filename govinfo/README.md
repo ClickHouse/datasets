@@ -41,6 +41,14 @@ rewrites it each time the bill is amended.
 
 The summary text is the HTML the CRS wrote. `extractTextFromHTML(text)` gives the prose.
 
+## Thirteen records that are not bills
+
+BILLSTATUS carries a few placeholders alongside the real thing — "Reserved for the Speaker",
+"Reserved for the Minority Leader", and a handful of strays with a title and nothing else.
+They have no bill type and no number, so they have no identity: eleven of them in the 117th
+Congress collapse onto the same key. The loader skips them and counts them as `placeholders`
+in its output. Thirteen rows across twelve congresses.
+
 ## The current congress changes every day
 
 A congress sits for two years and govinfo revises a bill's record whenever anything happens

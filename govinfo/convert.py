@@ -42,6 +42,7 @@ def date_of(s):
 def main(indir, outdir):
     files = sorted(glob.glob(os.path.join(indir, '*.xml')))
     n = {'bills': 0, 'actions': 0, 'sponsors': 0, 'subjects': 0, 'summaries': 0}
+    skipped = 0
     out = {k: open(os.path.join(outdir, k + '.tsv'), 'w', encoding='utf-8') for k in n}
 
     for path in files:
@@ -56,6 +57,14 @@ def main(indir, outdir):
         congress = txt(bill, 'congress')
         btype = txt(bill, 'type').lower()
         number = txt(bill, 'number')
+        # A handful of BILLSTATUS records are placeholders rather than bills: "Reserved for
+        # the Speaker", "Reserved for the Minority Leader", and a few stray records with a
+        # title and nothing else. They carry no type and no number, which means they have no
+        # identity - eleven of them in the 117th Congress collapse onto the same key - so
+        # they are skipped rather than loaded as bill 0 of no chamber.
+        if not btype or not number or number == '0':
+            skipped += 1
+            continue
         bill_id = '%s-%s-%s' % (congress, btype, number)
         key = [bill_id, congress, btype, number]
 
@@ -137,8 +146,8 @@ def main(indir, outdir):
 
     for f in out.values():
         f.close()
-    print(' '.join('%s=%d' % (k, v) for k, v in n.items()) + ' files=%d' % len(files),
-          file=sys.stderr)
+    print(' '.join('%s=%d' % (k, v) for k, v in n.items())
+          + ' files=%d placeholders=%d' % (len(files), skipped), file=sys.stderr)
 
 
 if __name__ == '__main__':
