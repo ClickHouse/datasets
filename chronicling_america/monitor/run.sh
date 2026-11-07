@@ -27,8 +27,13 @@ assert_query "every batch in the archive is loaded" "
 assert_query "dates fall inside the programme's range" "
     SELECT min(date) >= '1690-01-01' AND max(date) <= '1964-12-31'
     FROM \`$DB\`.chronicling_america_pages"
+# page is the seq-N of the source path, and seq numbering starts at 1 everywhere except one
+# page of the 29 November 1906 San Francisco Call, which the archive files under seq-0. The
+# text is there and is a real page, so this is the archive's quirk rather than a bad parse;
+# the check allows one such page and still catches a parse that lost the number.
 assert_query "page and edition numbers are sane" "
-    SELECT countIf(page = 0 OR page > 1000) = 0 AND countIf(edition = 0 OR edition > 20) = 0
+    SELECT countIf(page = 0) <= 1 AND countIf(page > 1000) = 0
+       AND countIf(edition = 0 OR edition > 20) = 0
     FROM \`$DB\`.chronicling_america_pages"
 assert_query "lccns look like lccns" "
     SELECT countIf(NOT match(lccn, '^[a-z]{2}[0-9]+$')) / count() < 0.01

@@ -38,6 +38,15 @@ transient block that would have ended as a cheerful "done" with 60% of the archi
 Fixed on 2026-11-07 — the first 429 raises a marker, every other worker exits without a
 request, and the parent turns it into a failed run with the count it reached.
 
+**`govinfo`** — one of the fifteen bulk collections govinfo publishes. BILLSTATUS is the
+metadata of every bill since 2003; the fourteen others are not variations on it. `BILLS` is
+the full text of every bill of the 111th Congress onward, `STATUTE` is 139 volumes of the
+Statutes at Large reaching back to 1789, `FR` is the Federal Register from 1994 and `CFR`
+the Code of Federal Regulations from 1996, `PLAW` the public laws, `COMPS` 2,724 compiled
+statutes, `ECFR` 50 titles. All of them answer the same JSON bulk index anonymously, so the
+reason only one is loaded is that only one was written, not that the rest are unavailable.
+This is the largest clearly-fixable gap in the government set.
+
 **`hansard`** — 18,097 sitting days of the 40,838 the nine series offer. Commons is complete
 (16,066 days, 1919-02-04 to 2026-11-04); the Lords is part-loaded and Westminster Hall,
 Holyrood, Stormont and the four written-answer and written-statement series have not started.
@@ -70,7 +79,6 @@ and each of these says so in its own README:
   text columns is set.
 - `cia_readingroom` — the OCR is behind `CIA_TEXT=1`, because it is a million separate HTTP
   requests. The catalogue is complete.
-- `govinfo` — BILLSTATUS only; the full text of bills is a different collection.
 - `nara` — the catalogue, not the scans. The scans are not in the bucket.
 - `peeringdb` — the `poc` table is deliberately never loaded: it is personal contact details.
 - `fcc_amateur` — no names and no street addresses.
