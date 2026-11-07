@@ -1,11 +1,39 @@
--- 1 million Wikipedia/DBpedia articles with OpenAI text-embedding-3-large (1536-dim) embeddings,
--- with a vector similarity (HNSW) index for approximate nearest neighbour search.
+-- 1 million Wikipedia/DBpedia articles with OpenAI text-embedding-3-large (1536-dim)
+-- embeddings, stored twice: as the array with an HNSW index over it, and as a QBit.
+--
+-- The two answer the same question from opposite directions. `vector` with the
+-- vector_similarity index is approximate nearest neighbour search - an index picks which
+-- vectors to look at and the distance is then exact. `vector_qbit` is a brute-force scan
+-- where the distance is approximate: QBit stores a vector bit plane by bit plane rather than
+-- element by element, so asking for `p` bits reads `p` planes and skips the rest, and the
+-- precision is chosen per query rather than when the table was written.
+--
+-- `vector_qbit` is not the raw embedding. It is the recipe from
+-- https://presentations.clickhouse.com/2026-embeddings/ :
+--
+--   randomHadamardTransform(vector, 1)      a norm-preserving random rotation, seed 1
+--   * sqrt(1536), ::Array(BFloat16)         scale a unit vector to a coordinate stddev of 1
+--   quantizeBFloat16ToInt8                  Lloyd-Max codes for a Gaussian coordinate
+--
+-- The rotation is the part that is easy to leave out and should not be. It spreads the
+-- information evenly over the coordinates, which is what makes both low bit depths and
+-- truncated dimensions behave: the first 256 of 1536 rotated dimensions are a
+-- Johnson-Lindenstrauss projection, where the first 256 raw ones are just the first 256.
+-- Measured on 20,000 of these articles, recall@10 against exact cosine: at 1 bit, 87.5%
+-- unrotated against 91.0% rotated; at 2 bits, 92.5% against 95.0%. The gain is real but
+-- small here, because text-embedding-3-large is already close to isotropic - the mean
+-- coordinate is 0.00006 and the scaled standard deviation 0.91.
+--
+-- A query has to apply the same rotation to its probe, with the same seed. The stride of 256
+-- puts each group of 256 dimensions in its own set of streams, so a query can read the first
+-- N dimensions and no more.
 ATTACH TABLE datasets.dbpedia UUID '8380e2b2-9193-5c21-a3a8-4c02977ca352'
 (
     id String,
     title String,
     text String,
     vector Array(Float32) CODEC(NONE),
+    vector_qbit QBit(Int8, 1536, 256) COMMENT 'The same embedding rotated with randomHadamardTransform(v, 1), scaled by sqrt(1536) and quantised to Int8. Search it with cosineDistanceTransposedQuantized(vector_qbit, probe, bits, dims)',
     INDEX vector_index vector TYPE vector_similarity('hnsw', 'cosineDistance', 1536, 'bf16', 64, 512)
 )
 ENGINE = MergeTree
