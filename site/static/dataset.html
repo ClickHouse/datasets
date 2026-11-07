@@ -225,9 +225,14 @@ query editor and result table are the ones from the server's own Play UI.</foote
      own SQL lexer compiled to WebAssembly) and Play's result element, so running an example here
      behaves exactly as it does in /play: sortable, filterable, paginated - all server-side. */
   if (P.queries.length) {
+    /* Each example is addressable as #query-N, numbered from 1 the way the page reads. The
+       link sits beside the title and is invisible until the card is hovered, because a column
+       of #1 #2 #3 down the page is noise to everyone who is not reaching for one. */
     D.$('#queries').innerHTML = '<h2>Example queries</h2>' + P.queries.map((q, i) =>
-      '<div class="card" id="qc-' + i + '">' +
+      '<div class="card" id="query-' + (i + 1) + '">' +
         '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
+          '<a class="qanchor" href="#query-' + (i + 1) + '" ' +
+             'title="Link to this example">#' + (i + 1) + '</a>' +
           '<span class="icons"><button class="ico run">run</button></span></div>' +
         (q.note ? '<div class="qnote">' + D.md(q.note, MD) + '</div>' : '') +
       '</div>').join('');
@@ -235,9 +240,17 @@ query editor and result table are the ones from the server's own Play UI.</foote
     /* The same helper the table viewer uses, so an example and a `SELECT *` behave identically:
        both are an editable, re-runnable query. */
     P.queries.forEach((q, i) => {
-      const card = D.$('#qc-' + i);
+      const card = D.$('#query-' + (i + 1));
       D.queryBox(card, q.sql, card.querySelector('.run'));
     });
+
+    /* The page builds itself from JSON after load, so by the time these cards exist the
+       browser has long since given up on the fragment in the URL. Arriving at
+       /cve/#query-3 has to be finished by hand. */
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) target.scrollIntoView();
+    }
   }
 
   D.$('#readme').innerHTML = D.md(P.readme, MD);

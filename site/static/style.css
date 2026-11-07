@@ -226,6 +226,23 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
 .card > .head .t { font-weight: 700; font-size: 16px; color: var(--header); }
+/* A link to the example itself, so one can be pointed at in a message or a bug report. It
+   sits immediately right of the title - `margin-right: auto` keeps the run button at the far
+   end, which `justify-content: space-between` would otherwise undo by spreading three
+   children across the row - and it is invisible until the card is hovered, because a column
+   of #1 #2 #3 running down the page is noise to everyone who is not reaching for one.
+   Keyboard users get it on focus, where hover never happens. */
+.card > .head .qanchor {
+  margin-right: auto; font: 400 13px/1 var(--mono);
+  color: var(--chip-fg); text-decoration: none; opacity: 0; transition: opacity .12s;
+}
+.card:hover > .head .qanchor, .card > .head .qanchor:focus-visible { opacity: 0.5; }
+.card > .head .qanchor:hover, .card > .head .qanchor:focus-visible { opacity: 1; }
+/* Having followed one, the card says so. The scroll margin keeps the heading clear of the
+   top edge rather than flush against it. */
+.card { scroll-margin-top: 12px; }
+.card:target > .head { box-shadow: inset 3px 0 0 var(--header); }
+.card:target > .head .qanchor { opacity: 1; }
 .qnote {
   background: var(--chip-bg); color: var(--chip-fg);
   font-size: 14.5px; padding: 0 16px 10px;
