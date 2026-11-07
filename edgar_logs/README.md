@@ -13,6 +13,28 @@ by three letters, so `101.81.133.jja` can be followed across years but not resol
   dataset is static — it has no update job.
 - License: public domain (work of the United States government)
 
+## The log has no names; `edgar_filers` has them
+
+`edgar_logs.cik` is the SEC's Central Index Key and the log carries nothing else — no company
+name, no ticker. `edgar_filers` is the SEC's own
+[CIK-to-name list](https://www.sec.gov/Archives/edgar/cik-lookup-data.txt), 1,066,570 names
+for 992,108 CIKs, and it covers **87.0%** of the 701,256 CIKs that appear in the log. (The
+alternative inside this collection, joining to `sec_financials_submissions`, covers 1.8% —
+only companies that file structured XBRL statements.)
+
+It is not one row a CIK. Every name a filer has ever used is there, with no date on it and no
+flag for which is current, so 5.87% of CIKs match more than one row:
+
+| CIK | names |
+|---|---|
+| 320193 | APPLE COMPUTER INC, APPLE COMPUTER INC/ FA, APPLE INC, APPLE INC. |
+| 1318605 | TESLA MOTORS INC, TESLA, INC. |
+| 789019 | MICROSOFT CORP |
+
+So join with an aggregate — `groupUniqArray(name)` to keep them all, `any(name)` if one will
+do — and do not expect the one you get from `any` to be the current one. There is nothing in
+the file that would let it be.
+
 ## Tables
 
 | Table | Rows | Description |

@@ -97,3 +97,30 @@ edgar_load_range() {
     done
     log "$loaded days loaded, $skipped already present, $missing not published"
 }
+
+
+# edgar_load_filers <table> - the CIK-to-name lookup.
+#
+# One flat file, 39 MB, rewritten by the SEC rather than appended to, so the table is replaced
+# whole. cik_lookup.py does the parsing; see its docstring for what the format does.
+edgar_load_filers() {
+    local t="$1" f stage n
+    f="$WORK_DIR/cik-lookup-data.txt"
+    curl -fsS --max-time 900 --retry 5 --retry-delay 10 --retry-all-errors \
+         -A "$EDGAR_UA" -o "$f" "https://www.sec.gov/Archives/edgar/cik-lookup-data.txt" \
+        || die "could not fetch the CIK lookup"
+    [ -s "$f" ] || die "the CIK lookup is empty"
+    stage="$(create_staging "$t")"
+    if ! python3 "$DATASET_DIR/cik_lookup.py" < "$f" \
+         | ch --max_insert_block_size=200000 --query "INSERT INTO \`$DB\`.\`$stage\` FORMAT TSV"; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; rm -f "$f"; die "the CIK lookup failed to load"
+    fi
+    rm -f "$f"
+    n="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
+    # The file has held about a million lines for years; a tenth of that is a truncated download.
+    if [ "${n:-0}" -le 500000 ]; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; die "the CIK lookup parsed only $n rows"
+    fi
+    replace_from_staging "$t" "$stage"
+    log "$t: $n names for $(ch_query "SELECT uniqExact(cik) FROM \`$DB\`.\`$t\`") CIKs"
+}
