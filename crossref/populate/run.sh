@@ -36,6 +36,10 @@ if [ -n "${CROSSREF_DATA_FILE:-}" ]; then
         [ $((i % 200)) != 0 ] || log "$i/${#shards[@]} shards, $(table_rows crossref_works) works"
     done
 else
+    # The REST API path is a fallback and covers only what is asked for, so it is not a way
+    # to hold the whole corpus - CROSSREF_DATA_FILE above is. These dates are a default for a
+    # spot load, not for the dataset: a crossref_works built only from them is a slice of
+    # Crossref and the README says so.
     from="${CROSSREF_FROM:-2024-01-01}"
     until="${CROSSREF_UNTIL:-2024-12-31}"
     log "REST API: works published $from .. $until"
