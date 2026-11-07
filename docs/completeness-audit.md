@@ -38,14 +38,23 @@ transient block that would have ended as a cheerful "done" with 60% of the archi
 Fixed on 2026-11-07 — the first 429 raises a marker, every other worker exits without a
 request, and the parent turns it into a failed run with the count it reached.
 
-**`govinfo`** — one of the fifteen bulk collections govinfo publishes. BILLSTATUS is the
-metadata of every bill since 2003; the fourteen others are not variations on it. `BILLS` is
-the full text of every bill of the 111th Congress onward, `STATUTE` is 139 volumes of the
-Statutes at Large reaching back to 1789, `FR` is the Federal Register from 1994 and `CFR`
-the Code of Federal Regulations from 1996, `PLAW` the public laws, `COMPS` 2,724 compiled
-statutes, `ECFR` 50 titles. All of them answer the same JSON bulk index anonymously, so the
-reason only one is loaded is that only one was written, not that the rest are unavailable.
-This is the largest clearly-fixable gap in the government set.
+**`govinfo`** — four of the fifteen bulk collections, up from one on 2026-11-07. BILLSTATUS
+is the metadata of every bill since 2003; added beside it are `BILLS` (the full text of every
+version of every measure from the 113th Congress, 136,300 documents), `FR` (every Federal
+Register document since 2000, 807,421 of them) and `STATUTE` + `PLAW` (every law Congress
+has enacted since 1789, 108,428 including the treaties and proclamations the volumes carry).
+
+Eleven remain, and they are a smaller prize than the first four. `CFR` is 31 annual snapshots
+of the whole body of federal regulation and `ECFR` is the current one — the state rather than
+the change, where `govinfo_fr_documents.cfr_refs` already records which parts each rulemaking
+amended. `COMPS` is 2,723 compiled statutes. `BILLSUM` duplicates what BILLSTATUS already
+provides. The remaining six are small: the Government Manual, the House rules manual,
+Commerce Business Daily to 2001, the Public Papers of the Presidents to 2016, the Supreme
+Court decisions of 1937, and the Privacy Act issuances.
+
+Bill text before 2013 cannot be had in bulk: the BILLS collection starts at the 113th
+Congress and the older documents are on govinfo's search API one at a time, which is the
+objection that rules out NASA NTRS and UK Discovery.
 
 **`hansard`** — 18,097 sitting days of the 40,838 the nine series offer. Commons is complete
 (16,066 days, 1919-02-04 to 2026-11-04); the Lords is part-loaded and Westminster Hall,
