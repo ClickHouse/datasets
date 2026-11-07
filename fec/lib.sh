@@ -72,7 +72,13 @@ fec_fetch() {
     rm -rf "$dir"; mkdir -p "$dir"
     unzip -q -o "$zip" -d "$dir" 2>/dev/null || { rm -rf "$zip" "$dir"; return 1; }
     rm -f "$zip"
-    txt="$(find "$dir" -type f \( -name '*.txt' -o -name '*.csv' \) | head -1)"
+    # -maxdepth 1, and that is the whole point. From 2012 the contribution zips contain the
+    # complete file *and* a by_date/ directory holding the same rows split into a dozen date
+    # ranges - 14 files for indiv18, of which itcont.txt is all 21,730,731 rows and each
+    # by_date slice is about two million. A plain find returns one of the slices first, so
+    # every recent cycle loaded a twelfth of itself and the row count still reconciled,
+    # because it reconciled against the slice.
+    txt="$(find "$dir" -maxdepth 1 -type f \( -name '*.txt' -o -name '*.csv' \) | head -1)"
     [ -n "$txt" ] || { rm -rf "$dir"; return 1; }
     echo "$txt"
 }
@@ -100,7 +106,9 @@ fec_kind() {
         before="$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")"
         if ! sed -e 's/\\/\\\\/g' -e 's/\t/\\t/g' "$txt" | tr -d '\r' | tr '|' '\t' \
              | clickhouse local --input-format TSV --structure "$struct" \
-                 --input_format_null_as_default 1 --param_cycle "$cycle" \
+                 --input_format_null_as_default 1 \
+                 --input_format_tsv_allow_variable_number_of_columns 1 \
+                 --param_cycle "$cycle" \
                  --query "$(cat "$DATASET_DIR/select/$table.sql") FORMAT Native" \
              | ch --query "INSERT INTO \`$DB\`.\`$stage\` FORMAT Native"; then
             rm -rf "$dir"

@@ -27,10 +27,13 @@ assert_query "P80000722 is Biden and has four presidential runs" "
 assert_query "offices are the three there are" "
     SELECT countIf(office NOT IN ('H','S','P','')) = 0 FROM \`$DB\`.fec_candidates"
 
-# Contribution amounts. Refunds are negative, so the floor is not zero, but a single itemised
-# contribution in the millions means an amount column has been read from the wrong field.
+# Contribution amounts. Refunds are negative, so the floor is not zero. The ceiling started at
+# $100 million and was wrong: the two rows above it are Michael Bloomberg giving his own 2020
+# campaign $125,000,000 and George Soros giving his own super PAC the same, both real and both
+# the largest individual contributions ever filed. A billion is the number that still catches a
+# column read from the wrong field without calling the record holders a bug.
 assert_query "contribution amounts are plausible" "
-    SELECT countIf(abs(amount) > 100000000) = 0 AND countIf(amount != 0) / count() > 0.9
+    SELECT countIf(abs(amount) > 1000000000) = 0 AND countIf(amount != 0) / count() > 0.9
     FROM \`$DB\`.fec_individual_contributions"
 assert_query "contributions carry a date in their own cycle" "
     SELECT countIf(toYear(date) NOT BETWEEN cycle - 3 AND cycle + 1) / count() < 0.02
