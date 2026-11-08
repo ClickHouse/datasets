@@ -3,8 +3,8 @@
 SELECT
     ip,
     count() AS requests,
-    uniqExact(cik) AS filers_read,
-    uniqExact(toDate(time)) AS active_days,
+    uniq(cik) AS filers_read,
+    uniq(toDate(time)) AS active_days,
     formatReadableSize(sum(size)) AS downloaded,
     round(countIf(crawler) / count(), 3) AS declared_crawler
 FROM edgar_logs
