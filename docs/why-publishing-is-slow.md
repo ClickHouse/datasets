@@ -100,10 +100,34 @@ because the inline disks those published definitions name are not in the shard's
 configuration. Clearing `db/` first — which is what the publish does — is precisely what makes
 the single-process version work.
 
-So parallelism here has to come from inside one ClickHouse process, which owns the path map
-and can create the directory once while issuing the file writes concurrently. That is an
-upstream change, and it is the second half of
-`docs/issue-atomic-overwrite-on-object-storage.md`.
+So parallelism has to come from inside one process. A temporary `clickhouse-server` instead
+of `clickhouse local` does exactly that — it creates the directory once, owns the path map,
+and unlike `clickhouse local` accepts concurrent connections. It is correct: the same 26
+tables came out as 26 files in one directory and a cold reader saw all of them.
+
+**It is also not faster, and on the full collection it is slower.** Three complete 577-table
+publishes, same script, same day:
+
+| | publishing phase |
+|---|---|
+| one `clickhouse local`, serial | **27m53s** |
+| temporary server, 8 connections | 29m55s |
+| temporary server, 8 connections, `enable_hard_links: 0` on `db/` | 33m43s |
+
+Eight server threads were demonstrably busy at once, so the statements really were
+concurrent. Each one had simply become about ten times slower. Reverted; the repository runs
+the serial version.
+
+A caveat on those three numbers: they ran hours apart on a machine carrying six or seven
+backfills at varying intensity, so the differences between them are within the noise of the
+load. The controlled measurement — 26 tables, eight connections, same minute — is the one to
+trust, and it says the lock is real: 2m29s serial, 1m48s with hard links, 1m00s without.
+
+Why concurrency does not pay is `docs/issue-plain-rewritable-parent-directory-lock.md`: with
+`enable_hard_links` on, every metadata write adds its parent directory to the transaction's
+affected paths, and a parent conflicts with every sibling. Turning that off for `db/` helps
+on a fresh prefix and did nothing here, which is an effect that document records as
+unexplained.
 
 ## Measuring it again
 
