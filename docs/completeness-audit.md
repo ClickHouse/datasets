@@ -14,7 +14,7 @@ This is the audit that followed, measured 2026-11-07.
 
 | Dataset | Was | Now |
 |---|---|---|
-| `edgar_logs` | 91 days of 2017 — the populate defaulted to "the last complete quarter" | the whole archive, 2003-02-14 to 2017-06-30, ~5,200 days and ~100 billion requests. Loading. |
+| `edgar_logs` | 91 days of 2017 — the populate defaulted to "the last complete quarter" | **done 2026-11-08**: the whole archive, 2003-02-14 to 2017-06-30, 5,251 days and 26,520,213,281 requests. The SEC published nothing after 30 June 2017, so that is the end of the record rather than the end of the load. |
 | `goes_glm` | `GLM_FROM` defaulted to 2024-01-01 | 2018-02-13, which is day 044 of 2018 and the first GLM granule NOAA published |
 
 ## Still partial
