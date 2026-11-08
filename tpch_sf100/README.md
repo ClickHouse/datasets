@@ -1,4 +1,4 @@
-# TPC-H, scale factor 100
+# TPC-H, scale factor 100 — the classic decision-support benchmark, 8 tables and 22 queries
 
 The classic decision-support benchmark: a wholesale supplier's data warehouse in third normal form
 (8 tables, 600,037,902 `lineitem` rows at scale factor 100) and 22 analytical queries with lots of joins.

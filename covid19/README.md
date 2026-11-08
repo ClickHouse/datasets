@@ -1,4 +1,4 @@
-# COVID-19 Open Data
+# COVID-19 Open Data — daily cases, deaths and tests for every country and region
 
 The epidemiology table of Google's [COVID-19 Open Data](https://github.com/GoogleCloudPlatform/covid-19-open-data):
 daily new and cumulative confirmed cases, deaths, recoveries and tests for about 22 thousand location

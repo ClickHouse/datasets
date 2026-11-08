@@ -1,4 +1,4 @@
-# Taiwan historical weather
+# Taiwan historical weather — 132 million hourly and daily observations
 
 132 million hourly and daily meteorological observations from Taiwan's Central Weather Administration
 and agricultural stations, 1896-2023: pressure, temperature, dew point, humidity, wind, precipitation,

@@ -1,4 +1,4 @@
-# TPC-DS, scale factor 10
+# TPC-DS, scale factor 10 — the decision-support benchmark: 24 tables, 99 queries
 
 The decision-support benchmark with a complex snowflake schema (24 tables) and 99 reporting and ad-hoc
 queries, with skewed data distributions. Columns that the specification does not mark NOT NULL are

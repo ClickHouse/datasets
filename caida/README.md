@@ -1,4 +1,4 @@
-# CAIDA
+# CAIDA — the commercial shape of the internet: who is whose customer, who owns which AS
 
 The commercial and physical structure of the internet, from CAIDA's public datasets: who is whose
 customer, who owns which AS, which prefix each AS announced on each day, and which networks meet

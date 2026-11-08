@@ -1,4 +1,4 @@
-# JPL Horizons spacecraft trajectories
+# JPL Horizons spacecraft trajectories — where 276 spacecraft went, Mariner 2 onwards
 
 Where every spacecraft went. **276 of them**, from Mariner 2 leaving for Venus in 1962 to the ones
 still cruising, sampled once a day across the whole span JPL's navigation teams have reconstructed.

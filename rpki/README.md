@@ -1,4 +1,4 @@
-# RPKI
+# RPKI — which AS may originate which prefix, cryptographically, daily since 2015
 
 Every Route Origin Authorisation in the global RPKI, every day since March 2015: which AS is
 cryptographically authorised to originate which prefix, as the repository actually resolved that

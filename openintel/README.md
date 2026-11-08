@@ -1,4 +1,4 @@
-# OpenINTEL
+# OpenINTEL — the same DNS questions asked of the whole namespace, every day since 2016
 
 Daily active DNS measurements of a large part of the global namespace, since 2016. Every day
 OpenINTEL asks the same questions of millions of domain names — A, AAAA, MX, NS, TXT, DS, DNSKEY,

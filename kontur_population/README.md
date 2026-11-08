@@ -1,4 +1,4 @@
-# Kontur population
+# Kontur population — global population density as 33 million H3 hexagons
 
 Global population density as 33 million H3 hexagons (resolution 8, about 0.7 km2 each) from the
 [Kontur Population](https://data.humdata.org/dataset/kontur-population-dataset) dataset (CC BY 4.0), which

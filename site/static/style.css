@@ -163,9 +163,6 @@ table.list th.n, table.list td.n { text-align: right; }
 table.list td { padding: 9px 16px; vertical-align: top; }
 table.list tr.top td { border-top: 1px solid var(--line); }
 table.list tr.desc td { padding: 0 16px 10px; color: var(--dim); font-size: 14.5px; }
-/* The one-line description under a dataset's title. Same row, so it stays with the title when
-   the table reflows; its own colour so the title is still the thing the eye lands on. */
-table.list tr.desc .brief { display: block; color: var(--dim); opacity: 0.8; margin-top: 2px; }
 table.list tfoot td { border-top: 2px solid var(--fg); padding: 10px 16px; font-weight: 500; }
 .dsname { font-weight: 600; font-size: 15px; }
 .n { white-space: nowrap; font-variant-numeric: tabular-nums; }

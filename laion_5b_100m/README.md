@@ -1,4 +1,4 @@
-# LAION-5B (100 M subset)
+# LAION-5B (100 M subset) — image-text pairs with 768-dimension CLIP embeddings
 
 100 million image-text pairs from [LAION-5B](https://laion.ai/blog/laion-5b/) with 768-dimensional
 CLIP ViT-L/14 image embeddings, image URLs, captions, sizes, licence and NSFW flags. Suitable for sizing

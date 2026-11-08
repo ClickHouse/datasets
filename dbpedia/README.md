@@ -1,4 +1,4 @@
-# DBpedia with OpenAI embeddings
+# DBpedia with OpenAI embeddings — a million Wikipedia abstracts as 1536-dimension vectors
 
 One million Wikipedia article abstracts (DBpedia entities) with 1536-dimensional embeddings produced by
 OpenAI `text-embedding-3-large`. A small, convenient dataset for vector similarity search and RAG demos.

@@ -1,4 +1,4 @@
-# Hansard
+# Hansard — everything said in the UK's parliaments, as the official report recorded it
 
 Everything said in the United Kingdom's parliaments, as the official report recorded it: the
 House of Commons from 1919, the Lords, Westminster Hall, Holyrood and Stormont, plus the

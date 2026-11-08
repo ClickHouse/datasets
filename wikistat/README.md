@@ -1,4 +1,4 @@
-# Wikipedia pageviews (WikiStat)
+# Wikipedia pageviews — hourly counts for every page since 2015, half a trillion rows
 
 Hourly view counts of every page of every Wikimedia project from May 2015 to now: about half a trillion
 rows, one of the largest public time series. Each row is (hour, project, subproject, page path, hits).

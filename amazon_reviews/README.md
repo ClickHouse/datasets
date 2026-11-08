@@ -1,4 +1,4 @@
-# Amazon customer reviews
+# Amazon customer reviews — 151 million of them, 1995 to 2015, with the full text
 
 151 million customer reviews of Amazon.com products written between 1995 and 2015: rating, votes,
 headline and full text, product title and category. About 30 GB compressed in ClickHouse.

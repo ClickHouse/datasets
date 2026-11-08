@@ -1,4 +1,4 @@
-# GTFS-Realtime vehicle positions
+# GTFS-Realtime vehicle positions — buses, trains and ferries, polled every 15 seconds
 
 Live positions of public-transit vehicles (buses, trains, ferries) polled every 15 seconds from
 [GTFS-Realtime](https://gtfs.org/realtime/) VehiclePositions feeds. The default feed is the MBTA (Boston), which

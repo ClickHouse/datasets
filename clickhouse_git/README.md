@@ -1,4 +1,4 @@
-# ClickHouse git history
+# ClickHouse git history — every commit, changed file and changed line in the repository
 
 The complete history of the [ClickHouse repository](https://github.com/ClickHouse/ClickHouse) as produced
 by the `clickhouse-git-import` tool: commits, changed files per commit, and every changed line with a link

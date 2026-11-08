@@ -1,4 +1,4 @@
-# iNaturalist observations
+# iNaturalist observations — hundreds of millions of citizen-science wildlife records
 
 Wildlife observations from [iNaturalist](https://www.inaturalist.org/), the citizen-science platform: hundreds of
 millions of georeferenced sightings with the identified taxon, observation date, quality grade and observer,

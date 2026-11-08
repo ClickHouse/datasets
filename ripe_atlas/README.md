@@ -1,4 +1,4 @@
-# RIPE Atlas
+# RIPE Atlas — the largest active measurement network, some 13,000 probes
 
 The largest active measurement network on the internet — ~13,000 probes in homes, offices and
 datacentres — as far as it is published in bulk: the probe inventory since 2014, the measurement

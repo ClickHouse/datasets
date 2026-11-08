@@ -1,4 +1,4 @@
-# Bluesky repositories (CAR)
+# Bluesky repositories — the network as state rather than stream, from account archives
 
 The AT Protocol network as *state* rather than as a stream: every record a sampled set of accounts
 still holds — posts, likes, follows, blocks, lists, profiles — reconstructed from their repository CAR

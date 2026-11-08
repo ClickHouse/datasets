@@ -1,4 +1,4 @@
-# OpenStreetMap nodes
+# OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps
 
 All 10.7 billion nodes of the OpenStreetMap planet with their tags, positions, authors and timestamps, plus the
 full history of every node version (9.5 billion). Only nodes are loaded (ways and relations have no coordinates);

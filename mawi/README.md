@@ -1,4 +1,4 @@
-# MAWI
+# MAWI — twenty-seven years of the same measurement on one Japanese backbone link
 
 Twenty-seven years of the same measurement on the same transit link: what the traffic on a
 Japanese academic backbone was actually made of, every day since 1999.

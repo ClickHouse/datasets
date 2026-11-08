@@ -1,4 +1,4 @@
-# Reverse DNS of the IPv4 address space
+# Reverse DNS of the IPv4 address space — PTR records for 3.7 billion routable addresses
 
 PTR records for every routable public IPv4 address (about 3.7 billion), resolved through Cloudflare's
 DNS-over-HTTPS resolver. Every address has a row per scan, including negative answers, so the table also

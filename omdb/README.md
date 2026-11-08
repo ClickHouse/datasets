@@ -1,4 +1,4 @@
-# OMDB
+# OMDB — the Openmusic Database: 154 million songs, 31 million albums, 5.8 million artists
 
 The Openmusic Database: metadata for 154 million songs, 31 million albums and 5.8 million artists —
 the largest openly downloadable music database there is, and several times the size of MusicBrainz

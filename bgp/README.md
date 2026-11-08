@@ -1,4 +1,4 @@
-# BGP
+# BGP — every route the internet's public collectors have seen, and every change behind it
 
 Every route the internet's two public collector networks have recorded: the global routing table
 as ~59 collectors' peers gave it to them, and every announcement and withdrawal behind it.

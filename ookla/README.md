@@ -1,4 +1,4 @@
-# Ookla Speedtest open data
+# Ookla Speedtest open data — every result since 2019, aggregated into map tiles
 
 Every Speedtest result since 2019, aggregated into ~610 m map tiles and published quarterly: how
 fast the internet actually is, almost everywhere, over seven years.

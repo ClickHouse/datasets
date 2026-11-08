@@ -1,4 +1,4 @@
-# CIA reading room
+# CIA reading room — a million declassified documents, catalogued and OCR'd
 
 A million declassified CIA documents: the catalogue, and the OCR of the documents themselves.
 

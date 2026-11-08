@@ -1,4 +1,4 @@
-# nflverse
+# nflverse — every NFL play since 1999, with expected points added
 
 **1,300,975 plays** — every play of every NFL game since 1999, with the situation it happened
 in and the two modelled numbers that made nflfastR well known: expected points added, and win

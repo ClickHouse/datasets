@@ -1,4 +1,4 @@
-# American case law
+# American case law — every opinion CourtListener holds, Supreme Court to state trial courts
 
 Every opinion [CourtListener](https://www.courtlistener.com/) holds — 10,174,551 cases and the
 documents that decided them, from the Supreme Court of the United States down to state trial

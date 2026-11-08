@@ -1,4 +1,4 @@
-# New York City taxi and for-hire vehicle trips
+# New York City taxi trips — two generations of the famous dataset
 
 Two generations of the famous NYC taxi data:
 

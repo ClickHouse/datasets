@@ -1,4 +1,4 @@
-# The One Billion Row Challenge
+# The One Billion Row Challenge — a billion temperatures from 413 weather stations
 
 A billion temperature measurements from 413 weather stations, and the question that made them
 famous: what is the min, mean and max for each station?

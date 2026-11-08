@@ -1,4 +1,4 @@
-# The One Trillion Row Challenge
+# The One Trillion Row Challenge — the same question, multiplied by a thousand
 
 Coiled took [the billion-row challenge](../one_billion_row_challenge/) and multiplied it by a
 thousand. Same schema, same 413 stations, same distribution, same question — min, mean and max per

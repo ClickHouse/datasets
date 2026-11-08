@@ -1,4 +1,4 @@
-# Anonymized web analytics (Yandex.Metrica)
+# Anonymized web analytics — the Yandex.Metrica hits and visits used in ClickHouse benchmarks
 
 Anonymized web analytics data used in ClickHouse tests and benchmarks: page hits (`hits`) and
 visits/sessions (`visits`) of a set of websites from one week in March 2014, plus the obfuscated

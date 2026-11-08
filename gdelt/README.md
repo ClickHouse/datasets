@@ -1,4 +1,4 @@
-# GDELT
+# GDELT — machine-coded news events from the world press, with tone and location
 
 The Global Database of Events, Language and Tone: machine-coded world news since **1979**. Every
 event the project's coders extract from global media — who did what to whom, where, how

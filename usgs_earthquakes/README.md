@@ -1,4 +1,4 @@
-# USGS earthquakes
+# USGS earthquakes — every located seismic event in the global catalog
 
 The global earthquake catalog of the USGS and the Advanced National Seismic System: every located
 seismic event since 1900, with origin time, position, depth, magnitude and how each of those was

@@ -1,4 +1,4 @@
-# GBIF species occurrences
+# GBIF species occurrences — where every recorded organism has been seen
 
 2.8 billion georeferenced records of the Global Biodiversity Information Facility: observations and specimens of
 plants, animals, fungi and microorganisms with taxonomy, date, location and basis of record. Only records

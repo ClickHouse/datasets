@@ -1,4 +1,4 @@
-# LAION-400M
+# LAION-400M — 400 million image-text pairs with CLIP embeddings of both
 
 400 million image-text pairs crawled from the web with CLIP ViT-B/32 embeddings of both the image and the
 caption (512 dimensions), the image-caption similarity and an NSFW classification. A large-scale dataset for

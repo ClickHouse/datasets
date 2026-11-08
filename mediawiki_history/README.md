@@ -1,4 +1,4 @@
-# MediaWiki history
+# MediaWiki history — every revision, page and user event of every wiki since 2001
 
 Every revision, page and user event of every Wikimedia wiki since 2001 — around a thousand wikis, from
 the English Wikipedia and Wikidata down to the smallest Wiktionary — as one wide, denormalized table.

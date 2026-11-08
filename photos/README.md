@@ -1,4 +1,4 @@
-# Photos
+# Photos — 217 million geotagged Flickr photos, with tags and every size's URL
 
 217 million geotagged Flickr photos: position, title, description, tags, the URLs of every size Flickr
 generated, and how many views, favourites and comments each one got. This is the dataset behind the

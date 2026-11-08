@@ -1,4 +1,4 @@
-# Historic American newspapers
+# Historic American newspapers — every page the Library of Congress has OCR'd, to 1963
 
 Every page the Library of Congress has digitised and run through OCR for the National Digital
 Newspaper Program: American local news from the colonial press to 1963, one row a page, with

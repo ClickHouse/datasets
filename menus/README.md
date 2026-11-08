@@ -1,4 +1,4 @@
-# New York Public Library "What's on the Menu?"
+# New York Public Library menus — historical restaurant menus, dish by dish, with prices
 
 Historical menus of hotels, restaurants and cafés collected by the New York Public Library,
 with dishes and their prices: 1.3 million menu items from about 17 thousand menus, mostly

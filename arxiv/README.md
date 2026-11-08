@@ -1,4 +1,4 @@
-# arXiv
+# arXiv — every paper since 1991, with abstracts and the authors' own source
 
 Every paper on arXiv since 1991: metadata and abstracts, and the authors' own source for the full
 contents.

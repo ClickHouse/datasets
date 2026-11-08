@@ -1,4 +1,4 @@
-# GOES GLM lightning
+# GOES GLM lightning — every flash the satellite sees over the Americas
 
 Every lightning flash detected by the Geostationary Lightning Mapper on the GOES-East satellite over the
 Americas and the surrounding oceans: time (20-second granule), location, radiant energy and footprint area.

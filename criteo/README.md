@@ -1,4 +1,4 @@
-# Criteo 1 TB click logs
+# Criteo 1 TB click logs — 24 days of ad traffic, the largest public click dataset
 
 The largest public click prediction dataset: 24 days of display-advertising traffic sampled by
 Criteo (about 4.4 billion rows, 1 TB uncompressed). Each row has a click label, 13 integer

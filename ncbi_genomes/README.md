@@ -1,4 +1,4 @@
-# NCBI genomes
+# NCBI genomes — every assembly NCBI holds, who submitted it and how good it is
 
 Every genome assembly NCBI holds — what it is, who submitted it, how good it is, and whether it is
 filed under the right name. Six tables covering the whole archive: both of NCBI's collections,

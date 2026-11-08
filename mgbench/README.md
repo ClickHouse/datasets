@@ -1,4 +1,4 @@
-# MgBench (Brown University Benchmark)
+# MgBench — an analytical benchmark over machine-generated log data
 
 [MgBench](https://github.com/crottyan/mgbench) is an analytical benchmark for machine-generated log data
 by Andrew Crotty (Brown University). Three real-world log datasets: machine metrics from a department's

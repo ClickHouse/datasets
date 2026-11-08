@@ -1,4 +1,4 @@
-# NASA FIRMS active fires
+# NASA FIRMS active fires — every thermal anomaly VIIRS detects, worldwide
 
 Active fire and thermal anomaly detections from the VIIRS instrument on the Suomi NPP satellite (375 m
 resolution), as distributed by NASA's Fire Information for Resource Management System: location, time,

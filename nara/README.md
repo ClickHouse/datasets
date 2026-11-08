@@ -1,4 +1,4 @@
-# United States National Archives catalogue
+# United States National Archives catalogue — what is in the boxes, not the boxes
 
 What is in the boxes. Every archival description NARA publishes — from a whole record group
 down to a single photograph — with the agency that created it, where it sits in the

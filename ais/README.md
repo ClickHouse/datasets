@@ -1,4 +1,4 @@
-# Ship positions (AIS, MarineCadastre)
+# Ship positions — every vessel in US coastal waters, as AIS broadcast it
 
 Automatic Identification System messages of vessels in United States coastal waters, collected by the US Coast
 Guard and published by NOAA/BOEM MarineCadastre: position, speed, course, heading, navigation status and vessel

@@ -1,4 +1,4 @@
-# Internet Census 2012
+# Internet Census 2012 — one scan of the whole IPv4 address space, 265 billion records
 
 One scan of the entire IPv4 address space, taken between March and December 2012: 265 billion
 records covering pings, reverse DNS, open ports, service banners, OS fingerprints and traceroutes for

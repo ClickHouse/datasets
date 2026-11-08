@@ -1,4 +1,4 @@
-# SEC EDGAR access logs
+# SEC EDGAR access logs — who read which company filing, 2003 to 2017
 
 Every request the SEC's EDGAR system served: which company filing was fetched, by whom, and when.
 Public corpora of what was *published* are common; this is a public corpus of what was *read*, which

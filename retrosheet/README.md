@@ -1,4 +1,4 @@
-# Baseball
+# Baseball — the play-by-play record of the major leagues, reconstructed by Retrosheet
 
 The play-by-play record of major-league baseball, as reconstructed by
 [Retrosheet](https://www.retrosheet.org/) from scorecards, newspapers and the leagues' own

@@ -1,4 +1,4 @@
-# Spot instance prices
+# Spot instance prices — what a discarded server-hour cost on AWS, Azure and GCP since 2014
 
 What a discarded server-hour cost, minute by minute, across AWS, Azure and GCP — from April 2014
 to the present. Spot (or "preemptible", or "low-priority") capacity is sold off a datacentre's

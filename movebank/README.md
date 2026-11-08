@@ -1,4 +1,4 @@
-# Movebank animal tracking
+# Movebank animal tracking — where individual animals actually went
 
 Where individual animals actually went. Every published data package of the
 [Movebank Data Repository](https://datarepository.movebank.org/) — 436 of them, each with a DOI and an

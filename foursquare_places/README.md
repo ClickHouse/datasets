@@ -1,4 +1,4 @@
-# Foursquare Open Source Places
+# Foursquare Open Source Places — a global point-of-interest directory, openly licensed
 
 Over 100 million points of interest (shops, restaurants, parks, playgrounds, monuments, ...) with names,
 addresses, coordinates, categories, opening/closing dates and social media handles, from Foursquare's

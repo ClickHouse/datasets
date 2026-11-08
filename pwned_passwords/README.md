@@ -1,4 +1,4 @@
-# Pwned passwords
+# Pwned passwords — the SHA-1 of every password seen in a breach, and how often
 
 The SHA-1 of every password Have I Been Pwned has seen in a public breach, with how many times it
 appeared. There are no passwords here — only hashes and frequencies — and none is sent anywhere to

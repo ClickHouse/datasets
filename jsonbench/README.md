@@ -1,4 +1,4 @@
-# JSONBench
+# JSONBench — one billion Bluesky events, the JSON analytics benchmark
 
 One billion Bluesky events, as published by ClickHouse for
 [JSONBench](https://github.com/ClickHouse/JSONBench), the benchmark for JSON analytics. It is a

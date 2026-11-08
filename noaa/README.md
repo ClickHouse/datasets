@@ -1,4 +1,4 @@
-# NOAA Global Historical Climatology Network Daily (GHCN-D)
+# NOAA GHCN-Daily — daily weather from 120 thousand land stations worldwide
 
 Daily weather observations (temperature, precipitation, snow, wind, weather type) from about 120 thousand
 land stations worldwide since 1900, over 1.1 billion station-days. The per-measurement source rows are

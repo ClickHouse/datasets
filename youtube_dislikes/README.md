@@ -1,4 +1,4 @@
-# YouTube dislikes
+# YouTube dislikes — the counts the community saved before YouTube hid them in 2021
 
 Metadata of 4.56 billion YouTube videos collected by the community in December 2021 when YouTube
 removed the public dislike count: title, uploader, upload date, views, likes, dislikes, subtitles,

@@ -1,4 +1,4 @@
-# GitHub repository archives
+# GitHub repository archives — the source trees themselves
 
 A snapshot of the source code of every GitHub repository with at least 100 stars (according to the
 `github_events` dataset): the zip archive of the default branch is stored in the bucket under

@@ -1,4 +1,4 @@
-# CelesTrak orbital elements
+# CelesTrak orbital elements — where everything in Earth orbit is, and where it has been
 
 Where everything in Earth orbit is, and where it has been. Two tables: a catalog of every object the
 US Space Force has tracked since 1957, and an accumulating archive of the orbital elements CelesTrak

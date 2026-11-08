@@ -1,4 +1,4 @@
-# UK property prices (HM Land Registry Price Paid Data)
+# UK property prices — every residential sale in England and Wales since 1995
 
 Every residential property transaction in England and Wales since 1995: price, date, postcode, address,
 property type, new-build flag and tenure; about 29 million rows and growing monthly.

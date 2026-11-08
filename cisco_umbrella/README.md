@@ -1,4 +1,4 @@
-# Cisco Umbrella Popularity List
+# Cisco Umbrella Popularity List — the top million queried domains, daily since 2017
 
 The daily list of the top one million most queried domains as seen by Cisco Umbrella (OpenDNS) resolvers,
 every day since January 2017: about 3 billion (date, rank, domain) rows. Unlike web-traffic rankings it

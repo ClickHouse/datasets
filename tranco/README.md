@@ -1,4 +1,4 @@
-# Tranco top sites ranking
+# Tranco top sites ranking — a research-grade ranking of the million most popular websites
 
 [Tranco](https://tranco-list.eu/) is a research-oriented ranking of the one million most popular websites,
 combining several sources to resist manipulation. One list per day since February 2019: about 2.7 billion rows.

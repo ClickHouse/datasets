@@ -1,4 +1,4 @@
-# Cricsheet
+# Cricsheet — ball by ball for 23,216 cricket matches, transcribed by volunteers
 
 Ball-by-ball data for 23,216 cricket matches — **11,732,822 deliveries**, every one with the
 batter, the bowler, the runs and the wicket if there was one. Transcribed from scorecards by

@@ -1,4 +1,4 @@
-# Join Order Benchmark (JOB)
+# Join Order Benchmark — 113 queries over a real, highly correlated IMDb snapshot
 
 113 analytical queries over a real, highly correlated dataset (a 2013 snapshot of IMDb, 74 million rows
 in 21 tables) that stress the query optimizer: cardinality estimation and join ordering. The de facto

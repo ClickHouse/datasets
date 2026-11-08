@@ -1,4 +1,4 @@
-# Birds
+# Birds — 1.5 billion eBird sightings: what was seen, where, when and by whom
 
 1.5 billion bird observations from [eBird](https://ebird.org/), the Cornell Lab of Ornithology's
 citizen-science project: where and when someone saw a bird, which species it was, and who reported it.

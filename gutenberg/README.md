@@ -1,4 +1,4 @@
-# Project Gutenberg
+# Project Gutenberg — every ebook published since 1971, with the full text
 
 Every ebook Project Gutenberg has published since Michael Hart typed in the Declaration of
 Independence in 1971 — **79,580 of them** — with what is known about each and, for most, the full

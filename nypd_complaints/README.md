@@ -1,4 +1,4 @@
-# NYPD complaint data
+# NYPD complaint data — every reported crime in New York City since 2006
 
 All valid felony, misdemeanor and violation crimes reported to the New York City Police Department since 2006
 (about 9 million complaints), with offense classification, location (borough, precinct, coordinates), and

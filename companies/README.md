@@ -1,4 +1,4 @@
-# Companies
+# Companies — seventeen million of them, as they looked at the end of 2023
 
 Seventeen million companies as they looked at the end of 2023: name, website domain, industry,
 headcount band, legal type, founding year, head-office city and country. It is a business directory

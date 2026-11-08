@@ -1,4 +1,4 @@
-# RIR delegated statistics
+# RIR delegated statistics — who holds every IP block and AS number, daily since 2003
 
 Who holds every IPv4 block, IPv6 block and AS number on the internet — every day since 2003, from
 all five Regional Internet Registries.

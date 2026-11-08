@@ -1,4 +1,4 @@
-# SFPD incidents
+# SFPD incidents — San Francisco police reports, 2003 to now
 
 Police incident reports of the City and County of San Francisco, 2003 to now: what was reported, where,
 when, and how it was resolved. The same shape as [`nypd_complaints`](../nypd_complaints/), and the

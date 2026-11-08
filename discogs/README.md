@@ -1,4 +1,4 @@
-# Discogs
+# Discogs — every pressing of every record, catalogued by the people who own them
 
 The collectors' database: every pressing of every record, as catalogued by the people who own them.
 Catalogue numbers, matrix and runout etchings, pressing plants, country, format, the exact tracklist —

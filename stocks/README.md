@@ -1,4 +1,4 @@
-# Stock market data, collected by Andy Pavlo
+# Stock market data — two collections of US prices gathered by Andy Pavlo
 
 Two collections of US stock prices that Andy Pavlo gathered from the open web for his research on
 penny stocks, and then left up because they are hard to find for free anywhere else. One is a long,

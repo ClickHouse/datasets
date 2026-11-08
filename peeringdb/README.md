@@ -1,4 +1,4 @@
-# PeeringDB
+# PeeringDB — the address book the interconnection economy runs on
 
 The address book the interconnection economy runs on: every network, exchange, facility and
 carrier registered in PeeringDB — one snapshot a day since 2016.

@@ -1,4 +1,4 @@
-# US campaign finance
+# US campaign finance — every contribution and expenditure the FEC has published since 1980
 
 Every itemised dollar in American federal politics since 1980: 293 million individual
 contributions, 19.8 million campaign disbursements, and the candidates, committees and

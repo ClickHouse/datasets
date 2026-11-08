@@ -1,4 +1,4 @@
-# IP to AS
+# IP to AS — three independently built mappings from address to autonomous system
 
 Three independently built mappings from address to autonomous system, kept side by side.
 

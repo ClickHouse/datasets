@@ -1,4 +1,4 @@
-# Coffee shop benchmark
+# Coffee shop benchmark — a synthetic retail star schema for the versions benchmark
 
 A synthetic retail star schema: a sales fact table joined to a shop-location dimension and a versioned
 product catalogue. It is the `coffeeshop` dataset of the

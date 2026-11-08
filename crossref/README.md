@@ -1,4 +1,4 @@
-# Crossref
+# Crossref — the metadata behind DOIs: every article, chapter, preprint and dataset
 
 The metadata behind DOIs. Every journal article, book chapter, preprint, dataset, dissertation,
 standard and peer review that a publisher has registered with Crossref — titles, authors, venues,

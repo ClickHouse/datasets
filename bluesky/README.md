@@ -1,4 +1,4 @@
-# Bluesky firehose
+# Bluesky firehose — every public post, like and follow of the network, as it happens
 
 Every public event of the Bluesky social network (posts, likes, follows, reposts, blocks, profile updates,
 identity and account events) captured live from the [Jetstream](https://github.com/bluesky-social/jetstream)

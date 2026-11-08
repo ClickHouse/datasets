@@ -1,4 +1,4 @@
-# Lichess
+# Lichess — every rated game played since 2013, around eight billion of them
 
 Every rated game played on [lichess.org](https://lichess.org) since January 2013 — around
 eight billion of them — with the moves, both players' clocks after every move, and Stockfish's

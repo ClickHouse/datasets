@@ -1,4 +1,4 @@
-# MongoDB sample databases
+# MongoDB sample databases — the seven Atlas samples, as relational tables
 
 The seven sample databases MongoDB ships with Atlas — Airbnb listings, a movie catalogue with ratings
 and comments, bank accounts and transactions, shipwrecks, restaurant inspections, weather readings and

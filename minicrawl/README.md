@@ -1,4 +1,4 @@
-# Mini-crawl of the top million websites
+# Mini-crawl of the top million websites — the front page of each, fetched every day
 
 Every day, the front page of each of the one million most popular websites (from the Tranco list) is fetched
 with `curl`. The raw table keeps the verbose curl transcript (DNS, TLS handshake, certificate, headers,

@@ -1,4 +1,4 @@
-# M-Lab
+# M-Lab — how fast the internet actually was, by country, region and AS, since 2020
 
 How fast the internet actually was, every day since 2020, for every country, region and autonomous
 system that ran enough speed tests to measure — from Measurement Lab's own published statistics.

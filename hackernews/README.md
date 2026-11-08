@@ -1,4 +1,4 @@
-# Hacker News
+# Hacker News — every story, comment, poll and job ever posted
 
 All items ever posted on [Hacker News](https://news.ycombinator.com/) (stories, comments, polls, jobs, about
 45 million as of 2026), kept current by a live updater that follows the official

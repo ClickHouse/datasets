@@ -1,4 +1,4 @@
-# Overture Maps buildings
+# Overture Maps buildings — the centroid of every building footprint on Earth
 
 The centroid of every building footprint on Earth from the [Overture Maps Foundation](https://overturemaps.org/)
 buildings theme (about 2.5 billion buildings), with class, subtype, height, number of floors and roof shape where

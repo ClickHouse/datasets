@@ -1,4 +1,4 @@
-# Soccer match events
+# Soccer match events — open event data for professional football matches
 
 **3,251,294 on-the-ball events** from 1,941 football matches — every pass, duel, shot, foul and
 touch, with where on the pitch it happened and what the annotator tagged it with. The 2017/18

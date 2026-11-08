@@ -1,4 +1,4 @@
-# Stack Overflow
+# Stack Overflow — every post, user, vote, comment and badge from the data dump
 
 Every post, user, vote, comment, badge, post link and post history entry of Stack Overflow from the
 [Stack Exchange data dump](https://archive.org/details/stackexchange) (CC BY-SA 4.0). Small in rows for

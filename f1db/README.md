@@ -1,4 +1,4 @@
-# Formula One
+# Formula One — every race, driver, lap and pit stop since 1950
 
 Every world-championship race since the first one at Silverstone in May 1950: 1,172 races,
 27,709 car-races, who was driving, what they qualified, where they finished and why they

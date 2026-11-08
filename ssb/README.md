@@ -1,4 +1,4 @@
-# Star Schema Benchmark (SSB, scale factor 100)
+# Star Schema Benchmark — a star-schema variant of TPC-H at scale factor 100
 
 A star-schema variant of TPC-H (O'Neil et al., 2009): one large fact table `lineorder` (600 M rows at SF 100)
 surrounded by four small dimensions, and 13 queries in four flights. The denormalized `ssb_lineorder_flat`

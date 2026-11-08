@@ -1,4 +1,4 @@
-# Sensor.Community environmental sensors
+# Sensor.Community environmental sensors — citizen-run air quality readings worldwide
 
 Over 20 billion measurements from the [Sensor.Community](https://sensor.community/) network of citizen-owned
 air quality and weather sensors (particulate matter PM1/PM2.5/PM10, temperature, humidity, pressure), since

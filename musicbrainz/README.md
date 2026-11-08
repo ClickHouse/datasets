@@ -1,4 +1,4 @@
-# MusicBrainz
+# MusicBrainz — the open music encyclopaedia: artists, releases, pressings and tracks
 
 The open music encyclopaedia: artists, the releases they issued, the individual pressings of those
 releases, the tracks on each disc, the recordings those tracks point at, and the works those recordings

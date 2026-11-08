@@ -1,4 +1,4 @@
-# Gaia DR3
+# Gaia DR3 — the position, motion, distance and colour of 1.81 billion stars
 
 The position, motion, distance and colour of **1.81 billion stars**, measured by ESA's Gaia
 spacecraft between 2014 and 2017. It is the catalogue modern astronomy measures the Milky Way

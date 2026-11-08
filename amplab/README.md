@@ -1,4 +1,4 @@
-# AMPLab Big Data Benchmark
+# AMPLab Big Data Benchmark — synthetic web analytics at three scales, Berkeley 2014
 
 The [AMPLab Big Data Benchmark](https://amplab.cs.berkeley.edu/benchmark/) (UC Berkeley, 2014): synthetic
 web analytics data modelled after the Pavlo et al. benchmark, at three scales ("tiny", "1node", "5nodes"),

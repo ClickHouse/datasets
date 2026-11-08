@@ -1,4 +1,4 @@
-# Cell towers (OpenCelliD)
+# Cell towers — 43 million of them worldwide, from OpenCelliD
 
 Locations and metadata of about 43 million cell towers (GSM, UMTS, LTE, CDMA, 5G NR) worldwide
 from [OpenCelliD](https://www.opencellid.org/), the largest open database of cell towers.

@@ -1,4 +1,4 @@
-# NOAA buoys
+# NOAA buoys — meteorological observations from moored buoys and coastal stations
 
 Standard meteorological observations from the moored buoys and coastal stations of the NOAA National
 Data Buoy Center: wind, gusts, waves, pressure, air and sea temperature, dew point, visibility and tide,

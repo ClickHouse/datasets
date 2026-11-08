@@ -1,4 +1,4 @@
-# RUM Archive
+# RUM Archive — what real browsers on real networks experienced, aggregated daily
 
 Real User Monitoring data: what actual browsers on actual networks experienced, aggregated daily
 and published openly. ~200 million page loads a day from Akamai mPulse since October 2021,

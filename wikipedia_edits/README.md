@@ -1,4 +1,4 @@
-# Wikipedia recent changes
+# Wikipedia recent changes — the live stream of every edit across all Wikimedia wikis
 
 The live stream of all edits, page creations and log events across all Wikimedia wikis, from the
 [EventStreams](https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams) `recentchange` feed,

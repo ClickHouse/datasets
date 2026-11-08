@@ -1,4 +1,4 @@
-# ADS-B aircraft positions (adsb.exposed)
+# ADS-B aircraft positions — every flight, as the aircraft themselves broadcast it
 
 The dataset behind [adsb.exposed](https://adsb.exposed/): tens of billions of ADS-B position reports
 (coordinates, altitude, speed, heading, squawk, aircraft type and registration, ...) broadcast by aircraft

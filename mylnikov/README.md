@@ -1,4 +1,4 @@
-# Mylnikov Geo-Location
+# Mylnikov Geo-Location — the Wi-Fi and cell-tower positions a device without GPS uses
 
 How a device without GPS works out where it is: it lists the Wi-Fi access points and cell towers it can
 hear, and asks a database like this one where those were last seen. This is the public dump behind

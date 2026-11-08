@@ -1,4 +1,4 @@
-# Backblaze Drive Stats
+# Backblaze Drive Stats — a row a drive a day, every SMART attribute, since 2013
 
 One row per hard drive per day, for every drive in Backblaze's data centres since 2013. What model
 it is, how long it has been spinning, every SMART attribute it reports — and, on exactly one day of
