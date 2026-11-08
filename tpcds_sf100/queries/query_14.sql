@@ -1,4 +1,7 @@
 -- TPC-DS query 14
+-- TPC-DS as written uses bare `UNION`, which standard SQL defines as UNION DISTINCT and
+-- ClickHouse requires to be spelled out, and leaves subqueries in a JOIN unaliased. Rather
+-- than edit the benchmark's own text, the two compatibility settings go on the end.
 WITH
     cross_items AS
     (
@@ -135,4 +138,5 @@ ORDER BY
     i_brand_id,
     i_class_id,
     i_category_id
-LIMIT 100;
+LIMIT 100
+SETTINGS union_default_mode = 'DISTINCT', joined_subquery_requires_alias = 0;

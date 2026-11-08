@@ -1,5 +1,8 @@
 -- TPC-DS query 75
 --  "0." -> CAST('0.0', 'Decimal(7, 2)'). Needs to be fixed: https://github.com/ClickHouse/ClickHouse/issues/106707
+-- TPC-DS as written uses bare `UNION`, which standard SQL defines as UNION DISTINCT and
+-- ClickHouse requires to be spelled out, and leaves subqueries in a JOIN unaliased. Rather
+-- than edit the benchmark's own text, the two compatibility settings go on the end.
 WITH
     all_sales AS
     (
@@ -84,4 +87,5 @@ WHERE (curr_yr.i_brand_id = prev_yr.i_brand_id)
 ORDER BY
     sales_cnt_diff,
     sales_amt_diff
-LIMIT 1000;
+LIMIT 1000
+SETTINGS union_default_mode = 'DISTINCT', joined_subquery_requires_alias = 0;

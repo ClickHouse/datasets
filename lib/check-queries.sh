@@ -27,8 +27,24 @@ if [ ${#datasets[@]} -eq 0 ]; then
     mapfile -t datasets < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; [ -d "$d/queries" ] && echo "$d"; done)
 fi
 
+# EXPLAIN QUERY TREE evaluates scalar subqueries, so an example that picks a row to compare
+# against - `cosineDistance(embedding, (SELECT embedding FROM t WHERE id = 12345))` - fails
+# against an empty table with "Scalar subquery returned empty result" rather than with
+# anything wrong in the query. A dataset with no rows cannot be checked this way and is
+# skipped, with a line saying so: an unloaded dataset is already a known problem and is
+# tracked in docs/completeness-audit.md, not here.
+has_rows() {
+    [ "$(ch_query "SELECT count() > 0 FROM system.tables
+                   WHERE database = '$DB' AND name LIKE '$1%' AND coalesce(total_rows, 0) > 0")" = 1 ]
+}
+
 checked=0; failed=0
+skipped=0
 for ds in "${datasets[@]}"; do
+    if ! has_rows "$ds"; then
+        skipped=$((skipped + 1))
+        continue
+    fi
     for f in "$REPO_ROOT/$ds"/queries/*.sql; do
         [ -e "$f" ] || continue
         # FORMAT, and anything after it, which is a SETTINGS clause on the image examples.
@@ -45,5 +61,5 @@ for ds in "${datasets[@]}"; do
     done
 done
 
-log "$checked example quer$([ "$checked" = 1 ] && echo y || echo ies) checked, $failed broken"
+log "$checked example quer$([ "$checked" = 1 ] && echo y || echo ies) checked, $failed broken, $skipped dataset(s) skipped for having no rows"
 [ "$failed" -eq 0 ]

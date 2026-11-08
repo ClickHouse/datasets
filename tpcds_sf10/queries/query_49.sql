@@ -1,4 +1,7 @@
 -- TPC-DS query 49
+-- TPC-DS as written uses bare `UNION`, which standard SQL defines as UNION DISTINCT and
+-- ClickHouse requires to be spelled out, and leaves subqueries in a JOIN unaliased. Rather
+-- than edit the benchmark's own text, the two compatibility settings go on the end.
 SELECT
     channel,
     tpcds_sf10_item,
@@ -113,4 +116,5 @@ FROM
     WHERE (tpcds_sf10_store.return_rank <= 10) OR (tpcds_sf10_store.currency_rank <= 10)
 )
 ORDER BY 1, 4, 5, 2
-LIMIT 1000;
+LIMIT 1000
+SETTINGS union_default_mode = 'DISTINCT', joined_subquery_requires_alias = 0;
