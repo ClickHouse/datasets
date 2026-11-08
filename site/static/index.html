@@ -128,10 +128,34 @@ document.documentElement.setAttribute('data-theme', t ||
            '</span>' + D.esc(text.slice(i + term.length));
   }
 
+  /* The first sentence of the README's opening paragraph, which is what site_datasets.summary
+     holds. Shown under the title because a title alone is not a description: `cve` and
+     `govinfo` write a whole phrase as their heading, but `BGP`, `GDELT`, `Gaia DR3` and
+     `RUM Archive` are bare names and the row said nothing at all. Markdown emphasis is
+     stripped rather than rendered - this is one muted line, not prose. */
+  function brief(r) {
+    let t = (r.summary || '').replace(/\*\*?([^*]+)\*\*?/g, '$1').replace(/`([^`]+)`/g, '$1');
+    if (!t) return '';
+    /* A sentence, if the first one is a reasonable length; otherwise a clean cut at a word. */
+    const stop = t.search(/[.!?](\s|$)/);
+    if (stop > 40 && stop < 180) t = t.slice(0, stop + 1);
+    else if (t.length > 180) t = t.slice(0, t.lastIndexOf(' ', 180)) + '\u2026';
+    /* A title that already says it should not say it twice. Either direction: `oeis` writes a
+       heading longer than its first sentence, `govinfo` the other way round. */
+    const bare = x => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const tb = bare(t), rb = bare(r.title);
+    if (tb === rb || rb.startsWith(tb)) return '';
+    if (tb.startsWith(rb)) t = t.slice(r.title.length).replace(/^[\s:—–-]+/, '');
+    return t;
+  }
+
   /* Where the term is only in the body, show the line it was found on - otherwise a search for
      something documented deep in a README looks like it matched nothing. */
   function context(r, term) {
-    if (!term) return D.esc(r.title);
+    if (!term) {
+      const b = brief(r);
+      return D.esc(r.title) + (b ? '<span class="brief">' + D.esc(b) + '</span>' : '');
+    }
     if ((r.name + ' ' + r.title).toLowerCase().includes(term)) return mark(r.title, term);
     const i = r.doc.toLowerCase().indexOf(term);
     if (i < 0) return D.esc(r.title);
