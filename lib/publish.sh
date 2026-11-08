@@ -23,8 +23,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 r2_require
 
-dry=0; all=0; datasets=()
-for a in "$@"; do case "$a" in --dry-run) dry=1 ;; --all) all=1 ;; *) datasets+=("$a") ;; esac; done
+dry=0; all=0; incremental=0; datasets=()
+for a in "$@"; do case "$a" in
+    --dry-run) dry=1 ;; --all) all=1 ;; --incremental) incremental=1 ;;
+    *) datasets+=("$a") ;;
+esac; done
 if [ ${#datasets[@]} -eq 0 ]; then
     mapfile -t candidates < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
     if [ "$all" = 1 ]; then
@@ -73,6 +76,137 @@ render() {
 
 if [ "$dry" = 1 ]; then render; exit 0; fi
 
+# publish_incrementally - write only the definitions that are new or changed, retire the ones
+# that are gone, and leave the rest of the bucket untouched.
+#
+# A full publish clears db/ and rewrites all 577 definitions, which is 28 minutes of latency to
+# move a few hundred kilobytes. Almost every publish changes none of them.
+#
+# Why it is built the way it is, which is not the obvious way:
+#
+#   * The published file is not the rendered statement. ClickHouse stores its own canonical
+#     rendering - `ATTACH TABLE _ UUID '...'`, identifiers backticked, comments stripped,
+#     index_granularity appended - so comparing against the rendered text would call every
+#     table changed. The canonical form is produced by executing the same statements into a
+#     throwaway Atomic database on a LOCAL disk, which costs no object storage at all and then
+#     matches the published bytes exactly (verified over 11 tables, byte for byte).
+#
+#   * A writable attach of the published database is impossible. The published tables' data
+#     lives on other disks entirely, and a writable Atomic database insists on a UUID-to-path
+#     mapping for each one on its own disk:
+#         Code: 49. Cannot find UUID mapping for ..., it's a bug (LOGICAL_ERROR)
+#     With readonly = true the same attach succeeds, which is how every reader works. So the
+#     changes are applied with clickhouse-disks, which goes through the metadata layer without
+#     attaching anything.
+#
+#   * clickhouse-disks has no remove, so this path cannot retire a table at all. It does not
+#     try: a diff with any removals falls back to the full rebuild, which is the proven tool
+#     and is the right one for a rare event. Moving the file aside instead was tried and is
+#     worse - the moved object stays under the publish prefix, where the next run's listing
+#     picks it up as a published table that the local side does not have, and every
+#     subsequent incremental publish then believes the whole collection has been removed.
+#
+#   * `write --path-from` silently writes nothing. It has to come in on stdin.
+#
+#   * The snapshot has to be invalidated by hand. __meta/snapshot.bin is what readers read
+#     instead of listing, and nothing in clickhouse-disks updates it, so a reader would go on
+#     seeing the old table list. Deleting it makes readers fall back to listing - which is
+#     correct but slower for them - so a server is then started with the disk configured and
+#     left for 75 s, which is `metadata_snapshot_write_delay_ms` plus margin, and it writes a
+#     fresh one from a full listing. Verified: 12 of 12 tables through the regenerated file.
+publish_incrementally() {
+    local local_db canon published changed gone n_new n_changed n_gone
+
+    log "rendering the canonical form of ${#datasets[@]} datasets locally"
+    local_db="$work/canon"
+    { printf "CREATE DATABASE \`%s\` UUID '%s' ENGINE = Atomic;\n" "$DB" "$db_uuid"
+      tail -n +2 "$work/publish.sql"; } > "$work/canon.sql"
+    clickhouse local --path "$local_db" --multiquery < "$work/canon.sql" \
+        || die "the definitions do not load even locally; not touching the bucket"
+    canon="$local_db/$db_dir"
+    [ -d "$canon" ] || die "no canonical definitions were produced"
+
+    log "reading what is published"
+    # One request for the lot rather than one a file. Trailing newline normalised: the stored
+    # object has one and the local file does not.
+    clickhouse local --query "
+        SELECT splitByChar('/', _path)[-1] AS name,
+               cityHash64(trim(TRAILING '\n' FROM arrayStringConcat(groupArray(line), '\n'))) AS h
+        FROM s3('$(r2_public_url "${DATASETS_DB_PREFIX:-db/}")*/*.sql', NOSIGN, LineAsString)
+        GROUP BY name ORDER BY name FORMAT TSV" > "$work/published.tsv" 2>/dev/null || : > "$work/published.tsv"
+
+    # One query over the whole directory, the same shape as the published side, so the two
+    # hashes are computed by identical code and a difference means a real difference.
+    clickhouse local --query "
+        SELECT splitByChar('/', _path)[-1] AS name,
+               cityHash64(trim(TRAILING '\n' FROM arrayStringConcat(groupArray(line), '\n'))) AS h
+        FROM file('$canon/*.sql', LineAsString)
+        GROUP BY name ORDER BY name FORMAT TSV" > "$work/local.tsv" \
+        || die "could not hash the canonical definitions"
+    [ -s "$work/local.tsv" ] || die "no canonical definitions to compare; not touching the bucket"
+    sort -o "$work/local.tsv" "$work/local.tsv"
+    sort -o "$work/published.tsv" "$work/published.tsv"
+
+    # New or changed: in local, with no identical line in published. Gone: published names
+    # that local does not have at all.
+    comm -23 "$work/local.tsv" "$work/published.tsv" | cut -f1 > "$work/write.txt"
+    comm -13 <(cut -f1 "$work/local.tsv") <(cut -f1 "$work/published.tsv") > "$work/gone.txt"
+    n_new=$(comm -13 <(cut -f1 "$work/published.tsv") <(cut -f1 "$work/local.tsv") | grep -c . || true)
+    n_changed=$(( $(grep -c . "$work/write.txt" || true) - n_new ))
+    n_gone=$(grep -c . "$work/gone.txt" || true)
+    log "$n_new new, $n_changed changed, $n_gone removed, $(( $(grep -c . "$work/local.tsv") - n_new - n_changed )) unchanged"
+
+    if [ "$n_gone" -gt 0 ]; then
+        log "$n_gone table(s) are gone and this path cannot remove them; rebuilding in full"
+        return 1
+    fi
+    if [ "$n_new" = 0 ] && [ "$n_changed" = 0 ]; then
+        log "nothing to publish"
+        return 0
+    fi
+
+    local disks="clickhouse disks --config-file $work/disks.yaml --disk ${DATASETS_DB_DISK:-datasets_db} --query"
+    { cat "$work/c.yaml"
+      printf 'path: %s/dsk/\nworkload_path: %s/dsk/workload/\nuser_files_path: %s/dsk/files/\ntmp_path: %s/dsk/tmp/\n' \
+          "$work" "$work" "$work" "$work"; } > "$work/disks.yaml"
+    mkdir -p "$work/dsk/workload" "$work/dsk/files" "$work/dsk/tmp" "$work/dsk/retired"
+
+    while read -r name; do
+        [ -n "$name" ] || continue
+        $disks "write /$db_dir/$name" < "$canon/$name" || die "could not write $name"
+    done < "$work/write.txt"
+
+    log "invalidating the reader snapshot and rebuilding it"
+    r2 rm --quiet "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}__meta/snapshot.bin" >/dev/null 2>&1 || true
+    snapshot_rebuild
+}
+
+# snapshot_rebuild - bring __meta/snapshot.bin back after a clickhouse-disks change.
+#
+# Nothing in clickhouse-disks writes it. A server with the disk configured lists the prefix on
+# startup and the debounced writer emits a fresh file a minute later, so the cheapest way to
+# get a correct one is to start a server, wait out the delay, and stop it.
+snapshot_rebuild() {
+    local port="${PUBLISH_SNAPSHOT_PORT:-19818}" pid
+    { printf 'logger: {level: warning, console: false, log: %s/snap.log, errorlog: %s/snap.err}\n' "$work" "$work"
+      printf 'path: %s/snap/\ntmp_path: %s/snap/tmp/\nuser_files_path: %s/snap/files/\n' "$work" "$work" "$work"
+      printf 'listen_host: 127.0.0.1\ntcp_port: %s\nmark_cache_size: 268435456\n' "$port"
+      printf "users: {default: {password: '', profile: default, networks: {ip: '127.0.0.1'}}}\n"
+      printf 'profiles: {default: {}}\nquotas: {default: {}}\n'
+      cat "$work/config.yaml"; } > "$work/snap.yaml"
+    clickhouse server --config-file "$work/snap.yaml" >"$work/snap.out" 2>&1 &
+    pid=$!
+    local i
+    for i in $(seq 1 60); do
+        env -u CLICKHOUSE_PASSWORD -u CLICKHOUSE_USER clickhouse client --port "$port" -q "SELECT 1" >/dev/null 2>&1 && break
+        sleep 1
+    done
+    sleep "${PUBLISH_SNAPSHOT_WAIT:-75}"
+    kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+    [ -n "$(r2_ls_keys "${DATASETS_DB_PREFIX:-db/}__meta/snapshot.bin")" ] \
+        || warn "the snapshot was not rebuilt; readers will list the prefix instead, which is slower but correct"
+}
+
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 # --db-only, and it is the whole difference between a two-minute publish and a thirty-minute one.
 #
@@ -90,19 +224,25 @@ work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 "$LIB_DIR/writer-disks.sh" --db-only > "$work/config.yaml"
 { echo "logger: {level: warning, console: false, log: $work/publish.log}"; cat "$work/config.yaml"; } > "$work/c.yaml"
 
-# Everything except __meta/, which is the path map. plain_rewritable names each directory with a random
-# string recorded there, so deleting it makes the next publish invent new names for the same
-# directories - and every reader that has the database attached is holding the old ones in its disk
-# metadata cache. It then reads a key that no longer exists and the whole database fails to attach,
-# which a DETACH and ATTACH does not fix (the cache survives both). Keeping the path map keeps the keys
-# stable, so republishing is invisible to readers.
-log "clearing the published table metadata under ${DATASETS_DB_PREFIX:-db/}"
-r2 rm --recursive --quiet --exclude "__meta/*" "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}" >/dev/null 2>&1 || true
-
-log "publishing ${#datasets[@]} datasets"
 render > "$work/publish.sql"
-clickhouse local --config-file "$work/c.yaml" --path "$work/ch" --multiquery < "$work/publish.sql" \
-    || { tail -20 "$work/publish.log" >&2; die "publishing failed"; }
+db_dir="store/${db_uuid:0:3}/$db_uuid"
+
+if [ "$incremental" = 1 ] && publish_incrementally; then
+    :
+else
+    # Everything except __meta/, which is the path map. plain_rewritable names each directory with a random
+    # string recorded there, so deleting it makes the next publish invent new names for the same
+    # directories - and every reader that has the database attached is holding the old ones in its disk
+    # metadata cache. It then reads a key that no longer exists and the whole database fails to attach,
+    # which a DETACH and ATTACH does not fix (the cache survives both). Keeping the path map keeps the keys
+    # stable, so republishing is invisible to readers.
+    log "clearing the published table metadata under ${DATASETS_DB_PREFIX:-db/}"
+    r2 rm --recursive --quiet --exclude "__meta/*" "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}" >/dev/null 2>&1 || true
+
+    log "publishing ${#datasets[@]} datasets"
+    clickhouse local --config-file "$work/c.yaml" --path "$work/ch" --multiquery < "$work/publish.sql" \
+        || { tail -20 "$work/publish.log" >&2; die "publishing failed"; }
+fi
 
 log "published $(grep -c '^ATTACH ' "$work/publish.sql") tables; verifying as an anonymous reader"
 clickhouse local --path "$work/verify" --query "

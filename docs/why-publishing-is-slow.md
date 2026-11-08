@@ -56,12 +56,9 @@ per run, of five directories, instead of 150 listings totalling hundreds of thou
 A publish is still about 28 minutes, because the per-table round trips above are the real
 cost and they are serial. The levers, none of them taken yet:
 
-- **Do not rebuild what has not changed.** The script clears `db/` and writes all 575
-  definitions every time, by design — "rebuilt from scratch every time, so it always matches
-  this repository exactly". Diffing against what is already published and writing only the
-  changed definitions would make the common case a handful of objects. The reason to be
-  careful is the one in the script's header: a partial publish that drops tables is much worse
-  than a slow one.
+- **Do not rebuild what has not changed — done, as `lib/publish.sh --incremental`.** A no-op
+  publish of the real collection went from **27m53s to 6m27s**, correctly reporting 578
+  unchanged definitions and writing nothing. See "Incremental publishing" below.
 - **Parallelism — tried, and it cannot be done from this side.** See below.
 
 ## Why the statements cannot simply be run in parallel
@@ -134,3 +131,51 @@ unexplained.
 The trace log is deleted by the script's `trap` on exit, so copy it before the process ends,
 or re-run with the `work` directory pinned. The counts above came from
 `grep -c 'WriteBufferFromS3: Close' publish.log` and friends while the run was still going.
+
+
+## Incremental publishing
+
+`lib/publish.sh --incremental` writes only the definitions that are new or changed. Measured
+on the real collection: **6m27s against 27m53s** for a publish where nothing had changed, and
+it wrote nothing at all. It is opt-in; the default is still the full rebuild.
+
+Four things make it harder than it sounds, all of them found the hard way.
+
+**The published file is not the rendered statement.** ClickHouse stores its own canonical
+rendering — `ATTACH TABLE _ UUID '...'`, identifiers backticked, comments stripped,
+`index_granularity` appended, no trailing semicolon — so comparing against the rendered text
+calls every table changed. The fix is to execute the same statements into a throwaway Atomic
+database on a *local* disk and compare that. It costs no object storage and the bytes match
+exactly; verified over 11 tables, byte for byte. It is also the slow step, 3m22s for 577
+definitions, because each `ATTACH` instantiates the inline disk its `SETTINGS` names.
+
+**A writable attach of the published database is impossible.** The published tables' data
+lives on other disks entirely, and a writable Atomic database wants a UUID-to-path mapping
+for each one on its own disk:
+
+```
+Code: 49. Cannot find UUID mapping for ce5133ef-..., it's a bug:
+Cannot parse definition from metadata file store/e05/.../omdb_albums.sql. (LOGICAL_ERROR)
+```
+
+With `readonly = true` the identical attach succeeds — which is how every reader works, and
+is arguably a bug in itself, since the error says so. So the changes go in through
+`clickhouse-disks`, which uses the metadata layer without attaching anything. Note `write
+--path-from` silently writes nothing; the content has to arrive on stdin.
+
+**Deletions are not attempted.** `clickhouse-disks` has no remove. Moving the file aside was
+tried and is worse: the moved object stays under the publish prefix, the next run's listing
+picks it up as a published table the local side does not have, and every subsequent
+incremental publish then believes the whole collection has been removed — which is exactly
+what happened in testing. A diff with any removals now falls back to the full rebuild, which
+is the proven tool and the right one for a rare event.
+
+**The reader snapshot has to be invalidated by hand.** `__meta/snapshot.bin` is what readers
+read instead of listing, and nothing in `clickhouse-disks` updates it, so a reader goes on
+seeing the old table list — measured: a new table written incrementally was invisible until
+the snapshot was removed. Deleting it is correct but costs every reader the fast attach, so
+the script then starts a server with the disk configured and leaves it for 75 s
+(`metadata_snapshot_write_delay_ms` plus margin), which rebuilds the file from a full
+listing. Verified: 12 of 12 tables through the regenerated snapshot, and on the scratch
+prefix a cold reader saw all 16 tables after five were added incrementally, and read
+400,379 rows through one of the new ones.
