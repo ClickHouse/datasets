@@ -6,6 +6,7 @@
 #   lib/writer-disks.sh              print it
 #   lib/writer-disks.sh --install    write it to config.d and reload the running server
 #   lib/writer-disks.sh menus ...    only these datasets
+#   lib/writer-disks.sh --db-only    just the db/ disk, for publishing
 #
 # A new dataset needs its disk before its tables can be created. SYSTEM RELOAD CONFIG picks up added
 # disks, so --install does not restart the writer - which matters when a long populate is in flight.
@@ -13,8 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 require_config R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
 
-install=0; datasets=()
-for a in "$@"; do case "$a" in --install) install=1 ;; *) datasets+=("$a") ;; esac; done
+install=0; db_only=0; datasets=()
+for a in "$@"; do case "$a" in --install) install=1 ;; --db-only) db_only=1 ;; *) datasets+=("$a") ;; esac; done
 if [ ${#datasets[@]} -eq 0 ]; then
     mapfile -t datasets < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
 fi
@@ -79,8 +80,10 @@ emit() { # emit <disk name> <prefix>
     printf '      metadata_snapshot_write_delay_ms: 60000\n'
 }
 emit "${DATASETS_DB_DISK:-datasets_db}" "${DATASETS_DB_PREFIX:-db/}"
-emit monitoring "$(dataset_prefix monitoring)"   # datasets.monitoring, written by lib/monitor-all.sh
-for ds in "${datasets[@]}"; do emit "$ds" "$(dataset_prefix "$ds")"; done
+if [ "$db_only" = 0 ]; then
+    emit monitoring "$(dataset_prefix monitoring)"   # datasets.monitoring, written by lib/monitor-all.sh
+    for ds in "${datasets[@]}"; do emit "$ds" "$(dataset_prefix "$ds")"; done
+fi
 }
 
 if [ "$install" = 1 ]; then

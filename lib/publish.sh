@@ -74,7 +74,20 @@ render() {
 if [ "$dry" = 1 ]; then render; exit 0; fi
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-"$LIB_DIR/writer-disks.sh" > "$work/config.yaml"    # only datasets_db is used, but it is the same renderer
+# --db-only, and it is the whole difference between a two-minute publish and a thirty-minute one.
+#
+# Only datasets_db is ever referenced here: the CREATE DATABASE names it, and every ATTACH TABLE
+# carries its own inline public disk. But ClickHouse instantiates every disk the configuration
+# declares, at startup, before it reads a query - and instantiating a plain_rewritable disk means
+# enumerating the path map of its whole prefix. With all 153 disks declared that is every object
+# of every dataset in the collection, including the ones this run is not publishing and the ones
+# a backfill is actively writing: `Listed metadata for 69821 directories` for data/hansard/ while
+# Hansard was mid-load, in a run that published oeis, cve and celestrak.
+#
+# Measured on 2026-11-08, same binary and the same minute: `clickhouse local ... --query "SELECT 1"`
+# took 5m43s with the full configuration and 0.897s with this one. The ATTACH statements themselves
+# were twelve seconds of a six-minute run.
+"$LIB_DIR/writer-disks.sh" --db-only > "$work/config.yaml"
 { echo "logger: {level: warning, console: false, log: $work/publish.log}"; cat "$work/config.yaml"; } > "$work/c.yaml"
 
 # Everything except __meta/, which is the path map. plain_rewritable names each directory with a random
