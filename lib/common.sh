@@ -141,9 +141,15 @@ dataset_init() {
         # populate and update of one dataset write the same tables out of the same working directory, so
         # they share a lock - otherwise cron can start an update on top of a running backfill, and for a
         # dataset like clickhouse_git that means two git checkouts in one clone. monitor only reads.
+        # An action that writes a different table from a different source does not contend
+        # with the backfill, and must not wait nine days behind it: wikistat/pagecounts loads
+        # wikistat_pagecounts_old off dumps.wikimedia.org while wikistat/populate is still
+        # working through pageviews off the S3 mirror. Its own lock, so two of *it* still
+        # cannot overlap.
         case "$ACTION" in
-            monitor) acquire_lock monitor ;;
-            *)       acquire_lock write ;;
+            monitor)     acquire_lock monitor ;;
+            pagecounts)  acquire_lock pagecounts ;;
+            *)           acquire_lock write ;;
         esac
     else
         # A worker started by a script that already holds the lock inherits the open descriptor, and

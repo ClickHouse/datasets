@@ -28,7 +28,15 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-case "$action" in populate|update|monitor) ;; *) die "action must be populate, update or monitor" ;; esac
+# A name, not a path - the check is against `..` and the like, not against the vocabulary.
+# populate, update and monitor are the three every dataset has; a dataset may add another when
+# it has work that genuinely does not belong to any of them (wikistat/pagecounts loads a
+# different table from a different source and must not queue behind the pageviews backfill).
+# The missing-script error on the next line catches a typo with a better message than a list
+# would, which is what the list was for.
+case "$action" in
+    *[!A-Za-z0-9_-]*|'') die "action must be a plain name, got: $action" ;;
+esac
 script="$REPO_ROOT/$dataset/$action/run.sh"
 [ -f "$script" ] || die "no such script: $dataset/$action/run.sh"
 [ -x "$script" ] || chmod +x "$script"

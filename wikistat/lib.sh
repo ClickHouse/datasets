@@ -22,3 +22,169 @@ wikistat_load_hour() {
     ch_insert_local wikistat "$(wikistat_select "file('$name', LineAsString)")"
     rm -f "$name"
 }
+
+################################################################################
+# pagecounts-raw, 2007-12 to 2016-08 - the archive that came before pageviews
+#
+# A separate table and not an earlier slice of wikistat; see wikistat_pagecounts_old.sql for
+# the ninefold reason. Everything below only differs from the pageviews loader above in three
+# ways: there is no S3 mirror so every byte comes from dumps.wikimedia.org, the fourth column
+# (bytes returned) is kept, and the unit of work is a month of hourly files rather than one
+# hour, because 77,700 separate appends to a table on object storage is 77,700 sets of part
+# files to pay for.
+################################################################################
+
+PC_BASE="${PC_BASE:-https://dumps.wikimedia.org/other/pagecounts-raw}"
+PC_FIRST="${PC_FIRST:-2007-12}"
+PC_LAST="${PC_LAST:-2016-08}"
+# Two at a time against the Wikimedia Foundation's own dumps host, and do not raise it. This
+# is a charity serving 3.7 TB it is not obliged to serve at all, there is no mirror to take
+# the load instead, and the job finishes either way - it is only a question of whether it
+# takes four days or two.
+PC_JOBS="${PC_JOBS:-2}"
+PC_PAUSE="${PC_PAUSE:-0.5}"
+# How many downloads may fail in a row before the run gives up rather than walking the rest
+# of the queue turning every hour into a warning. See docs/completeness-audit.md.
+PC_MAX_FAILS="${PC_MAX_FAILS:-50}"
+PC_UA="${PC_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
+
+pc_fail_log()     { printf '%s/pc-consecutive-fails' "$WORK_DIR"; }
+pc_blocked_mark() { printf '%s/pc-blocked' "$WORK_DIR"; }
+
+pc_note_failure() {
+    printf 'x\n' >> "$(pc_fail_log)"
+    local n; n="$(wc -c < "$(pc_fail_log)" 2>/dev/null || echo 0)"
+    if [ "$n" -ge "$PC_MAX_FAILS" ]; then
+        : > "$(pc_blocked_mark)"
+        warn "$PC_MAX_FAILS downloads failed in a row ($1); stopping the run"
+    fi
+}
+
+# pc_select <table function> - parses "project title hits bytes", with the hour from the name.
+pc_select() {
+    cat <<SQL
+WITH parseDateTimeBestEffort(extract(_file, 'pagecounts-([0-9-]+)\\\\.gz\$')) AS time,
+     splitByChar(' ', line) AS values,
+     splitByChar('.', values[1]) AS projects
+SELECT time, projects[1] AS project, projects[2] AS subproject,
+       decodeURLComponent(values[2]) AS path,
+       toUInt64OrZero(values[3]) AS hits,
+       toUInt64OrZero(values[4]) AS bytes
+FROM $1
+WHERE length(values) >= 3 AND notEmpty(values[1]) AND notEmpty(values[2])
+SQL
+}
+
+# pc_months -> every YYYY-MM the archive publishes, oldest first.
+pc_months() {
+    local y
+    for y in $(seq "${PC_FIRST%%-*}" "${PC_LAST%%-*}"); do
+        curl -fsS --max-time 120 -A "$PC_UA" "$PC_BASE/$y/" 2>/dev/null \
+            | grep -oE "$y-[0-9]{2}" | sort -u
+    done | awk -v a="$PC_FIRST" -v b="$PC_LAST" '$1 >= a && $1 <= b'
+}
+
+# pc_hours <YYYY-MM> -> the hourly file names the month publishes.
+pc_hours() {
+    curl -fsS --max-time 180 -A "$PC_UA" "$PC_BASE/${1%%-*}/$1/" 2>/dev/null \
+        | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u
+}
+
+# pc_one <YYYY-MM> <file name> - download one hourly file into the month's directory.
+pc_one() {
+    local ym="$1" name="$2" dir code
+    [ -e "$(pc_blocked_mark)" ] && return 1
+    dir="$WORK_DIR/pc-$ym"; mkdir -p "$dir"
+    [ -s "$dir/$name" ] && return 0
+    code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
+            --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
+            -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
+    if [ "$code" != "200" ]; then
+        rm -f "$dir/$name.part"
+        warn "$name: HTTP $code"
+        pc_note_failure "the latest was $name"
+        return 1
+    fi
+    mv "$dir/$name.part" "$dir/$name"
+    : > "$(pc_fail_log)"
+    sleep "$PC_PAUSE"
+}
+
+# pc_month <YYYY-MM> - download the hours this month still owes, load them, record them.
+#
+# The whole month lands in one append rather than one an hour. A month is 40-65 GB on local
+# disk and is deleted as soon as it is in; what it buys is 105 appends instead of 77,700.
+pc_month() {
+    local ym="$1" dir list todo n staged rows
+    [ -e "$(pc_blocked_mark)" ] && return 1
+    dir="$WORK_DIR/pc-$ym"; list="$WORK_DIR/pc-$ym.hours"; todo="$WORK_DIR/pc-$ym.todo"
+
+    pc_hours "$ym" > "$list"
+    [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 1; }
+    # An hour already in the ledger is done. The ledger holds a DateTime; the file name holds
+    # the same instant, so the comparison is made on the name the ledger would have produced.
+    comm -23 "$list" \
+        <(ch_query "SELECT formatDateTime(hour, 'pagecounts-%Y%m%d-%H0000.gz')
+                    FROM \`$DB\`.wikistat_pagecounts_old_files FINAL
+                    WHERE toYYYYMM(hour) = ${ym/-/} ORDER BY 1 FORMAT TSV" 2>/dev/null) > "$todo"
+    if [ ! -s "$todo" ]; then
+        rm -f "$list" "$todo"; log "$ym: already loaded"; return 0
+    fi
+
+    log "$ym: $(grep -c . "$todo") hour(s) to fetch, $PC_JOBS at a time"
+    rm -rf "$dir"; mkdir -p "$dir"
+    export DATASETS_NO_LOCK=1
+    # $SCRIPT_PATH, not "$DATASET_DIR/populate/run.sh". Every other loader in this repository
+    # spells that path out because for them the action IS populate; here it is not, and the
+    # copied line handed 534 hourly file names to the pageviews backfill, which ignored them
+    # and started two more copies of itself on top of the one already running. They raced into
+    # the same wikistat_staging and committed 46 million duplicate rows of month 202308 before
+    # being killed. dataset_init sets SCRIPT_PATH to the script that is actually running.
+    xargs -P "$PC_JOBS" -I{} "$SCRIPT_PATH" --hour "$ym" {} < "$todo" || true
+    if [ -e "$(pc_blocked_mark)" ]; then
+        rm -rf "$dir" "$list" "$todo"
+        return 1
+    fi
+    n="$(find "$dir" -name 'pagecounts-*.gz' -type f | wc -l)"
+    [ "$n" -gt 0 ] || { rm -rf "$dir" "$list" "$todo"; warn "$ym: nothing downloaded"; return 1; }
+
+    staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")"
+    if ! ch_query "INSERT INTO \`$DB\`.\`$staged\` $(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")
+                   SETTINGS max_insert_threads = ${PC_THREADS:-8}, input_format_allow_errors_ratio = 0.001"; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
+        rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed"; return 1
+    fi
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staged\`")"
+    if [ "${rows:-0}" -eq 0 ]; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
+        rm -rf "$dir" "$list" "$todo"; warn "$ym: parsed no rows from $n file(s)"; return 1
+    fi
+    # Per-hour counts before the staging table goes, so the ledger records what each hour
+    # actually contributed and a short hour is visible afterwards without the files.
+    ch_query "INSERT INTO \`$DB\`.wikistat_pagecounts_old_files (hour, rows)
+              SELECT time, count() FROM \`$DB\`.\`$staged\` GROUP BY time"
+    append_from_staging wikistat_pagecounts_old "$staged"
+    rm -rf "$dir" "$list" "$todo"
+    log "$ym: $(printf "%'d" "$rows") rows from $n hour(s)"
+}
+
+# pc_backfill - every month of the archive, oldest first.
+pc_backfill() {
+    local ym months
+    mkdir -p "$WORK_DIR"
+    rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
+    months="$WORK_DIR/pc-months"
+    pc_months > "$months"
+    [ -s "$months" ] || die "could not list $PC_BASE - the dumps host is not serving us"
+    log "$(grep -c . "$months") month(s) between $PC_FIRST and $PC_LAST"
+    while read -r ym; do
+        [ -n "$ym" ] || continue
+        pc_month "$ym" || true
+        if [ -e "$(pc_blocked_mark)" ]; then
+            rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
+            die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
+     wikistat_pagecounts_old_files; re-run later to continue - do not raise PC_JOBS."
+        fi
+    done < "$months"
+    rm -f "$(pc_fail_log)" "$months"
+}

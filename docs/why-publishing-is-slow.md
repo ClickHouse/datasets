@@ -62,8 +62,48 @@ cost and they are serial. The levers, none of them taken yet:
   changed definitions would make the common case a handful of objects. The reason to be
   careful is the one in the script's header: a partial publish that drops tables is much worse
   than a slow one.
-- **Parallelism.** The statements are independent. `clickhouse local` runs them in one
-  session, serially.
+- **Parallelism — tried, and it cannot be done from this side.** See below.
+
+## Why the statements cannot simply be run in parallel
+
+They are independent statements, so sharding `publish.sql` across four `clickhouse local`
+processes is the obvious move, and it is fast: 26 tables took **2m29s serially and 40.7s in
+four shards**, a 3.7x speedup.
+
+It is also silently wrong. A cold anonymous reader attached to the result saw **7 tables of
+26**. The cause is not a snapshot race and deleting `__meta/snapshot.bin` does not fix it
+(6 tables after that). It is structural:
+
+```
+prlxelarylicbuitilarropjjhqsllom    7 files
+fdhgmirbajlqjluewtqiopyphvfsmgbp    7 files
+nzrayojejsbkqptaobwctuosapmzkblg    6 files
+venulbpjgvozyzjnagfjizukbnwaypdf    6 files
+```
+
+Four physical directories for one logical one. `plain_rewritable` names each directory with a
+random string recorded in the path map, and each shard executed `CREATE DATABASE IF NOT
+EXISTS` against an empty prefix, so each invented its own name for `store/<uuid>/`. The path
+map can only point the logical directory at one of them; the other three become orphans and
+their tables vanish.
+
+Pre-creating the database so the shards find an existing directory does not work either. A
+fresh `clickhouse local` pointed at a database that already has tables in the bucket tries to
+load them and fails before it reaches its own statements:
+
+```
+Code: 49. Cannot find UUID mapping for 5a637b12-...: Cannot parse definition from
+metadata file store/e05/e053c139-.../monitoring.sql. (LOGICAL_ERROR)
+```
+
+because the inline disks those published definitions name are not in the shard's
+configuration. Clearing `db/` first — which is what the publish does — is precisely what makes
+the single-process version work.
+
+So parallelism here has to come from inside one ClickHouse process, which owns the path map
+and can create the directory once while issuing the file writes concurrently. That is an
+upstream change, and it is the second half of
+`docs/issue-atomic-overwrite-on-object-storage.md`.
 
 ## Measuring it again
 
