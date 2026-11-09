@@ -78,7 +78,17 @@ hansard_pending() {
         <(hansard_index "$dir") \
         <(ch_query "SELECT toString(date), scrape_version FROM \`$DB\`.hansard_files FINAL
                     WHERE chamber = '$chamber' ORDER BY date FORMAT TSV" | tr '\t' ' ' | sort) \
-      | awk -v d="$dir" -v c="$chamber" -v p="$prefix" '$2 != $3 { print d, c, p, $1, $2 }'
+      | awk -v d="$dir" -v c="$chamber" -v p="$prefix" '
+            # The two sides spell an unversioned day differently and must be normalised before
+            # they are compared. The index gives it as an empty version; hansard_one records it
+            # as `a` (the ${ver:-a} below). Comparing the raw values made every unversioned day
+            # permanently pending: on 2026-11-09 a resumed backfill was re-fetching Commons days
+            # from 2001 that had been loaded two days earlier - about five thousand redundant
+            # requests to a small charity before it reached anything actually missing.
+            # `-` is what join substitutes for a day the ledger does not have at all.
+            { have = ($3 == "-" ? "-" : ($3 == "" ? "a" : $3));
+              want = ($2 == "" ? "a" : $2);
+              if (want != have) print d, c, p, $1, $2 }'
 }
 
 # hansard_one <dir> <chamber> <prefix> <date> <version> - fetch a day, load it, record it.
