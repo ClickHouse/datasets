@@ -14,4 +14,4 @@ ATTACH TABLE datasets.wikipedia_namespaces UUID 'd75e3952-fcc4-5590-b3d8-a64c2ea
 )
 ENGINE = ReplacingMergeTree(dump_date)
 ORDER BY (wiki, namespace)
-SETTINGS disk = 'wikipedia', refresh_parts_interval = 86400;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

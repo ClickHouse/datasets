@@ -41,4 +41,4 @@ ENGINE = MergeTree
 -- No PARTITION BY, as everywhere here - every partition is another set of objects to create
 -- and merge on a disk that charges by the file.
 ORDER BY (wiki, namespace, title)
-SETTINGS disk = 'wikipedia', refresh_parts_interval = 86400, index_granularity = 1024;
+SETTINGS disk = 'datasets', index_granularity = 1024, refresh_parts_interval = 86400;

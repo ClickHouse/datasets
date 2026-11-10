@@ -46,6 +46,18 @@ fi
 db_uuid="$(sed -n -E "s/^UUID '([0-9a-f-]+)'.*/\1/p" "$REPO_ROOT/infra/reader/attach-database.sql")"
 [ -n "$db_uuid" ] || die "could not read the database UUID from infra/reader/attach-database.sql"
 
+# Every table definition must say `disk = 'datasets'`. That string is a placeholder, not a disk:
+# the writer rewrites it to the dataset's own credentialed disk and this script rewrites it to the
+# inline anonymous one a reader uses. A definition that names its real disk works on the writer and
+# then publishes a statement nobody else can run - the throwaway clickhouse-local below has no such
+# disk and the whole publish dies with `Code: 479 ... Unknown disk`, 53 minutes in, after db/ has
+# already been cleared. wikipedia/*.sql shipped that way on 2026-11-09. Checked here because this is
+# where it costs the most to find out late.
+bad="$(grep -l "SETTINGS disk = '" "$REPO_ROOT"/*/*.sql 2>/dev/null \
+       | xargs grep -L "SETTINGS disk = 'datasets'" 2>/dev/null || true)"
+[ -z "$bad" ] || die "these name a real disk instead of the 'datasets' placeholder:
+$bad"
+
 # The statements a reader would run, in the order the writer creates them (plain tables, then
 # dictionaries, then tables whose defaults call dictGet).
 render() {

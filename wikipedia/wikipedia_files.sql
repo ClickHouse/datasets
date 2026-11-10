@@ -13,4 +13,4 @@ ATTACH TABLE datasets.wikipedia_files UUID '672e5891-93f5-5066-8e67-24db412451e3
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (wiki, file)
-SETTINGS disk = 'wikipedia', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
