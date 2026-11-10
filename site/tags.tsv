@@ -145,6 +145,7 @@ us_wind_turbines	climate
 usa_structures	geo
 usenet	web,text
 usgs_earthquakes	geo,science,timeseries
+wikipedia	text,web
 wikipedia_edits	web
 wikistat	web
 world_bank_wdi	government
