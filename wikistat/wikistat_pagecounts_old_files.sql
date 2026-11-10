@@ -11,4 +11,4 @@ ATTACH TABLE datasets.wikistat_pagecounts_old_files UUID '0073254c-26a8-5e99-bf0
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY hour
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

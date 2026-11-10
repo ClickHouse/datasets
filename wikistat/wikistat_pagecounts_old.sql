@@ -42,4 +42,4 @@ ATTACH TABLE datasets.wikistat_pagecounts_old UUID 'e57cfc8e-1c22-5617-bcb7-3e1b
 )
 ENGINE = MergeTree
 ORDER BY (path, time)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;
