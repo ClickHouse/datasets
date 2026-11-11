@@ -47,6 +47,7 @@ eubucco	geo
 eurosat	images
 eurostat	government,finance,timeseries
 f1db	sport,transport
+faostat	government,science,timeseries
 fcc_amateur	government
 fec	government,finance
 fourchan_pol	text,web
