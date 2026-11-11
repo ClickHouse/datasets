@@ -305,11 +305,14 @@ class Runner {
       if (name === 'data') {
         chunks.push(Play.base64ToBytes(data));
       } else if (name === 'progress') {
-        try {
-          const p = JSON.parse(data);
-          this.progress.updateProgress(p);
-          this.progress.updateText(0, +p.elapsed_ns || 0, false);
-        } catch (e) { /* a partial packet is not worth failing a render for */ }
+        /* Handed to the result element, as Play's `makeEventStreamHandler` does, rather than to the
+           progress line directly: the element records `elapsedNs` and re-emits the packet as the
+           `query-progress` event the constructor already listens to. Drawing the line from here
+           left `elapsedNs` at 0, so the final "N sec." in `run` came out empty for every query
+           with its own format. The server sends a last packet with the total even on a
+           query-cache hit, so the time is always there to show. */
+        try { el.update({ progress: JSON.parse(data) }); }
+        catch (e) { /* a partial packet is not worth failing a render for */ }
       } else if (name === 'exception') {
         try { failure = JSON.parse(data).exception; } catch (e) { failure = data; }
       }
