@@ -68,9 +68,12 @@ assert_query "P31 is instance of" "
     SELECT label = 'instance of' FROM \`$DB\`.wikidata_entities WHERE id = 'P31'"
 
 # Value decoding. These are the columns that a change in the dump's JSON would silently empty.
-# L252247-F2 is a lexeme form and a legitimate entity id; so is L1-S1, a sense.
+# L252247-F2 is a lexeme form and a legitimate entity id; so is L1-S1, a sense. E532 is an
+# EntitySchema - Wikidata's fifth entity type, a ShEx schema saying what an item of some class
+# should look like - and 252 statements point at one, almost all of them P12861 ("entity schema
+# for class"). They are entities like any other and satisfy the same shape.
 assert_query "entity-valued statements decoded to entity ids" "
-    SELECT countIf(NOT match(value, '^[QPL][0-9]+(-[FS][0-9]+)?\$')) = 0
+    SELECT countIf(NOT match(value, '^[QPLE][0-9]+(-[FS][0-9]+)?\$')) = 0
     FROM \`$DB\`.wikidata_claims WHERE value_type = 'wikibase-entityid' AND snaktype = 'value'"
 assert_query "quantities have an amount" "
     SELECT countIf(amount IS NULL) / count() < 0.001
