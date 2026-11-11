@@ -18,8 +18,8 @@ assert_query "the boards table agrees with the posts" "
 assert_query "the eleven boards are the ones 4plebs archives" "
     SELECT count() = 11 FROM \`$DB\`.fourplebs_boards FINAL
     WHERE board IN ('pol','tv','tg','sp','x','adv','o','s4s','trv','hr','f')"
-assert_query "/pol/ is most of it" "
-    SELECT posts / (SELECT sum(posts) FROM \`$DB\`.fourplebs_boards FINAL) > 0.5
+assert_query "/pol/ is about half of it" "
+    SELECT posts / (SELECT sum(posts) FROM \`$DB\`.fourplebs_boards FINAL) BETWEEN 0.4 AND 0.6
     FROM \`$DB\`.fourplebs_boards FINAL WHERE board = 'pol'"
 
 # The CSV dialect is MySQL's, not RFC 4180, and asagi2tsv is what bridges them. Every check
@@ -53,10 +53,16 @@ assert_query "deleted posts were kept" "
 
 # /pol/ overlaps fourchan_pol for 2016-06 to 2019-11, which is the only independent check
 # there is on either dataset's post numbering and timestamps.
+# `subnum = 0` matters: a ghost post - one made through FoolFuuka after the thread died on
+# 4chan - reuses its parent's post number with an incrementing subnum, so joining on `num`
+# alone matches a ghost against the original and finds four spurious disagreements in 19,165.
+# (num, subnum) is the key. With that, every one of the 19,161 agrees to the second, which is
+# what proves the America/New_York reinterpretation in extract/posts.sql.
 assert_query "/pol/ agrees with fourchan_pol where they overlap" "
-    SELECT countIf(k.time != toDateTime(0) AND abs(dateDiff('second', p.time, k.time)) > 1) = 0
+    SELECT countIf(abs(dateDiff('second', p.time, k.time)) > 1) = 0
     FROM (SELECT num, time FROM \`$DB\`.fourplebs_posts
-          WHERE board = 'pol' AND time BETWEEN '2017-01-01' AND '2017-01-02' LIMIT 20000) AS p
+          WHERE board = 'pol' AND subnum = 0
+            AND time BETWEEN '2017-01-01' AND '2017-01-02' LIMIT 20000) AS p
     INNER JOIN \`$DB\`.fourchan_pol_posts AS k ON p.num = k.no"
 
 monitor_finish

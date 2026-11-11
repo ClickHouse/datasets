@@ -14,8 +14,9 @@
 -- and 2019 and is the table to use if you want to filter rather than read.
 --
 -- `deleted` is the column that makes this archive worth having. A post removed by a moderator
--- stays here with the flag set - about 0.4% of /pol/ - so this is one of the few places the
--- *removed* content of a large platform can be studied at all.
+-- stays here with the flag set - 12.4 million posts, 0.96% of /pol/ and 2.2% of /sp/ - so this
+-- is one of the few places the *removed* content of a large platform can be studied at all.
+-- They are longer than the posts that survived, not shorter, on nine of the eleven boards.
 --
 -- `time` is UTC, and getting there took work. Asagi stores the **America/New_York wall clock**
 -- as if it were a Unix timestamp, following daylight saving, so the raw column is four or five

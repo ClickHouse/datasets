@@ -11,7 +11,8 @@ text database to the Internet Archive roughly once a year.
 
 - Source: [archive.org/details/4plebs-org-data-dump-2026-01](https://archive.org/details/4plebs-org-data-dump-2026-01)
   — 96.1 GB in eleven `.csv.tar.gz`, one per board, uploaded by 4plebs' operator
-- Coverage: **2013 to the dump date**, eleven boards. /pol/ is about three quarters of it
+- Coverage: **2010 to the dump date**, eleven boards, 1,016,204,966 posts. /pol/ is half of
+  it; /tv/, /sp/ and /tg/ are most of the rest
 - Updates: twice-yearly check; a new dump replaces everything, because each is the whole
   archive again rather than an increment
 - Licence: **none** — see [On copyright](#on-copyright)
@@ -20,7 +21,7 @@ text database to the Internet Archive roughly once a year.
 
 | Table | Rows | What it is |
 |---|---|---|
-| `fourplebs_posts` | ~1 B | **every archived post**, with its thread, its attachment metadata and whether it was deleted |
+| `fourplebs_posts` | 1.02 B | **every archived post**, with its thread, its attachment metadata and whether it was deleted |
 | `fourplebs_boards` | 11 | one row a board, with its span and counts |
 | `fourplebs_files` | 11 | the loader's ledger: which dump each board came from |
 
@@ -30,7 +31,8 @@ sticky and locked flags and the thread number that every reply carries.
 ## What it has that 4chan does not
 
 **The deleted posts.** A post removed by a moderator stays in the archive with `deleted` set —
-about 0.4% of /pol/, several million rows overall. This is one of the few places the *removed*
+**12.4 million of them**, 0.96% of /pol/ and 2.2% of /sp/. They are *longer* than the posts that
+survived on nine of the eleven boards, which is not what you would guess. This is one of the few places the *removed*
 content of a large platform can be studied at all, and it is the reason researchers use 4plebs
 rather than scraping the live site.
 
@@ -38,7 +40,9 @@ rather than scraping the live site.
 each one; /pol/ starts in September 2013.
 
 **Ghost posts.** `subnum` is non-zero on posts that exist only in the archive — made through
-FoolFuuka itself rather than on 4chan. They are a tiny fraction and they were never on 4chan.
+FoolFuuka itself, after the thread died on 4chan. They reuse their parent's post number with an
+incrementing `subnum`, so **`(board, num, subnum)` is the key and `num` alone is not**: joining
+to another 4chan dataset on `num` will match ghosts against the originals.
 
 ## What it does not have
 
@@ -60,7 +64,7 @@ enrichment and the long span.
 
 ## What the text is
 
-This is uncurated 4chan. `/pol/` — the Politically Incorrect board, three quarters of the rows —
+This is uncurated 4chan. `/pol/` — the Politically Incorrect board, half the rows —
 contains racism, antisemitism, misogyny and calls for violence, in volume rather than as an
 aberration. There are no toxicity scores here to filter on; `fourchan_pol` has them for the
 2016–2019 window, and `comment LIKE` is the blunt instrument for everything else.

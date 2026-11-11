@@ -12,10 +12,11 @@ assert_min_rows commons_statements 1000000000
 assert_min_rows commons_captions 5000000
 
 # Two sources on two cadences, so two dumps - but within a source every table must agree.
+# Pinned to the newest dump, not to a time window; the ledger accumulates across months.
 assert_query "the MediaWiki tables all come from one dump" "
-    SELECT uniqExact(dump) = 1 FROM \`$DB\`.commons_dumps FINAL WHERE source = 'commonswiki'
-      AND loaded_at > (SELECT max(loaded_at) FROM \`$DB\`.commons_dumps FINAL
-                       WHERE source = 'commonswiki') - INTERVAL 3 DAY"
+    SELECT count() = 5 FROM \`$DB\`.commons_dumps FINAL WHERE source = 'commonswiki'
+      AND dump = (SELECT argMax(dump, loaded_at) FROM \`$DB\`.commons_dumps FINAL
+                  WHERE source = 'commonswiki')"
 assert_query "the ledger counted what the tables hold" "
     SELECT countIf(rows != actual) = 0 FROM (
         SELECT s.rows AS rows, t.total_rows AS actual

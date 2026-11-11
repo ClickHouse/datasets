@@ -4,9 +4,12 @@
 -- moderation policy rather than about content: a board with a janitor who prunes off-topic
 -- threads looks far worse than one without.
 --
--- The length comparison at the end is the interesting column. Deleted posts are consistently
--- shorter than the ones that survived, which is what you would expect if most deletions are
--- spam, flooding and one-line abuse rather than long-form anything.
+-- The length comparison is the column that surprised me. Deleted posts are *longer* than the
+-- ones that survived on most boards - 209 characters against 186 on /x/, 95 against 85 on /sp/
+-- - and only on /o/ are they shorter. Whatever these moderators are removing, it is not
+-- one-line spam; it is people writing at length.
+--
+-- 12.4 million posts across the eleven boards, and 4.8 million of them on /pol/.
 -- `deleted_posts`, not `deleted`: an alias that repeats the name of the column it is computed
 -- from shadows it for everything after, so the avgIf below would be handed its own UInt64 and
 -- the query dies with "Illegal type UInt64 ... the last argument is the condition".

@@ -20,10 +20,12 @@ assert_min_rows repology_vulnerable_cpes 100000
 
 # The dataset is one dump, replaced whole. Every table must come from the same one, or a run
 # died half way and the tables disagree with each other.
+# Pinned to the newest dump rather than to a time window. The ledger accumulates, so once a
+# second dump has been loaded there are two within any 24 hours and a window-based check fails
+# for the rest of the day - which it did on 2026-11-11, the morning after the first load.
 assert_query "every table comes from the same dump" "
-    SELECT uniqExact(dump) = 1 FROM (
-        SELECT dump FROM \`$DB\`.repology_snapshot FINAL
-        WHERE loaded_at > (SELECT max(loaded_at) FROM \`$DB\`.repology_snapshot FINAL) - INTERVAL 1 DAY)"
+    SELECT count() = 14 FROM \`$DB\`.repology_snapshot FINAL
+    WHERE dump = (SELECT argMax(dump, loaded_at) FROM \`$DB\`.repology_snapshot FINAL)"
 assert_query "the ledger counted what the tables hold" "
     SELECT countIf(rows != actual) = 0 FROM (
         SELECT s.rows AS rows, t.total_rows AS actual

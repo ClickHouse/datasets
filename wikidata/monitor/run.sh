@@ -12,9 +12,11 @@ assert_min_rows wikidata_references 1000000000
 
 # Every table is one dump, replaced whole. A run that died between swaps leaves tables that
 # disagree about which morning they are from, and nothing else would notice.
+# Pinned to the newest dump, not to a time window: the ledger accumulates, and two dumps inside
+# one window is the normal state the morning after a reload rather than a fault.
 assert_query "every table comes from the same dump" "
-    SELECT uniqExact(dump) = 1 FROM \`$DB\`.wikidata_dumps FINAL
-    WHERE loaded_at > (SELECT max(loaded_at) FROM \`$DB\`.wikidata_dumps FINAL) - INTERVAL 1 DAY"
+    SELECT count() = 6 FROM \`$DB\`.wikidata_dumps FINAL
+    WHERE dump = (SELECT argMax(dump, loaded_at) FROM \`$DB\`.wikidata_dumps FINAL)"
 assert_query "the ledger counted what the tables hold" "
     SELECT countIf(rows != actual) = 0 FROM (
         SELECT s.rows AS rows, t.total_rows AS actual
