@@ -646,14 +646,21 @@ function makeEditor(host, sql) {
     const max = Math.round(lh * MAX_LINES + pad + border);
     let h = Math.min(needed + border, max);
     input.style.height = h + 'px';
-    /* `scrollHeight` is an integer and the laid-out text is not: seven lines at a line-height
-       of 20.8px is 145.6, reported as 145, and that missing fraction is a pixel of overflow
-       and a scrollbar. Rather than add a blind +1 everywhere, measure what is still
-       overflowing and add exactly that. `clientHeight` excludes the borders and
-       `scrollHeight` includes the padding, so the difference between them is the shortfall. */
+    /* `scrollHeight` is an integer and the laid-out text is not: eight lines at a line-height
+       of 20.3px is 162.4, reported as 162. Measuring what is still overflowing catches the
+       cases where the rounding is big enough to show up in `scrollHeight` itself -
+       `clientHeight` excludes the borders and `scrollHeight` includes the padding, so the
+       difference between them is the shortfall - but it cannot catch the last fraction,
+       because both numbers have already been rounded to the same integer. The box is then a
+       fraction of a pixel short of its own text, which is enough to raise a scrollbar; and a
+       scrollbar inside a textarea swallows the page's scroll whenever the pointer is over it.
+       So: round up by one pixel as well. That was resisted as a blind fudge and it is not one -
+       it is the ceiling of a height that was floored twice on the way here, and a box one pixel
+       taller than its text is invisible where a scrollbar is not. */
     if (h < max) {
       const short = input.scrollHeight - input.clientHeight;
-      if (short > 0) input.style.height = Math.min(h + short, max) + 'px';
+      if (short > 0) h = Math.min(h + short, max);
+      input.style.height = Math.min(h + 1, max) + 'px';
     }
   }
   input.addEventListener('input', fit);
@@ -837,9 +844,12 @@ function md(src, opts) {
   const MARK = '\uE000';
   const stash = s => MARK + (keep.push(s) - 1) + MARK;
 
-  src = String(src || '').replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+  /* The fence's info string is kept as a class, because highlightCode() below needs to know
+     which blocks are SQL and which are shell. */
+  src = String(src || '').replace(/```([^\n]*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const body = code.replace(/\n$/, '');
-    return stash('<pre><code>' + esc(body) + '</code></pre>');
+    const cls = /^[a-z0-9+#-]+$/i.test(lang.trim()) ? ' class="lang-' + esc(lang.trim().toLowerCase()) + '"' : '';
+    return stash('<pre' + cls + '><code>' + esc(body) + '</code></pre>');
   });
 
   const base = (opts && opts.base) || '';
@@ -904,13 +914,32 @@ function md(src, opts) {
       closePara();
       const want = ul ? 'ul' : 'ol';
       if (list !== want) { closeList(); out.push('<' + want + '>'); list = want; }
-      out.push('<li>' + inline((ul || ol)[1]) + '</li>');
+      /* Gather the item's hard-wrapped continuation lines BEFORE rendering it, and render the
+         whole thing once. Inline markup spans the wrap all the time in these READMEs - a bold
+         phrase that opens on one line and closes on the next - and rendering each line on its
+         own leaves the asterisks showing, because neither half contains a matching pair.
+         A paragraph has always been joined before `inline`; a list item was not. */
+      const item = [(ul || ol)[1]];
+      while (i + 1 < lines.length) {
+        const nxt = lines[i + 1];
+        if (!nxt.trim()) break;                                   // the item ends at a blank line
+        if (/^\s*[-*]\s+/.test(nxt) || /^\s*\d+[.)]\s+/.test(nxt)) break;   // the next item
+        if (/^#{1,6}\s+/.test(nxt) || /^\s*>\s?/.test(nxt)) break;          // a heading, a quote
+        if (/^\s*([-*_]\s*){3,}$/.test(nxt)) break;                         // a rule
+        /* A table starting on the next line, which is a header row followed by dashes. Testing
+           for the pipe alone would swallow any continuation that happens to contain one. */
+        if (nxt.includes('|') && i + 2 < lines.length
+            && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 2])) break;
+        item.push(nxt.trim());
+        ++i;
+      }
+      out.push('<li>' + inline(item.join(' ')) + '</li>');
       continue;
     }
-    /* A list item hard-wrapped over several lines. The continuation belongs to the item above;
-       treating it as a new paragraph put a <p> inside the <ul>, which the browser spaced with
-       paragraph margins - so one wrapped bullet sat further from its neighbours than any two
-       whole items did. */
+    /* A continuation the gathering above did not take - after a blank line, say. The
+       continuation belongs to the item above; treating it as a new paragraph put a <p> inside
+       the <ul>, which the browser spaced with paragraph margins - so one wrapped bullet sat
+       further from its neighbours than any two whole items did. */
     if (list && l.trim() && out.length && out[out.length - 1].endsWith('</li>')) {
       out[out.length - 1] = out[out.length - 1].slice(0, -5) + ' ' + inline(l.trim()) + '</li>';
       continue;
@@ -921,6 +950,50 @@ function md(src, opts) {
   closePara(); closeList();
 
   return out.join('\n').replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), (_, i) => keep[+i]);
+}
+
+/* ---------- highlighting the SQL in prose ----------
+
+   The example queries get the server's own lexer through the editor; the snippets inside a
+   README did not, and a page where the examples are in colour and the identical query three
+   paragraphs above is in grey reads as two different things.
+
+   Only SQL goes through the SQL lexer. A fence that declares its language is believed; a bare
+   fence - which is most of them in this repository - is taken as SQL when its first
+   non-comment, non-blank line starts a statement. Shell pipelines, output tables and JSON are
+   left alone, which is what the test is for.
+
+   The palette lives on `.play` in play.css and the token classes under `.q-syntax`, so a
+   highlighted block wears both. `.play` is nothing but custom properties, so it brings the
+   colours and changes nothing else. */
+const SQL_START = /^(select|with|insert|create|attach|alter|explain|describe|desc|show|optimize|system|set|use|drop|truncate|grant|watch)\b/i;
+
+function looksLikeSQL(text) {
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('--') || t.startsWith('/*')) continue;
+    return SQL_START.test(t);
+  }
+  return false;
+}
+
+/* Fire-and-forget: the lexer is WASM and instantiates on first use, so this resolves after the
+   page has already painted the plain text. That is the right order - the prose is readable
+   immediately and gains colour a moment later - and a failure leaves the plain text alone. */
+async function highlightCode(root) {
+  const blocks = $$('pre', root || document).filter(pre => {
+    if (pre.classList.contains('q-syntax')) return false;          // already done
+    const lang = (pre.className.match(/lang-([a-z0-9+#-]+)/) || [])[1];
+    if (lang) return lang === 'sql';
+    return looksLikeSQL(pre.textContent);
+  });
+  for (const pre of blocks) {
+    try {
+      const html = await Play.highlight(pre.textContent);
+      pre.innerHTML = '<code>' + html + '</code>';
+      pre.classList.add('play', 'q-syntax');
+    } catch (e) { /* leave it as plain text */ }
+  }
 }
 
 /* ---------- theme ----------
@@ -943,7 +1016,7 @@ function initTheme() {
 
 window.DS = {
   esc, $, $$, rows, bytes, bar, barScales, md, resolveLink, resolveImage, cadence, initTheme,
-  runInto, runnerFor, Runner, makeEditor, queryBox,
+  runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode,
   highlight: Play.highlight,
   CH, DB,
 };

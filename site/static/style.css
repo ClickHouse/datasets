@@ -348,6 +348,14 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   font-size: 13px; padding: 2px 10px; opacity: 0.85;
 }
 .editor .editor-run:hover { opacity: 1; }
+/* A README's SQL snippet, once app.js has run it through the lexer. It wears `.play` for the
+   syntax palette and `.q-syntax` for the token classes, and `.play` is nothing but custom
+   properties - but it is one class where `pre` is one element, so it would win any colour it
+   did set. Re-asserting the snippet's own surface here keeps the block looking exactly as it
+   did before the colour arrived. */
+.md pre.q-syntax { background: var(--code-bg); color: var(--code-fg); }
+.md pre.q-syntax code { background: none; color: inherit; padding: 0; font-size: inherit; }
+
 /* The editor is a code surface, so it takes the same metrics as a static snippet - `.sql` above.
    Play's own editor is 11pt with 0.25rem of padding, which left a query starting four pixels
    from the edge while the snippet beside it started at sixteen.
