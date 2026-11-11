@@ -50,6 +50,7 @@ fec	government,finance
 fourchan_pol	text,web
 fourplebs	text,web
 foursquare_places	geo
+frb	government,finance,timeseries
 gaia	astronomy
 gbif	science
 gdelt	news,text
