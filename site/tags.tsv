@@ -22,6 +22,7 @@ cia_readingroom	government,text
 cisco_umbrella	network
 clickhouse_git	software
 coffeeshop	benchmark
+commons	images,web
 companies	finance
 courtlistener	government,text
 covid19	government
@@ -45,6 +46,8 @@ eurosat	images
 f1db	sport,transport
 fcc_amateur	government
 fec	government,finance
+fourchan_pol	text,web
+fourplebs	text,web
 foursquare_places	geo
 gaia	astronomy
 gbif	science
@@ -146,6 +149,7 @@ us_wind_turbines	climate
 usa_structures	geo
 usenet	web,text
 usgs_earthquakes	geo,science,timeseries
+wikidata	text,web
 wikipedia	text,web
 wikipedia_edits	web
 wikistat	web
