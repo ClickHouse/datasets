@@ -102,6 +102,7 @@ ndbc_buoys	climate
 neso	energy
 nflverse	sport
 noaa	climate
+noaa_gml	climate,science,timeseries
 noaa_ghcnh	climate
 noaa_isd	climate
 nyc_taxi	transport
