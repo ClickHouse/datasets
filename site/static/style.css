@@ -317,6 +317,29 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    about it - the typography, the layering, the colours - comes from play.css untouched. */
 .editor, .card > .sql { border-top: 1px solid var(--line); }
 .editor { margin: 0; }
+/* The grab strip that resizes the editor, along its bottom edge. Full width and six pixels
+   tall, which is enough to hit and little enough that the bottom line of the query is still
+   clickable - and it stops short of the run button's corner so the two never fight.
+
+   The bar inside it only appears on hover, like the column resizers in the result below: a
+   control that is always visible on every example on the page is noise, and the cursor change
+   is the real affordance. `touch-action: none` is what lets a finger drag it instead of
+   scrolling the page. */
+.editor-grip {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+  z-index: 3; cursor: ns-resize; touch-action: none;
+}
+.editor-grip::after {
+  content: ''; position: absolute; left: 50%; bottom: 1px; width: 30px; height: 2px;
+  margin-left: -15px; border-radius: 1px; background: var(--misc-text-color);
+  opacity: 0; transition: opacity 0.12s;
+}
+.play-editor:hover .editor-grip::after { opacity: 0.45; }
+.editor-grip:hover::after, .play-editor.resizing .editor-grip::after { opacity: 0.9; }
+/* While dragging, the pointer is captured by the strip but the cursor should stay the resize
+   one wherever it goes, and nothing on the page should select. */
+.play-editor.resizing, .play-editor.resizing * { cursor: ns-resize; user-select: none; }
+
 /* The editor's own run button, in its bottom-right corner. Above the backdrop and the textarea
    (z-index 0 and 1 respectively), and inset far enough to clear the textarea's scrollbar when a
    query is long enough to have one. */

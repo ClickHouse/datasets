@@ -66,6 +66,29 @@ for ds in "${datasets[@]}"; do
         echo "$ds: not loaded"; continue
     fi
 
+    # An example query is allowed to join to another dataset - `bgp` to `rpki_roas`, `frb` to
+    # `bls_observations`, `uk_postcodes` to `geonames` - because the website serves one database
+    # and a reader running the example has all of it. This harness attaches one dataset at a
+    # time, so without this those examples fail here and nowhere else.
+    #
+    # The table each name belongs to is read from the repository's own layout: every table has a
+    # `<dataset>/<table>.sql`, so the file that exists is the answer.
+    extra=()
+    while read -r t; do
+        [ -n "$t" ] || continue
+        d2="$(cd "$REPO_ROOT" && ls -d ./*/"$t".sql 2>/dev/null | head -1)"
+        d2="${d2#./}"; d2="${d2%%/*}"
+        [ -n "$d2" ] && [ "$d2" != "$ds" ] && extra+=("$d2")
+    done < <(cat "$REPO_ROOT/$ds"/queries/*.sql 2>/dev/null \
+             | grep -ioE '\b(from|join)[[:space:]]+`?[a-z0-9_]+`?' \
+             | awk '{print $2}' | tr -d '`' | sort -u)
+    if [ ${#extra[@]} -gt 0 ]; then
+        for d2 in $(printf '%s\n' "${extra[@]}" | sort -u); do
+            "$REPO_ROOT/attach.sh" table "$d2" >> "$dir/attach-extra.sql" 2>/dev/null || true
+        done
+        [ ! -s "$dir/attach-extra.sql" ] || local_ch --multiquery < "$dir/attach-extra.sql" >/dev/null 2>&1 || true
+    fi
+
     nq=0
     for q in "$REPO_ROOT/$ds"/queries/*.sql; do
         [ -e "$q" ] || continue

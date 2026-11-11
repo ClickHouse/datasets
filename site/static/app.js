@@ -612,9 +612,16 @@ function makeEditor(host, sql) {
      box is about right before any of this runs, and is what remains if the measurement cannot
      be taken (no layout yet). Re-measured on every edit, so the editor grows as it is typed in. */
   const MAX_LINES = 24;
+  const MIN_LINES = 2;
   input.rows = Math.min(MAX_LINES, Math.max(3, sql.split('\n').length));
 
+  /* Set by the drag handle below. Once a reader has chosen a height, that height is theirs:
+     fit() stops touching it, or the next keystroke would snap the box back and the drag would
+     look broken. Double-clicking the handle hands it back. */
+  let manual = false;
+
   function fit() {
+    if (manual) return;
     const cs = getComputedStyle(input);
     /* `line-height` comes back in pixels from a browser that has laid the element out, but as
        `normal` or as a bare multiplier otherwise - and parseFloat('1.45') is 1.45, which would
@@ -648,6 +655,56 @@ function makeEditor(host, sql) {
   }
   input.addEventListener('input', fit);
   fit();
+
+  /* ---------- the drag handle ----------
+
+     The editor fits itself to its query, which is right for reading and wrong for writing: a
+     query being worked on wants whatever height the reader wants, and the 24-line cap is in the
+     way as soon as the query is longer than that.
+
+     So: a grab strip along the bottom edge, as the Play UI has. Not the browser's own
+     `resize: vertical` grip, for two reasons - play.css turns it off for every .play-input, and
+     it would land in the same bottom-right corner as this editor's run button.
+
+     Pointer events rather than mouse events, so it works under a finger; `setPointerCapture`
+     so a fast drag that leaves the strip keeps resizing rather than stopping dead. */
+  const grip = document.createElement('div');
+  grip.className = 'editor-grip';
+  grip.title = 'Drag to resize \u2022 double-click to fit the query';
+  host.appendChild(grip);
+
+  function lineHeightPx() {
+    const cs = getComputedStyle(input);
+    const fontSize = parseFloat(cs.fontSize) || 14;
+    let lh = parseFloat(cs.lineHeight);
+    if (!(lh > 4)) lh = fontSize * (lh > 0 ? lh : 1.2);
+    return lh;
+  }
+
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault();                        // or the drag selects text in the page
+    const startY = e.clientY;
+    const startH = input.getBoundingClientRect().height;
+    const min = Math.round(lineHeightPx() * MIN_LINES);
+    grip.setPointerCapture(e.pointerId);
+    host.classList.add('resizing');
+    const move = ev => {
+      manual = true;
+      input.style.height = Math.max(min, Math.round(startH + ev.clientY - startY)) + 'px';
+      /* The backdrop scrolls with the textarea; a resize changes what is scrolled into view. */
+      backdrop.scrollTop = input.scrollTop;
+    };
+    const up = () => {
+      host.classList.remove('resizing');
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('dblclick', () => { manual = false; fit(); render(); });
 
   render();
   return input;
