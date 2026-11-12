@@ -66,6 +66,7 @@ goes_glm	climate
 govinfo	government,text
 gtfs	transport
 gutenberg	web
+h2o	benchmark
 hackernews	web
 hansard	government,text
 hls_crops	images
@@ -102,12 +103,12 @@ ndbc_buoys	climate
 neso	energy
 nflverse	sport
 noaa	climate
-noaa_gml	climate,science,timeseries
 noaa_ghcnh	climate
+noaa_gml	climate,science,timeseries
 noaa_isd	climate
 nyc_taxi	transport
 nypd_complaints	government
-oeis	science
+oeis	science,math
 omdb	music,text
 one_billion_row_challenge	benchmark
 one_trillion_row_challenge	benchmark
@@ -132,6 +133,7 @@ rpki	network,security
 rum_archive	network
 sec_financials	finance
 sfpd_incidents	government
+small_graphs	science,math
 snowset	benchmark,logs
 soccer	sport
 spot_prices	cloud,finance,timeseries
@@ -141,6 +143,7 @@ stocks	finance
 tennis	sport
 textbench	logs,text
 textusenet	text
+three_body	science,math
 tpcds_sf1	benchmark
 tpcds_sf10	benchmark
 tpcds_sf100	benchmark

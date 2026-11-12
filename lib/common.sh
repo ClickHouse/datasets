@@ -271,6 +271,14 @@ ensure_prereqs() {
             make)     command -v make     >/dev/null || apt_pkgs+=(build-essential) ;;
             gcc)      command -v gcc      >/dev/null || apt_pkgs+=(build-essential) ;;
             rclone)   command -v rclone   >/dev/null || apt_pkgs+=(rclone) ;;
+            # R, for a dataset whose source is a generator written in R rather than a file.
+            # r-cran-data.table rather than install.packages: the distribution package is built
+            # against the distribution's OpenMP and needs no compiler on the machine.
+            R)          command -v Rscript >/dev/null || apt_pkgs+=(r-base-core) ;;
+            # nauty, for graph generation and isomorphism. Debian prefixes every tool with
+            # nauty- to keep names like `geng` and `labelg` out of /usr/bin.
+            nauty)      command -v nauty-geng >/dev/null || apt_pkgs+=(nauty) ;;
+            data.table) Rscript -e 'library(data.table)' >/dev/null 2>&1 || apt_pkgs+=(r-base-core r-cran-data.table) ;;
             # v1.14.1, not v1.14.0: the 1.14.0 release has no websocat.aarch64-unknown-linux-musl asset
             # (only websocat_max), so this 404s on arm64 and every websocat user - bluesky - cannot run.
             websocat) install_github_release_binary websocat "https://github.com/vi/websocat/releases/download/v1.14.1/websocat.$(uname -m)-unknown-linux-musl" ;;
