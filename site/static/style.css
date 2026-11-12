@@ -354,11 +354,15 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
    not as a sentence with a button in it. */
 .card .head .t code { background: none; padding: 0; font-size: inherit; color: var(--chip-fg); }
 
-/* A README's SQL snippet, once app.js has run it through the lexer. It wears `.play` for the
-   syntax palette and `.q-syntax` for the token classes, and `.play` is nothing but custom
-   properties - but it is one class where `pre` is one element, so it would win any colour it
-   did set. Re-asserting the snippet's own surface here keeps the block looking exactly as it
-   did before the colour arrived. */
+/* A README's SQL snippet, once app.js has run it through the lexer. It carries
+   `.play .play-dark .q-syntax`, the same three the static `.sql` snippets above carry and for
+   the same reason: the block stays dark in both page themes, so it needs the dark palette in
+   both. Without `.play-dark` the light theme painted colours picked for white paper onto
+   #0e0e0e.
+
+   Those classes are nothing but custom properties, but they are classes where `pre` is an
+   element, so they would win any colour they did set. Re-asserting the snippet's own surface
+   here keeps the block looking exactly as it did before the colour arrived. */
 .md pre.q-syntax { background: var(--code-bg); color: var(--code-fg); }
 .md pre.q-syntax code { background: none; color: inherit; padding: 0; font-size: inherit; }
 

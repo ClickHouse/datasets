@@ -985,9 +985,14 @@ function md(src, opts) {
    non-comment, non-blank line starts a statement. Shell pipelines, output tables and JSON are
    left alone, which is what the test is for.
 
-   The palette lives on `.play` in play.css and the token classes under `.q-syntax`, so a
-   highlighted block wears both. `.play` is nothing but custom properties, so it brings the
-   colours and changes nothing else. */
+   A highlighted block carries `.play .play-dark .q-syntax`, which is exactly what the static
+   `.sql` snippets beside it already carry - see the note on `.sql` in style.css.
+   `.play-dark` is the important one and is not a style choice: a code block's surface is
+   `--code-bg`, #0e0e0e in *both* page themes, so on the light theme plain `.play` would resolve
+   to the light palette - dark cyan and dark green picked to be read on white - and paint it
+   onto near-black. play.css keeps a theme-independent dark palette under `.play-dark` for
+   precisely this. All three are nothing but custom properties and token colours, so they bring
+   the colours and change nothing else. */
 const SQL_START = /^(select|with|insert|create|attach|alter|explain|describe|desc|show|optimize|system|set|use|drop|truncate|grant|watch)\b/i;
 
 function looksLikeSQL(text) {
@@ -1013,7 +1018,7 @@ async function highlightCode(root) {
     try {
       const html = await Play.highlight(pre.textContent);
       pre.innerHTML = '<code>' + html + '</code>';
-      pre.classList.add('play', 'q-syntax');
+      pre.classList.add('play', 'play-dark', 'q-syntax');
     } catch (e) { /* leave it as plain text */ }
   }
 }
