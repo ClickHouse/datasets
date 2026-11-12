@@ -8,7 +8,11 @@ ATTACH TABLE datasets.birds UUID 'e1b65e5c-de4a-5a65-9abd-85ad0ceb1020'
     lat Float32,
     lon Float32,
     date Date,
-    taxonkey UInt32,
+    -- A String, and it used to be a UInt32. GBIF replaced the numeric backbone keys with
+    -- alphanumeric ones ('MMYJ' is the American bittern, '3W7DR' the colasisi) somewhere
+    -- between the 2023 backbone release and the 2026 occurrence snapshots, and the old loader
+    -- failed on the first one it met: "Cannot parse string 'PDPP' as UInt32".
+    taxonkey String,
     `order` LowCardinality(String),
     family LowCardinality(String),
     genus LowCardinality(String),

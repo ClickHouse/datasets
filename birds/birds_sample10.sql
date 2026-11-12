@@ -8,7 +8,10 @@ ATTACH TABLE datasets.birds_sample10 UUID '5beea413-54d6-5750-8232-20855756b264'
     lat Float32,
     lon Float32,
     date Date,
-    taxonkey UInt32,
+    -- A String, as in birds. GBIF's taxon keys became alphanumeric between the 2023 backbone
+    -- and the 2026 occurrence snapshots; the sample is a copy of the table and has to agree
+    -- with it, or the SELECT * that fills it fails on the first key with a letter in it.
+    taxonkey String,
     `order` LowCardinality(String),
     family LowCardinality(String),
     genus LowCardinality(String),

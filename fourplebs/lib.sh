@@ -246,11 +246,15 @@ for i in sorted(by[pick]):
 }
 
 # plebs_image_loaded <item> <file>
+#
+# The test is whether the ledger has a row, not whether that row counted anything: a tarball
+# that legitimately holds no images is done, and asking for images > 0 would fetch it again on
+# every run for ever.
 plebs_image_loaded() {
     local n
-    n="$(ch_query "SELECT images FROM \`$DB\`.fourplebs_image_files FINAL
+    n="$(ch_query "SELECT count() FROM \`$DB\`.fourplebs_image_files FINAL
                    WHERE item = '$1' AND file = '$2'")"
-    [ -n "$n" ] && [ "$n" != 0 ]
+    [ "${n:-0}" != 0 ]
 }
 
 # plebs_image_tar <item> <host> <dir> <file> <bytes>
@@ -273,17 +277,27 @@ plebs_image_tar() {
     # The row count comes from the streamer's own tally on stderr, not from counting the table
     # afterwards: a LIKE over thirty-two terabytes, once per tarball, would cost more than the
     # load.
-    python3 "$DATASET_DIR/images.py" "$board" "$path" 2>"$WORK_DIR/$file.count" \
-      | ch --max_insert_block_size 20000 --min_insert_block_size_bytes 2000000000 \
-           --max_memory_usage 20000000000 \
-           --query "INSERT INTO \`$DB\`.fourplebs_images FORMAT RowBinary" \
-      || { cat "$WORK_DIR/$file.count" >&2; rm -f "$path" "$WORK_DIR/$file.count"
-           die "$file: did not load"; }
+    # An empty tarball is not a failure, and it reaches here as one: 4plebs publishes a
+    # 320-byte placeholder for a board and time bucket it archived nothing in - hr-0016.tar.gz
+    # is one - the streamer writes no rows, and the client refuses an empty RowBinary stream
+    # with NO_DATA_TO_INSERT. That stopped the whole thirty-four-day run two hours in, on the
+    # fortieth file of 3,921, twice.
+    local err
+    if ! err="$(python3 "$DATASET_DIR/images.py" "$board" "$path" 2>"$WORK_DIR/$file.count" \
+                | ch --max_insert_block_size 20000 --min_insert_block_size_bytes 2000000000 \
+                     --max_memory_usage 20000000000 \
+                     --query "INSERT INTO \`$DB\`.fourplebs_images FORMAT RowBinary" 2>&1)"; then
+        case "$err" in
+            *NO_DATA_TO_INSERT*) ;;
+            *) cat "$WORK_DIR/$file.count" >&2; log "$err"
+               rm -f "$path" "$WORK_DIR/$file.count"; die "$file: did not load" ;;
+        esac
+    fi
     rm -f "$path"
     t1="$(date +%s)"
     rows="$(sed -n 's/.*: \([0-9]*\) images.*/\1/p' "$WORK_DIR/$file.count")"
     rm -f "$WORK_DIR/$file.count"
-    [ "${rows:-0}" -gt 0 ] || die "$file: the tarball yielded no images"
+    [ -n "$rows" ] || die "$file: the streamer reported no count"
     ch_query "INSERT INTO \`$DB\`.fourplebs_image_files (item, file, board, bytes, images)
               VALUES ('$item', '$file', '$board', $bytes, ${rows:-0})"
     log "$file: $(printf "%'d" "$rows") images, $(numfmt --to=iec "$bytes") in $((t1 - t0))s"
