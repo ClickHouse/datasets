@@ -9,5 +9,4 @@ SELECT c.full_name AS circuit,
 FROM f1db_races AS r
 INNER JOIN f1db_circuits AS c ON c.id = r.circuit_id
 GROUP BY circuit, place, country, km
-ORDER BY races DESC
-LIMIT 1000;
+ORDER BY races DESC;

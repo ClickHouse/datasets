@@ -9,5 +9,4 @@ WHERE g.country_code = 'GB'
                       AND (SELECT max(latitude)  FROM uk_postcodes WHERE startsWith(postcode, district || ' '))
   AND g.longitude BETWEEN (SELECT min(longitude) FROM uk_postcodes WHERE startsWith(postcode, district || ' '))
                       AND (SELECT max(longitude) FROM uk_postcodes WHERE startsWith(postcode, district || ' '))
-ORDER BY g.feature_class, g.name
-LIMIT 25;
+ORDER BY g.feature_class, g.name;

@@ -7,5 +7,4 @@ FROM eia930
 WHERE scope = 'ba' AND measure = 'ID' AND value IS NOT NULL
   AND time >= '2025-01-01' AND time < '2026-01-01'
 GROUP BY from_ba, to_ba
-ORDER BY abs(net_twh) DESC
-LIMIT 1000;
+ORDER BY abs(net_twh) DESC;

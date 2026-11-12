@@ -9,5 +9,4 @@ FROM opsd
 WHERE variable = 'price_day_ahead' AND zone = ''
 GROUP BY country, year
 HAVING negative_hours > 0
-ORDER BY negative_hours DESC
-LIMIT 1000;
+ORDER BY negative_hours DESC;

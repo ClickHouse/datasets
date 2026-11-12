@@ -11,5 +11,4 @@ FROM (
     GROUP BY a_number
 )
 GROUP BY digits_of_last_term
-ORDER BY digits_of_last_term
-LIMIT 1000;
+ORDER BY digits_of_last_term;

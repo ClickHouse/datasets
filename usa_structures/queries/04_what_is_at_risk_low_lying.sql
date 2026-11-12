@@ -12,5 +12,4 @@ FROM usa_structures
 WHERE elev_low IS NOT NULL AND state != ''
 GROUP BY state
 HAVING buildings > 100000
-ORDER BY pct_below_2m DESC
-LIMIT 25;
+ORDER BY pct_below_2m DESC;

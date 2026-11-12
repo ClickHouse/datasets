@@ -28,5 +28,4 @@ INNER JOIN (
 ) AS l ON l.file_time = e.file_time
 WHERE e.file_time >= now() - INTERVAL 7 DAY
 GROUP BY e.file_time, l.gharchive_events
-ORDER BY hour DESC
-LIMIT 1000;
+ORDER BY hour DESC;

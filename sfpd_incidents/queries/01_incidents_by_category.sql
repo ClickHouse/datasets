@@ -4,5 +4,4 @@ SELECT category, count() AS incidents,
 FROM sfpd_incidents
 WHERE category != ''
 GROUP BY category
-ORDER BY incidents DESC
-LIMIT 25;
+ORDER BY incidents DESC;

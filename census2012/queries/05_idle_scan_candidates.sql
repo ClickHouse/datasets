@@ -9,5 +9,4 @@ SELECT
 FROM census2012_ip_id_sequence
 GROUP BY block
 HAVING fingerprinted > 1000
-ORDER BY pct DESC
-LIMIT 25;
+ORDER BY pct DESC;

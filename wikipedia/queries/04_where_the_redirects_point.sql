@@ -12,5 +12,4 @@ SELECT redirect AS target,
 FROM wikipedia
 WHERE wiki = 'cowiki' AND redirect != ''
 GROUP BY target
-ORDER BY redirects_pointing_here DESC
-LIMIT 20;
+ORDER BY redirects_pointing_here DESC;

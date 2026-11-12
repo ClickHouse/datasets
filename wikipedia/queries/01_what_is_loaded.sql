@@ -13,5 +13,4 @@ SELECT wiki,
        formatReadableSize(sum(text_bytes)) AS source
 FROM wikipedia
 GROUP BY wiki
-ORDER BY pages DESC
-LIMIT 40;
+ORDER BY pages DESC;

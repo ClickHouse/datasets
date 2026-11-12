@@ -11,5 +11,4 @@ SELECT bidding_zone,
 FROM energy_charts_price
 GROUP BY bidding_zone, year
 HAVING negative_intervals > 0
-ORDER BY negative_intervals DESC
-LIMIT 1000;
+ORDER BY negative_intervals DESC;

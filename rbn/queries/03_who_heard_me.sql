@@ -6,5 +6,4 @@ FROM rbn_spots
 WHERE band = '20m' AND tx_call = 'Z32TO'
   AND time >= '2023-11-25' AND time < '2023-11-27'
 GROUP BY rx_call
-ORDER BY spots DESC
-LIMIT 25;
+ORDER BY spots DESC;

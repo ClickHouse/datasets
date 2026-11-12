@@ -7,5 +7,4 @@ SELECT
 FROM companies
 WHERE notEmpty(industry) AND notEmpty(size)
 GROUP BY industry
-ORDER BY companies DESC
-LIMIT 1000;
+ORDER BY companies DESC;

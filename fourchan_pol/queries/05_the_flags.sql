@@ -18,5 +18,4 @@ FROM fourchan_pol_posts
 WHERE country != '' AND country != 'XX'
 GROUP BY country
 HAVING posts > 100000
-ORDER BY posts DESC
-LIMIT 30;
+ORDER BY posts DESC;

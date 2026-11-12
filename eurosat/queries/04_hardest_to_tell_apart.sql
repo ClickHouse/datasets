@@ -16,5 +16,4 @@ SELECT a.label AS label_a,
 FROM centroids AS a
 CROSS JOIN centroids AS b
 WHERE a.label < b.label
-ORDER BY spectral_distance ASC
-LIMIT 15;
+ORDER BY spectral_distance ASC;

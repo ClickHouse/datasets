@@ -8,5 +8,4 @@ ANY LEFT JOIN
 (
     SELECT StartDate AS EventDate, sum(Sign) AS visits FROM metrica_visits GROUP BY EventDate
 ) AS v USING EventDate
-ORDER BY hits DESC
-LIMIT 10;
+ORDER BY hits DESC;

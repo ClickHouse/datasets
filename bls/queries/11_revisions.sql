@@ -19,5 +19,4 @@ LEFT JOIN bls_codes AS c
     ON c.survey = o.survey AND c.dimension = 'footnote' AND upper(c.code) = upper(o.footnotes)
 WHERE o.footnotes != ''
 GROUP BY o.survey, o.footnotes
-ORDER BY count() DESC
-LIMIT 25;
+ORDER BY count() DESC;

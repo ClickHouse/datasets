@@ -6,5 +6,4 @@ SELECT state, count() AS active,
 FROM fcc_amateur_licenses
 WHERE status = 'A' AND state != ''
 GROUP BY state
-ORDER BY active DESC
-LIMIT 25;
+ORDER BY active DESC;

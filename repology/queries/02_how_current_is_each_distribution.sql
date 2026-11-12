@@ -19,5 +19,4 @@ SELECT repo,
        num_maintainers
 FROM repology_repositories
 WHERE state = 'active' AND type = 'repository' AND num_projects_comparable >= 5000
-ORDER BY pct_newest DESC
-LIMIT 30;
+ORDER BY pct_newest DESC;

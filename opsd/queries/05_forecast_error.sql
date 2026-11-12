@@ -15,5 +15,4 @@ FROM (
 )
 GROUP BY country
 HAVING hours > 8000
-ORDER BY mape_pct
-LIMIT 25;
+ORDER BY mape_pct;

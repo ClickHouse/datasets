@@ -8,5 +8,4 @@ SELECT
     round(median(`range`)) AS median_range_m
 FROM mylnikov_cells
 GROUP BY mcc, mnc
-ORDER BY cells DESC
-LIMIT 1000;
+ORDER BY cells DESC;

@@ -12,5 +12,4 @@ SELECT
 FROM bls_series
 WHERE survey = 'cu' AND label ILIKE '%gasoline, unleaded regular%'
   AND attrs['area_code'] = '0000'
-ORDER BY series_id
-LIMIT 20;
+ORDER BY series_id;

@@ -16,5 +16,4 @@ SELECT
 FROM bea_tables AS t
 INNER JOIN bea_table_lines AS l ON l.table_id = t.table_id
 GROUP BY t.table_id, t.table_title
-ORDER BY series DESC
-LIMIT 40;
+ORDER BY series DESC;

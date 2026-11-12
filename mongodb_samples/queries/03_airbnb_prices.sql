@@ -7,5 +7,4 @@ SELECT
 FROM mongodb_samples
 WHERE collection = 'listingsAndReviews' AND country != ''
 GROUP BY country, room_type
-ORDER BY listings DESC
-LIMIT 25;
+ORDER BY listings DESC;

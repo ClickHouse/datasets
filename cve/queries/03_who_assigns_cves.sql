@@ -17,5 +17,4 @@ FROM cve
 WHERE state = 'PUBLISHED'
 GROUP BY cna
 HAVING cves >= 500
-ORDER BY cves DESC
-LIMIT 1000;
+ORDER BY cves DESC;

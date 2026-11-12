@@ -16,5 +16,4 @@ INNER JOIN uk_postcodes AS c ON c.postcode = concat(p.postcode1, ' ', p.postcode
 WHERE p.date >= '2023-01-01' AND c.latitude IS NOT NULL
 GROUP BY c.local_authority_code
 HAVING sales > 500
-ORDER BY avg_price DESC
-LIMIT 25;
+ORDER BY avg_price DESC;

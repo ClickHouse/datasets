@@ -16,5 +16,4 @@ SELECT poster_country AS country,
 FROM fourplebs_posts
 WHERE poster_country != ''
 GROUP BY country
-ORDER BY posts DESC
-LIMIT 30;
+ORDER BY posts DESC;

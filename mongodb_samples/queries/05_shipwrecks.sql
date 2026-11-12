@@ -6,5 +6,4 @@ SELECT
 FROM mongodb_samples
 WHERE collection = 'shipwrecks'
 GROUP BY feature, depth
-ORDER BY wrecks DESC
-LIMIT 20;
+ORDER BY wrecks DESC;

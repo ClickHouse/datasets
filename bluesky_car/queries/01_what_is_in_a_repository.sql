@@ -7,5 +7,4 @@ SELECT
     round(count() / uniqExact(did), 1) AS per_repository
 FROM bluesky_car_records
 GROUP BY collection
-ORDER BY records DESC
-LIMIT 25;
+ORDER BY records DESC;

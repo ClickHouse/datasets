@@ -14,5 +14,4 @@ WHERE NOT c.is_aggregate
   AND w.year BETWEEN toYear(now()) - 30 AND toYear(now())
   AND w.indicator_code IN ('NY.GDP.PCAP.KD', 'SP.DYN.LE00.IN', 'SE.XPD.TOTL.GD.ZS', 'FP.CPI.TOTL.ZG')
 GROUP BY c.short_name, c.income_group
-ORDER BY gdp_years + life_exp_years + edu_spend_years + inflation_years
-LIMIT 25;
+ORDER BY gdp_years + life_exp_years + edu_spend_years + inflation_years;

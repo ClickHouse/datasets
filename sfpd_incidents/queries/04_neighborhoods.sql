@@ -4,5 +4,4 @@ SELECT neighborhood, count() AS incidents, uniqExact(category) AS categories,
 FROM sfpd_incidents
 WHERE neighborhood != ''
 GROUP BY neighborhood
-ORDER BY incidents DESC
-LIMIT 25;
+ORDER BY incidents DESC;

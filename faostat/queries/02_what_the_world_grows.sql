@@ -14,5 +14,4 @@ FROM faostat_observations
 WHERE dataset = 'QCL' AND area = 'World' AND element = 'Production' AND unit = 't'
 GROUP BY item
 HAVING mt_1961 > 10
-ORDER BY mt_latest DESC
-LIMIT 20;
+ORDER BY mt_latest DESC;

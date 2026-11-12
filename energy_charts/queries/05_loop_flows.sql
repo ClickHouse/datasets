@@ -11,5 +11,4 @@ FROM energy_charts_cross_border
 WHERE neighbour != '' AND toYear(time) = 2024
 GROUP BY country, neighbour
 HAVING mean_abs_gw > 0.2
-ORDER BY abs(scheduled_twh - physical_twh) DESC
-LIMIT 25;
+ORDER BY abs(scheduled_twh - physical_twh) DESC;

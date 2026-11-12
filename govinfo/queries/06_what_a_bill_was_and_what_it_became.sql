@@ -19,5 +19,4 @@ SELECT concat(upper(bill_type), ' ', toString(number)) AS measure,
 FROM govinfo_bill_text
 GROUP BY congress, bill_type, number
 HAVING introduced_kb > 0 AND enrolled_kb > 0
-ORDER BY enrolled_kb - introduced_kb DESC
-LIMIT 20;
+ORDER BY enrolled_kb - introduced_kb DESC;

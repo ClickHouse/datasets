@@ -4,5 +4,4 @@ SELECT taxon, uniqExact(study_id) AS studies, uniqExact(individual) AS individua
 FROM movebank_events
 WHERE taxon != ''
 GROUP BY taxon
-ORDER BY fixes DESC
-LIMIT 1000;
+ORDER BY fixes DESC;

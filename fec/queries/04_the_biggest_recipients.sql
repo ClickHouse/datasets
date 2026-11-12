@@ -12,5 +12,4 @@ FROM fec_individual_contributions AS t
 INNER JOIN fec_committees AS c ON c.cmte_id = t.cmte_id AND c.cycle = t.cycle
 WHERE t.cycle = 2024 AND t.amount > 0
 GROUP BY committee, type, party
-ORDER BY total_millions DESC
-LIMIT 20;
+ORDER BY total_millions DESC;

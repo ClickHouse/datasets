@@ -9,5 +9,4 @@ FROM crossref_works FINAL
 WHERE type = 'journal-article'
 GROUP BY publisher
 HAVING works > 10000
-ORDER BY works DESC
-LIMIT 1000;
+ORDER BY works DESC;

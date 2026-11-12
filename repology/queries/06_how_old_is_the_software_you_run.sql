@@ -33,5 +33,4 @@ INNER JOIN (
 ) AS p ON r.project = p.project AND r.version = p.version
 GROUP BY repo
 HAVING packages >= 3000
-ORDER BY median_age_days ASC
-LIMIT 30;
+ORDER BY median_age_days ASC;

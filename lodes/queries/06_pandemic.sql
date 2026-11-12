@@ -11,5 +11,4 @@ INNER JOIN lodes_xwalk x ON x.tabblk2020 = w.w_geocode
 WHERE w.year IN (2019, 2023) AND x.cbsa != '99999'
 GROUP BY metro
 HAVING jobs_2019_k > 200
-ORDER BY pct_change
-LIMIT 1000;
+ORDER BY pct_change;

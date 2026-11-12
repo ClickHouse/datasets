@@ -8,5 +8,4 @@ SELECT
 FROM discogs_releases
 ARRAY JOIN identifiers AS i
 GROUP BY type
-ORDER BY occurrences DESC
-LIMIT 20;
+ORDER BY occurrences DESC;

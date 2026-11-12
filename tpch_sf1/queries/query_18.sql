@@ -23,5 +23,4 @@ GROUP BY
     o_totalprice
 ORDER BY
     o_totalprice DESC,
-    o_orderdate
-LIMIT 1000;
+    o_orderdate;

@@ -16,5 +16,4 @@ WHERE o.dataset = 'NAMA_10_PC'
   AND length(s.dims['geo']) = 2 AND o.value IS NOT NULL
 GROUP BY country
 HAVING eur_2000 > 0 AND eur_2024 > 0
-ORDER BY eur_2024 DESC
-LIMIT 35;
+ORDER BY eur_2024 DESC;

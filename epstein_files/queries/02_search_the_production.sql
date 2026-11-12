@@ -10,5 +10,4 @@ SELECT bates_number,
 FROM epstein_files
 WHERE ocr_confidence > 0.9
   AND text ILIKE '%flight log%'
-ORDER BY bates_number, page
-LIMIT 20;
+ORDER BY bates_number, page;

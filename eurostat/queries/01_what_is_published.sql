@@ -14,5 +14,4 @@ SELECT
     last
 FROM eurostat_datasets FINAL
 WHERE observations > 0
-ORDER BY observations DESC
-LIMIT 30;
+ORDER BY observations DESC;

@@ -6,5 +6,4 @@ SELECT offset_first AS starts_at,
        round(100 * count() / (SELECT count() FROM oeis_sequences), 2) AS pct
 FROM oeis_sequences
 GROUP BY starts_at
-ORDER BY sequences DESC
-LIMIT 20;
+ORDER BY sequences DESC;

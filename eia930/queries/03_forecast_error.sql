@@ -18,5 +18,4 @@ FROM (
 )
 GROUP BY ba
 HAVING hours > 8000
-ORDER BY mape_pct
-LIMIT 25;
+ORDER BY mape_pct;

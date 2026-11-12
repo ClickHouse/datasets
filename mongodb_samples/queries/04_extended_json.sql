@@ -7,5 +7,4 @@ SELECT
     count() AS documents
 FROM mongodb_samples
 GROUP BY collection
-ORDER BY documents DESC
-LIMIT 20;
+ORDER BY documents DESC;

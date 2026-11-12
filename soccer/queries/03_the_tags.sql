@@ -11,5 +11,4 @@ FROM soccer_events AS e
 ARRAY JOIN e.tags AS tag_id
 INNER JOIN soccer_tags AS t ON t.tag = tag_id
 GROUP BY t.tag, t.label
-ORDER BY events DESC
-LIMIT 60;
+ORDER BY events DESC;

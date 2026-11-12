@@ -11,5 +11,4 @@ FROM movebank_events
 WHERE taxon != '' AND lat > 0
 GROUP BY taxon
 HAVING fixes > 100000
-ORDER BY summer_winter_shift DESC
-LIMIT 25;
+ORDER BY summer_winter_shift DESC;

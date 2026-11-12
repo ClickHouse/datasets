@@ -11,5 +11,4 @@ WHERE lat != 0
   AND mercator_x BETWEEN centre_x - tile_size AND centre_x + tile_size
   AND mercator_y BETWEEN centre_y - tile_size AND centre_y + tile_size
 GROUP BY x, y
-ORDER BY incidents DESC
-LIMIT 20;
+ORDER BY incidents DESC;

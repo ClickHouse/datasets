@@ -12,5 +12,4 @@ SELECT
 FROM backblaze_drive_stats
 GROUP BY model
 HAVING drive_days > 100000 AND failures > 0
-ORDER BY annualised_failure_pct DESC
-LIMIT 1000;
+ORDER BY annualised_failure_pct DESC;

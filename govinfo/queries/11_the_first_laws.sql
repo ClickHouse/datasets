@@ -20,5 +20,4 @@ SELECT citation,
        length(text) AS chars
 FROM govinfo_statutes
 WHERE volume = 1 AND approved_date < '1790-01-01'
-ORDER BY page
-LIMIT 30;
+ORDER BY page;

@@ -11,5 +11,4 @@ FROM (
     HAVING uniqExact(toDate(time)) > 300
 )
 GROUP BY annual_kwh
-ORDER BY annual_kwh
-LIMIT 1000;
+ORDER BY annual_kwh;

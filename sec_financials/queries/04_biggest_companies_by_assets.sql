@@ -7,5 +7,4 @@ WHERE n.tag = 'Assets' AND n.qtrs = 0 AND n.uom = 'USD'
   AND n.segments = '' AND n.coreg = ''
   AND s.form = '10-K' AND s.fy = 2023 AND s.fp = 'FY'
 GROUP BY s.name, s.sic
-ORDER BY assets_billion_usd DESC
-LIMIT 25;
+ORDER BY assets_billion_usd DESC;

@@ -15,5 +15,4 @@ SELECT record_group,
 FROM nara_descriptions
 WHERE record_group > 0
 GROUP BY record_group
-ORDER BY descriptions DESC
-LIMIT 25;
+ORDER BY descriptions DESC;

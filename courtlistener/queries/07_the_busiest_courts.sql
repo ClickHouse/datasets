@@ -19,5 +19,4 @@ INNER JOIN courtlistener_dockets AS d ON d.id = c.docket_id
 INNER JOIN courtlistener_courts AS ct ON ct.id = d.court_id
 WHERE c.date_filed BETWEEN '1600-01-01' AND today()
 GROUP BY court, jurisdiction
-ORDER BY cases DESC
-LIMIT 20;
+ORDER BY cases DESC;

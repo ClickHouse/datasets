@@ -17,5 +17,4 @@ FROM bls_observations AS o
 INNER JOIN bls_surveys AS s ON s.survey = o.survey
 GROUP BY o.survey
 HAVING count() > 100000
-ORDER BY missing_pct DESC
-LIMIT 20;
+ORDER BY missing_pct DESC;

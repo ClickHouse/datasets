@@ -9,5 +9,4 @@ FROM baci
 WHERE year IN (1995, 2023)
 GROUP BY chapter
 HAVING sumIf(value, year = 2023) > 1e7
-ORDER BY change DESC
-LIMIT 20;
+ORDER BY change DESC;

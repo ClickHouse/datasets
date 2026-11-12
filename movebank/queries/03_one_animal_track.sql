@@ -5,5 +5,4 @@ WHERE (study_id, individual) = (
     SELECT (study_id, individual) FROM movebank_events
     WHERE taxon != '' GROUP BY study_id, individual ORDER BY count() DESC LIMIT 1)
 GROUP BY day
-ORDER BY day
-LIMIT 1000;
+ORDER BY day;

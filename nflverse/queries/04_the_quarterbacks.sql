@@ -10,5 +10,4 @@ FROM nflverse_plays
 WHERE passer_player_name != '' AND epa IS NOT NULL
 GROUP BY passer
 HAVING dropbacks >= 1000
-ORDER BY epa_per_play DESC
-LIMIT 25;
+ORDER BY epa_per_play DESC;

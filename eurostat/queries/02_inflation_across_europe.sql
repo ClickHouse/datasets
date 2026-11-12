@@ -17,5 +17,4 @@ WHERE o.dataset = 'PRC_HICP_MANR'
   AND s.dims['coicop'] = 'CP00' AND s.dims['unit'] = 'RCH_A'
   AND length(s.dims['geo']) = 2 AND o.date >= '2019-01-01' AND o.value IS NOT NULL
 GROUP BY year, country
-ORDER BY year, inflation_pct DESC
-LIMIT 60;
+ORDER BY year, inflation_pct DESC;

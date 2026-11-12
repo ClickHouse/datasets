@@ -65,4 +65,40 @@ assert_query "/pol/ agrees with fourchan_pol where they overlap" "
             AND time BETWEEN '2017-01-01' AND '2017-01-02' LIMIT 20000) AS p
     INNER JOIN \`$DB\`.fourchan_pol_posts AS k ON p.num = k.no"
 
+# The images, which load separately and over weeks, so these are written to pass while the load
+# is still running: they check shape rather than completeness.
+if [ "$(ch_query "SELECT count() FROM \`$DB\`.fourplebs_image_files FINAL")" != 0 ]; then
+    assert_query "every image names a board the archive has" "
+        SELECT count() = 0 FROM \`$DB\`.fourplebs_images
+        WHERE board NOT IN ('pol','tv','tg','sp','x','adv','o','s4s','trv','hr','f')"
+    assert_query "the stored length is the length the tarball recorded" "
+        SELECT countIf(length(image) != bytes) = 0 FROM \`$DB\`.fourplebs_images"
+    assert_query "no image is empty" "
+        SELECT countIf(bytes = 0) = 0 FROM \`$DB\`.fourplebs_images"
+    # The extension is in the name and the magic number is in the bytes. If the loader ever
+    # paired a tar member with the wrong contents - the one way a streaming reader can silently
+    # shuffle a thirty-two terabyte table - essentially every row would disagree. So this is a
+    # rate, not a zero: 4chan did accept the odd file whose extension is a lie, and measured on
+    # the first hundred thousand images exactly two were (a JPEG called .png and a PNG called
+    # .gif), which is 0.002%.
+    assert_query "the file extension matches the bytes" "
+        SELECT (countIf(endsWith(media_orig, '.jpg') AND hex(substring(image, 1, 2)) != 'FFD8')
+              + countIf(endsWith(media_orig, '.png') AND hex(substring(image, 1, 4)) != '89504E47')
+              + countIf(endsWith(media_orig, '.gif') AND substring(image, 1, 3) != 'GIF'))
+             / count() < 0.001
+        FROM \`$DB\`.fourplebs_images"
+    assert_query "the images join to the posts" "
+        SELECT count() > 0 FROM (
+            SELECT i.media_orig FROM \`$DB\`.fourplebs_images AS i
+            INNER JOIN \`$DB\`.fourplebs_posts AS p
+                ON p.board = i.board AND p.media_orig = i.media_orig
+            LIMIT 100)"
+    assert_query "the ledger counted what the table holds, per board" "
+        SELECT countIf(abs(f.n - i.n) > 0) = 0 FROM
+            (SELECT board, sum(images) AS n FROM \`$DB\`.fourplebs_image_files FINAL GROUP BY board) AS f
+        INNER JOIN
+            (SELECT board, count() AS n FROM \`$DB\`.fourplebs_images GROUP BY board) AS i
+        USING (board)"
+fi
+
 monitor_finish

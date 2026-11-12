@@ -8,5 +8,4 @@ SELECT
 FROM mylnikov_wifi
 WHERE mercator_x BETWEEN 0x7F000000 AND 0x80000000   -- a slice through Greenwich
 GROUP BY x, y
-ORDER BY access_points DESC
-LIMIT 25;
+ORDER BY access_points DESC;

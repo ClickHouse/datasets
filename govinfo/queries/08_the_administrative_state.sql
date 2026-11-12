@@ -19,5 +19,4 @@ SELECT agency,
 FROM govinfo_fr_documents
 WHERE agency != '' AND page_start > 0
 GROUP BY agency
-ORDER BY pages DESC
-LIMIT 25;
+ORDER BY pages DESC;

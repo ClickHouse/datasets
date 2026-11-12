@@ -31,5 +31,4 @@ SELECT
     min(authenticated) AS authenticated
 FROM github_events_firehose
 GROUP BY hour
-ORDER BY hour DESC
-LIMIT 1000;
+ORDER BY hour DESC;

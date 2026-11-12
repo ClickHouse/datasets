@@ -9,5 +9,4 @@ FROM lodes_od o
 INNER JOIN lodes_xwalk x ON x.tabblk2020 = o.h_geocode
 WHERE o.year = 2023 AND intDiv(o.w_geocode, 10000000000) = 36061     -- New York County, NY
 GROUP BY home_county
-ORDER BY jobs DESC
-LIMIT 25;
+ORDER BY jobs DESC;

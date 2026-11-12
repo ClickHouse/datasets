@@ -17,5 +17,4 @@ INNER JOIN baci_countries AS c ON c.country_code = b.exporter
 INNER JOIN baci_products AS p ON p.product = b.product AND p.hs = 'HS92'
 GROUP BY c.country_name
 HAVING exports_billion_usd > 20
-ORDER BY top_product_pct DESC
-LIMIT 20;
+ORDER BY top_product_pct DESC;

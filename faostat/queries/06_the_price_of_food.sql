@@ -19,5 +19,4 @@ WHERE dataset = 'CP' AND element = 'Value' AND year = 2023
   AND toUInt32OrZero(area_code) < 5000 AND area_code != '351'
 GROUP BY area
 HAVING food_index > 0 AND general_index > 0
-ORDER BY food_premium DESC
-LIMIT 25;
+ORDER BY food_premium DESC;

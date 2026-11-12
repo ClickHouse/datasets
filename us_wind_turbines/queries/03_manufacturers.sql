@@ -9,5 +9,4 @@ SELECT manufacturer,
 FROM us_wind_turbines
 WHERE manufacturer != '' AND project_year > 0
 GROUP BY manufacturer
-ORDER BY gw DESC
-LIMIT 20;
+ORDER BY gw DESC;

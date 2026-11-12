@@ -20,5 +20,4 @@ FROM bea_table_lines AS l
 INNER JOIN bea_series AS s ON s.series = l.series
 INNER JOIN bea_observations AS o ON o.series = l.series AND o.freq = 'A' AND o.period = '2024'
 WHERE l.table_id = 'T10105'
-ORDER BY l.line_no
-LIMIT 15;
+ORDER BY l.line_no;

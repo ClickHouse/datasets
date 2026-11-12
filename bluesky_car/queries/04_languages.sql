@@ -7,5 +7,4 @@ SELECT
 FROM bluesky_car_records
 WHERE collection = 'app.bsky.feed.post'
 GROUP BY lang
-ORDER BY posts DESC
-LIMIT 25;
+ORDER BY posts DESC;

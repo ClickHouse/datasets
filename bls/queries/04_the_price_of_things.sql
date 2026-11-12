@@ -19,5 +19,4 @@ INNER JOIN bls_series AS s ON s.series_id = o.series_id
 WHERE o.survey = 'ap' AND o.year IN (2015, 2025) AND s.attrs['area_code'] = '0000'
 GROUP BY item
 HAVING price_2015 > 0 AND price_2025 > 0
-ORDER BY change_pct DESC
-LIMIT 30;
+ORDER BY change_pct DESC;

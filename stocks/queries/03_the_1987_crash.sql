@@ -15,5 +15,4 @@ FROM (
     WHERE date BETWEEN '1987-10-15' AND '1987-10-20'
 )
 WHERE date = '1987-10-19' AND prev_close > 1
-ORDER BY pct_change ASC
-LIMIT 1000;
+ORDER BY pct_change ASC;

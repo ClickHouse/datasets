@@ -16,5 +16,4 @@ SELECT season,
        play_desc
 FROM nflverse_plays
 WHERE wp IS NOT NULL AND wp < 0.02 AND touchdown = 1 AND qtr >= 4
-ORDER BY wp ASC, season DESC
-LIMIT 50;
+ORDER BY wp ASC, season DESC;

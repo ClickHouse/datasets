@@ -13,5 +13,4 @@ SELECT project_name,
 FROM us_wind_turbines
 WHERE project_capacity_mw > 0 AND turbine_capacity_kw IS NOT NULL
 GROUP BY project_name, state
-ORDER BY correct_mw DESC
-LIMIT 10;
+ORDER BY correct_mw DESC;

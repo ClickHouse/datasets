@@ -19,5 +19,4 @@ WHERE dataset = 'GT' AND element = 'Emissions (CO2eq) (AR5)' AND item = 'IPCC Ag
   AND toUInt32OrZero(area_code) < 5000 AND area_code != '351'
 GROUP BY area
 HAVING mt_co2e_1990 > 0 AND mt_co2e_2022 > 0
-ORDER BY mt_co2e_2022 DESC
-LIMIT 25;
+ORDER BY mt_co2e_2022 DESC;

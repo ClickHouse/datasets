@@ -24,5 +24,4 @@ SELECT
 FROM elevation_tiles
 WHERE max_m > 8000 AND mean_m > 3000
 GROUP BY lat, lon
-ORDER BY highest_m DESC
-LIMIT 20;
+ORDER BY highest_m DESC;

@@ -12,5 +12,4 @@ SELECT any(full_name) AS member,
 FROM govinfo_bill_sponsors
 WHERE bioguide_id != ''
 GROUP BY bioguide_id
-ORDER BY sponsored DESC
-LIMIT 20;
+ORDER BY sponsored DESC;

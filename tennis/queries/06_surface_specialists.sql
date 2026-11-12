@@ -12,5 +12,4 @@ FROM (
     SELECT loser_name AS player, surface, 0 AS won FROM tennis_matches WHERE tour IN ('atp', 'wta'))
 GROUP BY player
 HAVING clay_matches >= 100 AND count() - clay_matches >= 100
-ORDER BY clay_bonus DESC
-LIMIT 25;
+ORDER BY clay_bonus DESC;

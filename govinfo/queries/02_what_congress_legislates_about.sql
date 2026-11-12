@@ -11,5 +11,4 @@ FROM govinfo_bills
 WHERE policy_area != ''
 GROUP BY policy_area
 HAVING bills > 500
-ORDER BY bills DESC
-LIMIT 25;
+ORDER BY bills DESC;

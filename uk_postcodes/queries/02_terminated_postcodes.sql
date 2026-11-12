@@ -8,5 +8,4 @@ SELECT toYear(terminated) AS retired,
 FROM uk_postcodes
 WHERE terminated IS NOT NULL AND introduced > toDate('1970-01-01')
 GROUP BY retired
-ORDER BY retired DESC
-LIMIT 25;
+ORDER BY retired DESC;

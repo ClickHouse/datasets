@@ -25,5 +25,4 @@ FROM govinfo_fr_documents
 WHERE length(rin) > 0 AND agency = 'ENVIRONMENTAL PROTECTION AGENCY'
 GROUP BY rin_id
 HAVING documents > 2 AND has(steps, 'rule') AND has(steps, 'proposed_rule')
-ORDER BY days DESC
-LIMIT 20;
+ORDER BY days DESC;

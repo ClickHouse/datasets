@@ -3,5 +3,4 @@
 SELECT month, length(days) AS days, formatReadableSize(bytes) AS compressed,
        source_rows, rows_loaded, source_rows = rows_loaded AS agree
 FROM rbn_files FINAL
-ORDER BY month DESC
-LIMIT 1000;
+ORDER BY month DESC;

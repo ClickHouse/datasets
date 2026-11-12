@@ -10,5 +10,4 @@ INNER JOIN world_bank_wdi AS w
         ON w.country_code = c.iso3 AND w.indicator_code = 'SP.POP.TOTL' AND w.year = 2022
 WHERE w.value > 5e6
 GROUP BY c.country_name, w.value
-ORDER BY places_per_million_people DESC
-LIMIT 20;
+ORDER BY places_per_million_people DESC;

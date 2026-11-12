@@ -7,5 +7,4 @@ SELECT country,
        countIf(confidence IS NOT NULL) AS with_confidence
 FROM microsoft_buildings
 GROUP BY country
-ORDER BY buildings DESC
-LIMIT 1000;
+ORDER BY buildings DESC;

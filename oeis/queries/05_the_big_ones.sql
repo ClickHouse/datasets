@@ -8,5 +8,4 @@ SELECT concat('A', leftPad(toString(o.a_number), 6, '0')) AS id,
 FROM oeis o
 INNER JOIN oeis_sequences s ON s.a_number = o.a_number
 WHERE o.value IS NULL
-ORDER BY digits DESC
-LIMIT 25;
+ORDER BY digits DESC;

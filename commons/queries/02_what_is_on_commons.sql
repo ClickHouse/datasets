@@ -14,5 +14,4 @@ SELECT media_type,
        round(avg(nullIf(width, 0) * nullIf(height, 0)) / 1e6, 1) AS mean_megapixels
 FROM commons_files
 GROUP BY media_type, mime
-ORDER BY files DESC
-LIMIT 25;
+ORDER BY files DESC;

@@ -7,5 +7,4 @@ SELECT employee,
        max(date)::Date AS last
 FROM enron_emails
 GROUP BY employee
-ORDER BY files DESC
-LIMIT 25;
+ORDER BY files DESC;

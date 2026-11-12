@@ -10,5 +10,4 @@ INNER JOIN baci_products AS p ON p.product = b.product AND p.hs = b.hs
 WHERE b.year = 2023 AND substring(b.product, 1, 2) = '09'   -- coffee, tea, spices
 GROUP BY p.description
 HAVING flows > 100
-ORDER BY usd_per_kg DESC
-LIMIT 15;
+ORDER BY usd_per_kg DESC;

@@ -6,5 +6,4 @@ SELECT bates_number,
        countIf(text = '') AS blank
 FROM epstein_files
 GROUP BY bates_number
-ORDER BY pages DESC, chars DESC
-LIMIT 25;
+ORDER BY pages DESC, chars DESC;

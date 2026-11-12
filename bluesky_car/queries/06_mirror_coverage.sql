@@ -8,5 +8,4 @@ SELECT
     countIf(notEmpty(error)) AS failed
 FROM bluesky_car_repos FINAL
 GROUP BY pds
-ORDER BY repositories DESC
-LIMIT 1000;
+ORDER BY repositories DESC;

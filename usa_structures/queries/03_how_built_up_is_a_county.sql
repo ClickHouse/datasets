@@ -13,5 +13,4 @@ FROM usa_structures
 WHERE fips != ''
 GROUP BY fips
 HAVING buildings > 20000
-ORDER BY built_km2 DESC
-LIMIT 25;
+ORDER BY built_km2 DESC;

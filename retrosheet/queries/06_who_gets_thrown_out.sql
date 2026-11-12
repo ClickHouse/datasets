@@ -12,5 +12,4 @@ SELECT e.ejectee_name AS ejectee,
        topK(3)(e.reason) AS usual_reasons
 FROM retrosheet_ejections AS e
 GROUP BY e.ejectee_id, ejectee, role
-ORDER BY ejections DESC
-LIMIT 20;
+ORDER BY ejections DESC;

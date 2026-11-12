@@ -12,5 +12,4 @@ SELECT toDate(released_at) AS released,
 FROM cia_documents
 WHERE released_at > '1970-01-01' AND doc_date > '1900-01-01'
 GROUP BY released
-ORDER BY documents DESC
-LIMIT 20;
+ORDER BY documents DESC;

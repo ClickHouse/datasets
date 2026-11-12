@@ -13,5 +13,4 @@ FROM fec_committee_contributions AS p
 INNER JOIN fec_candidates AS cand ON cand.cand_id = p.cand_id AND cand.cycle = p.cycle
 WHERE p.cycle = 2024 AND p.amount > 0
 GROUP BY candidate, office, party
-ORDER BY total_dollars DESC
-LIMIT 20;
+ORDER BY total_dollars DESC;

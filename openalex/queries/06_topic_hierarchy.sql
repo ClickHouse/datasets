@@ -9,5 +9,4 @@ FROM openalex_works AS w
 JOIN openalex_topics AS t ON t.id = w.topic_id
 WHERE w.publication_year BETWEEN 2015 AND 2024
 GROUP BY domain, field
-ORDER BY works DESC
-LIMIT 1000;
+ORDER BY works DESC;

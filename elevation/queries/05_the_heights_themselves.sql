@@ -23,5 +23,4 @@ SELECT
     arrayMap(r -> elevation[r * 60 * n + 300 + 1], range(10)) AS transect_m
 FROM elevation_tiles
 WHERE lat BETWEEN 27.9 AND 28.1 AND lon BETWEEN 86.8 AND 87.0
-ORDER BY max_m DESC
-LIMIT 1;
+ORDER BY max_m DESC;

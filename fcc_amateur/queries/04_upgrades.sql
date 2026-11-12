@@ -5,5 +5,4 @@ FROM fcc_amateur_licenses
 WHERE previous_operator_class != '' AND operator_class != ''
   AND previous_operator_class != operator_class
 GROUP BY from_class, to_class
-ORDER BY n DESC
-LIMIT 20;
+ORDER BY n DESC;

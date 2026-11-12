@@ -10,5 +10,4 @@ INNER JOIN acs_pums_labels l
 WHERE p.vintage = 2024 AND p.period = '1-Year'
 GROUP BY language
 HAVING sum(p.PWGTP) > 50000
-ORDER BY sum(p.PWGTP) DESC
-LIMIT 1000;
+ORDER BY sum(p.PWGTP) DESC;

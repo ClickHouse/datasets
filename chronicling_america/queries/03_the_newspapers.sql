@@ -12,5 +12,4 @@ SELECT lccn,
        round(avg(length(text))) AS mean_characters_a_page
 FROM chronicling_america_pages
 GROUP BY lccn
-ORDER BY pages DESC
-LIMIT 20;
+ORDER BY pages DESC;

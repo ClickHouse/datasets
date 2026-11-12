@@ -25,5 +25,4 @@ WHERE (s_suppkey = l1.l_suppkey)
 GROUP BY s_name
 ORDER BY
     numwait DESC,
-    s_name
-LIMIT 1000;
+    s_name;

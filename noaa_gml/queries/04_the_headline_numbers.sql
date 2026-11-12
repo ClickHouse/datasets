@@ -14,5 +14,4 @@ FROM
     FROM noaa_gml_monthly
     WHERE gas = 'co2' AND site = 'global'
 )
-ORDER BY month DESC
-LIMIT 13;
+ORDER BY month DESC;

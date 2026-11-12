@@ -25,5 +25,4 @@ SELECT
     3172605 - toUInt16(splitByChar('_', source_filename)[2]) * 6720 AS filename_implies_y
 FROM hls_gapfill_chips
 WHERE source_filename != chip_id
-ORDER BY source_filename
-LIMIT 10;
+ORDER BY source_filename;

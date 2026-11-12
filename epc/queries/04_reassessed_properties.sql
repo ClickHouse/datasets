@@ -15,5 +15,4 @@ FROM (
     GROUP BY uprn
 )
 GROUP BY n_certificates
-ORDER BY n_certificates
-LIMIT 10;
+ORDER BY n_certificates;

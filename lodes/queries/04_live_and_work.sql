@@ -9,5 +9,4 @@ INNER JOIN lodes_xwalk x ON x.tabblk2020 = o.w_geocode
 WHERE o.year = 2023
 GROUP BY county
 HAVING jobs > 100000
-ORDER BY pct_live_and_work_here
-LIMIT 1000;
+ORDER BY pct_live_and_work_here;

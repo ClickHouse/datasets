@@ -51,10 +51,9 @@ dump has 27. The five it holds back are `doc_id`, `media_id`, **`poster_ip`**, *
 `exif` — and the two in bold are the reason this is publishable at all. Nothing here can be
 traced to a person by this dataset.
 
-**The images.** 4plebs publishes those separately and they run to twenty terabytes. What is here
-is the metadata: `media_filename` as the poster had it, `media_orig` as 4chan renamed it,
-`media_hash` (base-64 MD5, so the same image reposted is the same hash), the dimensions and the
-size.
+**Nothing. The images are here too** - see below. What `fourplebs_posts` carries is the
+metadata: `media_filename` as the poster had it, `media_orig` as 4chan renamed it, `media_hash`
+(base-64 MD5, so the same image reposted is the same hash), the dimensions and the size.
 
 **Toxicity scores and named entities.** Those are in [`fourchan_pol`](../fourchan_pol/), which
 covers /pol/ from June 2016 to November 2019 with a Perspective API score and a spaCy entity
@@ -72,6 +71,37 @@ aberration. There are no toxicity scores here to filter on; `fourchan_pol` has t
 Posts can also contain personal information about identifiable people, posted by third parties.
 It is republished unmodified, as 4plebs publishes it and as the research literature uses it, and
 nothing has been added to make anyone easier to find.
+
+## The images
+
+`fourplebs_images` is the files themselves - about 32 terabytes across the eleven boards,
+published by 4plebs' operator as per-board tarballs on the Internet Archive and stored here as
+rows. 4chan deletes images within hours; this is the picture half of the archive, and nothing
+else holds it in a form you can query.
+
+```sql
+SELECT i.image FROM fourplebs_images AS i
+INNER JOIN fourplebs_posts AS p ON p.board = i.board AND p.media_orig = i.media_orig
+WHERE p.board = 'pol' AND p.num = 456789012
+```
+
+`media_orig` - 4chan's own name for the file, a millisecond timestamp and a counter - is the
+join key, and the tarballs are named by it, so there is no mapping table. `media_filename` on
+the post is what the *poster* called it, which is neither unique nor usually true.
+
+The blob is stored with `CODEC(NONE)`. JPEG, PNG and WebM are already compressed; running LZ4
+over them costs processor time on every read and write and returns a fraction of a percent. The
+column is the file byte for byte as 4chan served it.
+
+The archive carries full-size images only - no thumbnails - and the dated snapshots are each
+the whole archive again rather than increments, so there is no update cron: a newer complete
+dump is another thirty-two terabytes and a decision rather than a job. The load is resumable at
+the tarball, which it has to be, because at a rate archive.org is happy to serve one client -
+measured at 11 MB/s with sixteen connections to a single file - thirty-two terabytes is about
+thirty-four days.
+
+Everything in [What the text is](#what-the-text-is) applies to the pictures, more so. Nothing
+has been filtered, scored or classified.
 
 ## On copyright
 

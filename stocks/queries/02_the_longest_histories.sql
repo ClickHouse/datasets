@@ -11,5 +11,4 @@ FROM stocks_daily d
 LEFT JOIN stocks_symbols s USING (symbol)
 GROUP BY d.symbol
 HAVING trading_days > 5000
-ORDER BY trading_days DESC, d.symbol
-LIMIT 25;
+ORDER BY trading_days DESC, d.symbol;

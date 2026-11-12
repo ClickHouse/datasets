@@ -8,5 +8,4 @@ SELECT type,
 FROM openalex_works
 WHERE publication_year BETWEEN 2015 AND 2024
 GROUP BY type
-ORDER BY works DESC
-LIMIT 20;
+ORDER BY works DESC;

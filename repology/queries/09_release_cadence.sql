@@ -24,5 +24,4 @@ FROM repology_version_events
 WHERE type = 'newest_update' AND spread >= 6
 GROUP BY project
 HAVING releases >= 20 AND dateDiff('day', min(ts), max(ts)) > 730
-ORDER BY per_year DESC
-LIMIT 25;
+ORDER BY per_year DESC;

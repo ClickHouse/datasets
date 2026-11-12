@@ -16,5 +16,4 @@ SELECT
     loaded_at
 FROM github_events_hours FINAL
 WHERE insert_query_id NOT IN ('reconstructed', '')
-ORDER BY file_time DESC
-LIMIT 1000;
+ORDER BY file_time DESC;

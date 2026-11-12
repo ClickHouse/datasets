@@ -19,5 +19,4 @@ FROM
 ) AS d
 LEFT JOIN eurostat_codes AS c ON c.dimension = d.dimension AND c.code = d.code
 GROUP BY d.dimension, d.code
-ORDER BY d.dimension, series_with_it DESC
-LIMIT 40;
+ORDER BY d.dimension, series_with_it DESC;

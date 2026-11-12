@@ -13,5 +13,4 @@ FROM (
 ) t
 INNER JOIN oeis_sequences s ON s.a_number = t.a_number
 WHERE arraySlice(t.head, 1, 6) = ['1', '1', '2', '5', '14', '42']
-ORDER BY t.a_number
-LIMIT 25;
+ORDER BY t.a_number;

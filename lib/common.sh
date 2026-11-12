@@ -146,9 +146,13 @@ dataset_init() {
         # wikistat_pagecounts_old off dumps.wikimedia.org while wikistat/populate is still
         # working through pageviews off the S3 mirror. Its own lock, so two of *it* still
         # cannot overlap.
+        # fourplebs/images loads a different table from a different source - thirty-two
+        # terabytes of tarballs that take days - and must not sit behind the text reload, nor
+        # hold it up. Its own lock, so two of *it* still cannot overlap.
         case "$ACTION" in
             monitor)     acquire_lock monitor ;;
             pagecounts)  acquire_lock pagecounts ;;
+            images)      acquire_lock images ;;
             *)           acquire_lock write ;;
         esac
     else

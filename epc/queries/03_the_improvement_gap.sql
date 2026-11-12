@@ -14,5 +14,4 @@ WHERE current_rating IN ('A','B','C','D','E','F','G')
   AND potential_rating IN ('A','B','C','D','E','F','G')
 GROUP BY authority
 HAVING currently_f_or_g > 500
-ORDER BY could_reach_c DESC
-LIMIT 25;
+ORDER BY could_reach_c DESC;

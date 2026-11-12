@@ -10,5 +10,4 @@ INNER JOIN f1db_races AS r ON r.id = res.race_id
 INNER JOIN f1db_drivers AS d ON d.id = res.driver_id
 GROUP BY driver
 HAVING wins > 0
-ORDER BY wins DESC
-LIMIT 25;
+ORDER BY wins DESC;

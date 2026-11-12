@@ -12,5 +12,4 @@ SELECT newsgroup,
 FROM usenet_articles
 WHERE date > '1979-01-01' AND newsgroup != ''
 GROUP BY newsgroup
-ORDER BY articles DESC
-LIMIT 25;
+ORDER BY articles DESC;

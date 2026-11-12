@@ -17,5 +17,4 @@ SELECT country,
 FROM commons_geotags
 WHERE globe = 'earth' AND country != ''
 GROUP BY country
-ORDER BY files DESC
-LIMIT 30;
+ORDER BY files DESC;

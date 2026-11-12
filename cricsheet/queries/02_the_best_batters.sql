@@ -11,5 +11,4 @@ INNER JOIN cricsheet_matches AS m ON m.match_id = d.match_id
 WHERE m.match_type = 'T20' AND d.extra_wides = 0 AND d.extra_noballs = 0
 GROUP BY batter
 HAVING balls_faced >= 1000
-ORDER BY strike_rate DESC
-LIMIT 25;
+ORDER BY strike_rate DESC;

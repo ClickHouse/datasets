@@ -19,5 +19,4 @@ WHERE n.tag = 'RevenueFromContractWithCustomerExcludingAssessedTax'
   AND s.form = '10-K' AND s.fy = 2023 AND s.fp = 'FY'
 GROUP BY s.name
 HAVING consolidated_bn > 50
-ORDER BY consolidated_bn DESC
-LIMIT 15;
+ORDER BY consolidated_bn DESC;

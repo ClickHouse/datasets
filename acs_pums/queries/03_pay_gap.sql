@@ -16,5 +16,4 @@ WHERE p.vintage = 2024 AND p.period = '1-Year'
   AND p.WKHP >= 35 AND p.WKWN >= 50 AND p.WAGP > 0
 GROUP BY occupation
 HAVING count() > 400
-ORDER BY women_pct_of_men
-LIMIT 25;
+ORDER BY women_pct_of_men;

@@ -11,5 +11,4 @@ SELECT
     max(loaded_at) AS last_loaded
 FROM openintel_loads FINAL
 GROUP BY dataset, source
-ORDER BY sum(bytes) DESC
-LIMIT 1000;
+ORDER BY sum(bytes) DESC;

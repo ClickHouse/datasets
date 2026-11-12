@@ -14,5 +14,4 @@ SELECT
     arrayStringConcat(data.genres::Array(String), ', ') AS genres
 FROM mongodb_samples
 WHERE collection = 'movies' AND rating > 0 AND votes > 50000
-ORDER BY rating DESC
-LIMIT 25;
+ORDER BY rating DESC;

@@ -12,5 +12,4 @@ FROM epc
 WHERE current_rating IN ('A','B','C','D','E','F','G')
 GROUP BY authority
 HAVING certificates > 10000
-ORDER BY pct_f_or_g DESC
-LIMIT 25;
+ORDER BY pct_f_or_g DESC;

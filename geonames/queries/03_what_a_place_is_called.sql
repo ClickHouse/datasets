@@ -16,5 +16,4 @@ SELECT
 FROM geonames_alternate_names
 WHERE geonameid = 524901        -- Moscow
 GROUP BY kind
-ORDER BY n DESC
-LIMIT 20;
+ORDER BY n DESC;
