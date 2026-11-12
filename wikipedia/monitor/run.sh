@@ -16,8 +16,7 @@ assert_query "every Wikipedia is loaded" "
     SELECT uniqExact(wiki) >= 360 FROM \`$DB\`.wikipedia_files FINAL"
 assert_query "a dump file is loaded once" "
     SELECT count() = uniqExact((wiki, file)) FROM \`$DB\`.wikipedia_files FINAL"
-assert_query "a page appears once in its wiki" "
-    SELECT count() = uniqExact((wiki, page_id)) FROM \`$DB\`.wikipedia"
+assert_unique wikipedia "wiki, page_id" "a page appears once in its wiki"
 
 # The whole reason for using pages-meta-current. If articles were ever the only namespace,
 # the loader has silently switched to the pages-articles dump.

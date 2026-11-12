@@ -706,6 +706,27 @@ assert_query() {
     done
     if [ "$r" = 1 ]; then monitor_ok "$desc"; else monitor_fail "$desc (result: $r)"; fi
 }
+# assert_unique <table> <key expression> [<description>]
+# "No two rows share this key", for tables too large to ask it the obvious way.
+#
+# `SELECT count() = uniqExact(k) FROM t` is the natural phrasing and it is the one that blows
+# the harness's 8 GB cap: uniqExact over a billion distinct keys is a billion-entry hash set
+# held whole, and an aggregate with no GROUP BY has nowhere to spill to. Eight monitors failed
+# on exactly that and had therefore been checking nothing since the tables grew.
+#
+# Phrased as a GROUP BY it is the same question and it can spill: external aggregation writes
+# the hash table to disk in pieces, so memory is bounded and the answer stays exact.
+# optimize_aggregation_in_order costs nothing when the key is not a sort-key prefix and makes
+# the whole thing streaming when it is.
+assert_unique() {
+    local t="$1" key="$2" desc="${3:-$t: $2 is unique}"
+    table_exists "$t" || { monitor_fail "table $t does not exist"; return; }
+    assert_query "$desc" \
+        "SELECT max(c) = 1 FROM (SELECT count() AS c FROM \`$DB\`.\`$t\` GROUP BY $key
+          SETTINGS max_bytes_before_external_group_by = 3000000000,
+                   optimize_aggregation_in_order = 1)"
+}
+
 # assert_min_rows <table> <min rows>
 assert_min_rows() {
     local t="$1" n="$2"

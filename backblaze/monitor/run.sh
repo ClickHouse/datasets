@@ -35,7 +35,8 @@ assert_query "power-on hours climb, apart from known counter resets" "
         SELECT smart_9_raw,
                any(smart_9_raw) OVER (PARTITION BY serial_number ORDER BY date
                                       ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING) AS prev
-        FROM \`$DB\`.backblaze_drive_stats WHERE smart_9_raw IS NOT NULL)"
+        FROM \`$DB\`.backblaze_drive_stats WHERE smart_9_raw IS NOT NULL
+        SETTINGS max_bytes_before_external_sort = 3000000000)"
 assert_query "the ledger agrees with the table" "
     SELECT (SELECT sum(rows) FROM \`$DB\`.backblaze_files FINAL) =
            (SELECT count() FROM \`$DB\`.backblaze_drive_stats FINAL)"

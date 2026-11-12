@@ -41,7 +41,9 @@ assert_query "the ledger never claims more new events than the file had" "
 assert_query "event ids are not duplicated within an hour beyond the known historical 149" "
     SELECT sum(c - 1) <= 149 FROM (
         SELECT count() AS c FROM \`$DB\`.github_events
-        WHERE id > 0 GROUP BY file_time, id HAVING c > 1)"
+        WHERE id > 0 GROUP BY file_time, id HAVING c > 1
+        SETTINGS max_bytes_before_external_group_by = 3000000000,
+                 optimize_aggregation_in_order = 1)"
 assert_query "source is only ever one of the three values the loaders write" "
     SELECT count() = 0 FROM \`$DB\`.github_events
     WHERE file_time >= now() - INTERVAL 30 DAY AND source NOT IN ('gharchive', 'firehose', 'none')"

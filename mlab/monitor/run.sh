@@ -46,15 +46,19 @@ assert_query "quartiles are ordered" "
 assert_query "the day's figures are identical across that day's buckets" "
     SELECT countIf(n != 1) = 0 FROM (
         SELECT scope_id, date, uniqExact(download_MED) AS n FROM \`$DB\`.mlab_daily_stats
-        WHERE scope = 'continent' GROUP BY scope_id, date)"
+        WHERE scope = 'continent' GROUP BY scope_id, date
+        SETTINGS max_bytes_before_external_group_by = 3000000000)"
 assert_query "bucket sample counts sum to the day's total" "
     SELECT countIf(abs(s - any_day) > greatest(1, any_day * 0.001)) = 0 FROM (
         SELECT scope_id, date, sum(dl_samples_bucket) AS s, any(dl_samples_day) AS any_day
         FROM \`$DB\`.mlab_daily_stats WHERE scope = 'continent' GROUP BY scope_id, date)"
 assert_query "speeds are positive and below a terabit" "
     SELECT min(download_MED) >= 0 AND max(download_MAX) < 1000000 FROM \`$DB\`.mlab_daily_stats"
+# quantile, not quantileExact: an exact median keeps every value of a column of hundreds of
+# millions of rows and went past the harness's 8 GB cap. The question is whether the units are
+# milliseconds or seconds, and an approximate median answers it just as well.
 assert_query "round-trip times are milliseconds, not seconds" "
-    SELECT quantileExact(0.5)(download_minRTT_MED) BETWEEN 1 AND 1000 FROM \`$DB\`.mlab_daily_stats
+    SELECT quantile(0.5)(download_minRTT_MED) BETWEEN 1 AND 1000 FROM \`$DB\`.mlab_daily_stats
     WHERE download_minRTT_MED > 0"
 assert_query "dates fall inside the pipeline's published span" "
     SELECT min(date) >= toDate('2019-01-01') AND max(date) <= today() FROM \`$DB\`.mlab_daily_stats"

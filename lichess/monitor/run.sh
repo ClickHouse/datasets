@@ -19,8 +19,7 @@ assert_query "the record starts at the turn of 2013" "
 assert_query "there are no gaps between the first month and the last" "
     SELECT uniqExact(toYYYYMM(started_at)) = dateDiff('month', min(started_at), max(started_at)) + 1
     FROM \`$DB\`.lichess_games"
-assert_query "game ids are unique" "
-    SELECT count() = uniqExact(game_id) FROM \`$DB\`.lichess_games"
+assert_unique lichess_games game_id "game ids are unique"
 
 # The parser's own invariants. A clock array is written one entry a ply or not at all, so a
 # length that is neither is the parser having lost its place inside a comment.

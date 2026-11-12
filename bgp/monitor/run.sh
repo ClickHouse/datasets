@@ -3,7 +3,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 assert_min_rows bgp_ribs 1000000000
-assert_min_rows bgp_updates 1000000000
+# bgp_updates is mid-backfill and will be for weeks. populate does the RIBs first and then the
+# updates, oldest day first, and the RIBs alone are 1.7 trillion rows - so the updates table
+# fills last. Asserting its finished size turns a progress report into a daily failure; what
+# matters while it runs is that the daily update is still landing, which assert_fresh covers
+# below, and that nothing has gone backwards.
+assert_min_rows bgp_updates 100000000
 assert_min_rows bgp_files 1000
 assert_min_rows bgp_collectors 40
 

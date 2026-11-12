@@ -21,8 +21,7 @@ assert_query "the entry's term count matches the terms loaded" "
     WITH counted AS (SELECT a_number, count() AS n FROM \`$DB\`.oeis GROUP BY a_number)
     SELECT countIf(s.terms != c.n) = 0
     FROM \`$DB\`.oeis_sequences s INNER JOIN counted c ON c.a_number = s.a_number"
-assert_query "a term appears once" "
-    SELECT count() = uniqExact((a_number, n)) FROM \`$DB\`.oeis"
+assert_unique oeis "a_number, n" "a term appears once"
 
 # The two value columns. value_str is always present and exact; value is the same number when it
 # fits in 256 bits and NULL when it does not. Both halves of that have to hold, or one of the
@@ -111,8 +110,7 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
         SELECT count() = uniqExact(prefix) FROM \`$DB\`.oeis_bfiles_loaded FINAL"
     assert_query "no slice loaded only part of what it parsed" "
         SELECT countIf(terms_loaded != terms) = 0 FROM \`$DB\`.oeis_bfiles_loaded FINAL"
-    assert_query "a b-file term appears once" "
-        SELECT count() = uniqExact((a_number, n)) FROM \`$DB\`.oeis_bfiles"
+    assert_unique oeis_bfiles "a_number, n" "a b-file term appears once"
     assert_query "every b-file term has an exact string" "
         SELECT countIf(value_str = '') = 0
            AND countIf(NOT match(value_str, '^-?[0-9]+\$')) = 0

@@ -35,7 +35,9 @@ assert_query "tone is a percentage-like score" "
 assert_query "event ids are unique within a generation" "
     SELECT countIf(n > 1) = 0 FROM (
         SELECT version, global_event_id, count() AS n FROM \`$DB\`.gdelt_events
-        GROUP BY version, global_event_id)"
+        GROUP BY version, global_event_id
+        SETTINGS max_bytes_before_external_group_by = 3000000000,
+                 optimize_aggregation_in_order = 1)"
 assert_query "days are inside GDELT's range" "
     SELECT min(day) >= toDate('1979-01-01') AND max(day) <= today() + 1
     FROM \`$DB\`.gdelt_events WHERE day > toDate('1970-01-02')"
