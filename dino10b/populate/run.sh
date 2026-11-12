@@ -26,7 +26,12 @@ dino_build
 dino_load_bvecs "queries_clean.bvecs" dino10b_queries 0 32
 log "dino10b_queries: $(table_rows dino10b_queries) vectors"
 
-dino_ground_truth
+# Guarded, unlike the .bvecs files: the ground truth is sixteen small files loaded through one
+# staging swap rather than one ledger row each, so a resumed run would otherwise re-download
+# and re-insert all of it before getting back to the terabytes.
+if [ "$(table_rows dino10b_ground_truth)" != 16000000 ]; then
+    dino_ground_truth
+fi
 log "dino10b_ground_truth: $(table_rows dino10b_ground_truth) rows"
 
 dino_load_bvecs "train_queries_99M.bvecs" dino10b_train 0 32
