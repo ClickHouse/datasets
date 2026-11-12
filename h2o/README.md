@@ -31,7 +31,8 @@ anywhere. This is that generator's output, run once, with the seed the script ha
 
 Each has the same nine columns. `id1` and `id2` are strings with K distinct values, `id3` is a
 string with N/K of them; `id4`, `id5` and `id6` are the integer twins of those three; `v1` is an
-integer in 1–5, `v2` in 1–15, and `v3` a double in [0, 100).
+integer in 1–5, `v2` in 1–15, and `v3` a double in [0, 100] — closed at both ends, because
+`round(runif(N, max = 100), 6)` over a billion draws reaches both.
 
 ## The ten questions
 
@@ -94,13 +95,34 @@ Rscript _data/groupby-datagen.R 1e9 1e2 0 0
 ```
 
 About thirteen minutes and 53 GB of CSV on this machine, and it peaked at 59 GB of memory,
-because the generator builds the whole table in R before it writes anything. The K = 2 case needs
-more than the others for a reason that is not obvious: `id3` is sampled from N/K distinct
+because the generator builds the whole table in R before it writes anything.
+
+The K = 2 case needs more, for a reason that is not obvious: `id3` is sampled from N/K distinct
 strings, so at K = 100 the pool is ten million strings and at K = 2 it is five hundred million.
+Measured, that is 87 GB rather than 59. The loader runs R under a `ulimit -v` for this reason —
+a failed allocation inside R is an error message, where letting the kernel's OOM killer decide
+means it picks the database.
 
 The CSVs are not mirrored to this collection's `raw/` prefix. They are a quarter of a terabyte,
 they are deterministic from a seed that has not changed since 2019, and the command above
 reproduces them byte for byte.
+
+## What the five cost on disk
+
+| Table | Compressed |
+|---|---|
+| `h2o_g1_1e9_1e2_5_0` | 20.21 GiB |
+| `h2o_g1_1e9_1e2_0_0` | 19.78 GiB |
+| `h2o_g1_1e9_1e1_0_0` | 18.78 GiB |
+| `h2o_g1_1e9_2e0_0_0` | 17.53 GiB |
+| `h2o_g1_1e9_1e2_0_1` | 16.65 GiB |
+
+Ninety-three gigabytes for five identically shaped tables, from 50 GB of CSV each. Two things
+in that list are worth a second look. The **sorted** copy is the smallest, by three gigabytes
+over the identical unsorted data — sorting by `id1`…`id6` puts equal values next to each other
+and LZ4 gets them nearly free, which is a fair illustration of why real tables have sort keys
+and why this one does not. And the **NULL** variant is the largest despite holding five percent
+less information, because a `Nullable` column carries a separate byte-per-row null map.
 
 ## What is not here
 

@@ -7,10 +7,12 @@
 -- read it from here, which is the honest situation a benchmark should measure.
 --
 -- The answers are identical, because it is the same billion rows.
-SELECT 'sorted' AS variant, id1, sum(v1) AS v1
-FROM h2o_g1_1e9_1e2_0_1 GROUP BY id1
-UNION ALL
-SELECT 'random', id1, sum(v1)
-FROM h2o_g1_1e9_1e2_0_0 GROUP BY id1
+SELECT * FROM (
+    SELECT 'sorted' AS variant, id1, sum(v1) AS v1
+    FROM h2o_g1_1e9_1e2_0_1 GROUP BY id1
+    UNION ALL
+    SELECT 'random', id1, sum(v1)
+    FROM h2o_g1_1e9_1e2_0_0 GROUP BY id1
+)
 ORDER BY id1, variant
 LIMIT 10;

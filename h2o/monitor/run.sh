@@ -27,8 +27,11 @@ assert_query "id3 of the 1e2 variant has N/K = 10 million groups" \
 assert_query "v1 is 1..5 and v2 is 1..15" \
     "SELECT min(v1) = 1 AND max(v1) = 5 AND min(v2) = 1 AND max(v2) = 15
      FROM \`$DB\`.h2o_g1_1e9_1e2_0_0"
-assert_query "v3 is in [0, 100)" \
-    "SELECT min(v3) >= 0 AND max(v3) < 100 FROM \`$DB\`.h2o_g1_1e9_1e2_0_0"
+# [0, 100] closed at both ends, not half-open. The generator is round(runif(N, max = 100), 6),
+# and over a billion draws the rounding reaches both bounds: five rows are exactly 0 and two
+# are exactly 100. A check written as `< 100` fails on correct data.
+assert_query "v3 is in [0, 100] and touches both ends" \
+    "SELECT min(v3) = 0 AND max(v3) = 100 FROM \`$DB\`.h2o_g1_1e9_1e2_0_0"
 
 # The sorted variant is the only one whose rows are in key order, and that is what it is for.
 # Read the head of the table in physical order - there is no sort key, so LIMIT gives the rows
