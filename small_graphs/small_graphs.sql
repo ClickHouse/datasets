@@ -17,7 +17,12 @@ ATTACH TABLE datasets.small_graphs UUID '8d97b9e0-7dcc-5338-a6b8-04800ed67e66'
     n UInt8,                        -- vertices, 1 to 11
     -- The adjacency matrix as a bit set: bit `j*(j-1)/2 + i` is the edge (i, j) for i < j.
     -- Eleven vertices is 55 pairs, which is why this fits in a UInt64 and why the dataset
-    -- stops where it does. bitCount(code) = edges, and an induced subgraph is a mask.
+    -- stops where it does. bitCount(code) = edges.
+    --
+    -- The bits are *labelled*, and the labelling is the canonical one geng chose - low-degree
+    -- vertices first - so a bit test asks about this drawing and not about the graph. Exactly
+    -- one graph on each n has bit 0 set, the edge (0, 1), and it is the complete graph. The
+    -- invariant columns below are what to ask isomorphism-invariant questions with.
     code UInt64,
     -- The same graph in **graph6**, which is the format every tool in this field reads and
     -- writes: one byte of n + 63, then the bits of `code` six to a character, most significant

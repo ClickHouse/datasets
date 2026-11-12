@@ -3,8 +3,9 @@
 -- The authority this dataset is checked against, and interesting on its own because it goes
 -- so far past what can be enumerated. There are
 -- 334,494,316,309,257,669,249,439,569,928,080,028,956,631,479,935,393,064,329,967,834,887,217,734,534,880,582,749,030,521,599,504,384
--- graphs on thirty vertices - a hundred and two digits, which is why these columns are strings
--- and not integers. No 128-bit type reaches n = 17.
+-- graphs on thirty vertices - ninety-nine digits, which is why these columns are strings and
+-- not integers. Nothing shorter works: n = 16 already needs more than 64 bits, n = 24 more
+-- than 128, and n = 28 more than 256.
 --
 --     SELECT n, all_graphs FROM datasets.small_graph_counts WHERE edges IS NULL ORDER BY n
 --

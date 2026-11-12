@@ -5,7 +5,7 @@ two rows are the same graph drawn differently, and none is missing. A billion ro
 complete mathematical object rather than a collection of observations.
 
 Eleven is where it stops being possible. Twelve vertices is 165 billion graphs, thirteen is 50
-trillion, and thirty is a number with a hundred and two digits. The counts for those are in
+trillion, and thirty is a number with ninety-nine digits. The counts for those are in
 here too — they can be computed without being written down — but the graphs themselves end at
 eleven.
 
@@ -40,9 +40,14 @@ Each row carries the graph twice and seventeen things about it:
 
 - **`code`** — the adjacency matrix as a bit set. Bit `j(j-1)/2 + i` is the edge (i, j) for
   i < j, so eleven vertices is 55 bits and the whole graph fits in a `UInt64`. That is the
-  arithmetic reason this dataset stops at eleven, and it makes subgraph questions on a fixed
-  labelling into single instructions: `bitAnd(code, 7) = 7` is "the triangle on 0, 1, 2 is
-  present", and `bitCount(code)` is the edge count.
+  arithmetic reason this dataset stops at eleven. `bitCount(code)` is the edge count, and
+  `bitTest` reconstructs the matrix — [query 9](queries/09_bit_arithmetic.sql) prints one.
+
+  **The bits are labelled, and the labelling is canonical.** `geng` emits each graph in
+  nauty's canonical form, which puts the low-degree vertices first, so a bit test asks about
+  this particular drawing rather than about the graph. It gives startling answers if you
+  forget: *exactly one* graph on each n has an edge between vertex 0 and vertex 1, and it is
+  the complete graph. For isomorphism-invariant questions use the invariant columns.
 - **`g6`** — the same graph in **graph6**, the format every tool in this field reads: n + 63 as
   one byte, then those bits six to a character, each offset by 63. Paste it into networkx,
   SageMath, igraph or nauty unchanged.

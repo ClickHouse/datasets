@@ -69,8 +69,9 @@ assert_query "the complete and empty graphs have n! automorphisms" \
     "SELECT count() = 21 FROM \`$DB\`.small_graphs
      WHERE automorphisms = toUInt32(factorial(n)) AND (edges = 0 OR edges = intDiv(n * (n - 1), 2))"
 
-assert_query "the census goes to n = 30 and the biggest number has 102 digits" \
-    "SELECT max(n) = 30 AND max(length(all_graphs)) = 102 FROM \`$DB\`.small_graph_counts"
+assert_query "the census goes to n = 30 and its biggest number has 99 digits" \
+    "SELECT max(n) = 30 AND max(length(all_graphs)) = 99 AND count() = 4555
+     FROM \`$DB\`.small_graph_counts"
 assert_query "the ledger agrees with itself for all eleven sizes" \
     "SELECT count() = 11 FROM \`$DB\`.small_graph_files FINAL WHERE graphs = expected"
 

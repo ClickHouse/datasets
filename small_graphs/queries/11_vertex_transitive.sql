@@ -7,9 +7,12 @@
 --
 -- Every vertex-transitive graph is regular, and the table agrees. The reverse is wildly false:
 -- most regular graphs have no symmetry at all.
+-- The output column is not called `regular`: an alias that repeats the name of the column it
+-- is computed from shadows that column for the rest of the SELECT, and the next line would
+-- then be comparing a count to zero.
 SELECT n,
        countIf(orbits = 1) AS vertex_transitive,
-       countIf(regular = 1) AS regular,
+       countIf(regular = 1) AS regular_graphs,
        countIf(orbits = 1 AND regular = 0) AS transitive_but_not_regular,
        round(1e6 * countIf(orbits = 1) / count(), 3) AS per_million
 FROM small_graphs
