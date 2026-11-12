@@ -348,6 +348,12 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   font-size: 13px; padding: 2px 10px; opacity: 0.85;
 }
 .editor .editor-run:hover { opacity: 1; }
+/* A code span inside a card's title. The global `:not(pre) > code` rule gives it the chip
+   background, which is right in prose and too heavy at title weight and size - a query called
+   "Why `segments = ''` is not optional" should read as a sentence with one word set in code,
+   not as a sentence with a button in it. */
+.card .head .t code { background: none; padding: 0; font-size: inherit; color: var(--chip-fg); }
+
 /* A README's SQL snippet, once app.js has run it through the lexer. It wears `.play` for the
    syntax palette and `.q-syntax` for the token classes, and `.play` is nothing but custom
    properties - but it is one class where `pre` is one element, so it would win any colour it

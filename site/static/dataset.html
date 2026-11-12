@@ -230,7 +230,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
        of #1 #2 #3 down the page is noise to everyone who is not reaching for one. */
     D.$('#queries').innerHTML = '<h2>Example queries</h2>' + P.queries.map((q, i) =>
       '<div class="card" id="query-' + (i + 1) + '">' +
-        '<div class="head"><span class="t">' + D.esc(q.title) + '</span>' +
+        '<div class="head"><span class="t">' + D.mdInline(q.title, MD) + '</span>' +
           '<a class="qanchor" href="#query-' + (i + 1) + '" ' +
              'title="Link to this example">#' + (i + 1) + '</a>' +
           '<span class="icons"><button class="ico run">run</button></span></div>' +

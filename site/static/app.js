@@ -839,6 +839,39 @@ function resolveImage(src, base) {
 /* `opts` carries the context a relative link needs: `base`, the dataset the prose belongs to,
    and `names`, the set of every dataset in the collection. Without them links are left as
    written, so the renderer still works on its own. */
+/* The inline half of the markdown renderer, shared by md() below and by mdInline().
+   `stash` hands a finished fragment back to the caller to keep out of the way of whatever it
+   does next; md() needs that because its block pass must not walk into a <code> or an <img>. */
+function inlineInto(s, stash, base, names) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, (_, c) => stash('<code>' + c + '</code>'))
+    /* Images before links: the syntax differs by one leading `!`, so the link rule would
+       otherwise claim them and leave a stray exclamation mark in front. A README's images live
+       beside it in the repository, and the installer uploads them alongside the stylesheet, so
+       they are served from the same versioned asset path. */
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
+             (_, alt, src) => stash('<img src="' + esc(resolveImage(src, base)) + '" alt="' + alt + '" loading="lazy">'))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
+             (_, text, href) => '<a href="' + esc(resolveLink(href, base, names)) + '">' + text + '</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>');
+}
+
+/* Markdown for somewhere a block element cannot go - a heading, a card title, a table cell.
+   Same rules as the prose, no <p> around the result.
+
+   A query's title is written in the SQL file's first comment line and reads like the prose
+   around it: "Why `segments = ''` is not optional". Escaping it as plain text left the
+   backticks showing. */
+function mdInline(src, opts) {
+  const keep = [];
+  const MARK = '\uE000';
+  const stash = x => MARK + (keep.push(x) - 1) + MARK;
+  const html = inlineInto(String(src || ''), stash,
+                          (opts && opts.base) || '', (opts && opts.names) || null);
+  return html.replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), (_, i) => keep[+i]);
+}
+
 function md(src, opts) {
   const keep = [];
   const MARK = '\uE000';
@@ -854,18 +887,7 @@ function md(src, opts) {
 
   const base = (opts && opts.base) || '';
   const names = (opts && opts.names) || null;
-  const inline = s => esc(s)
-    .replace(/`([^`]+)`/g, (_, c) => stash('<code>' + c + '</code>'))
-    /* Images before links: the syntax differs by one leading `!`, so the link rule would
-       otherwise claim them and leave a stray exclamation mark in front. A README's images live
-       beside it in the repository, and the installer uploads them alongside the stylesheet, so
-       they are served from the same versioned asset path. */
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
-             (_, alt, src) => stash('<img src="' + esc(resolveImage(src, base)) + '" alt="' + alt + '" loading="lazy">'))
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
-             (_, text, href) => '<a href="' + esc(resolveLink(href, base, names)) + '">' + text + '</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  const inline = s => inlineInto(s, stash, base, names);
 
   const lines = src.split('\n'), out = [];
   let list = null, para = [];
@@ -1015,7 +1037,7 @@ function initTheme() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, barScales, md, resolveLink, resolveImage, cadence, initTheme,
+  esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode,
   highlight: Play.highlight,
   CH, DB,
