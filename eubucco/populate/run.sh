@@ -22,7 +22,10 @@ log "$(wc -w <<<"$countries") countries in the mirror"
 
 for c in $countries; do
     if [ -n "${EUBUCCO_ONLY:-}" ]; then
-        printf '%s\n' "${EUBUCCO_ONLY//,/$'\n'}" | grep -qx "$c" || continue
+        # A `case`, not `printf | grep -qx`: under pipefail that pipeline reports 141 rather than 0
+        # whenever grep matches early enough to SIGPIPE the printf, so the test inverts itself on
+        # a long list. Harmless here while EUBUCCO_ONLY is short, wrong the day it is not.
+        case ",${EUBUCCO_ONLY}," in *",$c,"*) ;; *) continue ;; esac
     fi
     [ "$(eubucco_rows "$c")" != 0 ] && continue
     eubucco_load_country "$c" || warn "$c: not loaded"

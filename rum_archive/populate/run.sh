@@ -23,6 +23,14 @@ ensure_prereqs clickhouse python3
 create_tables
 
 mapfile -t loaded < <(ch_query "SELECT feed || ' ' || formatDateTime(day, '%Y%m%d') FROM \`$DB\`.rum_archive_days FINAL" 2>/dev/null)
+# A set lookup, not `printf ... | grep -qx`. Under `set -o pipefail` that pipeline is a trap:
+# grep -q exits on the first match, printf is killed by SIGPIPE as soon as the list is bigger
+# than the 64 KB pipe buffer, and the pipeline's status becomes 141 - so the test reads as
+# false exactly when it is true, and only once the list grows past a page. rum_archive had
+# 3,682 entries and therefore re-loaded its entire five-year history every night since
+# 2026-10-12, twelve times over, 22.5 billion rows where 2.1 billion was the answer.
+declare -A have=()
+for k in ${loaded[@]+"${loaded[@]}"}; do have["$k"]=1; done
 todo=()
 for spec in $RUM_FEEDS; do
     IFS=: read -r feed proj tbl target <<<"$spec"
@@ -30,7 +38,7 @@ for spec in $RUM_FEEDS; do
     n=0
     while read -r day rows; do
         [ -n "$day" ] || continue
-        printf '%s\n' "${loaded[@]}" | grep -qx "$feed $day" && continue
+        [ -z "${have["$feed $day"]:-}" ] || continue
         todo+=("$feed $proj $tbl $target $day $rows"); n=$((n+1))
     done < <(rum_partitions "$proj" "$tbl")
     log "$feed: $n day-partitions to load"

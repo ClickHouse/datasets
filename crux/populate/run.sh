@@ -36,9 +36,17 @@ create_tables
 mapfile -t want < <(crux_all_months)
 [ -z "${CRUX_ONLY:-}" ] || mapfile -t want < <(tr ',' '\n' <<<"$CRUX_ONLY")
 mapfile -t done_months < <(crux_loaded_months)
+# A set lookup, not `printf ... | grep -qx`. Under `set -o pipefail` that pipeline is a trap:
+# grep -q exits on the first match, printf is killed by SIGPIPE as soon as the list is bigger
+# than the 64 KB pipe buffer, and the pipeline's status becomes 141 - so the test reads as
+# false exactly when it is true, and only once the list grows past a page. rum_archive had
+# 3,682 entries and therefore re-loaded its entire five-year history every night since
+# 2026-10-12, twelve times over, 22.5 billion rows where 2.1 billion was the answer.
+declare -A have_month=()
+for k in ${done_months[@]+"${done_months[@]}"}; do have_month["$k"]=1; done
 todo=()
 for m in "${want[@]}"; do
-    printf '%s\n' "${done_months[@]}" | grep -qx "$m" || todo+=("$m")
+    [ -n "${have_month["$m"]:-}" ] || todo+=("$m")
 done
 [ -z "${CRUX_MONTHS:-}" ] || todo=("${todo[@]:0:$CRUX_MONTHS}")
 [ ${#todo[@]} -gt 0 ] || { log "every month is already loaded"; exit 0; }

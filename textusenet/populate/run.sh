@@ -46,7 +46,10 @@ n=0
 while IFS=$'\t' read -r item hier bytes; do
     [ -n "$hier" ] || continue
     if [ -n "${TEXTUSENET_ONLY:-}" ]; then
-        printf '%s\n' "${TEXTUSENET_ONLY//,/$'\n'}" | grep -qx "$hier" || continue
+        # A `case`, not `printf | grep -qx`: under pipefail that pipeline reports 141 rather than 0
+        # whenever grep matches early enough to SIGPIPE the printf, so the test inverts itself on
+        # a long list. Harmless here while TEXTUSENET_ONLY is short, wrong the day it is not.
+        case ",${TEXTUSENET_ONLY}," in *",$hier,"*) ;; *) continue ;; esac
     fi
     [ "$max_bytes" -gt 0 ] && [ "$bytes" -gt "$max_bytes" ] && continue
     grep -qx "$hier" "$completed" && continue

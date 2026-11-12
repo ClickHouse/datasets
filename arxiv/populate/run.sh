@@ -39,11 +39,19 @@ fi
 ensure_prereqs aws
 
 mapfile -t done_keys < <(ch_query "SELECT key FROM \`$DB\`.arxiv_tarballs FINAL" 2>/dev/null | sort -u)
+# A set lookup, not `printf ... | grep -qx`. Under `set -o pipefail` that pipeline is a trap:
+# grep -q exits on the first match, printf is killed by SIGPIPE as soon as the list is bigger
+# than the 64 KB pipe buffer, and the pipeline's status becomes 141 - so the test reads as
+# false exactly when it is true, and only once the list grows past a page. rum_archive had
+# 3,682 entries and therefore re-loaded its entire five-year history every night since
+# 2026-10-12, twelve times over, 22.5 billion rows where 2.1 billion was the answer.
+declare -A have_key=()
+for k in ${done_keys[@]+"${done_keys[@]}"}; do have_key["$k"]=1; done
 units=()
 while IFS=$'\t' read -r name size; do
     [ -n "$name" ] || continue
     key="src/$name"
-    printf '%s\n' "${done_keys[@]}" | grep -qx "$key" && continue
+    [ -z "${have_key["$key"]:-}" ] || continue
     units+=("$key")
 done < <(arxiv_manifest src)
 [ ${#units[@]} -gt 0 ] || { log "every source tarball is already loaded"; exit 0; }
