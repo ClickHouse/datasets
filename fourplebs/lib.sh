@@ -277,6 +277,14 @@ plebs_image_tar() {
     # The row count comes from the streamer's own tally on stderr, not from counting the table
     # afterwards: a LIKE over thirty-two terabytes, once per tarball, would cost more than the
     # load.
+    # The block size and the memory limit are a pair, and the first setting of them was too
+    # tight. A tarball is five or six gigabytes of blobs, and at a two-gigabyte insert block
+    # ClickHouse asked for a single 8.09 GiB chunk and wanted 24.10 GiB against a limit of 20 -
+    # which killed the run on hr-1426, 1,426 tarballs in, after a day and a half. A column of
+    # multi-megabyte strings grows by doubling, so the peak is several times the block, and the
+    # block is now one gigabyte against a fifty-gigabyte limit. Roughly six parts a tarball
+    # instead of three; parts_to_throw_insert is 12,000 and merges keep up.
+    #
     # An empty tarball is not a failure, and it reaches here as one: 4plebs publishes a
     # 320-byte placeholder for a board and time bucket it archived nothing in - hr-0016.tar.gz
     # is one - the streamer writes no rows, and the client refuses an empty RowBinary stream
@@ -284,8 +292,8 @@ plebs_image_tar() {
     # fortieth file of 3,921, twice.
     local err
     if ! err="$(python3 "$DATASET_DIR/images.py" "$board" "$path" 2>"$WORK_DIR/$file.count" \
-                | ch --max_insert_block_size 20000 --min_insert_block_size_bytes 2000000000 \
-                     --max_memory_usage 20000000000 \
+                | ch --max_insert_block_size 20000 --min_insert_block_size_bytes 1000000000 \
+                     --max_memory_usage 50000000000 \
                      --query "INSERT INTO \`$DB\`.fourplebs_images FORMAT RowBinary" 2>&1)"; then
         case "$err" in
             *NO_DATA_TO_INSERT*) ;;
