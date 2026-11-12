@@ -1,6 +1,6 @@
 -- The raw bytes, for when you do want to open one.
 --
---     SELECT image FROM datasets.eurosat WHERE id = 'forest-1'
+--     SELECT image FROM eurosat WHERE id = 'forest-1'
 --     INTO OUTFILE 'forest-1.tif' FORMAT RawBLOB
 --
 -- Every image is a cloud-optimized GeoTIFF; 'II' at the front is little-endian TIFF, which is

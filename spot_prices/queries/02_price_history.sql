@@ -9,7 +9,7 @@ SELECT
     round(min(price), 4) AS min_price,
     round(max(price), 4) AS max_price,
     count() AS changes
-FROM datasets.spot_prices
+FROM spot_prices
 WHERE cloud = 'aws' AND region = 'us-east-1' AND instance_type = 'c3.2xlarge'
   AND product = 'Linux/UNIX' AND observation = 'event'
 GROUP BY month

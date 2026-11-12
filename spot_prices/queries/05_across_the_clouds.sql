@@ -10,7 +10,7 @@ SELECT
     round(avg(price), 4) AS avg_spot,
     round(avg(on_demand_price), 4) AS avg_on_demand,
     round(100 * (1 - avg(price) / avg(on_demand_price)), 1) AS discount_pct
-FROM datasets.spot_prices
+FROM spot_prices
 WHERE observation = 'snapshot' AND on_demand_price > 0
   AND instance_type IN ('m5.2xlarge', 'D8s_v3', 'n2-standard-8')
 GROUP BY cloud, instance_type

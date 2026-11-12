@@ -4,5 +4,5 @@
 -- MergeTree read at all. Writing lower(Body) here instead would hide the column behind a
 -- function and read every byte of every body.
 SELECT count()
-FROM datasets.textbench
+FROM textbench
 WHERE hasToken(Body, 'timeout');

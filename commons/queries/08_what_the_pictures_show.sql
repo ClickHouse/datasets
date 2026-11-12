@@ -12,7 +12,7 @@ SELECT s.value AS item,
        w.description AS description,
        count() AS files
 FROM commons_statements AS s
-INNER JOIN datasets.wikidata_entities AS w ON s.value = w.id
+INNER JOIN wikidata_entities AS w ON s.value = w.id
 WHERE s.property = 'P180' AND s.snaktype = 'value'
 GROUP BY item, depicts, description
 ORDER BY files DESC

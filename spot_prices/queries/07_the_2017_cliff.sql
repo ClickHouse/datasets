@@ -9,7 +9,7 @@ SELECT
     count() AS price_changes,
     uniqExact(instance_type) AS instance_types,
     round(count() / uniqExact(instance_type)) AS changes_per_type
-FROM datasets.spot_prices
+FROM spot_prices
 WHERE cloud = 'aws' AND observation = 'event'
   AND date BETWEEN '2017-06-01' AND '2018-06-30'
 GROUP BY month

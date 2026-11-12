@@ -12,7 +12,7 @@
 -- uniform and differs from chip to chip, and the animation shows an order rather than a rate.
 -- For this chip the dates are in hls_gapfill, which covers 3,845 of the 3,854:
 --
---     SELECT image_dates FROM datasets.hls_gapfill_chips WHERE chip_id = 'chip_003_062'
+--     SELECT image_dates FROM hls_gapfill_chips WHERE chip_id = 'chip_003_062'
 --
 -- The nesting is what keeps it affordable: the three frames' channels are built as arrays while
 -- `image` is still a single row, the outer ARRAY JOIN unnests frames, and the one after it

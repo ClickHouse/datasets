@@ -7,8 +7,8 @@ SELECT
     on_demand_price,
     round(savings_pct) AS saving_pct,
     interruption_frequency AS risk_bucket
-FROM datasets.spot_prices
+FROM spot_prices
 WHERE cloud = 'aws' AND observation = 'snapshot' AND instance_type = 'm5.2xlarge'
-  AND time = (SELECT max(time) FROM datasets.spot_prices WHERE cloud = 'aws' AND observation = 'snapshot')
+  AND time = (SELECT max(time) FROM spot_prices WHERE cloud = 'aws' AND observation = 'snapshot')
 ORDER BY price
 LIMIT 20;

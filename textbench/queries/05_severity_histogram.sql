@@ -2,7 +2,7 @@
 SELECT toStartOfInterval(TimestampTime, INTERVAL 10 MINUTE) AS bucket,
        SeverityText,
        count() AS n
-FROM datasets.textbench
+FROM textbench
 WHERE hasToken(Body, 'timeout') AND SeverityNumber >= 13
 GROUP BY bucket, SeverityText
 ORDER BY bucket, n DESC;

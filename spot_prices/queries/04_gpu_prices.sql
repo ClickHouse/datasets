@@ -7,7 +7,7 @@ SELECT
     instance_type,
     round(avg(price), 3) AS avg_price,
     round(avg(savings_pct)) AS avg_saving_pct
-FROM datasets.spot_prices
+FROM spot_prices
 WHERE cloud = 'aws' AND observation = 'snapshot'
   AND (instance_type LIKE 'p4d%' OR instance_type LIKE 'p5%' OR instance_type LIKE 'g5.12%')
 GROUP BY month, instance_type
