@@ -76,9 +76,17 @@ for ds in "${datasets[@]}"; do
     extra=()
     while read -r t; do
         [ -n "$t" ] || continue
-        d2="$(cd "$REPO_ROOT" && ls -d ./*/"$t".sql 2>/dev/null | head -1)"
+        # `|| true` is load-bearing. common.sh runs with `set -euo pipefail`, and under
+        # pipefail this pipeline takes its status from `ls`, which fails whenever the glob
+        # matches nothing - so the assignment returned non-zero and `set -e` ended the whole
+        # verification, silently, printing nothing at all. It matched nothing often: the token
+        # comes from grepping the example queries for "from <word>", and a comment reading
+        # "v1 is drawn from 1..5" yields `1`. Found 2026-11-12, after h2o verified as nothing.
+        d2="$(cd "$REPO_ROOT" && ls -d ./*/"$t".sql 2>/dev/null | head -1 || true)"
         d2="${d2#./}"; d2="${d2%%/*}"
-        [ -n "$d2" ] && [ "$d2" != "$ds" ] && extra+=("$d2")
+        # `if`, not a bare `[ ... ] && [ ... ] && extra+=(...)`: that chain ending false is
+        # itself a failing command, which `set -e` would also treat as fatal.
+        if [ -n "$d2" ] && [ "$d2" != "$ds" ]; then extra+=("$d2"); fi
     done < <(cat "$REPO_ROOT/$ds"/queries/*.sql 2>/dev/null \
              | grep -ioE '\b(from|join)[[:space:]]+`?[a-z0-9_]+`?' \
              | awk '{print $2}' | tr -d '`' | sort -u)
