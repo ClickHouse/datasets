@@ -80,15 +80,26 @@ document.documentElement.setAttribute('data-theme', t ||
   /* One handler for both the bar at the top and the tags beside each row, so clicking a tag
      anywhere filters by it. The bar is the thing that shows what is selected, so render() sets
      the `on` class from `active` rather than any click toggling it directly. */
+  /* One tag at a time. Clicking a different tag replaces the selection rather than adding to
+     it, and clicking the selected one clears it - so the bar behaves like a set of radio
+     buttons with an off position, and there is always a way back to the whole collection
+     without hunting for which tags are lit.
+
+     Intersecting two tags was almost always empty anyway: `geo + finance` is nothing, and the
+     few pairs that do intersect are better found by typing in the search box, which still
+     ANDs with the tag. */
   function toggleTag(t) {
-    if (active.has(t)) active.delete(t); else active.add(t);
+    if (active.has(t)) active.clear();
+    else { active.clear(); active.add(t); }
     toHash();
     render();
   }
-  /* Arriving with a tag already named, or using the back button to a different selection. */
+  /* Arriving with a tag already named, or using the back button to a different selection.
+     A link made before the bar became exclusive can still carry a comma-separated list; the
+     first tag that exists wins, rather than the link silently selecting nothing. */
   const applyHash = () => {
     active.clear();
-    fromHash().forEach(t => { if (counts[t]) active.add(t); });
+    for (const t of fromHash()) { if (counts[t]) { active.add(t); break; } }
     render();
   };
   window.addEventListener('hashchange', applyHash);
