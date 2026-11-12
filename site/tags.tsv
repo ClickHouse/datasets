@@ -121,6 +121,7 @@ osm	geo
 overture	geo
 peeringdb	network
 photos	images
+pubchem	science
 pwned_passwords	security
 rbn	radio,timeseries
 rdns	network
