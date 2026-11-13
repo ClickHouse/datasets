@@ -19,6 +19,14 @@
 # 1,658,886 rows each. So keeping the newest retrieved_at per (feed, date) is exact.
 #
 #   RUM_DEDUPE_TARGETS="rum_archive_resources"   just this one
+#
+# Run this and nothing else against rum_archive. replace_from_staging is atomic per partition
+# but not isolated: the INSERT that builds the replacement reads the target, so a second
+# rebuild overlapping the first reads a table that is changing underneath it. That happened
+# on 2026-11-13 - a manual swap with DATASETS_NO_LOCK=1 while this action was running - and
+# left rum_archive_resources at exactly twice its ledger count, duplicated *within* one
+# retrieved_at, which nothing in the rows can undo. The dataset lock prevents it; do not
+# bypass the lock to "help".
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
