@@ -29,6 +29,6 @@ FROM (
     SELECT 'largest absent negative' AS side, number
     FROM (SELECT -1 * toInt64(number) - 1 AS number FROM numbers(5000))
     WHERE number NOT IN (SELECT value FROM oeis)
-    ORDER BY number DESC;
+    ORDER BY number DESC
 )
 ORDER BY side DESC, abs(number);

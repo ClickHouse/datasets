@@ -429,9 +429,24 @@ append_from_staging() {
 # The default name is <table>_staging, which is fine for a loader that does one unit at a time and
 # wrong for one that runs several in parallel: three workers sharing a staging table drop each
 # other's half-finished inserts. Pass a name that includes the unit when the loader is concurrent.
+# Dropping a table or a partition is refused above max_[table|partition]_size_to_drop, fifty
+# gigabytes by default. That guard is there to stop somebody deleting a terabyte by accident;
+# here the drops are halves of swaps that have already built their replacement, and every table
+# in this collection over fifty gigabytes would otherwise be unswappable. It cost the
+# rum_archive repair two hours of work at the last step, twice:
+#
+#   Code: 359. Table or Partition in datasets.rum_archive_resources was not dropped.
+#   Reason: 1. Size (1.17 TB) is greater than max_[table/partition]_size_to_drop (50.00 GB)
+#
+# Settings on the statements, not in the server config, so the exemption is exactly here.
+DROP_LIMITS="SETTINGS max_table_size_to_drop = 0, max_partition_size_to_drop = 0"
+
 create_staging() {
     local t="$1" s="${2:-$1_staging}"
-    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+    # The same drop-size exemption as the swap below: a staging table left behind by an
+    # interrupted run is as big as the table it was built for, and without this the next run
+    # cannot clear it - which is how the rum_archive repair failed twice rather than once.
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
     ch_query "CREATE TABLE \`$DB\`.\`$s\` AS \`$DB\`.\`$t\`"
     echo "$s"
 }
@@ -459,18 +474,6 @@ create_staging() {
 # is about 196 files, so the same swap is thirty times the requests. For a dataset loaded once this
 # is minutes; for a wide table reloaded on a cron it is the dominant cost of the reload, and the
 # way out is to append rather than replace, not to go back to Compact parts.
-# Replacing a table means dropping what was there, and the server refuses to drop more than
-# max_[table|partition]_size_to_drop - fifty gigabytes by default. That guard is there to stop
-# somebody deleting a terabyte by accident; here the drop is the second half of a swap that has
-# already built the replacement, and every table in this collection over fifty gigabytes would
-# otherwise be unswappable. It cost the rum_archive repair two hours of work at the last step:
-#
-#   Code: 359. Table or Partition in datasets.rum_archive_resources was not dropped.
-#   Reason: 1. Size (1.17 TB) is greater than max_[table/partition]_size_to_drop (50.00 GB)
-#
-# Settings on the statement, not in the server config, so the exemption is exactly here.
-DROP_LIMITS="SETTINGS max_table_size_to_drop = 0, max_partition_size_to_drop = 0"
-
 replace_from_staging() {
     local t="$1" s="${2:-$1_staging}" mode="${3:-${REPLACE_MODE:-copy}}" p
     local new old

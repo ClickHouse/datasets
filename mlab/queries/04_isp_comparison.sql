@@ -8,9 +8,13 @@ FROM (SELECT scope_id, date, any(download_MED) AS med, any(download_minRTT_MED) 
              any(dl_samples_day) AS tests
       FROM mlab_daily_stats WHERE scope = 'asn' AND date >= '2023-01-01'
       GROUP BY scope_id, date) AS s
-LEFT JOIN (SELECT toString(asn) AS asn, any(description) AS description
+-- `AS asn_text`, not `AS asn`. An output alias that repeats the name of the column it is
+-- computed from shadows that column for the rest of the SELECT, so `asn != 0` was comparing
+-- the string to a number and the query did not run at all:
+--   Code: 386. There is no supertype for types String, UInt8
+LEFT JOIN (SELECT toString(asn) AS asn_text, any(description) AS description
            FROM ip2asn_ranges
            WHERE snapshot_date = (SELECT max(snapshot_date) FROM ip2asn_ranges) AND asn != 0
-           GROUP BY asn) AS n ON s.scope_id = n.asn
+           GROUP BY asn_text) AS n ON s.scope_id = n.asn_text
 GROUP BY asn HAVING sum(s.tests) > 500000
 ORDER BY median_download_mbps DESC LIMIT 25;
