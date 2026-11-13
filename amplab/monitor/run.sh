@@ -21,11 +21,18 @@ for s in tiny 1node 5nodes; do
     # The benchmark's point. pageRank is the page's inbound link count, so it must equal the
     # number of uservisits rows for that URL - queries 2 and 3 join on exactly that, and a
     # generator that drew the two independently would make them meaningless.
-    assert_query "$s: pageRank is the visit count for every page" \
-        "SELECT count() = 0 FROM \`$DB\`.\`amplab_rankings_$s\` AS r
-         INNER JOIN (SELECT destinationURL, count() AS n
-                     FROM \`$DB\`.\`amplab_uservisits_$s\` GROUP BY destinationURL
-                     SETTINGS max_bytes_before_external_group_by = 3000000000) AS u
+    # On a prefix rather than on everything: grouping 775 million rows by a 55-character URL
+    # needs a hash table of ninety million strings, which is past the harness's 8 GB cap. URLs
+    # are uniform random letters, so `aa%` is a 1-in-676 sample that is not a sample of
+    # anything in particular - about 133,000 pages at the largest scale, every one of them
+    # checked exactly.
+    assert_query "$s: pageRank is the visit count for every page (aa% prefix)" \
+        "SELECT count() = 0 FROM
+             (SELECT pageURL, pageRank FROM \`$DB\`.\`amplab_rankings_$s\`
+              WHERE startsWith(pageURL, 'aa')) AS r
+         FULL OUTER JOIN
+             (SELECT destinationURL, count() AS n FROM \`$DB\`.\`amplab_uservisits_$s\`
+              WHERE startsWith(destinationURL, 'aa') GROUP BY destinationURL) AS u
              ON u.destinationURL = r.pageURL
          WHERE u.n != r.pageRank"
     assert_query "$s: the ranks sum to the number of visits" \

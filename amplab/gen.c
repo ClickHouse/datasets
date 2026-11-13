@@ -131,6 +131,11 @@ int main(int argc, char **argv) {
                             ulen, url, refs, 1 + below(&r, 99));
         } else {
             for (uint32_t k = 0; k < refs; k++) {
+                /* Capped just below one. HiBench prints Float.toString(nextFloat()), which
+                 * is always < 1; six decimal places are not, because anything from 0.9999995
+                 * up rounds to "1.000000" - 91 rows in 155 million did, and adRevenue is
+                 * documented as a fraction. */
+                double rev = unit(&r); if (rev > 0.999999) rev = 0.999999;
                 time_t t = (time_t)(unit(&r) * EPOCH_END);
                 struct tm g; gmtime_r(&t, &g);
                 const char *c = cc.v[below(&r, cc.n)];
@@ -140,7 +145,7 @@ int main(int argc, char **argv) {
                         1 + below(&r, 254), below(&r, 255), below(&r, 255), 1 + below(&r, 254),
                         ulen, url,
                         g.tm_year + 1900, g.tm_mon + 1, g.tm_mday,
-                        unit(&r),
+                        rev,
                         ua.v[below(&r, ua.n)],
                         (int)(sep - c), c, sep + 1,
                         sw.v[below(&r, sw.n)],
