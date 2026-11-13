@@ -110,6 +110,9 @@ arxiv_s3_ready() {
 # a GCP key and cost a rotation; the same mistake was one line away here. An <header> entry in
 # the endpoint config carries x-amz-request-payer, so the loader names no credential and sets no
 # header at the call site.
+# The session_token line appears only when there is one. An IAM user's key has none; an
+# Identity Center role's temporary credentials are useless without it, and ClickHouse rejects
+# the request with SignatureDoesNotMatch rather than saying so.
 arxiv_install_s3_config() {
     local dst=/etc/clickhouse-server/config.d/arxiv-s3.yaml
     arxiv_s3_ready || return 0
@@ -119,7 +122,8 @@ s3:
   arxiv_requester_pays:
     endpoint: 'https://${ARXIV_S3_BUCKET}.s3.${ARXIV_S3_REGION}.amazonaws.com/'
     access_key_id: '${AWS_ACCESS_KEY_ID}'
-    secret_access_key: '${AWS_SECRET_ACCESS_KEY}'
+    secret_access_key: '${AWS_SECRET_ACCESS_KEY}'${AWS_SESSION_TOKEN:+
+    session_token: '${AWS_SESSION_TOKEN}'}
     header: 'x-amz-request-payer: requester'
 YAML
     $SUDO chown root:clickhouse "$dst"; $SUDO chmod 0640 "$dst"
@@ -131,13 +135,24 @@ arxiv_s3() { aws s3api "$@" --bucket "$ARXIV_S3_BUCKET" --request-payer requeste
 # arxiv_manifest <src|pdf> - the tarballs listed in arXiv's own manifest, as "key<TAB>bytes".
 # Read through ClickHouse with the requester-pays header, as LineAsString because the manifest is
 # XML and no format infers from that.
+#
+# The header goes at the call site even though the endpoint config declares one, and both are
+# needed: the config's `header:` reaches the GET and not the HEAD that s3() makes first to
+# size the object, so the whole thing failed with
+#
+#   Code: 499. Failed to get object info for key src/arXiv_src_manifest.xml ... 403
+#
+# which reads like a credentials problem and is not - the same credentials list the bucket from
+# the CLI. headers() at the call site covers both requests. The credentials still come from the
+# config and are still absent from the query, which is the part that must not change: a secret
+# in a query is a secret in system.query_log.
 arxiv_manifest() {
     local kind="$1"
     local f="$STATE_DIR/manifest-$kind.xml"
     if [ ! -s "$f" ]; then
         arxiv_install_s3_config
         ch_query "SELECT line FROM s3('https://$ARXIV_S3_BUCKET.s3.$ARXIV_S3_REGION.amazonaws.com/$kind/arXiv_${kind}_manifest.xml',
-                      LineAsString) FORMAT TSVRaw" > "$f" \
+                      LineAsString, headers('x-amz-request-payer' = 'requester')) FORMAT TSVRaw" > "$f" \
             || die "could not fetch the $kind manifest; check AWS credentials"
     fi
     python3 -c "

@@ -50,7 +50,9 @@ for k in ${done_keys[@]+"${done_keys[@]}"}; do have_key["$k"]=1; done
 units=()
 while IFS=$'\t' read -r name size; do
     [ -n "$name" ] || continue
-    key="src/$name"
+    # The manifest's <filename> is already "src/arXiv_src_0001_001.tar"; prefixing it again
+    # asked S3 for src/src/... and every download failed with a warning rather than an error.
+    key="$name"
     [ -z "${have_key["$key"]:-}" ] || continue
     units+=("$key")
 done < <(arxiv_manifest src)

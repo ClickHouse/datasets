@@ -52,6 +52,19 @@ load_config() {
     # The bucket is also exposed as an anonymous (unsigned) S3 endpoint; readers use it, no credentials.
     DATASETS_PUBLIC_URL_DEFAULT="https://data.clickhouse.com/public-datasets"
     : "${R2_PUBLIC_URL:=$DATASETS_PUBLIC_URL_DEFAULT}"
+    # AWS credentials from an SSO profile, if one is named. The alternative is pasting a key
+    # into config.env, and an Identity Center role does not have one to paste: it issues
+    # temporary credentials that expire - 2026-11-14T00:04 for the session this was written
+    # against - so they have to be fetched per run rather than stored. A re-run after
+    # `aws sso login` therefore picks up fresh ones with no edit anywhere.
+    #
+    # Quiet and forgiving on purpose: this runs in every script, and a missing CLI, an expired
+    # token or no profile at all must leave the datasets that need no credentials working.
+    if [ -n "${DATASETS_AWS_PROFILE:-}" ] && [ -z "${AWS_ACCESS_KEY_ID:-}" ] \
+       && command -v aws >/dev/null 2>&1; then
+        eval "$(aws configure export-credentials --profile "$DATASETS_AWS_PROFILE" \
+                    --format env 2>/dev/null || true)" || true
+    fi
     : "${AWS_REGION:=eu-west-1}"
     : "${DATASETS_MACHINE_NAME:=datasets-worker}"
     : "${DATASETS_MACHINE_USER:=ubuntu}"

@@ -22,11 +22,17 @@ contents.
 **Metadata and abstracts are free.** OAI-PMH is the route arXiv asks bulk users to take, and it
 serves the complete corpus at ~1,300 records a page. No account, no key.
 
-**The full contents are not.** They live in a **requester-pays** S3 bucket — about **11 TB**
-(9.2 TB as of April 2025, growing ~100 GB a month) — and every byte is billed to whoever
-downloads it, on the order of **$1,000** at current S3 egress rates. arXiv states plainly that
-the corpus must not be crawled off the website, so there is no free alternative and none should
-be improvised.
+**The full contents are not.** They live in a **requester-pays** S3 bucket in `us-east-1`:
+**6.6 TiB in 13,711 tarballs** under `src/` as of November 2026, measured, plus a larger `pdf/`
+prefix that this dataset does not read. Every byte is billed to whoever downloads it, and
+arXiv states plainly that the corpus must not be crawled off the website, so there is no free
+alternative and none should be improvised.
+
+**What it actually costs depends entirely on where you run it.** Out to the internet, 6.6 TiB
+at $0.09/GB is about **$600**. From an EC2 instance *in us-east-1* — which is where this
+collection's writer runs — S3 transfer within the region is free and the bill is the GET
+requests alone, which for 13,711 objects is cents. If you are going to load this, do it from
+us-east-1.
 
 The loader therefore does the metadata unconditionally and the full contents only when AWS
 credentials are present. Without them it loads the metadata, says so, and stops.
