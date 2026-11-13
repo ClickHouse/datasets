@@ -43,11 +43,22 @@ ONETRC_CHUNK="${ONETRC_CHUNK:-1000000000}"
 ONETRC_THREADS="${ONETRC_THREADS:-8}"
 ONETRC_BUCKET="${ONETRC_BUCKET:-https://coiled-datasets-rp.s3.us-east-1.amazonaws.com/1trc}"
 ONETRC_FILES="${ONETRC_FILES:-100000}"
+# Ten million rows in every measurements-{n}.parquet, verified against the bucket. The import
+# resumes on this: it is what turns a row count back into a file number.
+ONETRC_ROWS_PER_FILE="${ONETRC_ROWS_PER_FILE:-10000000}"
 
 # trc_import_ready - are there credentials for the requester-pays bucket?
 trc_import_ready() { [ -n "${AWS_ACCESS_KEY_ID:-}" ] && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; }
 
-# trc_install_s3_config - endpoint-scoped credentials and the requester-pays header.
+# trc_install_s3_config - endpoint-scoped credentials for the requester-pays bucket.
+#
+# The header here does nothing and is kept only because it is the documented way: ClickHouse
+# does not apply an endpoint config's `header` to the HeadObject or ListObjectsV2 that s3()
+# makes before reading, so the requester-pays header has to be given at the call site as well.
+# See docs/issue-requester-pays-is-undiscoverable.md; the symptom is a bare 403 that says
+# "Please check your AWS credentials and permissions" while the same credentials list the
+# bucket from the CLI. The credentials stay here rather than in the query, which is the part
+# that matters - a secret in a query is a secret in system.query_log.
 #
 # Passing the secret as an s3() argument puts it in system.query_log, in any error the server
 # prints and in the shell history of whoever ran it. That happened once in this repository with a
@@ -61,9 +72,10 @@ trc_install_s3_config() {
 s3:
   coiled_1trc:
     endpoint: https://coiled-datasets-rp.s3.us-east-1.amazonaws.com/1trc/
-    access_key_id: $AWS_ACCESS_KEY_ID
-    secret_access_key: $AWS_SECRET_ACCESS_KEY
-    header: x-amz-request-payer: requester
+    access_key_id: '$AWS_ACCESS_KEY_ID'
+    secret_access_key: '$AWS_SECRET_ACCESS_KEY'${AWS_SESSION_TOKEN:+
+    session_token: '$AWS_SESSION_TOKEN'}
+    header: 'x-amz-request-payer: requester'
 YAML
     $SUDO chmod 0640 "$dst"; $SUDO chown root:clickhouse "$dst" 2>/dev/null || true
     ch_query "SYSTEM RELOAD CONFIG" >/dev/null
@@ -77,7 +89,8 @@ YAML
 trc_select_import() {
     cat <<SQL
 SELECT station, toDecimal32(measure, 1) AS temperature
-FROM s3('$ONETRC_BUCKET/measurements-{$1..$2}.parquet', Parquet)
+FROM s3('$ONETRC_BUCKET/measurements-{$1..$2}.parquet', Parquet,
+        headers('x-amz-request-payer' = 'requester'))
 SQL
 }
 
@@ -150,17 +163,43 @@ trc_generate() {
 
 # trc_import <data table> - every published file, in batches.
 trc_import() {
-    local table="$1" first=0 batch=500 last
+    local table="$1" first batch=500 last qid rows
     trc_install_s3_config
-    log "importing $(printf "%'d" "$ONETRC_FILES") files from the requester-pays bucket, $batch at a time"
+
+    # Resume where the table stopped. Every file is exactly ten million rows and they are
+    # imported in order, so the row count divided by ten million is the number of whole files
+    # already in - no ledger needed, as long as a failed batch leaves nothing behind, which is
+    # what drop_parts_of below is for. Without this a multi-day import that is interrupted
+    # once starts again at file zero and silently doubles everything it already has.
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$table\`")"
+    first=$(( rows / ONETRC_ROWS_PER_FILE ))
+    if [ "$(( rows % ONETRC_ROWS_PER_FILE ))" != 0 ]; then
+        die "$table holds $rows rows, which is not a whole number of files - a batch was lost
+             part-way. Clear the remainder before resuming."
+    fi
+    [ "$first" -lt "$ONETRC_FILES" ] || { log "all $ONETRC_FILES files are already in"; return 0; }
+    log "importing files $first..$(( ONETRC_FILES - 1 )) from the requester-pays bucket, $batch at a time"
     while [ "$first" -lt "$ONETRC_FILES" ]; do
         last=$(( first + batch - 1 ))
         [ "$last" -lt "$ONETRC_FILES" ] || last=$(( ONETRC_FILES - 1 ))
-        ch_query "INSERT INTO \`$DB\`.\`$table\` $(trc_select_import "$first" "$last")" \
-            --max_threads "$ONETRC_THREADS" --max_insert_threads "$ONETRC_THREADS" \
-            --min_insert_block_size_rows 10000000 --min_insert_block_size_bytes 1000000000 \
-            --max_memory_usage 20000000000 \
-            || die "the import failed on files $first..$last"
+        # Per batch, not once: five hundred files is twenty minutes and the whole import is
+        # days, which is longer than any temporary credential lives. Renewing here means an
+        # `aws sso login` elsewhere is picked up without restarting the import, and a failure
+        # to renew stops it rather than letting every remaining batch fail in turn.
+        aws_creds_fresh 900 || die "AWS credentials expired; run aws sso login and re-run - the import resumes"
+        trc_install_s3_config
+        qid="1trc-$first-$last"
+        if ! ch_query "INSERT INTO \`$DB\`.\`$table\` $(trc_select_import "$first" "$last")" \
+                --query_id "$qid" \
+                --max_threads "$ONETRC_THREADS" --max_insert_threads "$ONETRC_THREADS" \
+                --min_insert_block_size_rows 10000000 --min_insert_block_size_bytes 1000000000 \
+                --max_memory_usage 20000000000; then
+            # Undo the half of the batch that did commit, so the row count stays a whole
+            # number of files and the next run resumes at a clean boundary instead of
+            # re-importing five hundred files on top of part of themselves.
+            drop_parts_of "$table" "$qid"
+            die "the import failed on files $first..$last"
+        fi
         log "files $first..$last: $(printf "%'d" "$(ch_query "SELECT count() FROM \`$DB\`.\`$table\`")") rows"
         first=$(( last + 1 ))
     done
