@@ -163,13 +163,33 @@ for f in ET.parse('$f').getroot().findall('file'):
 
 # arxiv_load_tarball <key> - download one ~500 MB tarball, extract each paper's text-bearing
 # source, insert, delete. Every byte is billed, so it is downloaded once and never kept.
+# Exit 255 stops the whole run: that is the status xargs treats as fatal, and it is the right
+# answer to an expired login. Thirteen thousand tarballs at four at a time will otherwise
+# churn through the remaining queue failing every download in about a minute, turn a resumable
+# six-hour job into a log full of warnings, and leave nothing to show which failure mattered.
+arxiv_expired() {
+    warn "$1"
+    warn "run: aws sso login --profile ${DATASETS_AWS_PROFILE:-<your profile>}   then re-run this loader;"
+    warn "it resumes from arxiv_tarballs, so nothing already fetched is fetched again."
+    exit 255
+}
+
 arxiv_load_tarball() {
-    local key="$1" dir rows
+    local key="$1" dir rows err
     arxiv_s3_ready || die "AWS credentials are not set; see the README"
+    # Before every tarball, not once at startup. The credentials an Identity Center role issues
+    # last twelve hours and this job runs for six or more, so without this it authenticates
+    # once and then watches its own session expire underneath it.
+    aws_creds_fresh 900 || arxiv_expired "AWS credentials expire within fifteen minutes and could not be renewed"
     dir="$WORK_DIR/$(basename "$key" .tar)"; rm -rf "$dir"; mkdir -p "$dir"
-    if ! aws s3 cp --request-payer requester --region "$ARXIV_S3_REGION" \
-            "s3://$ARXIV_S3_BUCKET/$key" "$dir/t.tar" >/dev/null 2>&1; then
-        warn "$key: download failed"; rm -rf "$dir"; return 1
+    if ! err="$(aws s3 cp --request-payer requester --region "$ARXIV_S3_REGION" \
+            "s3://$ARXIV_S3_BUCKET/$key" "$dir/t.tar" 2>&1 >/dev/null)"; then
+        rm -rf "$dir"
+        case "$err" in
+            *ExpiredToken*|*InvalidClientTokenId*|*"security token"*|*AccessDenied*)
+                arxiv_expired "$key: $(printf '%s' "$err" | head -1 | cut -c1-140)" ;;
+        esac
+        warn "$key: download failed: $(printf '%s' "$err" | head -1 | cut -c1-120)"; return 1
     fi
     python3 "$DATASET_DIR/extract.py" "$dir/t.tar" "$key" > "$dir/rows.jsonl" 2>/dev/null \
         || { warn "$key: extraction failed"; rm -rf "$dir"; return 1; }

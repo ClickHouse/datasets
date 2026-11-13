@@ -81,6 +81,31 @@ load_config() {
     DB="$CLICKHOUSE_DATABASE"
 }
 
+# aws_creds_fresh [<seconds>]
+# Re-export credentials from DATASETS_AWS_PROFILE if the ones in the environment expire within
+# <seconds> (default 900). A long loader exports them once at startup and holds them for
+# hours; an Identity Center role issues credentials that last twelve, so the arXiv load - six
+# hours of 500 MB tarballs - outlives its own authentication and then spends the remainder
+# failing every download in the queue.
+#
+# Cheap enough to call per unit of work: the CLI reads its own cache and only talks to AWS
+# when the cached role session has gone. The useful consequence is that `aws sso login` in
+# another terminal is picked up without restarting anything.
+#
+# Returns non-zero when it cannot get credentials that outlast the margin - which is the
+# signal to stop rather than to carry on failing.
+aws_creds_fresh() {
+    local margin="${1:-900}" now exp
+    [ -n "${DATASETS_AWS_PROFILE:-}" ] || return 0
+    command -v aws >/dev/null 2>&1 || return 0
+    now="$(date -u +%s)"
+    exp="$(date -u -d "${AWS_CREDENTIAL_EXPIRATION:-1970-01-01}" +%s 2>/dev/null || echo 0)"
+    if [ "$((exp - now))" -ge "$margin" ]; then return 0; fi
+    eval "$(aws configure export-credentials --profile "$DATASETS_AWS_PROFILE" --format env 2>/dev/null)" || return 1
+    exp="$(date -u -d "${AWS_CREDENTIAL_EXPIRATION:-1970-01-01}" +%s 2>/dev/null || echo 0)"
+    [ "$((exp - now))" -ge "$margin" ]
+}
+
 ################################################################################
 # Disks
 #
