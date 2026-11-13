@@ -1,7 +1,7 @@
 # NOAA GHCN-Daily — daily weather from 120 thousand land stations worldwide
 
 Daily weather observations (temperature, precipitation, snow, wind, weather type) from about 120 thousand
-land stations worldwide since 1900, over 1.1 billion station-days. The per-measurement source rows are
+land stations worldwide since 1750, over 1.1 billion station-days. The per-measurement source rows are
 pivoted into one row per station and day, quality-flagged values are dropped, and each row is enriched
 with the station coordinates, elevation and name.
 
