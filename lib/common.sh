@@ -459,6 +459,18 @@ create_staging() {
 # is about 196 files, so the same swap is thirty times the requests. For a dataset loaded once this
 # is minutes; for a wide table reloaded on a cron it is the dominant cost of the reload, and the
 # way out is to append rather than replace, not to go back to Compact parts.
+# Replacing a table means dropping what was there, and the server refuses to drop more than
+# max_[table|partition]_size_to_drop - fifty gigabytes by default. That guard is there to stop
+# somebody deleting a terabyte by accident; here the drop is the second half of a swap that has
+# already built the replacement, and every table in this collection over fifty gigabytes would
+# otherwise be unswappable. It cost the rum_archive repair two hours of work at the last step:
+#
+#   Code: 359. Table or Partition in datasets.rum_archive_resources was not dropped.
+#   Reason: 1. Size (1.17 TB) is greater than max_[table/partition]_size_to_drop (50.00 GB)
+#
+# Settings on the statement, not in the server config, so the exemption is exactly here.
+DROP_LIMITS="SETTINGS max_table_size_to_drop = 0, max_partition_size_to_drop = 0"
+
 replace_from_staging() {
     local t="$1" s="${2:-$1_staging}" mode="${3:-${REPLACE_MODE:-copy}}" p
     local new old
@@ -468,17 +480,17 @@ replace_from_staging() {
     for p in $new; do
         if grep -qx "$p" <<<"$old"; then
             if [ "$mode" = move ]; then
-                ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
+                ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p' $DROP_LIMITS"
                 ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
             else
-                ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\`"
+                ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\` $DROP_LIMITS"
             fi
         else
             ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
         fi
     done
     for p in $old; do
-        grep -qx "$p" <<<"$new" || ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p'"
+        grep -qx "$p" <<<"$new" || ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p' $DROP_LIMITS"
     done
     # Asynchronous drop: removing the objects of a big table can take a long time.
     ch_query "DROP TABLE \`$DB\`.\`$s\`"

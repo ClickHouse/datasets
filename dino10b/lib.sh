@@ -44,6 +44,25 @@ dino_load_bvecs() {
     dino_loaded "$rel" && { log "$rel: already loaded"; return 0; }
     path="$(dino_fetch "$rel")" || die "$rel: download failed"
     bytes="$(stat -c %s "$path")"
+
+    # Undo a half-finished attempt before starting. An insert of 200 million rows runs for
+    # twenty-five minutes and the server can go away inside that window - glibc was upgraded by
+    # unattended-upgrades on 2026-11-13 and the libc6 postinst restarted ClickHouse mid-chunk,
+    # leaving 120 million rows of chunk 5 in the table with no ledger row to show for them. A
+    # rerun would then have loaded the chunk again on top of its own debris.
+    #
+    # drop_parts_of is the usual tool and is not enough here: twenty-five minutes is long
+    # enough for the new parts to have merged into older ones, and then there are no parts to
+    # drop. The ids make it easy instead - a chunk owns exactly [first, first + n), so anything
+    # at or above `first` that is not in the ledger is wreckage. A lightweight delete marks it
+    # and merges reclaim it.
+    local stale
+    stale="$(ch_query "SELECT count() FROM \`$DB\`.\`$table\` WHERE id >= $first")"
+    if [ "${stale:-0}" != 0 ]; then
+        log "$rel: $stale rows at or above id $first from an interrupted attempt; removing them"
+        ch_query "DELETE FROM \`$DB\`.\`$table\` WHERE id >= $first" --mutations_sync 2
+    fi
+
     log "$rel: $(numfmt --to=iec "$bytes"), loading from id $first"
     "$WORK_DIR/bvecs2rb" "$first" "$width" < "$path" 2>"$WORK_DIR/n" \
         | ch --max_insert_block_size 100000 --min_insert_block_size_bytes 1000000000 \
