@@ -1,7 +1,7 @@
 # The One Trillion Row Challenge — the same question, multiplied by a thousand
 
 Coiled took [the billion-row challenge](../one_billion_row_challenge/) and multiplied it by a
-thousand. Same schema, same 413 stations, same distribution, same question — min, mean and max per
+thousand. Same schema, same stations, same distribution, same question — min, mean and max per
 station — at a scale where the answer stops being about how fast you can parse a line and starts
 being about how you move a terabyte.
 
@@ -11,6 +11,7 @@ being about how you move a terabyte.
 - Updates: none. A fixed specification, not a feed
 - License: the challenge and its generator are open; the station list is adapted by 1BRC from
   [simplemaps world cities](https://simplemaps.com/data/world-cities), CC BY 4.0
+
 
 ## Tables
 
@@ -43,6 +44,17 @@ row for row; a generated one is comparable only in distribution. For a benchmark
 min/mean/max per station over a trillion normal draws, those agree to several decimal places. For
 anything that depends on the exact bytes, they do not. Two people running
 `CreateMeasurements.java` are in exactly the same position.
+
+## The published data has 412 stations, not 413
+
+The station list is the One Billion Row Challenge's, and it has 413 names. Coiled's trillion-row
+data uses 412 of them: **there is not one row of Zürich in a trillion**. Checked by probing each
+name against the primary index — the other 412 are all present, nothing appears in the data that
+is not on the list, and the name in `one_trillion_row_challenge_stations` is correctly encoded
+(`5AC3BC72696368`), so this is not a mojibake problem at our end.
+
+It matters if you compare the two load paths. The generator here draws from all 413; the import
+from Coiled's bucket gives 412. The monitor accepts either.
 
 ## What it costs, either way
 

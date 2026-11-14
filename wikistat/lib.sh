@@ -149,8 +149,20 @@ pc_month() {
     [ "$n" -gt 0 ] || { rm -rf "$dir" "$list" "$todo"; warn "$ym: nothing downloaded"; return 1; }
 
     staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")"
-    if ! ch_query "INSERT INTO \`$DB\`.\`$staged\` $(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")
-                   SETTINGS max_insert_threads = ${PC_THREADS:-8}, input_format_allow_errors_ratio = 0.001"; then
+    # clickhouse-local reads the files, not the server. `/home/ubuntu` is 0750 and the server
+    # runs as `clickhouse`, so a server-side `file('/home/ubuntu/datasets/.state/...')` cannot
+    # even stat the directory: it fails with `posix_stat ... Permission denied`, which reads
+    # like a corrupt path rather than what it is. This loader did that for 82 consecutive
+    # months between 2026-11-09 and 2026-11-14 - downloading 40-65 GB from Wikimedia, failing
+    # the insert, deleting the files and moving on - and loaded not one row. The warning was
+    # in the log every time and the table stayed empty, because a month that fails is a month
+    # with no ledger rows, and nothing was watching an empty ledger.
+    #
+    # Every other loader here reads local files through `ch_insert_local` for this reason.
+    local insert_args=(--max_threads "${PC_THREADS:-8}" --input_format_allow_errors_ratio 0.001)
+    CH_INSERT_ARGS=(--max_insert_threads "${PC_THREADS:-8}")
+    if ! ch_insert_local "$staged" "$(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")" \
+                         "${insert_args[@]}"; then
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
         rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed"; return 1
     fi
@@ -177,9 +189,23 @@ pc_backfill() {
     pc_months > "$months"
     [ -s "$months" ] || die "could not list $PC_BASE - the dumps host is not serving us"
     log "$(grep -c . "$months") month(s) between $PC_FIRST and $PC_LAST"
+    # Two consecutive months that download fine and then fail to load is a bug in this script,
+    # not weather. The first version of this loop treated every failure as transient and went
+    # on to the next month; it ran for five days, fetched 82 months and loaded none of them,
+    # and the only evidence was a warning per month in a log nobody reads. A load failure now
+    # stops the run on the second one.
+    local load_fails=0
     while read -r ym; do
         [ -n "$ym" ] || continue
-        pc_month "$ym" || true
+        if pc_month "$ym"; then
+            load_fails=0
+        elif [ ! -e "$(pc_blocked_mark)" ]; then
+            load_fails=$((load_fails + 1))
+            [ "$load_fails" -lt 2 ] \
+                || die "$ym and the month before it downloaded but would not load. That is this
+     script's problem, not the source's; the earlier months that did load are in
+     wikistat_pagecounts_old_files and a re-run continues from there."
+        fi
         if [ -e "$(pc_blocked_mark)" ]; then
             rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
             die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
