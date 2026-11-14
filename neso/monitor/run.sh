@@ -141,5 +141,8 @@ assert_query "the demand history starts in 2001 and reaches the last month or so
        AND max(time) >= now() - INTERVAL 42 DAY
     FROM \`$DB\`.neso_demand"
 assert_fresh neso_demand time '42 DAY'
-assert_fresh neso_generation_mix time '7 DAY'
+# 21 days, not 7. The resource is rewritten daily - its last_modified was 16:15 today - but
+# the data inside it runs about ten days behind: on 2026-11-14 the CSV ended at 2026-11-04
+# 23:30. Seven days asserted a lag NESO does not keep to.
+assert_fresh neso_generation_mix time '21 DAY'
 monitor_finish

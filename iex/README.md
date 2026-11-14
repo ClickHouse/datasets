@@ -8,7 +8,11 @@ exchange's own raw multicast capture.
 
 - Source: [IEX HIST](https://iextrading.com/trading/market-data/) — the TOPS feed, as published
 - Coverage: 2016-12-12 to yesterday, 2,491 trading days
-- Updates: daily; IEX publishes a day's capture the following morning
+- Updates: daily; IEX publishes a day's capture the following morning. **The index API is
+  gone** — `iextrading.com/api/1.0/hist` has answered 403 since some time between 2026-10-17
+  and 2026-11-14, for every user agent and on `api.iextrading.com` too. The captures it
+  indexed are all still public at a URL that is a pure function of the date, so the loader
+  falls back to constructing it and asking for a HEAD; see the note in `lib.sh`
 - License: free to use **and to redistribute**, with the attribution above
 
 ## Tables

@@ -35,17 +35,66 @@ IEX_HIST_API="${IEX_HIST_API:-https://iextrading.com/api/1.0/hist}"
 IEX_JOBS="${IEX_JOBS:-4}"
 IEX_FEED="${IEX_FEED:-TOPS}"
 
+# The captures outlived their index.
+#
+# `https://iextrading.com/api/1.0/hist` has returned 403 from nginx since some time between
+# 2026-10-17 and 2026-11-14, for every user agent and for `api.iextrading.com` too, while the
+# marketing page beside it still serves 200. The files it indexed are all still there and still
+# public: `storage.googleapis.com/iex/data/feeds/<YYYYMMDD>/<YYYYMMDD>_IEXTP1_TOPS1.6.pcap.gz`
+# answered 206 for every trading day probed up to 2026-11-13. The bucket refuses to be listed
+# (`storage.objects.list` denied to anonymous callers), so there is no enumerating it - but the
+# name is a pure function of the date, and a HEAD says whether a day exists and how big it is.
+#
+# So: the index when it can be had, and construction when it cannot. The index is still the
+# better source where it works, because it carries the feed versions and it is the only way to
+# know about the TOPS 1.5/1.6 overlap of late 2017.
+IEX_DIRECT_BASE="${IEX_DIRECT_BASE:-https://storage.googleapis.com/iex/data/feeds}"
+IEX_DIRECT_VERSION="${IEX_DIRECT_VERSION:-1.6}"
+
+# iex_direct_url <YYYYMMDD> - where that day's capture would be if it exists.
+iex_direct_url() {
+    printf '%s/%s/%s_IEXTP1_%s%s.pcap.gz' \
+        "$IEX_DIRECT_BASE" "$1" "$1" "$IEX_FEED" "$IEX_DIRECT_VERSION"
+}
+
+# iex_direct_size <YYYYMMDD> - the capture's size in bytes, or nothing if there is no such day.
+iex_direct_size() {
+    curl -sSI --max-time 120 "$(iex_direct_url "$1")" 2>/dev/null \
+        | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+).*/\1/p' | tail -1
+}
+
 # iex_index <dest> - the published index of every day and feed, 1.4 MB of JSON.
+#
+# Refetched when it is a day old, because a cached copy that is never refreshed is a dataset
+# that stops: this read `[ -s "$dest" ] ||` and kept answering from a hist.json written on
+# 2026-10-17 for as long as the working directory survived. A failed refetch is not fatal when
+# there is a cached copy - that is the 403 case, and iex_days_available fills in past the end
+# of the cache by construction.
 iex_index() {
-    local dest="$1"
-    [ -s "$dest" ] || fetch "$IEX_HIST_API" "$dest" || die "could not read the IEX history index"
+    local dest="$1" checked="$1.checked"
+    # The age gate is on a marker beside the file, not on the file. iex_entry calls this once
+    # per day loaded, so gating on hist.json's own mtime means a failed refresh is retried -
+    # and warned about - for every day in the run: twenty 403s and twenty identical lines in
+    # the log. The marker is touched whether the refresh worked or not, so one attempt a day
+    # is all that happens, and hist.json keeps the mtime that says how old the data in it is.
+    if [ ! -s "$dest" ] || [ ! -e "$checked" ] || [ -n "$(find "$checked" -mmin +1440 2>/dev/null)" ]; then
+        touch "$checked"
+        if ! FETCH_FORCE=1 fetch "$IEX_HIST_API" "$dest" 2>/dev/null; then
+            [ -s "$dest" ] || { warn "the IEX history index could not be read and there is no cached copy"; return 1; }
+            warn "the IEX history index could not be refreshed; using the cached copy of $(date -u -r "$dest" +%Y-%m-%d)"
+        fi
+    fi
     echo "$dest"
 }
 
-# iex_days_available - every date the index lists a TOPS capture for, oldest first.
+# iex_days_available - every date with a TOPS capture, oldest first: what the index lists, then
+# everything after the end of the index that a HEAD can find. Weekdays only - the market is not
+# open at the weekend and probing Saturdays is two requests a week spent on 404s.
 iex_days_available() {
-    local idx; idx="$(iex_index "$WORK_DIR/hist.json")"
-    python3 -c "
+    local idx last d today_ymd
+    : > "$WORK_DIR/days.txt"
+    if idx="$(iex_index "$WORK_DIR/hist.json")"; then
+        python3 -c "
 import json, sys
 d = json.load(open(sys.argv[1]))
 feed = sys.argv[2]
@@ -54,7 +103,28 @@ for day in sorted(d):
         if e.get('feed') == feed:
             print(day)
             break
-" "$idx" "$IEX_FEED"
+" "$idx" "$IEX_FEED" > "$WORK_DIR/days.txt"
+    fi
+    last="$(tail -1 "$WORK_DIR/days.txt")"
+    cat "$WORK_DIR/days.txt"
+    # With neither index nor cache - a fresh working directory while the API is still 403 -
+    # the ledger is the floor. It knows the last day that loaded, which is all the probe needs.
+    if [ -z "$last" ]; then
+        last="$(ch_query "SELECT ifNull(max(formatDateTime(date, '%Y%m%d')), '')
+                          FROM \`$DB\`.iex_days WHERE feed = '$IEX_FEED'" 2>/dev/null || true)"
+        [ -n "$last" ] || { warn "no index, no cached index and nothing in iex_days: cannot tell which days exist"; return 1; }
+        log "the index is unavailable; probing forward from the last day in iex_days, $last"
+    fi
+
+    today_ymd="$(date -u +%Y%m%d)"
+    d="$(date -u -d "$last + 1 day" +%Y%m%d)"
+    while [ "$d" -lt "$today_ymd" ]; do
+        case "$(date -u -d "$d" +%u)" in
+            6|7) ;;
+            *) [ -z "$(iex_direct_size "$d")" ] || echo "$d" ;;
+        esac
+        d="$(date -u -d "$d + 1 day" +%Y%m%d)"
+    done
 }
 
 # iex_entry <date> - 'link<TAB>version<TAB>size' for that day's capture.
@@ -70,8 +140,10 @@ for day in sorted(d):
 # of November 2017 were recorded with zero quotes, zero trades and zero events and nothing
 # complained. Size is the unambiguous discriminator here - three orders of magnitude apart.
 iex_entry() {
-    local idx; idx="$(iex_index "$WORK_DIR/hist.json")"
-    python3 -c "
+    local idx; idx="$(iex_index "$WORK_DIR/hist.json")" || idx=/dev/null
+    [ -s "$idx" ] || { iex_entry_direct "$1"; return; }
+    local from_index
+    from_index="$(python3 -c "
 import json, sys
 d = json.load(open(sys.argv[1]))
 best = None
@@ -82,7 +154,19 @@ for e in d.get(sys.argv[2], []):
         best = e
 if best is not None:
     print('%s\t%s\t%s' % (best['link'], best.get('version', ''), best.get('size', 0)))
-" "$idx" "$1" "$IEX_FEED"
+" "$idx" "$1" "$IEX_FEED")"
+    if [ -n "$from_index" ]; then
+        printf '%s\n' "$from_index"
+    else
+        iex_entry_direct "$1"
+    fi
+}
+
+# iex_entry_direct <YYYYMMDD> - the same three fields for a day the index does not know about.
+iex_entry_direct() {
+    local size; size="$(iex_direct_size "$1")"
+    [ -n "$size" ] || return 0
+    printf '%s\t%s\t%s\n' "$(iex_direct_url "$1")" "$IEX_DIRECT_VERSION" "$size"
 }
 
 # iex_note <date> <version> <bytes> <quotes> <trades> <trades_loaded> <events> <events_loaded> <dups>

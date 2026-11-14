@@ -246,13 +246,27 @@ neso_load_demand() {
     fi
     rm -f "$csv"
     rows="$(inserted_rows "$qid")"
+    # Cumulative, not the increment. neso_loaded is a ReplacingMergeTree keyed on
+    # (resource, year), so writing what this run inserted means the row for the current year
+    # ends up holding one day's worth - 960 on 2026-11-14 - while neso_demand holds the
+    # 284,120 of the year so far. The monitor compares the two and had been red since January.
+    # A finished year is loaded once and the two numbers coincide, which is why it took a
+    # current year to show.
+    #
+    # Still two independent counts: the increment comes from query_log and is added to what
+    # the ledger already claimed, so neither number is read from neso_demand. A reload of a
+    # year with the table emptied first has to clear that year's ledger row too, or this keeps
+    # counting from the old total.
+    local prev
+    prev="$(ch_query "SELECT ifNull(max(rows), 0) FROM \`$DB\`.neso_loaded FINAL
+                      WHERE resource = 'demand' AND year = $year" 2>/dev/null || echo 0)"
     # Nothing new is the normal answer for a year already loaded, not a failure.
     if [ "${rows:-0}" = 0 ]; then
         log "demand $year: nothing newer than $after"
-        neso_note demand "$year" 0 "$source_rows" "$bytes"
+        neso_note demand "$year" "${prev:-0}" "$source_rows" "$bytes"
         return 0
     fi
-    neso_note demand "$year" "$rows" "$source_rows" "$bytes"
+    neso_note demand "$year" "$(( ${prev:-0} + rows ))" "$source_rows" "$bytes"
     log "demand $year: $(printf "%'d" "$rows") rows from $(printf "%'d" "$source_rows") settlement periods"
 }
 
