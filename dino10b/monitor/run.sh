@@ -10,8 +10,10 @@ assert_query "the training split is the published 99 million" \
 assert_query "ground truth covers all sixteen scales, ten neighbours a query" \
     "SELECT count() = 16000000 AND uniqExact(subset) = 16 AND max(rank) = 10
      FROM \`$DB\`.dino10b_ground_truth"
+# arraySort, because groupUniqArray returns its elements in hash order - the sixteen scales
+# were all present and the comparison still failed.
 assert_query "the scales are the sixteen the benchmark publishes" \
-    "SELECT groupUniqArray(subset) = [100000, 200000, 500000, 1000000, 2000000, 5000000,
+    "SELECT arraySort(groupUniqArray(subset)) = [100000, 200000, 500000, 1000000, 2000000, 5000000,
                                       10000000, 20000000, 50000000, 100000000, 200000000,
                                       500000000, 1000000000, 2000000000, 5000000000,
                                       10000000000]

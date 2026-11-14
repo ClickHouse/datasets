@@ -44,7 +44,7 @@ MLAB_FETCH="${MLAB_FETCH:-16}"
 # The four coarse scopes are 276,519 objects and answer nearly every question of this data; city x
 # AS is 72% of the bucket, for slices that are often a handful of tests. All of it is loaded, in
 # that order, so that an interrupted backfill has the useful part of it.
-MLAB_SCOPES="${MLAB_SCOPES:-continent country region asn continent_asn country_asn region_asn city city_asn}"
+MLAB_SCOPES="${MLAB_SCOPES:-continent country region asn continent_asn country_asn region_asn city city_asn county county_asn}"
 MLAB_CURL=(curl -sS --fail --retry 5 --retry-delay 3 --max-time 600 -L)
 
 # mlab_keys - every object in the bucket, cached for a week.
@@ -124,7 +124,22 @@ mlab_scope_of() {
         1) base=continent; id="${p[1]}" ;;
         2) base=country;   id="${p[2]}" ;;
         3) base=region;    id="${p[3]}" ;;
-        *) base=city;      id="${p[3]}/${p[4]}" ;;
+        *)
+            # A US county is not a city. M-Lab publishes county aggregates at
+            # v0/NA/US/counties/<FIPS>/..., which has the same component count as a city path
+            # and was being labelled `city` with a scope id of `counties/01001` - 34 million
+            # rows claiming to be cities of a region called "counties".
+            if [ "${p[3]}" = counties ]; then
+                base=county; id="${p[4]}"
+            else
+                # Every component from the city onwards, not just the first. A city name can
+                # contain a slash - `Areias/Barro` in Pernambuco - and taking p[4] alone
+                # truncated the id to `BR-PE/Areias`, which is a different place and collides
+                # with the real Areias. 230 million rows disagreed with their own city column.
+                local rest; rest="$(IFS=/; echo "${p[*]:4:$(( gend - 4 ))}")"
+                base=city; id="${p[3]}/$rest"
+            fi
+            ;;
     esac
     if [ "$asn_at" -gt 0 ]; then
         printf '%s_asn\t%s/%s\t%s\n' "$base" "$id" "${p[$(( asn_at + 1 ))]}" "$year"
@@ -192,7 +207,11 @@ mlab_load_batch() {
         [ -n "$key" ] || continue
         n=$((n + 1)); printf -v idx '%06d' "$n"
         IFS=$'\t' read -r scope scope_id year < <(mlab_scope_of "$key")
-        printf '%s\t%s\t%s\t%s\t%s\n' "$idx" "$key" "$scope" "$scope_id" "$year" >> "$map.all"
+        # The AS number comes from the path as well as the JSON. For continent_asn objects the
+        # JSON carries no `asn` field at all, so the column was 0 for 34 million rows whose
+        # scope id ends in the very number that is missing from them.
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+            "$idx" "$key" "$scope" "$scope_id" "$year" "$(mlab_asn_of "$key")" >> "$map.all"
     done < <(comm -23 <(sort -u "$list") "$have")
 
     # One curl, many connections. A batch of several hundred objects fetched one at a time is
@@ -249,7 +268,8 @@ FROM (
 ) AS d
 INNER JOIN (
     SELECT * FROM file('$1/map.tsv', TSV,
-                       'idx String, key String, scope String, scope_id String, year UInt16')
+                       'idx String, key String, scope String, scope_id String, year UInt16,
+                        asn_path UInt32')
 ) AS m USING (idx)
 WHERE $MLAB_ROW_FILTER
 SQL
@@ -274,7 +294,7 @@ SELECT m.scope AS scope, m.scope_id AS scope_id,
        toDate(JSONExtractString(r, 'date')) AS date,
        toFloat32(JSONExtractFloat(r, 'bucket_min')) AS bucket_min,
        toFloat32(JSONExtractFloat(r, 'bucket_max')) AS bucket_max,
-       toUInt32(JSONExtractUInt(r, 'asn')) AS asn,
+       if(JSONExtractUInt(r, 'asn') != 0, toUInt32(JSONExtractUInt(r, 'asn')), m.asn_path) AS asn,
        JSONExtractString(r, 'continent_code') AS continent_code,
        JSONExtractString(r, 'country_code') AS country_code,
        JSONExtractString(r, 'ISO3166_2region1') AS region_code,
