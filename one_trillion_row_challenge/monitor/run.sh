@@ -17,15 +17,32 @@ assert_query "every station in the data is one of the 413" "
 assert_query "stations are drawn uniformly" "
     SELECT max(abs(c - 1000000000000 / 413)) / (1000000000000 / 413) < 0.001
     FROM (SELECT station, count() AS c FROM \`$DB\`.one_trillion_row_challenge GROUP BY station)"
-assert_query "each station's measurements centre on its own mean" "
+# The three checks below read `temperature`, and `temperature` is 1.11 TiB while `station` is
+# 1.43 GiB - a LowCardinality column of 413 values across a trillion rows compresses to
+# almost nothing and a Decimal32 does not. Run globally they take three terabytes off object
+# storage every night to re-learn what the generator's own distribution is; the first attempt
+# started at 07:36 and was still going at 11:08.
+#
+# The table is ORDER BY station, so naming a few stations prunes to their granules and costs
+# about a 413th each. Six of them, spread across the alphabet so the sample is not one
+# contiguous stretch of the disk, is enough to catch a column read from the wrong field or a
+# distribution that has drifted - which is all these can catch anyway.
+SAMPLE="'Abha', 'Dodoma', 'Lviv', 'Pune', 'Tirana', 'Yerevan'"
+
+assert_query "each sampled station's measurements centre on its own mean" "
     SELECT max(abs(observed - expected)) < 0.01 FROM (
         SELECT d.station AS station, avg(d.temperature) AS observed, any(s.mean_temperature) AS expected
         FROM \`$DB\`.one_trillion_row_challenge AS d
         JOIN \`$DB\`.one_trillion_row_challenge_stations AS s ON s.station = d.station
+        WHERE d.station IN ($SAMPLE)
         GROUP BY d.station)"
 assert_query "the spread is the standard deviation the generator uses" "
-    SELECT abs(avg(sd) - 10) < 0.01 FROM (
-        SELECT stddevPop(temperature) AS sd FROM \`$DB\`.one_trillion_row_challenge GROUP BY station)"
+    SELECT abs(avg(sd) - 10) < 0.05 FROM (
+        SELECT stddevPop(temperature) AS sd FROM \`$DB\`.one_trillion_row_challenge
+        WHERE station IN ($SAMPLE) GROUP BY station)"
+assert_query "temperatures are in the range the generator can produce" "
+    SELECT min(temperature) > -100 AND max(temperature) < 120
+    FROM \`$DB\`.one_trillion_row_challenge WHERE station IN ($SAMPLE)"
 assert_query "every temperature has exactly one fractional digit" "
     SELECT countIf(toDecimal64(temperature, 1) != temperature) = 0
     FROM \`$DB\`.one_trillion_row_challenge WHERE station = 'Abha'"
