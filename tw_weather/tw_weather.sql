@@ -2,7 +2,7 @@
 ATTACH TABLE datasets.tw_weather UUID '11a3add0-8c23-5329-9fda-acc2c0d8c69c'
 (
     StationId LowCardinality(String),
-    MeasuredDate DateTime,
+    MeasuredDate DateTime64(0),
     StnPres Nullable(Float32) COMMENT 'Station pressure, hPa',
     SeaPres Nullable(Float32) COMMENT 'Sea level pressure, hPa',
     Tx Nullable(Float32) COMMENT 'Temperature, C',

@@ -40,9 +40,13 @@ assert_query "articles carry their source" "
 assert_query "text_bytes matches the text" "
     SELECT countIf(abs(toInt64(text_bytes) - toInt64(lengthUTF8(text))) > length(text)) = 0
     FROM (SELECT text_bytes, text FROM \`$DB\`.wikipedia LIMIT 10000)"
-# Wikitext, not rendered HTML: the dump ships source with templates unexpanded.
+# Wikitext, not rendered HTML: the dump ships source with templates unexpanded. Bounded rather
+# than forbidden, because 392 pages of 171 million do start with a doctype or an <html> - people
+# paste HTML into wiki pages, and a page in the Template or Help namespace quoting a document is
+# the commonest case. What this is for is a loader that has switched to the rendered dump, and
+# that would not be 0.0002% of pages.
 assert_query "the text is wikitext, not HTML" "
-    SELECT countIf(startsWith(text, '<!DOCTYPE') OR startsWith(text, '<html')) = 0
+    SELECT countIf(startsWith(text, '<!DOCTYPE') OR startsWith(text, '<html')) / count() < 0.0001
     FROM \`$DB\`.wikipedia"
 assert_query "revisions are dated plausibly" "
     SELECT min(revision_time) > '2001-01-01' AND max(revision_time) <= now() + INTERVAL 1 DAY

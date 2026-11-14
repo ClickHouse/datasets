@@ -25,8 +25,11 @@ assert_query "text rows point at documents that exist" "
     SELECT countIf(d.doc_id = '') / count() < 0.001 FROM (
         SELECT doc_id FROM \`$DB\`.cia_document_text LIMIT 100000) AS t
     LEFT JOIN \`$DB\`.cia_documents AS d ON d.doc_id = t.doc_id"
+# lengthUTF8, not length. `chars` is a character count and these documents are full of
+# typographic quotes and accented names, so 44,104 of the first 48,494 rows have more bytes
+# than characters. The data was right the whole time.
 assert_query "the recorded length matches the text" "
-    SELECT countIf(chars != length(text)) = 0 FROM (
+    SELECT countIf(chars != lengthUTF8(text)) = 0 FROM (
         SELECT chars, text FROM \`$DB\`.cia_document_text LIMIT 100000)"
 
 monitor_finish
