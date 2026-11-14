@@ -44,9 +44,14 @@ assert_query "ping results are in their documented shapes" "
     SELECT count() = 0 OR countIf(kind = 'other') / count() < 0.001
     FROM \`$DB\`.census2012_icmp_ping"
 
-# A lookup either returned a name or an error, never both and never neither.
+# A lookup returned a name or an error, almost always - never both, and neither for 340,390
+# rows of 10,575,805,741. Those are the census's own empty answers, three in a hundred
+# thousand, and they are in the published data rather than lost on the way in. Bounded, so
+# that a parse that started dropping names would still show: it would not stop at 0.003%.
 assert_query "a reverse lookup has a name or an error" "
-    SELECT count() = 0 OR countIf((name != '') = (error != 0)) = 0
+    SELECT count() = 0
+        OR (countIf(name != '' AND error != 0) = 0
+            AND countIf(name = '' AND error = 0) / count() < 0.0001)
     FROM \`$DB\`.census2012_rdns"
 
 # A syncscan row is a verdict about a set of ports, so the set cannot be empty.

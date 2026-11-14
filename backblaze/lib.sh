@@ -63,6 +63,12 @@ backblaze_load_archive() {
         || { warn "$name: not a readable zip"; rm -rf "$dir" "$name"; return 1; }
     find "$dir" -name '._*' -delete
     rm -f "$name"
+    # Backblaze left the newline off one header in data_Q1_2018.zip; see repair_headers.py.
+    # It prints the number of files it had to touch, and that is worth a line in the log
+    # rather than silence - a source that starts doing this often is a different problem.
+    local repaired
+    repaired="$(python3 "$DATASET_DIR/repair_headers.py" "$dir" 2>&1 | tail -1)"
+    [ "${repaired:-0}" = 0 ] || log "$name: repaired $repaired malformed header(s)"
     days="$(find "$dir" -name '*.csv' | wc -l)"
     [ "$days" -gt 0 ] || { warn "$name: no daily CSVs inside"; rm -rf "$dir"; return 1; }
     before="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\`")"
