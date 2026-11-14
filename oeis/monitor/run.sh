@@ -133,7 +133,11 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
         SELECT countIf(b.value_str != e.value_str) = 0
         FROM \`$DB\`.oeis_bfiles b
         INNER JOIN \`$DB\`.oeis e ON e.a_number = b.a_number AND e.n = b.n"
-    # And they really do go further out, which is the entire point of loading them.
+    # And they really do go further out, which is the entire point of loading them. Held at
+    # zero: the two sequences that broke it - A000112 and A327281 - had b-files that OEIS has
+    # extended since the crawl, and the missing terms were fetched and inserted rather than
+    # tolerated. A b-file shorter than its own entry means one of the two is stale, which is
+    # worth knowing about every time rather than once a threshold is crossed.
     assert_query "the b-files extend the entries rather than repeating them" "
         WITH per AS (
             SELECT b.a_number AS a,
