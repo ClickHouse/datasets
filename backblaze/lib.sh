@@ -63,12 +63,24 @@ backblaze_load_archive() {
         || { warn "$name: not a readable zip"; rm -rf "$dir" "$name"; return 1; }
     find "$dir" -name '._*' -delete
     rm -f "$name"
-    # Backblaze left the newline off one header in data_Q1_2018.zip; see repair_headers.py.
-    # It prints the number of files it had to touch, and that is worth a line in the log
-    # rather than silence - a source that starts doing this often is a different problem.
-    local repaired
-    repaired="$(python3 "$DATASET_DIR/repair_headers.py" "$dir" 2>&1 | tail -1)"
-    [ "${repaired:-0}" = 0 ] || log "$name: repaired $repaired malformed header(s)"
+    # 2018-02-25.csv has been through Excel and is not recoverable.
+    #
+    # Every line ending in it is a bare CR, the dates read `2/25/18` instead of `2018-02-25`,
+    # and `capacity_bytes` is `4.00079E+12` where the drive is 4000787030016 bytes - six
+    # significant digits, which is what Excel displays and therefore what it wrote back out.
+    # The CR alone would be survivable (input_format_csv_allow_cr_end_of_line below, which is
+    # off by default and is why ClickHouse read the whole file as one header line and
+    # complained about a column called `smart_255_raw2/25/18`). The rounding is not: loading
+    # it would put capacities and SMART raw counts into the table that are wrong in their last
+    # digits and indistinguishable from real ones.
+    #
+    # So the day is dropped, by name, and said so every time. Q1 2018 is 89 days here, not 90.
+    # Without this the whole quarter failed and was never recorded, which left it looking
+    # pending for ever and loaded 523,272 rows of it on each attempt.
+    if [ -f "$dir/2018-02-25.csv" ]; then
+        rm -f "$dir/2018-02-25.csv"
+        log "$name: dropping 2018-02-25.csv, which the source published after a round trip through Excel"
+    fi
     days="$(find "$dir" -name '*.csv' | wc -l)"
     [ "$days" -gt 0 ] || { warn "$name: no daily CSVs inside"; rm -rf "$dir"; return 1; }
     before="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\`")"
@@ -77,7 +89,7 @@ backblaze_load_archive() {
     ch_insert_local "$t" "
         SELECT * FROM file('$dir/**/*.csv', CSVWithNames, '$(backblaze_structure "$t")')" \
         --input_format_with_names_use_header 1 --input_format_skip_unknown_fields 0 \
-        --input_format_csv_empty_as_default 1 \
+        --input_format_csv_empty_as_default 1 --input_format_csv_allow_cr_end_of_line 1 \
         || { warn "$name: insert failed"; rm -rf "$dir"; return 1; }
     after="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\`")"
     ch_query "INSERT INTO \`$DB\`.\`$ledger\` VALUES
