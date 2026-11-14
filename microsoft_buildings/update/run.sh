@@ -26,8 +26,14 @@ msb_guard_release "$index"
 
 # What is already in, as "country<TAB>quadkey", so the comparison is a plain join on sorted text
 # rather than 30,000 round trips.
+# Two columns, not one string with a tab in it. `SELECT country || '\t' || quadkey` builds a
+# value that contains a tab, and TabSeparated output escapes a tab inside a value as the two
+# characters \t - so every line came back as `Japan\t1330231` with a backslash in it, matched
+# nothing in the Python set, and the update decided all 30,344 files were new. It reloaded the
+# entire collection on top of itself on 2026-11-14 and the table went from 1,410,074,164 rows
+# to exactly twice that. Letting the format put the separator in is the whole fix.
 done_f="$WORK_DIR/loaded.tsv"
-ch_query "SELECT country || '\t' || quadkey FROM \`$DB\`.microsoft_buildings_files FINAL" 2>/dev/null | sort -u > "$done_f" || : > "$done_f"
+ch_query "SELECT country, quadkey FROM \`$DB\`.microsoft_buildings_files FINAL FORMAT TabSeparated" 2>/dev/null | sort -u > "$done_f" || : > "$done_f"
 
 todo="$WORK_DIR/todo.tsv"; : > "$todo"
 python3 - "$index" "$done_f" "${MSB_ONLY:-}" "${MSB_LIMIT:-0}" >> "$todo" <<'PY'

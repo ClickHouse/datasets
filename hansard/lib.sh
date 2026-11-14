@@ -112,6 +112,17 @@ hansard_one() {
     rm -f "$xml" "$stats"
 
     if [ "${speeches:-0}" -gt 0 ]; then
+        # The day's rows go before the day's rows arrive. This is reached for a day that is
+        # already loaded whenever the site offers a newer scrape version - and it was reached
+        # for days that were not stale at all until 2026-11-09, when the pending calculation
+        # compared an unversioned day's `` against the `a` the ledger records and made every
+        # one of them permanently pending. hansard_speeches is a plain MergeTree, so each of
+        # those re-fetches appended a second copy in silence: 12,946 days and 2,446,102 rows
+        # of it by 2026-11-14, against a ledger that records one load per day and so agreed
+        # with nothing. chamber and date lead the sort key, so this reads one day's granules.
+        ch_query "DELETE FROM \`$DB\`.hansard_speeches
+                  WHERE chamber = '$chamber' AND date = '$date'" --mutations_sync 2 >/dev/null \
+            || { rm -f "$tsv"; warn "$chamber $date: could not clear the previous copy"; return 1; }
         ch --query "INSERT INTO \`$DB\`.hansard_speeches FORMAT TSV" < "$tsv" \
             || { rm -f "$tsv"; warn "$chamber $date: insert failed"; return 1; }
     fi
