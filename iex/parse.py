@@ -194,7 +194,16 @@ def main():
             base = base[: -len(suffix)]
 
     counts = Counter()
-    seen_offsets = set()
+    # The highest stream offset seen in each session, not every offset in the day.
+    #
+    # IEX-TP numbers a segment by the byte offset of its first message in the stream, so within
+    # a session the offsets are strictly increasing and a retransmission is a segment whose
+    # offset has already been passed. Keeping the whole set made this parser hold one Python
+    # int per segment for a day: 35.8 GB resident on 2026-11-05, four of them at once under
+    # IEX_JOBS=4, which is most of a 247 GB machine and took the background jobs of everything
+    # else down with it. A session's high-water mark is one integer and answers the same
+    # question.
+    high_offset = {}
     dup_segments = 0
     opener = gzip.open if path.endswith(".gz") else open
 
@@ -220,10 +229,11 @@ def main():
                 continue
             # Retransmissions repeat a stream offset. Counting them twice would put the same
             # trade in the table twice.
-            if offset in seen_offsets:
+            prev = high_offset.get(_sess)
+            if prev is not None and offset <= prev:
                 dup_segments += 1
                 continue
-            seen_offsets.add(offset)
+            high_offset[_sess] = offset
 
             pos = 40
             end = min(len(payload), 40 + plen) if plen > 0 else len(payload)
