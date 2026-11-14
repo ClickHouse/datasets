@@ -165,8 +165,12 @@ peeringdb_load_unit() {
     local dir="$WORK_DIR/$date"
     local total=0 entity table qid rows
     # The query ids are kept so that a failure part-way through can undo the entities that already
-    # landed. Recomputing them from the clock would not match what was used, which is how a
-    # rollback quietly becomes a no-op and the retry doubles the day.
+    # landed, and they are a pure function of the day so that a *previous* run's parts can be
+    # dropped too. They used to carry the clock, which made them unrepeatable: the ledger row is
+    # written after the last entity, so a run that lost the writer in that gap left a day fully
+    # loaded, unrecorded and therefore still pending - and the next run had no way to name what
+    # the last one wrote. Four days of December 2019 are in these tables exactly twice for that
+    # reason, 155,449 rows.
     local -a done_qids=() done_tables=()
     rm -rf "$dir"; mkdir -p "$dir"
 
@@ -181,7 +185,13 @@ peeringdb_load_unit() {
     for entity in $PEERINGDB_ENTITIES; do
         table="$(peeringdb_table_of "$entity")"
         [ -s "$dir/$entity.jsonl" ] || continue
-        qid="pdb-$entity-$date-$(date -u +%s)"
+        qid="pdb-$entity-$date"
+        # Whatever an earlier attempt at this entity-day left behind, before writing it again.
+        # Cheap and precise while those parts are still their own; a day old enough to have
+        # merged into its neighbours needs the hand repair the four days of 2019 got, because
+        # snapshot_date does not lead any of these sort keys and a delete by day would read
+        # the whole table.
+        drop_parts_of "$table" "$qid" 2>/dev/null || true
         if ! INSERT_QUERY_ID="$qid" ch_insert_local "$table" "$(peeringdb_select "$entity" "$dir" "$date")"; then
             warn "$date: $entity failed"
             # Undo this day entirely rather than leave it half there: the ledger has no row yet,
