@@ -18,10 +18,13 @@ assert_query "every track belongs to a release" "
 assert_query "track counts agree with the tracklists" "
     SELECT abs(sum(track_count) - (SELECT count() FROM \`$DB\`.discogs_tracks)) < 1000
     FROM \`$DB\`.discogs_releases"
-# Not zero: about 130 masters of 2.6 M name a main release that is not in the dump, which is Discogs'
-# own inconsistency - a release deleted after the master was written - and not something a load can fix.
+# Not zero: 3,839 masters of 2,608,936 - 0.15% - name a main release that is not in the dump,
+# which is Discogs' own inconsistency, a release deleted after the master was written, and not
+# something a load can fix. It was about 130 when this was written and each monthly dump brings
+# a few hundred more, so the bound is 0.5% rather than 0.1%; a load that actually lost releases
+# would miss them by whole percent.
 assert_query "almost every master's main release exists" "
-    SELECT count() / (SELECT count() FROM \`$DB\`.discogs_masters) < 0.001 FROM (
+    SELECT count() / (SELECT count() FROM \`$DB\`.discogs_masters) < 0.005 FROM (
         SELECT main_release AS id FROM \`$DB\`.discogs_masters WHERE main_release > 0
     ) AS m LEFT ANTI JOIN \`$DB\`.discogs_releases AS r USING (id)"
 assert_query "most releases carry a country and a format" "

@@ -121,7 +121,14 @@ gaia_load_file() {
     unset CH_INSERT_ARGS
 
     for name in "${ok[@]}"; do
-        n="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE source_id BETWEEN $(gaia_sid_min "$name") AND $(gaia_sid_max "$name")")"
+        # FINAL, because this runs seconds after the insert and gaia_source is a
+        # ReplacingMergeTree. A file that gets loaded twice - a retried batch - has both copies
+        # still sitting in unmerged parts at this moment, so a plain count returns double and
+        # the ledger keeps that number for ever while the merge quietly collapses the rows back
+        # to one each. That is the whole of the 515,027-row discrepancy the monitor reported on
+        # 2026-11-14: one file, GaiaSource_017659-018028.csv.gz, recorded as 1,030,054 rows
+        # when ESA's own copy has 515,027 lines in it.
+        n="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` FINAL WHERE source_id BETWEEN $(gaia_sid_min "$name") AND $(gaia_sid_max "$name")")"
         ch_query "INSERT INTO \`$DB\`.\`$ledger\` VALUES
             ('$name', $(gaia_hp_min "$name"), $(gaia_hp_max "$name"), 0, $n,
              '$(md5sum "$name" 2>/dev/null | cut -d' ' -f1)', now())" >/dev/null

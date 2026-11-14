@@ -76,17 +76,17 @@ assert_query "replicate weights go negative and main weights do not" "
 # 2018 downloads. So it is one rejected URL, not a pattern, and nothing this side can fix.
 #
 # Named explicitly rather than tolerated as "one gap", so that a second gap anywhere still fails.
-assert_query "every vintage covers all fifty states, DC and Puerto Rico, bar one upstream refusal" "
+# No exception any more. The 2018 1-Year household file for Illinois was refused by the Census
+# Bureau for as long as this dataset has existed, so the check carried a HAVING clause for it
+# and a second assertion that the hole was still a hole - the point being that the day the
+# Bureau relented, the monitor would say so rather than stay green around it. It relented: the
+# loader took the file on 2026-11-05 and it holds 59,110 households. Every vintage now has
+# all 52.
+assert_query "every vintage covers all fifty states, DC and Puerto Rico" "
     SELECT countIf(n != 52) = 0
     FROM (SELECT vintage, period, record_type, count() AS n
           FROM \`$DB\`.acs_pums_files FINAL WHERE rows > 0
-          GROUP BY vintage, period, record_type
-          HAVING NOT (vintage = 2018 AND period = '1-Year' AND record_type = 'household' AND n = 51))"
-# And the exception itself, asserted, so that the day the Census Bureau unblocks the file this
-# says so instead of staying quietly green with a hole in it.
-assert_query "the one known gap is still exactly 2018 1-Year household Illinois" "
-    SELECT count() = 0 FROM \`$DB\`.acs_pums_files FINAL
-    WHERE vintage = 2018 AND period = '1-Year' AND record_type = 'household' AND state = 'il'"
+          GROUP BY vintage, period, record_type)"
 # 2020 has no 1-year file - the Bureau did not release standard 2020 1-year estimates - and that
 # gap must stay a gap rather than being filled by something mislabelled.
 assert_query "there is no 2020 one-year sample, because the Bureau did not publish one" "
