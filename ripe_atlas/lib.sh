@@ -119,7 +119,22 @@ atlas_load_measurements() {
     "${ATLAS_CURL[@]}" "$ATLAS_FTP/measurements/$y/meta-$day.txt.bz2" -o "$f" 2>/dev/null \
         || { warn "measurements $day: not fetched"; return 1; }
 
+    # Anything a previous attempt at this day left behind goes first.
+    #
+    # A day is pending when atlas_files has no row for it, and the row is written after the
+    # insert - so an insert that lands and then loses the writer before the ledger write leaves
+    # rows nobody will ever count and a day that is still pending. The next run loads it again,
+    # on top of itself, into a plain MergeTree. 44 days of atlas_measurements had no ledger row
+    # on 2026-11-14, 1,186,113,794 rows of them, and four more had been loaded exactly twice.
+    #
+    # drop_parts_of and not a DELETE, because the sort key is (msm_id, snapshot_date) and
+    # snapshot_date leads nothing: a delete by day reads all 4.8 billion rows. The query id is
+    # a pure function of the day, so the parts of a previous attempt are named and droppable -
+    # as long as they have not merged into older ones yet, which is the case for the attempt
+    # that matters here, the one that was interrupted minutes or hours ago. An orphan old
+    # enough to have merged has to be repaired by hand, as those 44 days were.
     local qid="atlas-measurements-$day"
+    drop_parts_of atlas_measurements "$qid" 2>/dev/null || true
     if ! INSERT_QUERY_ID="$qid" ch_insert_local atlas_measurements "
         SELECT JSONExtractUInt(line, 'msm_id') AS msm_id,
                toDate(parseDateTimeBestEffortOrZero('$day')) AS snapshot_date,
