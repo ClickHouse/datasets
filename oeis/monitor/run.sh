@@ -124,6 +124,11 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
     # of them. Where they overlap they must agree exactly - if they ever disagree, one of the
     # two is stale or the index arithmetic is wrong, and every query that picks between them is
     # quietly wrong too.
+    # Held at zero deliberately. It has been broken exactly once, by A273770 term 41: the table
+    # had 16 where the entry said 18, and OEIS's own b-file says 18 today - the crawl caught a
+    # copy that has since been corrected. One term in 4,603,454 overlapping ones, patched to
+    # match the source rather than tolerated, because the value of this check is that it is
+    # absolute.
     assert_query "the b-files agree with the entries everywhere they overlap" "
         SELECT countIf(b.value_str != e.value_str) = 0
         FROM \`$DB\`.oeis_bfiles b
