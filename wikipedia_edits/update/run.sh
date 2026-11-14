@@ -23,6 +23,32 @@ while :; do
               FROM \`$DB\`.wikipedia_edits WHERE time >= now() - INTERVAL 1 DAY AND topic != '' GROUP BY topic, partition ORDER BY topic, partition)
         FORMAT TSVRaw SETTINGS output_format_json_quote_64bit_integers = 0, output_format_json_named_tuples_as_objects = 1, enable_named_columns_in_function_tuple = 1")"
     [ "$cursor" != "[]" ] || cursor=""
+    # A cursor is only worth resuming from if it is still near the live edge.
+    #
+    # Last-Event-ID pins the consumer to exactly the topics and partitions it names, and the
+    # names carry a datacentre: `eqiad.mediawiki.recentchange`. Wikimedia fails over between
+    # eqiad and codfw, and when it does, a cursor built from what is already in the table names
+    # only the datacentre that has gone quiet. The stream then delivers almost nothing - four
+    # events in forty seconds, measured on 2026-11-14, against about sixteen hundred with no
+    # cursor at all - and because no event from the new datacentre ever arrives, the next
+    # cursor names the dead one too. It is self-sustaining, and the only symptom is a table
+    # that keeps being written to at a hundredth of the real rate. It had been in that state
+    # for long enough that the monitor's "5 events per second" check was reading 0.05.
+    #
+    # So: resume only while the table is being filled at something like the real rate. Testing
+    # freshness is not enough and was tried first - a pinned cursor still delivers the odd
+    # straggler, four events in forty seconds, so max(time) stays minutes old and the check
+    # passes while the feed is a hundredth of what it should be. recentchange runs at about
+    # forty events a second; three hundred in ten minutes is half an event a second, which no
+    # healthy connection has ever been near and a pinned or aged-out cursor never beats.
+    if [ -n "$cursor" ]; then
+        recent="$(ch_query "SELECT count() FROM \`$DB\`.wikipedia_edits
+                            WHERE time >= now() - INTERVAL 10 MINUTE" 2>/dev/null || echo 0)"
+        if [ "${recent:-0}" -lt 300 ]; then
+            warn "only ${recent:-0} edit(s) in the last ten minutes; connecting without a cursor"
+            cursor=""
+        fi
+    fi
     log "connecting (cursor: ${cursor:0:120})"
     # No `Accept: application/json`: with it the endpoint drops the SSE framing (and the `id:` lines
     # that Last-Event-ID resumes from) and streams bare JSON objects, so nothing matched `^data: `.
