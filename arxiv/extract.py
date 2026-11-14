@@ -33,10 +33,26 @@ def paper_id(name):
     m = re.match(r"^([a-z-]+(?:\.[A-Z]{2})?)(\d{7})$", stem)
     return f"{m.group(1)}/{m.group(2)}" if m else stem
 
+# ClickHouse refuses a JSON object over 512 MiB ("Size of JSON object at position N is
+# extremely large"), and a single row of that size is a bad idea regardless: it defeats
+# block-based processing and makes any query that touches the column a memory risk. One
+# submission in 3.2 million hits it - 2412.11029, whose ancillary files are 3.33 GB of
+# coupled-cluster equations - and it took the whole tarball down with it.
+#
+# So `source` is clipped and `source_bytes` keeps the true length. Where the two differ, the
+# text was cut; everywhere else they are equal, which is almost everywhere. 384 MiB is chosen
+# above the largest submission that loaded before this (280 MiB) and below ClickHouse's limit.
+MAX_SOURCE = int(os.environ.get("ARXIV_MAX_SOURCE", 384 * 1024 * 1024))
+
 def emit(pid, fmt, files, source, sub_bytes):
+    raw = source.encode("utf-8", "replace")
+    if len(raw) > MAX_SOURCE:
+        print(f"{pid}: source is {len(raw)} bytes, clipped to {MAX_SOURCE}", file=sys.stderr)
+        # Cut on a character boundary, not a byte one, or the JSON is not valid UTF-8.
+        source = raw[:MAX_SOURCE].decode("utf-8", "ignore")
     sys.stdout.write(json.dumps({
         "id": pid, "version": "", "format": fmt, "files": files,
-        "source": source, "source_bytes": len(source.encode("utf-8", "replace")),
+        "source": source, "source_bytes": len(raw),
         "submission_bytes": sub_bytes, "tarball": key,
     }) + "\n")
 

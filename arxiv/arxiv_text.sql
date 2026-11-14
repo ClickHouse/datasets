@@ -22,7 +22,11 @@ ATTACH TABLE datasets.arxiv_text UUID 'c6489c73-a61d-5f66-8160-3236546ff919'
     -- The concatenated text-bearing members of the submission. Binary members - figures, images -
     -- are listed in `files` but not stored: they are most of the bytes and none of the content.
     source String CODEC(ZSTD(6)),
-    source_bytes UInt64,                   -- length of `source`
+    -- The true length of the submission's extracted source. Equal to length(source) for all
+    -- but one paper in 3.2 million: 2412.11029 ships 3.33 GB of ancillary equation files, and
+    -- ClickHouse will not accept a JSON object over 512 MiB, so `source` is clipped at 384 MiB
+    -- and this keeps the real figure. Where the two differ, the text was cut.
+    source_bytes UInt64,
     submission_bytes UInt64,               -- the whole submission including figures
     tarball String,                        -- which S3 tarball it came from
     retrieved_at DateTime DEFAULT now()
