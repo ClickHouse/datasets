@@ -7,7 +7,9 @@ ClickHouse (60 M posts) but heavy in text: 38 GB of post bodies and 67 GB of pos
 - Source: https://archive.org/download/stackexchange (quarterly XML dumps); initial load from the
   Parquet snapshot at https://datasets-documentation.s3.eu-west-3.amazonaws.com/stackoverflow/parquet/
 - Raw dumps mirrored at `raw/stackoverflow/<dump date>/`
-- Updates: monthly check for a new dump; full rebuild when one appears (roughly quarterly)
+- Updates: monthly check for a new dump; full rebuild when one appears. **None has appeared
+  since 2024-04-07** - Stack Exchange stopped publishing to archive.org after that, so the
+  posts here end on 2024-03-31 and that is the whole of what was ever released
 - Schema documentation: https://meta.stackexchange.com/questions/2677
 
 ## Tables

@@ -5,6 +5,16 @@ FIRMS_STRUCT='latitude Float64, longitude Float64, bright_ti4 Float32, scan Floa
 # The table is a ReplacingMergeTree, so reloading a year supersedes the previous rows.
 firms_load_year() {
     local y="$1" s c
+    # One HEAD before 95 GETs. FIRMS does not publish a country archive for a year until that
+    # year is over - checked 2026-11-14, when neither viirs-snpp nor modis had a 2026 file and
+    # 2025 was the newest - so the weekly "reload the current year" this loader was written
+    # around spends the whole of a year asking NASA for 95 files that do not exist and logging
+    # "year 2026: 0 detections" as though that were a result. It is the answer to a different
+    # question: the count of what is already loaded, which does not move.
+    if ! curl -fsSI --max-time 60 "$FIRMS/$y/viirs-snpp_${y}_Brazil.csv" >/dev/null 2>&1; then
+        log "year $y: not published yet"
+        return 0
+    fi
     s="$(create_staging firms)"
     for c in "${FIRMS_COUNTRIES[@]}"; do
         ch_query "INSERT INTO \`$DB\`.\`$s\` (timestamp, acq_date, lat, lon, brightness, frp, confidence, daynight, satellite, country)

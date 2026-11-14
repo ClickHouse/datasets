@@ -18,6 +18,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
 
+# DATASETS_NO_LOCK=1 for both calls below, and it is not optional. Every other update script
+# in this repository reaches populate with `exec`, which keeps one process and lets
+# dataset_init's `exec 9>` reopen the lock file - the old descriptor is the only reference, so
+# closing it releases the flock and the new one takes it cleanly. This script cannot exec,
+# because it runs populate twice; a child gets its own descriptor while this process still
+# holds the lock on the same inode, and its `flock -n` loses to its own parent. It fails
+# quietly - "another instance of energy_charts/write is running; exiting", exit 0 - so cron
+# reported success every morning while the dataset stood still from 2026-10-18 to 2026-11-14.
+# This process holds the write lock for the whole run; the children do not need one.
+export DATASETS_NO_LOCK=1
+
 # Only this year, which is what populate/run.sh does anyway for the years the ledger already has.
 export EC_FROM_YEAR="$(date -u +%Y)"
 "$DATASET_DIR/populate/run.sh"

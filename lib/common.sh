@@ -692,7 +692,31 @@ fetch() {
             log "up to date: $(basename "$dest")"; return 0
         fi
     fi
-    wget -q --continue --tries=20 --waitretry=5 --timeout=60 -O "$dest" "$url" || curl -fsSL --retry 10 --retry-delay 5 -C - -o "$dest" "$url"
+    # Into a sibling .part, moved into place only on success, and never resumed across calls.
+    #
+    # The previous form wrote straight to "$dest" and asked both tools to resume: `wget
+    # --continue -O` (which silently ignores --continue, because -O reopens the output at byte
+    # zero) falling back to `curl -C -` (which does not ignore it). So a wget that died at 300
+    # of 437 MB left that prefix in place and curl appended a *fresh* body to it from byte
+    # 300 MB. These are mutable exports - DataSF rewrites the SFPD file every day - so a byte
+    # offset into yesterday's body means nothing in today's, and the result is a file that is
+    # the right size, parses for a million rows and then splits a word in half:
+    # `...icious Mischief` as the first field of a record. sfpd_incidents failed that way
+    # from 2026-11-13, with `Line feed found where delimiter (,) is expected` a million lines
+    # in and no hint that the download was at fault.
+    #
+    # Both tools still retry internally; with -O each retry restarts from zero, which is slow
+    # and correct. A download that needs real resume (textusenet's 408 GB tarballs) uses
+    # `wget -P <dir>` directly and does not come through here.
+    local part="$dest.part"
+    rm -f "$part"
+    if wget -q --tries=20 --waitretry=5 --timeout=60 -O "$part" "$url" \
+       || curl -fsSL --retry 10 --retry-delay 5 -o "$part" "$url"; then
+        mv -f "$part" "$dest"
+    else
+        rm -f "$part"
+        return 1
+    fi
 }
 # url_exists <url>
 url_exists() { curl -fsSIL --max-time 60 "$1" >/dev/null 2>&1; }
