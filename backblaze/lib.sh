@@ -63,24 +63,33 @@ backblaze_load_archive() {
         || { warn "$name: not a readable zip"; rm -rf "$dir" "$name"; return 1; }
     find "$dir" -name '._*' -delete
     rm -f "$name"
-    # 2018-02-25.csv has been through Excel and is not recoverable.
+    # Days that have been through a spreadsheet are dropped, by what they look like.
     #
-    # Every line ending in it is a bare CR, the dates read `2/25/18` instead of `2018-02-25`,
-    # and `capacity_bytes` is `4.00079E+12` where the drive is 4000787030016 bytes - six
-    # significant digits, which is what Excel displays and therefore what it wrote back out.
-    # The CR alone would be survivable (input_format_csv_allow_cr_end_of_line below, which is
-    # off by default and is why ClickHouse read the whole file as one header line and
-    # complained about a column called `smart_255_raw2/25/18`). The rounding is not: loading
-    # it would put capacities and SMART raw counts into the table that are wrong in their last
-    # digits and indistinguishable from real ones.
+    # Backblaze occasionally publishes a daily file that has been opened and re-saved in
+    # Excel. 2018-02-25.csv and 2019-06-17.csv are both like this and there may be more: every
+    # line ending becomes a bare CR, the dates read `2/25/18` instead of `2018-02-25`, and
+    # `capacity_bytes` reads `4.00079E+12` where the drive is 4000787030016 bytes. The CR
+    # alone is survivable - input_format_csv_allow_cr_end_of_line below, which is off by
+    # default and is why ClickHouse read a whole 400 MB file as one header line and complained
+    # about a column called `smart_255_raw2/25/18`. The rounding to six significant digits is
+    # not: loading it would put capacities and SMART counts into the table that are wrong in
+    # their last digits and indistinguishable from real ones.
     #
-    # So the day is dropped, by name, and said so every time. Q1 2018 is 89 days here, not 90.
-    # Without this the whole quarter failed and was never recorded, which left it looking
-    # pending for ever and loaded 523,272 rows of it on each attempt.
-    if [ -f "$dir/2018-02-25.csv" ]; then
-        rm -f "$dir/2018-02-25.csv"
-        log "$name: dropping 2018-02-25.csv, which the source published after a round trip through Excel"
-    fi
+    # The test is the date column of the first data row, which is the one field whose correct
+    # form is unmistakable, and it catches the CR by normalising it first. Naming the files
+    # instead was the first attempt and lasted one quarter. Without this the whole quarter
+    # failed and was never recorded, so it looked pending for ever and reloaded its first
+    # 523,272 rows on every attempt.
+    local dropped=0 f first
+    while IFS= read -r f; do
+        first="$(head -c 400 "$f" | tr '\r' '\n' | grep -v '^$' | sed -n 2p | cut -d, -f1)"
+        case "$first" in
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+            *) log "$name: dropping $(basename "$f") - its first date reads '$first', which is a spreadsheet's work"
+               rm -f "$f"; dropped=$((dropped + 1)) ;;
+        esac
+    done < <(find "$dir" -name '*.csv')
+    [ "$dropped" = 0 ] || warn "$name: $dropped day(s) dropped as unrecoverable"
     days="$(find "$dir" -name '*.csv' | wc -l)"
     [ "$days" -gt 0 ] || { warn "$name: no daily CSVs inside"; rm -rf "$dir"; return 1; }
     before="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\`")"
