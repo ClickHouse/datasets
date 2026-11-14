@@ -99,6 +99,11 @@ assert_query "the renewable share is a percentage" "
 # Cross-border flows are the strongest check here, because every border is reported twice, once
 # from each side, and the two have to cancel. They are not identical - the countries round and
 # publish separately - so this asks that they agree, not that they match.
+#
+# `countIf(...) / count()`, not `avgIf(1, ...)`. avgIf averages its argument over the rows that
+# match, so with no row matching it is 0/0 - nan - and `nan < 0.05` is false. The check failed
+# precisely when the data was perfect, which is what it had been doing: all 35,136 hours of the
+# German-French border in 2024 cancel to within 0.2 MW.
 assert_query "a border reported from both sides cancels" "
     WITH both AS (
         SELECT a.time AS t, a.value AS v, b.value AS w
@@ -107,7 +112,7 @@ assert_query "a border reported from both sides cancels" "
             ON a.time = b.time AND a.country = b.neighbour AND a.neighbour = b.country AND a.kind = b.kind
         WHERE a.kind = 'physical' AND a.country = 'de' AND a.neighbour = 'fr' AND toYear(a.time) = 2024
     )
-    SELECT count() > 1000 AND avgIf(1, abs(v + w) > 0.2) < 0.05 FROM both"
+    SELECT count() > 1000 AND countIf(abs(v + w) > 0.2) / count() < 0.05 FROM both"
 # The source's own 'sum' series, stored with an empty neighbour, should be the sum of the named
 # borders beside it. A disagreement means the aggregate and its parts have drifted apart.
 assert_query "the net-over-all-borders row matches the borders" "
