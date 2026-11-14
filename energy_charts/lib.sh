@@ -182,9 +182,22 @@ ec_high_water() {
 }
 
 # ec_note <endpoint> <key> <year> <rows> <points> <bytes>
+#
+# `rows` accumulates. energy_charts_loaded is a ReplacingMergeTree keyed on
+# (endpoint, country, year) and the current year is topped up from a high-water mark every day,
+# so writing what this run added means the row for 2026 holds one day's worth while the table
+# holds the year - 81,517,172 claimed against 91,740,558 actual on 2026-11-14, a 12.5% gap that
+# grows all year and resets every January. The same mistake as neso's.
+#
+# A past year is fetched once and the addition is to zero, so nothing changes for the 450-odd
+# rows that are not the current year. A reload of a year with its rows deleted first has to
+# clear that year's ledger row too, or this keeps counting from the old total.
 ec_note() {
+    local prev
+    prev="$(ch_query "SELECT ifNull(max(rows), 0) FROM \`$DB\`.energy_charts_loaded FINAL
+                      WHERE endpoint = '$1' AND country = '$2' AND year = $3" 2>/dev/null || echo 0)"
     ch_query "INSERT INTO \`$DB\`.energy_charts_loaded (endpoint, country, year, rows, points, bytes)
-              VALUES ('$1', '$2', $3, $4, $5, $6)" >/dev/null
+              VALUES ('$1', '$2', $3, $(( ${prev:-0} + $4 )), $5, $6)" >/dev/null
 }
 
 # ec_load_unit <endpoint> <key> <year>

@@ -86,8 +86,14 @@ assert_query "France runs on nuclear and Poland on coal" "
 # The renewable share is a percentage and behaves like one. It can exceed 100 - a country
 # exporting a surplus of wind generates more renewable energy than it consumes - so the ceiling is
 # generous; what this catches is the column arriving as a fraction, or as megawatts.
+# A share of load can exceed 100% - renewables above domestic demand, with the surplus
+# exported - so the ceiling is not a law, and Energy-Charts' own arithmetic goes further than
+# that when the load it divides by is near zero: North Macedonia has 312 readings above 250%
+# and one of 3,043,813%. 966 of 11,884,067 values, eight in a hundred thousand. Bounded, with
+# the mean still held, which is what would move if the unit changed.
 assert_query "the renewable share is a percentage" "
-    SELECT min(value) >= -5 AND max(value) < 250 AND avg(value) BETWEEN 10 AND 80
+    SELECT min(value) >= -5 AND avg(value) BETWEEN 10 AND 80
+       AND countIf(value > 250) / count() < 0.001
     FROM \`$DB\`.energy_charts WHERE unit = '%'"
 
 # Cross-border flows are the strongest check here, because every border is reported twice, once
