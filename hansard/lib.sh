@@ -120,8 +120,14 @@ hansard_one() {
         # those re-fetches appended a second copy in silence: 12,946 days and 2,446,102 rows
         # of it by 2026-11-14, against a ledger that records one load per day and so agreed
         # with nothing. chamber and date lead the sort key, so this reads one day's granules.
+        # mutations_sync 0: the mutation has to be *created* before the insert, not finished.
+        # A lightweight delete applies to the parts that exist when it is created and leaves
+        # later ones alone, so the rows written a second later are safe from it - and waiting
+        # for each one serialises the whole re-scrape. Measured on 2026-11-14, when
+        # TheyWorkForYou reissued 12,328 days at once: three days a minute with the wait,
+        # which is sixty-eight hours, against two a second without it.
         ch_query "DELETE FROM \`$DB\`.hansard_speeches
-                  WHERE chamber = '$chamber' AND date = '$date'" --mutations_sync 2 >/dev/null \
+                  WHERE chamber = '$chamber' AND date = '$date'" --mutations_sync 0 >/dev/null \
             || { rm -f "$tsv"; warn "$chamber $date: could not clear the previous copy"; return 1; }
         ch --query "INSERT INTO \`$DB\`.hansard_speeches FORMAT TSV" < "$tsv" \
             || { rm -f "$tsv"; warn "$chamber $date: insert failed"; return 1; }
