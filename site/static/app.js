@@ -851,12 +851,59 @@ function makeEditor(host, sql) {
   return input;
 }
 
+/* ---------- the query in the URL ----------
+
+   Each runnable box on a page has an anchor; the last one run is written into the fragment, as
+   Play does with its `#<base64>`. A fragment, not a query parameter: ClickHouse reads an unknown
+   parameter as a setting and refuses the request. replaceState rather than a hash assignment, so
+   running five queries does not leave five entries for the back button - and does not fire
+   `hashchange` or jump the page to the card. */
+function toBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; ++i) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function fromBase64(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; ++i) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/* `anchor` is used as is, so it has to be URL-safe already and must not contain a colon - the
+   colon is what separates it from the SQL, and base64 never contains one. */
+function setAnchor(anchor, sql) {
+  const hash = '#' + anchor + (sql === null || sql === undefined ? '' : ':' + toBase64(sql));
+  history.replaceState(history.state, '', location.pathname + location.search + hash);
+}
+
+/* The current fragment, taken apart: `{ anchor, sql }`, with `sql` null when the link names the
+   box but not an edit. A fragment whose SQL does not decode is treated as naming the box alone,
+   rather than opening an editor full of garbage. */
+function getAnchor() {
+  const h = (location.hash || '').slice(1);
+  if (!h) return null;
+  const i = h.indexOf(':');
+  if (i < 0) return { anchor: h, sql: null };
+  let sql = null;
+  try { sql = fromBase64(decodeURIComponent(h.slice(i + 1))); } catch (e) { /* see above */ }
+  return { anchor: h.slice(0, i), sql };
+}
+
 /* A runnable query: Play's editor over Play's result, with a run button and Ctrl/Cmd+Enter.
 
    Both a dataset's example queries and the `view` of a table go through this, so the two are the
    same thing - viewing a table opens its `SELECT *` in an editor that can be edited and re-run,
-   rather than a result with no query behind it. */
-function queryBox(host, sql, button) {
+   rather than a result with no query behind it.
+
+   `opts.anchor` names the box in the URL. Running it writes `#<anchor>` into the address bar, or
+   `#<anchor>:<base64 of the SQL>` once the text differs from `sql` - the encoding Play's own
+   `#<base64>` uses - so the link reproduces what was run, edits included. `opts.text` is what the
+   editor opens with instead of `sql`: an edited query restored from such a link. */
+function queryBox(host, sql, button, opts) {
+  opts = opts || {};
   const editor = document.createElement('div');
   editor.className = 'editor';
   const out = document.createElement('div');
@@ -864,7 +911,7 @@ function queryBox(host, sql, button) {
   host.appendChild(editor);
   host.appendChild(out);
 
-  const input = makeEditor(editor, sql);
+  const input = makeEditor(editor, opts.text === undefined ? sql : opts.text);
 
   /* A second way to start it, in the corner of the editor itself - where the eye already is
      after typing a query, rather than back up at the card's header. */
@@ -875,7 +922,10 @@ function queryBox(host, sql, button) {
   editor.appendChild(inEditor);
 
   const buttons = [button, inEditor].filter(Boolean);
-  const run = () => runInto(input.value, out, buttons);
+  const run = () => {
+    if (opts.anchor) setAnchor(opts.anchor, input.value === sql ? null : input.value);
+    return runInto(input.value, out, buttons);
+  };
   /* Either button runs or stops, depending on whether one is in flight. The keyboard always
      runs: Ctrl/Cmd+Enter on a running query means "never mind, run this instead", and
      `Runner.run` already drops the previous request before starting. */
@@ -1174,7 +1224,7 @@ function initTheme() {
 
 window.DS = {
   esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme,
-  runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode,
+  runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor,
   highlight: Play.highlight,
   CH, DB,
 };

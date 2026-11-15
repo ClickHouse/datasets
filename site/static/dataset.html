@@ -44,6 +44,10 @@ query editor and result table are the ones from the server's own Play UI.</foote
   /* What a relative link in this dataset's prose is relative TO, and which of those paths name
      another dataset rather than a file in the repository. */
   const MD = { base: P.name, names: new Set(P.datasets || []) };
+  /* The query the URL names, if any: `#query-3` or `#table-flows`, with `:<base64>` after it
+     when what was run had been edited. Read once, before anything below writes the fragment. */
+  const linked = D.getAnchor();
+  const tableAnchor = name => 'table-' + encodeURIComponent(name);
   /* Tags and cadence sit beside the name, on the title row; the line below is the description
      alone. The cron expression is said in words - "10 * * * *" is "every hour", and the ten
      past is a slot chosen to spread the load, not something to read. */
@@ -135,8 +139,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
   renderTables();
 
   /* `view` opens the table's SELECT * in the same kind of editor an example query gets, so it can
-     be edited and re-run. Built once per table, then toggled. */
-  function openViewer(name) {
+     be edited and re-run. Built once per table, then toggled. `text` is an edited query
+     restored from the URL, opened in place of the `SELECT *`. */
+  function openViewer(name, text) {
     const host = D.$('#out-' + CSS.escape(name));
     if (host.dataset.built) { host.classList.toggle('open'); return; }
     host.dataset.built = '1';
@@ -153,8 +158,17 @@ query editor and result table are the ones from the server's own Play UI.</foote
        query, sorting and paging apply to the WHOLE table. A `LIMIT 100` here would have meant
        sorting a hundred arbitrary rows and paging four times through them. */
     const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '`',
-                           card.querySelector('.run'));
+                           card.querySelector('.run'),
+                           { anchor: tableAnchor(name), text: text == null ? undefined : text });
     box.run();
+    return host;
+  }
+
+  /* Arriving at a link to a table's view: open it - edited, if the link carries an edit - which
+     runs it, and bring it into view. */
+  if (linked && linked.anchor.startsWith('table-')) {
+    const t = P.tables.find(t => tableAnchor(t.name) === linked.anchor);
+    if (t) openViewer(t.name, linked.sql).closest('tr').scrollIntoView();
   }
 
   D.$('#tables').addEventListener('click', e => {
@@ -241,16 +255,15 @@ query editor and result table are the ones from the server's own Play UI.</foote
        both are an editable, re-runnable query. */
     P.queries.forEach((q, i) => {
       const card = D.$('#query-' + (i + 1));
-      D.queryBox(card, q.sql, card.querySelector('.run'));
+      const anchor = 'query-' + (i + 1);
+      const mine = linked && linked.anchor === anchor;
+      const box = D.queryBox(card, q.sql, card.querySelector('.run'),
+                             { anchor, text: mine && linked.sql !== null ? linked.sql : undefined });
+      /* Arriving at /cve#query-3, or at a link to an edited example: the page builds itself from
+         JSON after load, so by the time the card exists the browser has long since given up on
+         the fragment - scroll by hand. And run it, since the link was made by running it. */
+      if (mine) { card.scrollIntoView(); box.run(); }
     });
-
-    /* The page builds itself from JSON after load, so by the time these cards exist the
-       browser has long since given up on the fragment in the URL. Arriving at
-       /cve/#query-3 has to be finished by hand. */
-    if (location.hash) {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target) target.scrollIntoView();
-    }
   }
 
   D.$('#readme').innerHTML = D.md(P.readme, MD);
