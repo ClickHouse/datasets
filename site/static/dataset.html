@@ -140,8 +140,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
 
   /* `view` opens the table's SELECT * in the same kind of editor an example query gets, so it can
      be edited and re-run. Built once per table, then toggled. `text` is an edited query
-     restored from the URL, opened in place of the `SELECT *`. */
-  function openViewer(name, text) {
+     restored from the URL, opened in place of the `SELECT *` - and not run: opening a link
+     shows the query, and running it is the reader's call. */
+  function openViewer(name, text, fromLink) {
     const host = D.$('#out-' + CSS.escape(name));
     if (host.dataset.built) { host.classList.toggle('open'); return; }
     host.dataset.built = '1';
@@ -160,15 +161,15 @@ query editor and result table are the ones from the server's own Play UI.</foote
     const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '`',
                            card.querySelector('.run'),
                            { anchor: tableAnchor(name), text: text == null ? undefined : text });
-    box.run();
+    if (!fromLink) box.run();
     return host;
   }
 
-  /* Arriving at a link to a table's view: open it - edited, if the link carries an edit - which
-     runs it, and bring it into view. */
+  /* Arriving at a link to a table's view: open its editor - with the edit, if the link carries
+     one - and bring it into view, without running it. */
   if (linked && linked.anchor.startsWith('table-')) {
     const t = P.tables.find(t => tableAnchor(t.name) === linked.anchor);
-    if (t) openViewer(t.name, linked.sql).closest('tr').scrollIntoView();
+    if (t) openViewer(t.name, linked.sql, true).closest('tr').scrollIntoView();
   }
 
   D.$('#tables').addEventListener('click', e => {
@@ -257,12 +258,12 @@ query editor and result table are the ones from the server's own Play UI.</foote
       const card = D.$('#query-' + (i + 1));
       const anchor = 'query-' + (i + 1);
       const mine = linked && linked.anchor === anchor;
-      const box = D.queryBox(card, q.sql, card.querySelector('.run'),
-                             { anchor, text: mine && linked.sql !== null ? linked.sql : undefined });
+      D.queryBox(card, q.sql, card.querySelector('.run'),
+                       { anchor, text: mine && linked.sql !== null ? linked.sql : undefined });
       /* Arriving at /cve#query-3, or at a link to an edited example: the page builds itself from
          JSON after load, so by the time the card exists the browser has long since given up on
-         the fragment - scroll by hand. And run it, since the link was made by running it. */
-      if (mine) { card.scrollIntoView(); box.run(); }
+         the fragment - scroll by hand. Only scroll: opening a link does not run the query. */
+      if (mine) card.scrollIntoView();
     });
   }
 
