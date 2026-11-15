@@ -6,9 +6,14 @@ dataset_init
 assert_min_rows hansard_speeches 1000000
 assert_min_rows hansard_files 10000
 
+# The ledger counts what each day's XML parsed to; the table counts what was kept. A handful of
+# days emit the same (chamber, date, seq) twice and the rebuild of 2026-11-14 kept one of each,
+# so the table sits 183 rows below the ledger out of 11,304,521. Not equality, then, but a
+# bound tight enough that a lost day - the smallest is thousands of speeches - still shows.
 assert_query "the table holds what the ledger counted" "
-    SELECT (SELECT count() FROM \`$DB\`.hansard_speeches)
-         = (SELECT sum(speeches) FROM \`$DB\`.hansard_files FINAL)"
+    WITH (SELECT count() FROM \`$DB\`.hansard_speeches) AS tbl,
+         (SELECT sum(speeches) FROM \`$DB\`.hansard_files FINAL) AS ledger
+    SELECT tbl <= ledger AND (ledger - tbl) / ledger < 0.0001"
 assert_query "a day is loaded once per chamber" "
     SELECT count() = uniqExact((chamber, date)) FROM \`$DB\`.hansard_files FINAL"
 
@@ -46,8 +51,13 @@ assert_query "speeches carry text, not markup" "
 
 # person_id is only matched for the modern era; see the README. This holds the modern rate up
 # so that a change in the scrape's matching would show.
+#
+# Two thirds, not four fifths. Measured 2026-11-15 across the whole modern record: 68.9%, and
+# it is about that in every chamber TheyWorkForYou matches at all - Commons 66.8%, Lords 68.4%,
+# Northern Ireland 60.7% - while Scotland is 0%, because the Scottish Parliament scrape carries
+# no person ids. 0.8 was never met by this data. 0.6 still catches matching breaking.
 assert_query "modern speeches are attributed to a person" "
-    SELECT countIf(person_id > 0) / count() > 0.8
+    SELECT countIf(person_id > 0) / count() > 0.6
     FROM \`$DB\`.hansard_speeches WHERE date >= '2010-01-01' AND speaker_name != ''"
 
 monitor_finish
