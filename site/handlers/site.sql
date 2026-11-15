@@ -78,7 +78,7 @@ SETTINGS http_response_headers = {'Content-Type': 'image/png',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
--- The favicon: a book with the ClickHouse mark on the cover. Four files and four handlers,
+-- The favicon: Play's ClickHouse mark with a red infinity across it. Four files and four handlers,
 -- because two of the paths cannot carry the version stamp - a browser asks for /favicon.ico and
 -- /apple-touch-icon.png at the root whatever the page says, so those two are cached for a day
 -- rather than for ever, and the hashed pair the <link> points at are immutable like everything

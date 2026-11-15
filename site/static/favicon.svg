@@ -1,22 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="datasets">
-  <!-- A closed book seen front-on: spine at the left, page block at the fore edge, and the
-       ClickHouse mark on the cover. The mark is the one Play draws - four full-height bars
-       and a short fifth, on a 9x9 grid. -->
-  <!-- the page block at the fore edge, with two leaves picked out so it reads as paper -->
-  <path d="M23 4.5 h3.5 a1.5 1.5 0 0 1 1.5 1.5 v20 a1.5 1.5 0 0 1 -1.5 1.5 h-3.5 z" fill="#EDE7D6"/>
-  <rect x="23" y="10.5" width="5" height="0.9" fill="#C9C1AB"/>
-  <rect x="23" y="20.5" width="5" height="0.9" fill="#C9C1AB"/>
-  <!-- the cover -->
-  <path d="M5 3.5 h18.5 v25 h-18.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-22 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#1B1B1B"/>
-  <!-- the spine, darker, with the hinge line that makes it a spine rather than a margin -->
-  <path d="M5 3.5 h3.2 v25 h-3.2 a1.5 1.5 0 0 1 -1.5 -1.5 v-22 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#0D0D0D"/>
-  <rect x="8.2" y="3.5" width="0.5" height="25" fill="#2B2B2B"/>
-  <!-- the ClickHouse mark, centred on what is left of the cover -->
-  <g fill="#FAFF69" transform="translate(11.1 10.6) scale(1.29)">
-    <path d="M0,0 h1 v8 h-1 z"/>
-    <path d="M2,0 h1 v8 h-1 z"/>
-    <path d="M4,0 h1 v8 h-1 z"/>
-    <path d="M6,0 h1 v8 h-1 z"/>
-    <path d="M8,3.25 h1 v1.5 h-1 z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 10" role="img" aria-label="datasets">
+  <!-- Play's mark, to the path data: a yellow field, four full-height bars and a short fifth.
+       Over it a red lemniscate of Bernoulli, centred, its stroke touching both side edges. -->
+  <rect width="11" height="10" fill="#ff0"/>
+  <g fill="#000">
+    <path d="M1,1 h1 v8 h-1 z"/>
+    <path d="M3,1 h1 v8 h-1 z"/>
+    <path d="M5,1 h1 v8 h-1 z"/>
+    <path d="M7,1 h1 v8 h-1 z"/>
+    <path d="M9,4.25 h1 v1.5 h-1 z"/>
   </g>
+  <path d="M10.450,5.000 L10.418,5.322 L10.325,5.630 L10.177,5.912 L9.981,6.160 L9.748,6.366 L9.489,6.527 L9.213,6.642 L8.929,6.715 L8.645,6.747 L8.365,6.744 L8.094,6.710 L7.833,6.650 L7.585,6.568 L7.349,6.467 L7.126,6.352 L6.914,6.225 L6.713,6.088 L6.522,5.944 L6.339,5.794 L6.163,5.640 L5.992,5.483 L5.826,5.323 L5.662,5.162 L5.500,5.000 L5.338,4.838 L5.174,4.677 L5.008,4.517 L4.837,4.360 L4.661,4.206 L4.478,4.056 L4.287,3.912 L4.086,3.775 L3.874,3.648 L3.651,3.533 L3.415,3.432 L3.167,3.350 L2.906,3.290 L2.635,3.256 L2.355,3.253 L2.071,3.285 L1.787,3.358 L1.511,3.473 L1.252,3.634 L1.019,3.840 L0.823,4.088 L0.675,4.370 L0.582,4.678 L0.550,5.000 L0.582,5.322 L0.675,5.630 L0.823,5.912 L1.019,6.160 L1.252,6.366 L1.511,6.527 L1.787,6.642 L2.071,6.715 L2.355,6.747 L2.635,6.744 L2.906,6.710 L3.167,6.650 L3.415,6.568 L3.651,6.467 L3.874,6.352 L4.086,6.225 L4.287,6.088 L4.478,5.944 L4.661,5.794 L4.837,5.640 L5.008,5.483 L5.174,5.323 L5.338,5.162 L5.500,5.000 L5.662,4.838 L5.826,4.677 L5.992,4.517 L6.163,4.360 L6.339,4.206 L6.522,4.056 L6.713,3.912 L6.914,3.775 L7.126,3.648 L7.349,3.533 L7.585,3.432 L7.833,3.350 L8.094,3.290 L8.365,3.256 L8.645,3.253 L8.929,3.285 L9.213,3.358 L9.489,3.473 L9.748,3.634 L9.981,3.840 L10.177,4.088 L10.325,4.370 L10.418,4.678 Z" fill="none" stroke="#e00" stroke-width="1.1" stroke-linejoin="round"/>
 </svg>
