@@ -82,7 +82,10 @@ backblaze_load_archive() {
     # 523,272 rows on every attempt.
     local dropped=0 f first
     while IFS= read -r f; do
-        first="$(head -c 400 "$f" | tr '\r' '\n' | grep -v '^$' | sed -n 2p | cut -d, -f1)"
+        # 64 KB, because the header alone is 2-3 KB: 197 column names in the current schema,
+        # 3,308 bytes of them. Reading 400 never reached the second line, so `first` came back
+        # empty for every file and the first run of this dropped all 91 days of Q2 2019.
+        first="$(head -c 65536 "$f" | tr '\r' '\n' | grep -v '^$' | sed -n 2p | cut -d, -f1)"
         case "$first" in
             [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
             *) log "$name: dropping $(basename "$f") - its first date reads '$first', which is a spreadsheet's work"
