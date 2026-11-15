@@ -159,6 +159,16 @@ at the top of `handlers/site.sql`** — without it the next `install-handlers.sh
 `HANDLER_ALREADY_EXISTS` and every handler after the failure is left uninstalled. The favicon
 went in without its drops and broke reinstallation until the fonts were added.
 
+## Writing a query's note
+
+The leading comment block of a `queries/*.sql` file is the documentation: its first sentence
+becomes the title and the paragraphs after the first blank `--` become the note. They are
+rendered as markdown, so **prose that opens a line with a number and a full stop becomes an
+ordered list** - markdown's own rule, and the renderer is right to apply it. lichess's
+`02_the_first_move.sql` began "1. e4 outnumbers 1. d4" and came out as a one-item numbered
+list with the `1.` eaten and a list's margins around it. Chess moves, version numbers and
+numbered citations all trip it. Put something ahead of the number, or escape it as `1\.`.
+
 ## The front end
 
 Two files, and the division between them is the point.
