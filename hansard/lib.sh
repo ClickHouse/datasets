@@ -85,9 +85,21 @@ hansard_pending() {
             # permanently pending: on 2026-11-09 a resumed backfill was re-fetching Commons days
             # from 2001 that had been loaded two days earlier - about five thousand redundant
             # requests to a small charity before it reached anything actually missing.
-            # `-` is what join substitutes for a day the ledger does not have at all.
+            #
+            # `-` is what `-e` substitutes for a day the ledger does not have at all AND for a
+            # column that is simply not there, and an unversioned index line - `1999-05-12 ` -
+            # has one field, not two. So the index side arrives as `-`, never as "", and the
+            # first version of this normalisation tested only for "". It cured nothing: it
+            # changed the ledger to write `a` where it used to write nothing, which turned a
+            # pair that used to match as `-` against `-` into `-` against `a`. Every
+            # unversioned day went permanently pending as its ledger row was rewritten, which
+            # is why the pending count went 3, then 14, then 12,339 over three days and the
+            # loader spent 2026-11-14 re-fetching days it already had.
+            #
+            # Both sides normalise to `a` now. A day the ledger really is missing still shows
+            # `-` on the ledger side and stays pending, which is the case this has to keep.
             { have = ($3 == "-" ? "-" : ($3 == "" ? "a" : $3));
-              want = ($2 == "" ? "a" : $2);
+              want = (($2 == "" || $2 == "-") ? "a" : $2);
               if (want != have) print d, c, p, $1, $2 }'
 }
 
