@@ -1,13 +1,17 @@
 # Hacker News — every story, comment, poll and job ever posted
 
 All items ever posted on [Hacker News](https://news.ycombinator.com/) (stories, comments, polls, jobs, about
-45 million as of 2026), kept current by a live updater that follows the official
+46.4 million as of November 2026), kept current by a live updater that follows the official
 [Firebase API](https://github.com/HackerNews/API): the `updates.json` feed is polled every second and every
-changed item, changed profile and the six front-page lists are recorded. A separate table carries sentence
-embeddings of 28.7 M posts for vector search.
+changed item, changed profile and the six front-page lists are recorded.
 
 - Source: https://hacker-news.firebaseio.com/v0/ (items, users, updates, top/new/best/ask/show/job lists);
-  historical bootstrap from https://datasets-documentation.s3.eu-west-3.amazonaws.com/hackernews/
+  the history is copied from the table ClickHouse publishes for it, announced in
+  [ClickHouse/ClickHouse#29693](https://github.com/ClickHouse/ClickHouse/issues/29693) - a
+  ReplacingMergeTree attachable read-only from
+  `https://clicklake-test-2.s3.eu-central-1.amazonaws.com/`, 46,217,818 items to 2026-10-28 when
+  this was loaded. Everything after that is fetched from the API id by id, and the live updater
+  takes over from there
 - Updates: continuous (daemon), typically a few seconds behind the site
 
 ## Tables
