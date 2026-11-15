@@ -1,4 +1,4 @@
-# AMPLab Big Data Benchmark — rebuilt, because the original was taken down
+# AMPLab Big Data Benchmark, resurrected
 
 The [AMPLab Big Data Benchmark](https://web.archive.org/web/20261011060644/https://amplab.cs.berkeley.edu/benchmark/)
 (UC Berkeley, 2014): synthetic web analytics modelled on Pavlo et al. (SIGMOD 2009), at three
@@ -25,10 +25,14 @@ an account with valid credentials in the bucket's own region. The bucket still e
 answers with `x-amz-bucket-region: us-east-1`) but its policy no longer admits anybody outside
 its owner. **AWS credentials do not fix it**; that was the obvious theory and it is wrong.
 
-The project around it is gone too. `https://amplab.cs.berkeley.edu/benchmark/` now returns
-**404**, and its certificate no longer validates; the page survives only in the Wayback
-Machine. `amplab/benchmark` on GitHub still has `runner/prepare_benchmark.py`, and every path
-in it is an `s3n://big-data-benchmark/pavlo/...` URL into the dead bucket.
+The project around it is gone too. `https://amplab.cs.berkeley.edu/benchmark/` no longer
+answers at all - its certificate stopped validating and the host now refuses the connection -
+so every link here goes to the Wayback Machine instead:
+[the benchmark page](https://web.archive.org/web/20261011060644/https://amplab.cs.berkeley.edu/benchmark/)
+and [the AMPLab site it sat on](https://web.archive.org/web/2024/https://amplab.cs.berkeley.edu/).
+[`amplab/benchmark`](https://github.com/amplab/benchmark) on GitHub is still up and still has
+`runner/prepare_benchmark.py`, and every path in it is an `s3n://big-data-benchmark/pavlo/...`
+URL into the dead bucket.
 
 Searched for a mirror and did not find one:
 

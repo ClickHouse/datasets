@@ -1,6 +1,8 @@
-# New York City taxi trips — two generations of the famous dataset
+# New York City taxi trips — every yellow, green and for-hire trip the city publishes
 
-Two generations of the famous NYC taxi data:
+Every yellow, green and for-hire taxi trip New York City publishes: when and where each one
+started and ended, how far it went, what it cost and what was tipped. Two generations of it,
+because the city changed what it releases halfway through:
 
 - `nyc_taxi_trips`: the classic 1.3 billion yellow and green taxi trips of 2009-2016 **with pickup and dropoff
   coordinates**, enriched with census tracts and neighborhood names (the dataset of Todd W. Schneider's

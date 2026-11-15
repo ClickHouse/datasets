@@ -1,9 +1,10 @@
-# The One Trillion Row Challenge — the same question, multiplied by a thousand
+# The One Trillion Row Challenge — a trillion temperature readings from 413 weather stations
 
-Coiled took [the billion-row challenge](../one_billion_row_challenge/) and multiplied it by a
-thousand. Same schema, same stations, same distribution, same question — min, mean and max per
-station — at a scale where the answer stops being about how fast you can parse a line and starts
-being about how you move a terabyte.
+A trillion rows of `station;temperature`, and one question asked of them: the minimum, mean and
+maximum for each of 413 weather stations. It is Coiled's thousand-fold enlargement of
+[the One Billion Row Challenge](../one_billion_row_challenge/) — same schema, same stations, same
+distribution — at a scale where the answer stops being about how fast you can parse a line and
+starts being about how you move a terabyte.
 
 - Source: [coiled/1trc](https://github.com/coiled/1trc) — `s3://coiled-datasets-rp/1trc`,
   **requester-pays**; see *Imported or generated* below

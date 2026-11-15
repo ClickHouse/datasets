@@ -19,6 +19,35 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+DATASET_DIRS = {d for d in os.listdir(REPO)
+                if os.path.isdir(os.path.join(REPO, d))
+                and os.path.exists(os.path.join(REPO, d, 'README.md'))}
+
+
+def site_links(text):
+    """Point a README's sibling-dataset links at the website instead of the filesystem.
+
+    A README is read in two places and they disagree about what `../bls/` means. On GitHub it is
+    the sibling directory and it works; on the website the page lives at /dataset/<name>, so the
+    browser resolves it to /bls/ and gets a 404. There were 253 of them across the collection,
+    every one broken, and they are the most useful links in the text - the cross-references
+    between datasets that explain how two of them relate.
+
+    Rewritten only for names that really are datasets here, so a link to ../docs/ or anywhere
+    else is left exactly as it was rather than pointed somewhere it is not.
+    """
+    def one(m):
+        name, anchor = m.group(1), m.group(2) or ''
+        if name not in DATASET_DIRS:
+            return m.group(0)
+        return '](/dataset/' + name + anchor + ')'
+    text = re.sub(r'\]\(\.\./([A-Za-z0-9_]+)/?(?:README\.md)?(#[^)]*)?\)', one, text)
+    # Anything still pointing out of the dataset's own directory is a file of this repository
+    # that the website does not serve - four links into docs/. The link is unwrapped rather
+    # than left to 404; each one's text already names the path, so nothing is lost by it.
+    return re.sub(r'\[([^\]]*)\]\(\.\.?/[^)]*\)', r'\1', text)
+
+
 def tsv(*fields):
     """TSV has no escape for a tab or a newline, so they are encoded the way ClickHouse reads them."""
     out = []
@@ -72,11 +101,17 @@ def datasets():
                 title = line[2:].strip()
                 break
         # The summary is the first prose paragraph after the heading - what the list page shows.
+        #
+        # A list marker is a dash or a star FOLLOWED BY SPACE. Testing the character alone threw
+        # away any paragraph that opened in bold or italic and showed the next one instead, and
+        # the next one is rarely an introduction: fourchan_pol's entry read "`thread` joins all
+        # three. `no` is the post number", nflverse's "`epa` is expected points added" and
+        # soccer's was two sentences about StatsBomb's licence - a dataset it does not contain.
         body = readme.split('\n', 1)[1] if '\n' in readme else ''
         summary = ''
         for para in re.split(r'\n\s*\n', body):
             p = para.strip()
-            if p and not p.startswith(('#', '-', '|', '*', '```', '>')):
+            if p and not p.startswith(('#', '|', '```', '>')) and not re.match(r'[-*]\s', p):
                 summary = ' '.join(p.split())
                 break
         up = os.path.join(path, 'update', 'run.sh')
@@ -86,7 +121,8 @@ def datasets():
         for f in sorted(glob.glob(f'{path}/LICEN[CS]E*')):
             licence = os.path.basename(f)
             break
-        yield tsv(d, title, summary, readme, '[' + ','.join(f"'{t}'" for t in tags[d]) + ']',
+        yield tsv(d, title, site_links(summary), site_links(readme),
+                  '[' + ','.join(f"'{t}'" for t in tags[d]) + ']',
                   '[' + ','.join(f"'{t}'" for t in sqls) + ']',
                   mode, script_meta(up, 'schedule') if mode == 'cron' else '', licence)
 
