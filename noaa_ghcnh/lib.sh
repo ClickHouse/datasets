@@ -26,17 +26,26 @@ ghcnh_load_year() {
     for ((i = 0; i < ${#all[@]}; i += GHCNH_BATCH)); do
         ids="$(printf '%s,' "${all[@]:i:GHCNH_BATCH}")"; ids="${ids%,}"
         batches=$((batches + 1))
-        ch_query "INSERT INTO \`$DB\`.\`$s\`
+        # GHCNh writes its missing-data codes into the measurement columns and they survive the
+        # cast: 999 and -999 for most fields, 9999 for the two pressures, which are the only
+        # fields whose real values come anywhere near a thousand. Counted across 5,786,625,892
+        # rows on 2026-11-15: 49,957,538 of them in visibility, 2,650,524 in relative humidity,
+        # 429,428 in wind speed, 6,623 in temperature and 24 in pressure. A visibility of 999 km
+        # and a temperature of 999 C are not readings, and nothing distinguishes them from one
+        # afterwards except their own impossibility.
+        ch_query "WITH (x -> if(abs(x) >= 999, NULL, x)) AS nos,
+                       (x -> if(abs(x) >= 9999, NULL, x)) AS nos_pressure
+            INSERT INTO \`$DB\`.\`$s\`
             SELECT ts, lat, lon, STATION, Station_name,
-                   toFloat32OrNull(ELEVATION), toFloat32OrNull(temperature), toFloat32OrNull(dew_point_temperature),
-                   toFloat32OrNull(sea_level_pressure), toFloat32OrNull(station_level_pressure),
-                   toInt16OrNull(wind_direction), toFloat32OrNull(wind_speed), toFloat32OrNull(wind_gust),
-                   toFloat32OrNull(visibility), toInt32OrNull(ceiling_height),
+                   toFloat32OrNull(ELEVATION), nos(toFloat32OrNull(temperature)), nos(toFloat32OrNull(dew_point_temperature)),
+                   nos_pressure(toFloat32OrNull(sea_level_pressure)), nos_pressure(toFloat32OrNull(station_level_pressure)),
+                   toInt16OrNull(wind_direction), nos(toFloat32OrNull(wind_speed)), nos(toFloat32OrNull(wind_gust)),
+                   nos(toFloat32OrNull(visibility)), toInt32OrNull(ceiling_height),
                    if(sky_cover_summation_1 = '' AND sky_cover_summation_2 = '' AND sky_cover_summation_3 = '' AND sky_cover_summation_4 = '', NULL,
                       greatest(toUInt8OrZero(extract(sky_cover_summation_1, ':(\\d+)')), toUInt8OrZero(extract(sky_cover_summation_2, ':(\\d+)')),
                                toUInt8OrZero(extract(sky_cover_summation_3, ':(\\d+)')), toUInt8OrZero(extract(sky_cover_summation_4, ':(\\d+)'))) / 8.0 * 100),
-                   toFloat32OrNull(precipitation), toFloat32OrNull(snow_depth), toFloat32OrNull(relative_humidity),
-                   toFloat32OrNull(wet_bulb_temperature), toFloat32OrNull(pressure_3hr_change), pres_wx_MW1
+                   nos(toFloat32OrNull(precipitation)), nos(toFloat32OrNull(snow_depth)), nos(toFloat32OrNull(relative_humidity)),
+                   nos(toFloat32OrNull(wet_bulb_temperature)), nos(toFloat32OrNull(pressure_3hr_change)), pres_wx_MW1
             FROM (SELECT *, toFloat64OrNull(LATITUDE) AS lat, toFloat64OrNull(LONGITUDE) AS lon,
                             -- 64, not the plain one: these records start in 1901 and DateTime
                             -- begins in 1970, so parseDateTimeBestEffort puts every one of
