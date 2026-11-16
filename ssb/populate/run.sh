@@ -13,7 +13,18 @@ create_tables
 SF="${SSB_SCALE:-100}"
 cd "$WORK_DIR"
 [ -d ssb-dbgen ] || git clone -q https://github.com/vadimtk/ssb-dbgen.git
-(cd ssb-dbgen && make -s >/dev/null)
+# ssb-dbgen is K&R-era C and a current compiler rejects it three ways, so the flags say which
+# era to read it in. GCC 14 made implicit-int, implicit-function-declaration, int-conversion
+# and incompatible-pointer-types errors rather than warnings; -fno-common has been the default
+# since GCC 10, and this code has tentative definitions of the same global in several
+# translation units; and C23, the default since GCC 15, made `()` mean "takes no arguments"
+# instead of "unspecified", which breaks every call through tdefs[].loader. -Wno-error= rather
+# than -fpermissive because -fpermissive only applies to C from GCC 14 on, and these are
+# accepted and ignored by older compilers. TPC-DS escaped all this by moving to DuckDB; the
+# Star Schema Benchmark has no equivalent, so it keeps its generator.
+(cd ssb-dbgen && make -s CC="${CC:-gcc} -std=gnu17 -fcommon \
+    -Wno-error=implicit-function-declaration -Wno-error=implicit-int \
+    -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" >/dev/null)
 for t in c l p s d; do
     case $t in c) f=customer ;; l) f=lineorder ;; p) f=part ;; s) f=supplier ;; d) f=date ;; esac
     [ -f "ssb-dbgen/$f.tbl" ] || (cd ssb-dbgen && ./dbgen -s "$SF" -T "$t" -f -q)

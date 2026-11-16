@@ -3,7 +3,11 @@ ATTACH TABLE datasets.tpcds_sf10_date_dim UUID '1cb0e875-db57-5dae-b9f0-7fb6aca9
 (
     d_date_sk UInt32,
     d_date_id FixedString(16),
-    d_date Date,
+    -- Date32, not Date: TPC-DS dates its calendar from 1900-01-02 to 2100-01-01 and Date
+    -- starts at 1970. The generator emits a real DATE column, so a Date here is rejected
+    -- outright ("Input value -25566 is out of allowed Date range") rather than quietly
+    -- becoming the epoch, which is what reading the same value out of text would have done.
+    d_date Date32,
     d_month_seq Nullable(Int64),
     d_week_seq Nullable(Int64),
     d_quarter_seq Nullable(Int64),
