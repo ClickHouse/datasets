@@ -22,7 +22,17 @@ ATTACH TABLE datasets.hansard_speeches UUID '4244e00f-334a-5d1c-be37-8bd4290efe3
     minor_heading String COMMENT 'The item within it',
     time String COMMENT 'As recorded, which is not always a valid clock time',
     column String COMMENT 'The Hansard column number, for citing the printed record',
-    text String CODEC(ZSTD(9)) COMMENT 'The speech, with inline markup removed'
+    text String CODEC(ZSTD(9)) COMMENT 'The speech, with inline markup removed',
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (chamber, date, seq)

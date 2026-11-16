@@ -34,7 +34,17 @@ ATTACH TABLE datasets.arxiv_papers UUID 'e1038682-a272-5120-b55a-aed4e02f96e3'
     created Date,                          -- date of v1
     updated Date,                          -- date of the latest version
     datestamp Date,                        -- when the OAI record last changed
-    retrieved_at DateTime DEFAULT now()
+    retrieved_at DateTime DEFAULT now(),
+
+    -- Full-text search over `abstract`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(abstract, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY id

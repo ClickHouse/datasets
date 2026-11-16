@@ -19,7 +19,17 @@ ATTACH TABLE datasets.ip2asn_ranges UUID 'b2704810-ffb2-5437-87f7-39efce6c0a5f'
     snapshot_date Date,
     asn UInt32,                                 -- 0 where the range is not routed
     country LowCardinality(String),             -- 'None' on unrouted ranges
-    description String                          -- the AS name as iptoasn renders it
+    description String,                         -- the AS name as iptoasn renders it
+
+    -- Full-text search over `description`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(description, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX description_text(description) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(description)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (range_start, snapshot_date)

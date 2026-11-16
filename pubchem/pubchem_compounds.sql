@@ -46,7 +46,17 @@ ATTACH TABLE datasets.pubchem_compounds UUID 'ae0997f4-bcd6-5baa-bcfe-0917a6ba21
     monoisotopic_mass Float64,
     exact_mass Float64,
     parent_cid UInt32,                          -- 0 where the compound is its own parent
-    created Date                                -- when the CID first appeared in PubChem
+    created Date,                               -- when the CID first appeared in PubChem
+
+    -- Full-text search over `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(title, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY, as everywhere here. The CID is the key and it is what every join uses.

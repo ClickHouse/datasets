@@ -12,7 +12,17 @@ ATTACH TABLE datasets.companies UUID '8e3d4d94-7701-5c8f-84e8-4f046bfde0e5'
     founded UInt16,                       -- 0 where absent; a few are implausible
     city String,
     state String,
-    country_code LowCardinality(String)   -- ISO 3166-1 alpha-2
+    country_code LowCardinality(String),  -- ISO 3166-1 alpha-2
+
+    -- Full-text search over `name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX name_text(name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (country_code, industry, handle)

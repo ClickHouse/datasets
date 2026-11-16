@@ -58,7 +58,17 @@ ATTACH TABLE datasets.fourplebs_posts UUID 'db47232e-ba02-513b-8a82-0d25c82cb00c
     media_h UInt16,
     preview_orig String COMMENT 'The thumbnail file name',
     preview_w UInt16,
-    preview_h UInt16
+    preview_h UInt16,
+
+    -- Full-text search over `comment`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(comment, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX comment_text(comment) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(comment)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (board, thread_num, num)

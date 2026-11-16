@@ -78,7 +78,18 @@ ATTACH TABLE datasets.pubmed UUID '5bb42722-d291-5a6b-9f3d-64cc415ad8ac'
 
     keywords Array(String) COMMENT 'The author''s own keywords, which MeSH headings are not',
 
-    loaded_at DateTime DEFAULT now()
+    loaded_at DateTime DEFAULT now(),
+
+    -- Full-text search over `abstract` and `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(abstract, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1,
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(date_revised)
 ORDER BY pmid

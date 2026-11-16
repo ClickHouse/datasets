@@ -19,7 +19,17 @@ ATTACH TABLE datasets.commons_pages UUID '16b9ad99-7fc9-57b4-8bc9-421bc514d65b'
     is_redirect Bool,
     length UInt32 COMMENT 'Bytes of the description page wikitext, not of the file',
     touched DateTime('UTC') COMMENT 'When MediaWiki last invalidated the page cache - not the last edit',
-    content_model LowCardinality(String)
+    content_model LowCardinality(String),
+
+    -- Full-text search over `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(title, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (namespace, title)

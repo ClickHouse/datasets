@@ -38,7 +38,18 @@ ATTACH TABLE datasets.courtlistener_clusters UUID 'd011f4cf-ad53-57c1-955a-ede3e
     scdb_votes_minority UInt8,
     blocked Bool COMMENT 'Excluded from search engines at a party request; the text is still here',
     slug String,
-    date_created DateTime
+    date_created DateTime,
+
+    -- Full-text search over `headmatter` and `summary`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(headmatter, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX headmatter_text(headmatter) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(headmatter)) GRANULARITY 1,
+    INDEX summary_text(summary) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(summary)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (date_filed, id)

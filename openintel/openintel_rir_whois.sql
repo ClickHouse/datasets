@@ -18,7 +18,17 @@ ATTACH TABLE datasets.openintel_rir_whois UUID 'daf43b04-62b6-578c-abf4-3c38d985
     maintainer String,                       -- the mnt-by attribute
     created DateTime,
     last_modified DateTime,
-    use_route Bool
+    use_route Bool,
+
+    -- Full-text search over `descr`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(descr, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX descr_text(descr) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(descr)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY; `date` - the day of the snapshot file, which is not always the month the records

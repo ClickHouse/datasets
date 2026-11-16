@@ -23,7 +23,17 @@ ATTACH TABLE datasets.courtlistener_opinions UUID '3543d86b-4482-583f-a2c8-86b31
     date_created DateTime COMMENT 'When CourtListener ingested it, not when it was decided',
     date_modified DateTime,
     text String CODEC(ZSTD(9)) COMMENT 'The best available rendering of the opinion. Usually markup - use extractTextFromHTML(text)',
-    text_format LowCardinality(String) COMMENT 'Which of the sources text came from: plain, html, html-lawbox, html-columbia, html-anon-2020, xml-harvard, xml-scan'
+    text_format LowCardinality(String) COMMENT 'Which of the sources text came from: plain, html, html-lawbox, html-columbia, html-anon-2020, xml-harvard, xml-scan',
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY id

@@ -40,7 +40,17 @@ ATTACH TABLE datasets.gutenberg_books UUID '42d3f7be-7628-51fe-8c92-e2dab0f17a37
     header_end UInt32,
     footer_start UInt32,
 
-    retrieved_at DateTime
+    retrieved_at DateTime,
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 -- Replacing on book_id: the catalogue rows land first so the table is complete and queryable
 -- immediately, and a row with the text in it replaces the one without when the text arrives.

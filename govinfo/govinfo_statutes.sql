@@ -24,7 +24,17 @@ ATTACH TABLE datasets.govinfo_statutes UUID 'd7ce019c-1b5f-576e-8bed-76420c6c674
     title String,
     public_private LowCardinality(String),
     source LowCardinality(String) COMMENT 'STATUTE or PLAW',
-    text String COMMENT 'The law as printed. Early volumes carry the marginal notes of the original page inline, because that is where the digitisation put them'
+    text String COMMENT 'The law as printed. Early volumes carry the marginal notes of the original page inline, because that is where the digitisation put them',
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (volume, page)

@@ -20,7 +20,19 @@ ATTACH TABLE datasets.amazon_reviews UUID '4f925527-8fff-53e4-acfc-943cf0f63c57'
     (
         SELECT *
         ORDER BY helpful_votes
-    )
+    ),
+
+    -- Full-text search over `review_body` and `product_title` and `review_headline`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(review_body, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX review_body_text(review_body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(review_body)) GRANULARITY 1,
+    INDEX product_title_text(product_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(product_title)) GRANULARITY 1,
+    INDEX review_headline_text(review_headline) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(review_headline)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (review_date, product_category)

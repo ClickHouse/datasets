@@ -12,7 +12,17 @@ ATTACH TABLE datasets.overture_buildings UUID '75135ffb-cd9d-5307-95e0-50a34c2f7
     subtype LowCardinality(String),
     height Float32,
     num_floors Int16,
-    roof_shape LowCardinality(String)
+    roof_shape LowCardinality(String),
+
+    -- Full-text search over `name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX name_text(name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY mortonEncode(mercator_x, mercator_y)

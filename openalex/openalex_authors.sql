@@ -17,7 +17,17 @@ ATTACH TABLE datasets.openalex_authors UUID 'fd764b6b-619b-5d5b-b482-b9c9fb69e7a
     mean_citedness Float32,                     -- summary_stats 2-year mean citedness
     last_known_institution_ids Array(UInt64),
     updated_date Date,
-    INDEX orcid_bf orcid TYPE bloom_filter(0.01) GRANULARITY 4
+    INDEX orcid_bf orcid TYPE bloom_filter(0.01) GRANULARITY 4,
+
+    -- Full-text search over `display_name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(display_name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX display_name_text(display_name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(display_name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY id

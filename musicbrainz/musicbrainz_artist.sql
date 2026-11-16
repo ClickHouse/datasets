@@ -20,7 +20,17 @@ ATTACH TABLE datasets.musicbrainz_artist UUID '658a5e2d-3dcc-5dc2-9f19-9a81b0f86
     last_updated      Nullable(DateTime64(6, 'UTC')),
     ended             Bool,
     begin_area        Nullable(Int32),
-    end_area          Nullable(Int32)
+    end_area          Nullable(Int32),
+
+    -- Full-text search over `name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX name_text(name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (id)

@@ -30,7 +30,17 @@ ATTACH TABLE datasets.fourchan_pol_entities UUID '55cd16d5-b222-5825-946f-655780
     thread UInt64,
     time DateTime('UTC') COMMENT 'The time of that post, denormalised so a time series needs no join',
     start UInt32 COMMENT 'Character offset into the decoded comment, not into `com`',
-    end UInt32
+    end UInt32,
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (label, text, time)

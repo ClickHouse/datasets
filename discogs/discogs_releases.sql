@@ -33,7 +33,17 @@ ATTACH TABLE datasets.discogs_releases UUID 'ed79b8d8-3e60-597d-b69c-5e2bb6e54b8
     identifiers Array(Tuple(type String, value String, description String)),  -- barcodes, matrix runouts
     videos UInt16,
     track_count UInt16,
-    INDEX idx_master master_id TYPE minmax GRANULARITY 4
+    INDEX idx_master master_id TYPE minmax GRANULARITY 4,
+
+    -- Full-text search over `notes`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(notes, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX notes_text(notes) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(notes)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY id

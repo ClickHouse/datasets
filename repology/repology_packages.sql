@@ -69,7 +69,17 @@ ATTACH TABLE datasets.repology_packages UUID '18551258-0b46-5195-ac4a-7e5e826771
     cpe_target_hw String,
     cpe_other String,
     links Array(Tuple(type String, link_id UInt32, fragment String)) COMMENT 'Every URL this package carries, as a type and a reference into repology_links',
-    package_id UInt32 COMMENT 'Identity within this snapshot only; joins to repology_problems'
+    package_id UInt32 COMMENT 'Identity within this snapshot only; joins to repology_problems',
+
+    -- Full-text search over `summary`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(summary, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX summary_text(summary) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(summary)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (project, repo, visiblename, version)

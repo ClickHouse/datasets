@@ -14,7 +14,17 @@ ATTACH TABLE datasets.chronicling_america_pages UUID '30bed15d-e137-5d72-bd7a-f1
     edition UInt8 COMMENT '1 for most days; a paper that printed twice has 2',
     page UInt16 COMMENT 'Sequence within the issue, counting from 1',
     batch LowCardinality(String) COMMENT 'The digitisation batch the page came in, which is also the tarball name: ak_albatross_ver01',
-    text String CODEC(ZSTD(9)) COMMENT 'The OCR, as the scanning contractor produced it'
+    text String CODEC(ZSTD(9)) COMMENT 'The OCR, as the scanning contractor produced it',
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (lccn, date, edition, page)

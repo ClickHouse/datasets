@@ -36,7 +36,18 @@ ATTACH TABLE datasets.lichess_games UUID 'f9f7bd79-b097-50fc-b088-991a149dd74b'
     termination LowCardinality(String) COMMENT 'Normal, Time forfeit, Abandoned, Rules infraction',
     moves Array(LowCardinality(String)) CODEC(ZSTD(9)) COMMENT 'One SAN token a ply, so length(moves) is the game length in plies',
     clocks Array(UInt32) CODEC(T64, ZSTD(9)) COMMENT 'Seconds left after each ply; empty, or the same length as moves',
-    evals Array(Int16) CODEC(T64, ZSTD(9)) COMMENT 'Centipawns from white to move, clamped to a hundred pawns. A forced mate in n is 30000 - n, signed for whoever delivers it'
+    evals Array(Int16) CODEC(T64, ZSTD(9)) COMMENT 'Centipawns from white to move, clamped to a hundred pawns. A forced mate in n is 30000 - n, signed for whoever delivers it',
+
+    -- Full-text search over `white` and `black`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(white, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX white_text(white) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(white)) GRANULARITY 1,
+    INDEX black_text(black) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(black)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (started_at, game_id)

@@ -62,7 +62,17 @@ ATTACH TABLE datasets.faostat_observations UUID '8e913331-c3c3-5755-b800-7c49d68
     -- Countries' and 'Partner Countries' in the trade matrices, 'Months', 'Source', 'Sex',
     -- 'Indicator', 'Survey', 'Donor'. The trade matrices put nothing in `area` and both
     -- countries here, which is faithful to the file.
-    dims Map(LowCardinality(String), String)
+    dims Map(LowCardinality(String), String),
+
+    -- Full-text search over `note`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(note, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX note_text(note) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(note)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (dataset, area_code, item_code, element_code, year)

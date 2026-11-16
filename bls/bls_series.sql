@@ -53,7 +53,17 @@ ATTACH TABLE datasets.bls_series UUID 'dd8921ab-d6ff-5f71-a774-06398ce30fc8'
     -- 'item_code', 'industry_code', 'seasonal', 'periodicity_code', 'base_period'. Between four
     -- and thirty-eight keys depending on the survey. Look at one before you filter on it:
     --     SELECT any(attrs) FROM datasets.bls_series WHERE survey = 'jt'
-    attrs Map(LowCardinality(String), String)
+    attrs Map(LowCardinality(String), String),
+
+    -- Full-text search over `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(title, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (survey, series_id)

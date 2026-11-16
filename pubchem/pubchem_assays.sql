@@ -37,7 +37,17 @@ ATTACH TABLE datasets.pubchem_assays UUID 'c70c7ede-b97a-5793-829b-0b6ca3fdadfc'
     tested_cids UInt32,
     active_cids UInt32,
     deposited Date,
-    modified Date
+    modified Date,
+
+    -- Full-text search over `name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX name_text(name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY aid

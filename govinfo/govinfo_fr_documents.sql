@@ -28,7 +28,17 @@ ATTACH TABLE datasets.govinfo_fr_documents UUID '55d9f480-0e70-5262-8ef9-943c52a
     page_start UInt32 COMMENT 'Pagination runs continuously through a volume, so this also orders the year',
     page_end UInt32,
     billing_code String,
-    text String COMMENT 'The whole document, tags stripped'
+    text String COMMENT 'The whole document, tags stripped',
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (date, page_start)

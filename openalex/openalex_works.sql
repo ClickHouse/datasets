@@ -70,7 +70,17 @@ ATTACH TABLE datasets.openalex_works UUID 'fbdfd264-6bc8-4e8f-8ae2-3f7b952d2a53'
     created_date Date,
     updated_date Date,                          -- the snapshot partitions on this; see lib.sh
     -- A DOI lookup is the other half of every question here and the sort key cannot serve it.
-    INDEX doi_bf doi TYPE bloom_filter(0.01) GRANULARITY 4
+    INDEX doi_bf doi TYPE bloom_filter(0.01) GRANULARITY 4,
+
+    -- Full-text search over `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(title, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a

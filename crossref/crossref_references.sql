@@ -13,7 +13,17 @@ ATTACH TABLE datasets.crossref_references UUID '2dc036e1-5907-5e21-816f-ec0998c9
     volume String,
     first_page String,
     year UInt16,
-    author String
+    author String,
+
+    -- Full-text search over `article_title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(article_title, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX article_title_text(article_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(article_title)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (doi, sequence)

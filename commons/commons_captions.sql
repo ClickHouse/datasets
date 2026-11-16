@@ -11,7 +11,17 @@ ATTACH TABLE datasets.commons_captions UUID '9578bdfb-14b2-56d1-9559-2ebdb3b0ece
 (
     page_id UInt64,
     language LowCardinality(String),
-    caption String
+    caption String,
+
+    -- Full-text search over `caption`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(caption, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX caption_text(caption) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(caption)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (page_id, language)

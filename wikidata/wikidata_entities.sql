@@ -31,7 +31,18 @@ ATTACH TABLE datasets.wikidata_entities UUID 'ad172643-9845-507b-94d6-dc7595a6db
     statements UInt32 COMMENT 'Rows this entity has in wikidata_claims',
     sitelinks UInt16 COMMENT 'Rows in wikidata_sitelinks - the wikis with a page about it',
     lastrevid UInt64 COMMENT 'The Wikidata revision this row is from',
-    modified DateTime('UTC') COMMENT 'When the entity last changed, for any reason including a bot run'
+    modified DateTime('UTC') COMMENT 'When the entity last changed, for any reason including a bot run',
+
+    -- Full-text search over `label` and `description`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(label, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX label_text(label) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(label)) GRANULARITY 1,
+    INDEX description_text(description) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(description)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY id

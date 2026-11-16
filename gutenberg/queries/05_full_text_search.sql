@@ -1,10 +1,11 @@
--- Searching eighty thousand books. This is a plain scan of the text column - no index - which is
--- the kind of thing a columnar engine is unreasonably good at: the other twenty columns are never
--- read, so the query touches only the prose.
+-- Searching eighty thousand books. `hasToken` reads the text index on `text` and never touches
+-- the prose of a book that cannot contain the word; `countMatches` then runs only on the books
+-- that do, which is the cheap half of the work. Case-insensitively, so Moby-Dick's capitalised
+-- "Whale" counts - the index folds the token and the search term alike.
 SELECT
     title, authors[1] AS author, downloads,
-    countMatches(text, 'whale') AS mentions
+    countMatchesCaseInsensitive(text, 'whale') AS mentions
 FROM gutenberg_books FINAL
-WHERE text != '' AND position(text, 'whale') > 0
+WHERE hasToken(text, 'whale')
 ORDER BY mentions DESC
 LIMIT 15;

@@ -31,7 +31,17 @@ ATTACH TABLE datasets.courtlistener_dockets UUID '72d2cc02-e59b-5731-bca1-8916a0
     pacer_case_id String,
     view_count UInt32,
     slug String,
-    date_created DateTime
+    date_created DateTime,
+
+    -- Full-text search over `case_name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(case_name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX case_name_text(case_name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(case_name)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY id

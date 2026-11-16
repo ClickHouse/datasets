@@ -64,7 +64,17 @@ ATTACH TABLE datasets.usenet_articles UUID 'eb0a2c14-5281-57b4-b632-b546c9ac0f54
     -- Which of the 141 tapes this came off: 'b127', or 'Scavenged/B52.scav' for the material
     -- recovered from damaged tapes.
     tape LowCardinality(String),
-    path String                                 -- the file's path inside the archive
+    path String,                                -- the file's path inside the archive
+
+    -- Full-text search over `body`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(body, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX body_text(body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(body)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a

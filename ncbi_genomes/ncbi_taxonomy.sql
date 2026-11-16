@@ -33,7 +33,17 @@ ATTACH TABLE datasets.ncbi_taxonomy UUID '6d822a56-c6fa-5f0e-bf81-b9ccd03e87e4'
     -- the descendants of taxid 10239, whose own rank is 'acellular root'. Empty for the ~40,000
     -- taxa that hang off unclassified and artificial-sequence branches.
     superkingdom LowCardinality(String),
-    retrieved_at DateTime
+    retrieved_at DateTime,
+
+    -- Full-text search over `name`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(name, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX name_text(name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(name)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(retrieved_at)
 ORDER BY taxid

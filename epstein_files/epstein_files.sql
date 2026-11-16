@@ -56,7 +56,17 @@ ATTACH TABLE datasets.epstein_files UUID 'abff68d6-b95b-5028-800a-fd7d303a5a4a'
     -- The source's OCR confidence for the WHOLE document, 0 to 1, repeated on every page of it.
     -- 0 means the engine returned nothing; see above before trusting any absence.
     ocr_confidence Float32,
-    text String                                 -- the OCR of this page, verbatim
+    text String,                                -- the OCR of this page, verbatim
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a

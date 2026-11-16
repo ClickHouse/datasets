@@ -22,7 +22,17 @@ ATTACH TABLE datasets.stackoverflow_posts UUID '671f0c9c-0ab4-5e27-b36f-4a23ad92
     ContentLicense LowCardinality(String),
     ParentId String,
     CommunityOwnedDate DateTime64(3, 'UTC'),
-    ClosedDate DateTime64(3, 'UTC')
+    ClosedDate DateTime64(3, 'UTC'),
+
+    -- Full-text search over `Body`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(Body, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX body_text(Body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(Body)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (PostTypeId, toDate(CreationDate), CreationDate)

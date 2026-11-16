@@ -21,7 +21,17 @@ ATTACH TABLE datasets.hackernews UUID '44869355-545b-5c8a-9720-e2c32476673b'
     title String,
     parts Array(UInt32),
     descendants Int32,
-    root_id UInt32 DEFAULT if(parent = 0, id, arrayConcat([toUInt64(parent)], dictGetHierarchy('datasets.hackernews_parents', parent))[-1])
+    root_id UInt32 DEFAULT if(parent = 0, id, arrayConcat([toUInt64(parent)], dictGetHierarchy('datasets.hackernews_parents', parent))[-1]),
+
+    -- Full-text search over `text`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(update_time)
 ORDER BY id

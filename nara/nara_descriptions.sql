@@ -35,7 +35,18 @@ ATTACH TABLE datasets.nara_descriptions UUID '782882c6-c6b5-5b70-a96c-3d82a4923f
     digital_objects UInt32 COMMENT 'How many scans NARA holds for this description; 0 for the great majority',
     holding_unit String COMMENT 'Which archive building holds it',
     medium LowCardinality(String) COMMENT 'Paper, Film Reel, Photographic Print, and the rest',
-    source_prefix LowCardinality(String) COMMENT 'The bucket prefix the row was read from: rg_18, coll_Wattenberg'
+    source_prefix LowCardinality(String) COMMENT 'The bucket prefix the row was read from: rg_18, coll_Wattenberg',
+
+    -- Full-text search over `scope_and_content` and `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(scope_and_content, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX scope_and_content_text(scope_and_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(scope_and_content)) GRANULARITY 1,
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 ORDER BY (record_group, na_id)

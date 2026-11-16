@@ -65,7 +65,17 @@ ATTACH TABLE datasets.enron_emails UUID '33f1630c-a8c1-59d9-a772-beaf6cfa176a'
     x_bcc String,
     x_folder String,                            -- the original PST folder path
     x_origin String,
-    x_filename String                           -- the PST the mailbox was extracted from
+    x_filename String,                          -- the PST the mailbox was extracted from
+
+    -- Full-text search over `body`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(body, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX body_text(body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(body)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a

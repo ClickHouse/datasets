@@ -83,7 +83,17 @@ ATTACH TABLE datasets.cve UUID '7fe6e4e9-c903-5d96-b298-1a7c582250e8'
     -- The CNA's own tags, e.g. 'unsupported-when-assigned', 'disputed', 'exclusively-hosted-service'.
     cna_tags Array(LowCardinality(String)),
     -- The record exactly as filed, JSON. See above.
-    record String
+    record String,
+
+    -- Full-text search over `record`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(record, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX record_text(record) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(record)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(date_updated)
 -- Replacing on date_updated, because a CVE is amended in place: the hourly delta re-files the

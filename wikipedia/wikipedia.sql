@@ -33,7 +33,19 @@ ATTACH TABLE datasets.wikipedia UUID '9310461b-6082-5da7-94cd-ae9ffed60d50'
     model LowCardinality(String) COMMENT 'wikitext for nearly everything; Scribunto for Lua modules, json for some data pages',
     format LowCardinality(String),
     text_bytes UInt32 COMMENT 'Length of the source in bytes, which is what the wiki itself reports',
-    text String COMMENT 'The source. Wikitext, not rendered HTML - templates are unexpanded' CODEC(ZSTD(3))
+    text String COMMENT 'The source. Wikitext, not rendered HTML - templates are unexpanded' CODEC(ZSTD(3)),
+
+    -- Full-text search over `text` and `comment` and `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(text, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1,
+    INDEX comment_text(comment) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(comment)) GRANULARITY 1,
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- Title rather than page_id: the question is almost always "this article, in this language",

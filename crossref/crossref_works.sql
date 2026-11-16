@@ -38,7 +38,18 @@ ATTACH TABLE datasets.crossref_works UUID '589bf3c2-2128-5361-8655-f47ecfd80c7f'
     license Array(String),
     funders Array(Tuple(name String, doi String, awards Array(String))),
     abstract String,                            -- JATS XML where the publisher deposited one
-    INDEX idx_container container_title TYPE bloom_filter GRANULARITY 4
+    INDEX idx_container container_title TYPE bloom_filter GRANULARITY 4,
+
+    -- Full-text search over `abstract` and `title`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(abstract, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1,
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(indexed)
 ORDER BY doi

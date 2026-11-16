@@ -77,7 +77,18 @@ ATTACH TABLE datasets.textusenet_articles UUID '0eaf71a2-49f7-5061-b257-c84d34b0
     route String,                               -- the Path: header
     declared_lines Int32,                       -- the Lines: header; -1 if absent
     body String,
-    path String                                 -- position in the spool, e.g. 'ka/fh/www/.art2'
+    path String,                                -- position in the spool, e.g. 'ka/fh/www/.art2'
+
+    -- Full-text search over `body` and `subject`, case-insensitively. The `preprocessor` folds each
+    -- token as it is stored and folds the search term the same way at query time, so the column
+    -- itself is untouched and `hasToken(body, 'Word')` matches whatever case the text used.
+    --
+    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
+    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
+    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
+    -- See "Full-text search" in the top-level README.
+    INDEX body_text(body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(body)) GRANULARITY 1,
+    INDEX subject_text(subject) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(subject)) GRANULARITY 1
 )
 ENGINE = MergeTree
 -- No PARTITION BY. Every partition is a separate set of objects to create, merge and delete on a

@@ -296,6 +296,99 @@ this project writes to the bucket.
 The `datasets.monitoring` table records the result of every dataset's quality monitor (`lib/monitor-all.sh --record`),
 so freshness and health can be checked from any attached server.
 
+## Full-text search
+
+The columns that hold real text carry a ClickHouse **text index**, so finding the rows that
+contain a word does not have to read the column. On `arxiv_text.source` - 149 GiB compressed,
+759 GiB of LaTeX - a word search goes from reading every granule to reading none.
+
+Searching is case-insensitive and the column is left exactly as it is. The index declares a
+`preprocessor`, which is applied to each token as it is stored **and** to the search term at
+query time, so the folding happens inside the index:
+
+```sql
+SELECT id, title FROM arxiv_text WHERE hasToken(source, 'ClickHouse');
+```
+
+finds `clickhouse`, `ClickHouse` and `CLICKHOUSE` alike, and reads no granules that cannot
+contain the word.
+
+**Which functions use the index**
+
+Three functions read the index, and nothing else does. Measured with `EXPLAIN indexes = 1`
+against ClickHouse 26.11.1, not taken from the documentation:
+
+| Written as | Uses the index | Finds |
+|---|---|---|
+| `hasToken(col, 'word')` | yes | that whole word, in any case |
+| `hasAllTokens(col, ['a', 'b'])` | yes | rows containing every word |
+| `hasAnyTokens(col, ['a', 'b'])` | yes | rows containing any of them |
+| `col LIKE '%Fragment%'` | no | reads the column whole |
+| `col ILIKE '%fragment%'` | no | reads the column whole |
+| `position(col, 'Fragment') > 0` | no | reads the column whole |
+| `match(col, 'regex')`, `multiSearchAny(...)` | no | reads the column whole |
+
+So a substring search is still a scan. An index of whole tokens cannot answer a question about
+part of one — `%ouse%` could be inside any token at all, and there is no way to know which
+without looking. Searching for a **phrase** is a question the index can help with, though not
+answer: narrow to the rows holding every word and then recheck that they are adjacent.
+
+```sql
+SELECT count() FROM govinfo_bill_text
+WHERE hasAllTokens(text, ['artificial', 'intelligence'])      -- the index does this
+  AND position(lower(text), 'artificial intelligence') > 0;   -- this only runs on what is left
+```
+
+`hasToken` matches a whole word, so it finds `awful` and not `awfully`; that is usually what was
+meant, but it is a different question from the substring search it replaces. The index can never
+change an answer, only the work needed to reach one.
+
+And it only saves work where it can skip granules — which means in a `WHERE`. A query that
+counts several phrases at once, like `govinfo/queries/07`, has no `WHERE` narrowing it to any of
+them and has to read every row whatever is written inside the `countIf`; putting `hasAllTokens`
+there adds work rather than removing it. That query is deliberately left as a scan.
+
+**What the tokenizer does.** It splits on anything that is not a letter or a digit, and it is
+UTF-8 aware, so `Zürich` and `Привет` are single tokens and are folded by `lowerUTF8`. Chinese
+and Japanese are the exception: with no spaces to split on, a run of characters becomes one
+token, and word search in those scripts would need an `ngrams` tokenizer instead.
+
+What the index costs depends on how varied the text is, not just on how much of it there is:
+`cve.record` is repetitive JSON and its index is 2.1% of the column, while `arxiv_papers.abstract`
+is dense prose and takes 15%.
+
+**Where they are**
+
+| Dataset | Indexed columns |
+|---|---|
+| [amazon_reviews](amazon_reviews/) | `amazon_reviews`: `review_body`, `product_title`, `review_headline` |
+| [arxiv](arxiv/) | `arxiv_papers`: `abstract`<br>`arxiv_text`: `source` |
+| [chronicling_america](chronicling_america/) | `chronicling_america_pages`: `text` |
+| [commons](commons/) | `commons_captions`: `caption`<br>`commons_pages`: `title`<br>`commons_usage`: `title` |
+| [courtlistener](courtlistener/) | `courtlistener_clusters`: `headmatter`, `summary`<br>`courtlistener_dockets`: `case_name`<br>`courtlistener_opinions`: `text` |
+| [crossref](crossref/) | `crossref_references`: `article_title`<br>`crossref_works`: `abstract`, `title` |
+| [cve](cve/) | `cve`: `record` |
+| [discogs](discogs/) | `discogs_releases`: `notes`<br>`discogs_tracks`: `title` |
+| [fourchan_pol](fourchan_pol/) | `fourchan_pol_entities`: `text` |
+| [fourplebs](fourplebs/) | `fourplebs_posts`: `comment` |
+| [github_events](github_events/) | `github_events`: `body`, `title` |
+| [govinfo](govinfo/) | `govinfo_fr_documents`: `text` |
+| [gutenberg](gutenberg/) | `gutenberg_books`: `text` |
+| [hackernews](hackernews/) | `hackernews`: `text` |
+| [hansard](hansard/) | `hansard_speeches`: `text` |
+| [nara](nara/) | `nara_descriptions`: `scope_and_content`, `title` |
+| [omdb](omdb/) | `omdb_tracks`: `title` |
+| [openalex](openalex/) | `openalex_abstracts`: `inverted_index`<br>`openalex_authors`: `display_name`<br>`openalex_works`: `title` |
+| [openintel](openintel/) | `openintel_rir_whois`: `descr` |
+| [pubchem](pubchem/) | `pubchem_compounds`: `title`<br>`pubchem_synonyms`: `synonym` |
+| [pubmed](pubmed/) | `pubmed`: `abstract`, `title` |
+| [ripe_atlas](ripe_atlas/) | `atlas_measurements`: `description` |
+| [stackoverflow](stackoverflow/) | `stackoverflow_comments`: `Text`<br>`stackoverflow_posthistory`: `Text`<br>`stackoverflow_posts`: `Body` |
+| [textusenet](textusenet/) | `textusenet_articles`: `body`, `subject` |
+| [usenet](usenet/) | `usenet_articles`: `body` |
+| [wikidata](wikidata/) | `wikidata_entities`: `label`, `description` |
+| [wikipedia](wikipedia/) | `wikipedia`: `text`, `comment`, `title` |
+
 ## Layout of the bucket
 
 ```
