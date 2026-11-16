@@ -44,9 +44,17 @@ The handlers go on a server that has the published database attached — the rea
 unauthenticated reader, not the writer:
 
 ```
+infra/reader/run.sh                   start the reader (idempotent; --restart, --status)
 SITE_URL=http://localhost:8223 site/install-handlers.sh
 ssh -L 8223:localhost:8223 <host>     # then open http://localhost:8223/
 ```
+
+Start the reader with that script and not by hand. It was being run from a shell until
+2026-11-16, when a login on that session killed it: the website went down, the server's log
+ended mid-sentence with no shutdown line, and nothing here said how to bring it back.
+`infra/reader/run.sh` puts it in its own session, where a closing terminal cannot reach it. It
+comes up in about a minute — `lazy_load_tables` means it listens before it has attached
+everything, and the first request to a given dataset pays for that dataset's attach.
 
 `install-handlers.sh` does two things: it uploads `site/static/*` into `site.assets` on that
 server, and it installs the handlers. Both are local to the serving node, so neither needs a
