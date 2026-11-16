@@ -71,30 +71,54 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.fourplebs_image_files FINAL")" != 
     assert_query "every image names a board the archive has" "
         SELECT count() = 0 FROM \`$DB\`.fourplebs_images
         WHERE board NOT IN ('pol','tv','tg','sp','x','adv','o','s4s','trv','hr','f')"
-    assert_query "the stored length is the length the tarball recorded" "
-        SELECT countIf(length(image) != bytes) = 0 FROM \`$DB\`.fourplebs_images"
     assert_query "no image is empty" "
         SELECT countIf(bytes = 0) = 0 FROM \`$DB\`.fourplebs_images"
-    # The extension is in the name and the magic number is in the bytes. If the loader ever
-    # paired a tar member with the wrong contents - the one way a streaming reader can silently
-    # shuffle a thirty-two terabyte table - essentially every row would disagree. So this is a
-    # rate, not a zero: 4chan did accept the odd file whose extension is a lie, and measured on
-    # the first hundred thousand images exactly two were (a JPEG called .png and a PNG called
-    # .gif), which is 0.002%.
+
+    # The only two checks here that have to look inside the blob, and therefore the only two
+    # that are sampled. `image` is 6.02 TiB and a String column cannot be read a prefix at a
+    # time - asking for substring(image, 1, 2) reads all of it. Run whole, the magic-number
+    # check below was still going after eight and a half hours and 1.63 TiB, starving every
+    # loader on the machine; over this sample it answers in 50 seconds and 15 GiB.
+    #
+    # Per board rather than a modulo, because the sample has to be *contiguous* to be cheap:
+    # rows are ordered by (board, media_orig), so taking the first N of each board reads a few
+    # whole granules, while one-row-in-a-thousand touches every granule and saves nothing.
+    # Granules here are about fifteen rows, not 8192, because index_granularity_bytes caps them
+    # at 10 MB and the average image is 706 KB.
+    #
+    # What both guard against is systemic and would show in any sample: a streaming reader that
+    # paired a tar member with the wrong contents, or wrote a truncated blob. Both are
+    # per-file failures, and every board is represented here.
+    sample="SELECT media_orig, bytes, image FROM \`$DB\`.fourplebs_images
+            WHERE (board, media_orig) IN (
+                SELECT board, media_orig FROM \`$DB\`.fourplebs_images
+                LIMIT ${FOURPLEBS_SAMPLE_PER_BOARD:-2000} BY board)"
+    assert_query "the stored length is the length the tarball recorded" "
+        SELECT countIf(length(image) != bytes) = 0 FROM ($sample)"
+    # The extension is in the name and the magic number is in the bytes. A rate, not a zero:
+    # 4chan did accept the odd file whose extension is a lie, and measured on the first hundred
+    # thousand images exactly two were (a JPEG called .png and a PNG called .gif), 0.002%.
     assert_query "the file extension matches the bytes" "
         SELECT (countIf(endsWith(media_orig, '.jpg') AND hex(substring(image, 1, 2)) != 'FFD8')
               + countIf(endsWith(media_orig, '.png') AND hex(substring(image, 1, 4)) != '89504E47')
               + countIf(endsWith(media_orig, '.gif') AND substring(image, 1, 3) != 'GIF'))
              / count() < 0.001
-        FROM \`$DB\`.fourplebs_images"
+        FROM ($sample)"
     assert_query "the images join to the posts" "
         SELECT count() > 0 FROM (
             SELECT i.media_orig FROM \`$DB\`.fourplebs_images AS i
             INNER JOIN \`$DB\`.fourplebs_posts AS p
                 ON p.board = i.board AND p.media_orig = i.media_orig
             LIMIT 100)"
-    assert_query "the ledger counted what the table holds, per board" "
-        SELECT countIf(abs(f.n - i.n) > 0) = 0 FROM
+    # The table may lead the ledger and must never lag it. The ledger row for a tarball is
+    # written after its images are inserted, so while a load is running the table is ahead by
+    # whatever is in flight - caught here on 2026-11-16 as `tv` holding exactly 20,000 more
+    # than the ledger counted, which is one max_insert_block_size, with no duplicate
+    # media_orig anywhere. Asserting equality makes this check fail for the whole of a load
+    # that takes weeks. The other direction is a real failure: rows the ledger claims and the
+    # table does not have are rows that were lost. One tarball is at most ~70,000 images.
+    assert_query "the table holds everything the ledger counted, per board" "
+        SELECT countIf(i.n < f.n OR i.n - f.n > 100000) = 0 FROM
             (SELECT board, sum(images) AS n FROM \`$DB\`.fourplebs_image_files FINAL GROUP BY board) AS f
         INNER JOIN
             (SELECT board, count() AS n FROM \`$DB\`.fourplebs_images GROUP BY board) AS i
