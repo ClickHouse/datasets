@@ -33,8 +33,8 @@ criteo	logs
 crossref	science
 crux	network
 cve	security,software
-dbpedia	science
-dino10b	benchmark,images,science
+dbpedia	science,vector
+dino10b	benchmark,images,science,vector
 discogs	music
 edgar_logs	finance,logs
 eia930	energy
@@ -80,8 +80,8 @@ jpl_horizons	astronomy
 jpl_sbdb	astronomy
 jsonbench	benchmark
 kontur_population	geo
-laion_400m	images
-laion_5b_100m	images
+laion_400m	images,vector
+laion_5b_100m	images,vector
 lichess	sport
 lodes	transport
 london_smart_meters	energy
