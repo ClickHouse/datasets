@@ -189,6 +189,16 @@ function styleResultShadow(el) {
    and that is what the control should offer. */
 const ROWS_PER_PAGE = 25;
 
+/* The identity a result shape belongs to: the text of the query whose rows it describes, up to
+   the whitespace around it and a trailing delimiter, so that re-indenting a query or adding the
+   `;` that a copy from a terminal brings along is not a different query.
+
+   This is Play's own `shapeQueryKey`, which lives in play.js but is not one of the names it
+   exports, and is a line rather than a reason to widen that interface. */
+function shapeKey(sql) {
+  return String(sql === undefined || sql === null ? '' : sql).trim().replace(/;+\s*$/, '').trim();
+}
+
 class Runner {
   /* `host` is the empty div inside a card where the result belongs. */
   constructor(host) {
@@ -205,6 +215,9 @@ class Runner {
        next run. Without remembering it here, that default would be 25 again and a reader who
        had asked for 200 would be put back to 25 by their next click on a column. */
     this.pageSize = ROWS_PER_PAGE;
+    /* The query the shape now in the cell - the page, the sort, the filters - was made on, as
+       `shapeKey` spells it. Null until the first run; see `bindShape`. */
+    this.shapedFor = null;
     this.sql = '';
     this.ctl = null;
     /* The id the server knows the in-flight query by, so that stopping can name it. Null
@@ -287,6 +300,49 @@ class Runner {
 
   /* Re-run whatever is on screen, with the cell's current shape applied. */
   rerun() { return this.run(this.sql); }
+
+  /* Bind the cell's result shape to the query about to run, and drop it if it was made on
+     another one.
+
+     The shape - the selected page, the sort keys, the per-column filters - lives in the cell and
+     deliberately outlives a run: that is what paging IS here, since `_goToPage` sets the page and
+     re-runs the very same text to fetch it. But the result on this site sits under an editor, and
+     the next run may be a different query, and then the shape describes rows that will not exist.
+     Page 7 of the old answer is not page 7 of the new one; it is 150 rows into something else, or
+     past the end of it, which comes back empty and looks like a query that found nothing. The
+     sort and the filters are worse than meaningless: `ORDER BY `white_elo`` wrapped around a
+     query that does not select white_elo is an error, not a no-op, and it is an error with no way
+     out - a failed run renders no table, so the header arrows that would clear the sort are not
+     on screen, and every later run of every later query carries the same ORDER BY until the page
+     is reloaded.
+
+     Play does exactly this in `resolveShapeForRun`: a shape is bound to one statement and dropped
+     when another is run. Only the statement half of it is needed here - the other half is the run
+     context (database, connection, query parameters), all three of which are fixed on this site.
+
+     "Edited" is the text differing from the text that was last RUN, not a keystroke. A character
+     typed and taken back has changed nothing, and more importantly the page belongs to the result
+     that is on screen for as long as it is on screen: clearing it on the keystroke would renumber
+     a visible page 7 as page 1 while rows 151-175 are still in the table and the pager under them
+     still offers page 8 (the row numbers come from the same `_pagination` through
+     `_rowNumberOffset`). Pressing run without touching the text keeps the page, which is what a
+     re-run of the thing you are looking at should do.
+
+     All three are emptied IN PLACE, as Play's `clearResultShape` does: the objects are shared by
+     reference with the result element (see `Play.newCell`), and replacing one would leave the
+     element sorting and paging an object that nothing reads any more.
+
+     `pageSize` is not part of this. "Per page" is a reader's preference about how much to look at
+     rather than a statement about a particular result, so it survives here exactly as it survives
+     the `resetPagination` a sort does, and the next run re-applies it. */
+  bindShape(sql) {
+    const key = shapeKey(sql);
+    if (key === this.shapedFor) return;
+    this.shapedFor = key;
+    this.cell.sortColumns.length = 0;
+    for (const name of Object.keys(this.cell.filters)) delete this.cell.filters[name];
+    Play.resetPagination(this.cell.pagination);
+  }
 
   /* Whether the query names its own output format. Everything the page adds to a request is for
      the TABLE renderer and has to be withheld from a query that asked for something else:
@@ -438,9 +494,15 @@ class Runner {
        set at all for a query that named its own format: there the rows ARE the output. */
     const plain = await this.hasOwnFormat();
     /* A size already set is the reader's own choice - "Per page" sets it and re-runs - so it is
-       taken as the new default rather than overwritten. */
+       taken as the new default rather than overwritten. Read BEFORE the shape is dropped below,
+       so that an edited query changes WHICH rows are shown and not how many of them. */
     if (this.cell.pagination.size >= 1) { this.pageSize = this.cell.pagination.size; }
-    else if (!plain) {
+
+    /* A query that is not the one the rows on screen came from leaves their page, their sort and
+       their filters behind, before any of it can be put into this request. See `bindShape`. */
+    this.bindShape(this.sql);
+
+    if (!plain && !(this.cell.pagination.size >= 1)) {
       this.cell.pagination.page = 1;
       this.cell.pagination.size = this.pageSize;
     }
