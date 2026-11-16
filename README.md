@@ -247,7 +247,6 @@ this project writes to the bucket.
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
 | [ookla](ookla/) | Ookla Speedtest open data | `ookla_files`, `ookla_performance` | cron `0 9 20 1,4,7,10 *` |
 | [openalex](openalex/) | OpenAlex — the scholarly record as a graph | `openalex_abstracts`, `openalex_authors`, `openalex_authorships`, `openalex_files`, `openalex_funders`, `openalex_institutions`, `openalex_publishers`, `openalex_references`, `openalex_sources`, `openalex_topics`, `openalex_works` | cron `30 5 * * 2` |
-| [openintel](openintel/) | OpenINTEL | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
 | [opsd](opsd/) | Open Power System Data — European electricity, hourly | `opsd`, `opsd_columns` | cron `40 4 * * 3` |
 | [osm](osm/) | OpenStreetMap nodes | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
 | [overture](overture/) | Overture Maps buildings | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
@@ -356,7 +355,12 @@ token, and word search in those scripts would need an `ngrams` tokenizer instead
 
 What the index costs depends on how varied the text is, not just on how much of it there is:
 `cve.record` is repetitive JSON and its index is 2.1% of the column, while `arxiv_papers.abstract`
-is dense prose and takes 15%.
+is dense prose and takes 15% and `textusenet_articles.body` — thirty years of typos, quoted
+replies and signatures — takes 13.6%, which is 301 GiB on its own.
+
+One text column has no index: `openintel_rir_whois.descr`. A text index addresses rows with 32
+bits, so ClickHouse will not build one on a part of more than 4,294,967,295 rows, and that table
+holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `ILIKE`.
 
 **Where they are**
 

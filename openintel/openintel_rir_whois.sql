@@ -20,15 +20,20 @@ ATTACH TABLE datasets.openintel_rir_whois UUID 'daf43b04-62b6-578c-abf4-3c38d985
     last_modified DateTime,
     use_route Bool,
 
-    -- Full-text search over `descr`, case-insensitively. The `preprocessor` folds each
-    -- token as it is stored and folds the search term the same way at query time, so the column
-    -- itself is untouched and `hasToken(descr, 'Word')` matches whatever case the text used.
+    -- No text index on `descr`, alone among the text columns of the collection, because this
+    -- table's parts are too big for one. A text index addresses rows with 32 bits, so
+    -- ClickHouse refuses to build one on a part of more than 4,294,967,295 rows:
     --
-    -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
-    -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
-    -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
-    INDEX descr_text(descr) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(descr)) GRANULARITY 1
+    --     Code: 344. Cannot materialize text index in part all_1704_2792_4 with 5771007314
+    --     rows. Materialization of text index is not supported for parts with more than
+    --     4294967295 rows. (SUPPORT_IS_DISABLED)
+    --
+    -- That part holds 5.77 of the table's 8.88 billion rows and it is not an accident of one
+    -- merge: at 39 bytes a row the byte-based merge limits are nowhere near reached, so this
+    -- table makes parts of that size as a matter of course and would make more. Declaring the
+    -- index anyway would index only the small parts and leave the question of what a merge
+    -- does when it produces an oversized part from indexed inputs. Search `descr` with
+    -- `ILIKE`, which reads the column, or ask for the whole thing.
 )
 ENGINE = MergeTree
 -- No PARTITION BY; `date` - the day of the snapshot file, which is not always the month the records
