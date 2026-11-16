@@ -384,10 +384,32 @@ table_rows()   { ch_query "SELECT count() FROM \`$DB\`.\`$1\`"; }
 # writable disk this creates the table (an empty data directory under its UUID), exactly like a reader attaches
 # it. ATTACH does not evaluate DEFAULT expressions, so a default may reference a dictionary that reads from the
 # table itself (hackernews.root_id). Dictionaries are created with CREATE DICTIONARY IF NOT EXISTS (lazy load).
+# A CLICKHOUSE dictionary source authenticates even when the table it reads is on this very
+# server: there is no spelling that means "use the session I was created from". So on a writer
+# whose `default` user has a password, a source that names no user tries `default` with an empty
+# one and the dictionary never loads - `status = FAILED`, and every later ALTER on a table whose
+# DEFAULT calls dictGet fails with it. hackernews was in that state.
+#
+# The fix cannot go in the .sql, because that same text is what a reader attaches, and on their
+# server `default` has no password and works. So the writer injects a user of its own here, and
+# the published definition stays credential-free. The user holds no secret either: it cannot
+# connect from anywhere but this machine and can only read the dataset database.
+DICT_USER="${DATASETS_DICT_USER:-dict_local}"
+
+ensure_dict_user() {
+    ch_query "CREATE USER IF NOT EXISTS \`$DICT_USER\` IDENTIFIED WITH no_password HOST LOCAL" >/dev/null
+    ch_query "GRANT SELECT ON \`$DB\`.* TO \`$DICT_USER\`" >/dev/null
+}
+
 create_table() {
     local f="$1"
     [ -f "$f" ] || f="$DATASET_DIR/$1.sql"
     [ -f "$f" ] || die "table definition not found: $1"
+    local dict_user=()
+    if grep -q 'SOURCE(CLICKHOUSE(' "$f" && ! grep -qE "SOURCE\(CLICKHOUSE\([^)]*\bUSER " "$f"; then
+        ensure_dict_user
+        dict_user=(-e "s/SOURCE\(CLICKHOUSE\(/SOURCE(CLICKHOUSE(USER '$DICT_USER' /")
+    fi
     sed -E \
         -e 's/^ATTACH TABLE /ATTACH TABLE IF NOT EXISTS /' \
         -e 's/^ATTACH DICTIONARY /CREATE DICTIONARY IF NOT EXISTS /' \
@@ -395,6 +417,7 @@ create_table() {
         -e "s/'datasets\.([a-z0-9_]+)'/'$DB.\1'/g" \
         -e "s/DB 'datasets'/DB '$DB'/" \
         -e "s/disk = 'datasets'/disk = '$(dataset_disk)'/" \
+        "${dict_user[@]}" \
         "$f" | ch_multi
 }
 
