@@ -15,6 +15,17 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 
+# Every line this prints also goes to logs/verify.log. A full pass takes ten hours or more and
+# is usually started detached, where stdout is a terminal nobody is watching or /dev/null; a run
+# on 2026-11-15 verified all 163 datasets and left no trace of the result anywhere, because the
+# temporary directories it reads from are deleted on exit too.
+mkdir -p "$REPO_ROOT/logs"
+VERIFY_LOG="$REPO_ROOT/logs/verify.log"
+say() { printf '%s\n' "$@"; printf '%s\n' "$@" >> "$VERIFY_LOG"; }
+# Appended, not truncated, so a crashed run leaves what it had got through - but headed with the
+# time and the scope, because without that a stale line from last week reads exactly like a fresh
+# failure. Partial runs are the normal case here; a full pass takes ten hours.
+
 keep=0; queries_only=0; datasets=()
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -34,18 +45,29 @@ root="${TMPDIR:-/tmp}/datasets-verify.$$"
 mkdir -p "$root"
 [ "$keep" = 1 ] || trap 'rm -rf "$root"' EXIT
 
+printf '\n=== %s: %d dataset(s)%s ===\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "${#datasets[@]}" \
+    "$([ "$named" -eq 0 ] && echo ', the whole collection' || echo '')" >> "$VERIFY_LOG"
+
 failed=0
 for ds in "${datasets[@]}"; do
-    [ -d "$REPO_ROOT/$ds" ] || { echo "$ds: no such dataset"; failed=1; continue; }
+    [ -d "$REPO_ROOT/$ds" ] || { say "$ds: no such dataset"; failed=1; continue; }
     dir="$root/$ds"; mkdir -p "$dir"
     "$REPO_ROOT/attach.sh" table "$ds" > "$dir/attach.sql" 2>"$dir/attach.err" || {
-        echo "$ds: cannot generate attach statements: $(cat "$dir/attach.err")"; failed=1; continue; }
+        say "$ds: cannot generate attach statements: $(cat "$dir/attach.err")"; failed=1; continue; }
 
     # One clickhouse-local database directory, reused by every following query.
-    local_ch() { clickhouse local --path "$dir/db" "$@"; }
+    # The cap is the point of the flag: this runs on the machine that loads the collection, and
+    # clickhouse-local with no limit will take all of it. One unbounded GROUP BY on wikidata
+    # reached 100 GB on 2026-11-16 and the kernel started killing the loaders around it. A query
+    # that cannot answer within the cap is a query the collection should not be offering as an
+    # example, so failing it here is the right answer rather than a false alarm.
+    local_ch() { clickhouse local --path "$dir/db" \
+        --max_memory_usage "${VERIFY_MAX_MEMORY:-32000000000}" \
+        --max_bytes_before_external_group_by "${VERIFY_SPILL:-16000000000}" \
+        --max_bytes_before_external_sort "${VERIFY_SPILL:-16000000000}" "$@"; }
 
     if ! local_ch --multiquery < "$dir/attach.sql" >"$dir/attach.out" 2>&1; then
-        echo "$ds: ATTACH failed: $(tail -n2 "$dir/attach.out" | tr '\n' ' ')"; failed=1; continue
+        say "$ds: ATTACH failed: $(tail -n2 "$dir/attach.out" | tr '\n' ' ')"; failed=1; continue
     fi
 
     problems=(); tables=0; empty=0
@@ -63,7 +85,7 @@ for ds in "${datasets[@]}"; do
     # the normal state of most of the repository. Say so and move on, unless it was named explicitly
     # (then the caller expects data) or only some of its tables are missing (then a load went wrong).
     if [ "$named" -eq 0 ] && [ "$tables" -gt 0 ] && [ "$empty" -eq "$tables" ] && [ ${#problems[@]} -eq "$empty" ]; then
-        echo "$ds: not loaded"; continue
+        say "$ds: not loaded"; continue
     fi
 
     # An example query is allowed to join to another dataset - `bgp` to `rpki_roas`, `frb` to
@@ -101,15 +123,18 @@ for ds in "${datasets[@]}"; do
     for q in "$REPO_ROOT/$ds"/queries/*.sql; do
         [ -e "$q" ] || continue
         nq=$((nq + 1))
-        local_ch --multiquery < "$q" >/dev/null 2>"$dir/q.err" || problems+=("$(basename "$q"): $(tail -n1 "$dir/q.err")")
+        # Per query, not a shared q.err: `2>` truncates, so with one file a query that failed was
+        # erased by the next one that succeeded, and the evidence of a real failure vanished.
+        qerr="$dir/$(basename "$q").err"
+        local_ch --multiquery < "$q" >/dev/null 2>"$qerr" || problems+=("$(basename "$q"): $(tail -n1 "$qerr")")
     done
 
     if [ ${#problems[@]} -eq 0 ]; then
-        echo "$ds: ok ($nq queries)"
+        say "$ds: ok ($nq queries)"
     else
         failed=1
-        echo "$ds: ${#problems[@]} problem(s)"
-        printf '  - %s\n' "${problems[@]}"
+        say "$ds: ${#problems[@]} problem(s)"
+        say "$(printf '  - %s\n' "${problems[@]}")"
     fi
 done
 exit $failed
