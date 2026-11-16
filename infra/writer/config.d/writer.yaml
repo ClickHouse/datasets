@@ -68,3 +68,19 @@ merge_tree:
   # The three number_of_free_entries_in_pool_to_* settings are gone along with the small pool that
   # forced them: they default to 20, 8 and 25, which only had to be lowered when the pool was 8 (16
   # slots) and the server refused to start with Code 36. At the default pool there are 32 slots.
+  # How long an empty part is kept before remove_empty_parts takes it. Readers of this collection
+  # are not this server: they attach the published disks and list the bucket for themselves, on
+  # each table's own refresh_parts_interval. Those intervals run from 60 seconds to 86,400, so a
+  # reader's picture of what parts exist can be a day old. An empty part dropped the instant it
+  # appears can therefore be gone between the listing a reader holds and the read it makes from
+  # it, which is the stale-listing failure that shows up as Code 231.
+  #
+  # 86,400 is the largest refresh_parts_interval in the collection, so every reader has re-listed
+  # at least once before an empty part goes. Keeping them costs nothing worth measuring: an empty
+  # part is a directory of metadata with no data in it. Nor does it hold anything up - the setting
+  # delays only this one path, and a merge that covers the part, or a TRUNCATE or a DROP, still
+  # supersedes it at once.
+  #
+  # Needs 26.11.1.2457 or newer. On a build that does not know the setting the server refuses to
+  # start, so this file and the binary move together.
+  empty_parts_lifetime: 86400
