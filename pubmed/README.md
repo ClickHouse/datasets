@@ -65,6 +65,16 @@ exists where a publisher deposited it. Coverage is a publisher-by-publisher matt
 out going backwards, so a reference count of zero means "not deposited" far more often than it
 means "cites nothing", and any citation count taken from it is a lower bound.
 
+How far it thins is easiest to see one baseline file at a time, since the baseline is cut in
+PMID order. `pubmed26n0611.xml.gz` holds 30,000 citations and 1,497 references; its neighbours
+either side hold about 230,000 each. It is not a parse failure — the file is 5.8 MB against
+their 45 MB, 95,936 of its date elements say 1948, and 73 of its 30,000 records carry an
+abstract at all. That block is OLDMEDLINE: papers from 1947-48 whose bibliographic stubs were
+retrofitted into PubMed decades later, with no abstract and no reference list to deposit. They
+sit in the middle of the numbering rather than at the start, because a PMID records when NLM
+entered a citation, not when the paper was published — which is also why `pmid` is no proxy for
+age and `pub_date` is the column to sort by.
+
 ## Example queries
 
 See [`queries/`](queries/).
