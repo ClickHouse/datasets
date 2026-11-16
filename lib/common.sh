@@ -454,7 +454,30 @@ compact_staging() {
         return 0
     fi
     log "compacting $s ($parts parts) before the swap"
-    ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL"
+    # Checked afterwards, not assumed to have worked. OPTIMIZE returns success having done
+    # little or nothing, and the cost of believing it falls on the MOVE PARTITION that follows:
+    # that copies one object per file per part against R2, so the difference between one part
+    # and five hundred is the difference between a minute and an hour.
+    #
+    # Measured on tpch_sf100's lineitem staging, 2026-11-16: 506 parts in, 472 parts out, with
+    # eleven merges consuming thirty-four parts between them, and OPTIMIZE exiting zero. The
+    # swap then spent over an hour. It was not the pool being full - seven tasks of sixty-four
+    # at the time, and the merge size limit only drops below eight free entries. The reason is
+    # still unestablished, which is why `optimize_throw_if_noop` is on: next time it happens
+    # the server says why instead of returning success.
+    local before="$parts" tries=0 why
+    while :; do
+        why="$(ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL SETTINGS optimize_throw_if_noop = 1" 2>&1)" || true
+        parts="$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")"
+        [ "${parts:-0}" -gt 1 ] || break
+        tries=$((tries + 1))
+        if [ "$tries" -ge "${COMPACT_STAGING_TRIES:-10}" ]; then
+            warn "$s: $parts parts after $tries attempts to compact (started at $before); the swap will be slow. Last OPTIMIZE said: $(tr '\n' ' ' <<<"$why" | cut -c1-200)"
+            break
+        fi
+        [ "$tries" -ne 1 ] || log "$s: $parts parts after OPTIMIZE, waiting for the merges to catch up"
+        sleep 60
+    done
     # Then keep it still. A background merge starting on the staging table after the compaction makes
     # the MOVE PARTITION that follows wait for it and time out ("Timeout while waiting for already
     # running merges"); nothing is going to read this table again, so it does not need merging.
