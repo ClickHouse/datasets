@@ -1,9 +1,9 @@
 # PubMed — every citation in the biomedical literature, with its MeSH headings and references
 
-The whole of PubMed: 40-odd million citations from 1781 to this week, each with its title,
+The whole of PubMed: 41.4 million citations from 1781 to this week, each with its title,
 abstract, authors and their affiliations, journal, the MeSH headings a human indexer assigned
 it, the substances it names, the grants that paid for it — and, for modern records, the
-reference list the publisher deposited, which makes a citation graph of some 1.1 billion edges.
+reference list the publisher deposited, which makes a citation graph of 492 million edges.
 
 This is PubMed rather than MEDLINE. MEDLINE is the indexed core, the records that carry MeSH;
 PubMed is that plus ahead-of-print citations, publisher-supplied records that were never
@@ -13,7 +13,7 @@ Everything NCBI distributes is here, not just the indexed subset.
 - Source: https://ftp.ncbi.nlm.nih.gov/pubmed/ — the annual `baseline/` (1,334 files for 2026,
   30,000 citations each, ~25 GB gzipped) and the daily `updatefiles/`, which carry new
   citations, revisions of old ones and withdrawals
-- Rows: **~40 M citations**, **~1.1 B references**
+- Rows: **41.4 M citations** (44.96 M including superseded revisions), **492 M references**
 - Updates: daily. The two directories share one numbering, so a file is loaded exactly once
   whichever it came from
 - License: NLM's
@@ -30,9 +30,9 @@ Everything NCBI distributes is here, not just the indexed subset.
 
 | Table | Rows | Description |
 |---|---|---|
-| `pubmed` | ~40 M | One row per PMID: the citation, its MeSH headings, authors, chemicals and grants |
-| `pubmed_references` | ~1.1 B | The citation graph — one row per reference, with the cited PMID where the publisher gave one |
-| `pubmed_files` | ~1,700 | The load ledger, one row per XML file taken from NCBI |
+| `pubmed` | 41.4 M | One row per PMID: the citation, its MeSH headings, authors, chemicals and grants |
+| `pubmed_references` | 492 M | The citation graph — one row per reference, with the cited PMID where the publisher gave one |
+| `pubmed_files` | 1,732 | The load ledger, one row per XML file taken from NCBI |
 
 ## A revision is a new row, and the newest wins
 
@@ -49,6 +49,25 @@ A withdrawn citation is a row, not an absence: `deleted = 1`, stamped with the d
 update file that withdrew it, so that it supersedes the live version and a reader can tell a
 PMID that was taken back from one that never existed.
 
+## Two titles, because 11.6% of PubMed is not in English
+
+4,803,293 of the 41.4 M citations have a `title` in square brackets. That is not a quirk of
+punctuation: it is NLM's own English translation of an article published in another language,
+and the title the article was actually given is in `vernacular_title`.
+
+For some tens of thousands of those records NLM never made a translation. The source then
+carries an empty `ArticleTitle` — `efetch` renders it as `[Not Available]`, but the bulk XML
+really is empty — and `vernacular_title` holds the only title the record has. Searching or
+displaying `title` alone silently loses them, and reads a German or French paper as a citation
+with no title at all.
+
+```sql
+SELECT pmid, if(empty(title), vernacular_title, title) AS display_title
+FROM pubmed FINAL WHERE pmid = 30721462;
+```
+
+Both columns carry a text index, so `hasToken` searches either.
+
 ## The dates are coerced, and the original is kept
 
 A journal issue is not always dated with a date. PubMed records `1975 Jun`, `Winter 1998` and
@@ -59,11 +78,17 @@ filter it out rather than believing it.
 
 ## What the reference list is and is not
 
-36.9 references on a sample of 3,000 modern citations, and 92% of those name the PMID of the
-work they cite — so this is a graph between PubMed ids, not just a pile of strings. But it only
-exists where a publisher deposited it. Coverage is a publisher-by-publisher matter and thins
-out going backwards, so a reference count of zero means "not deposited" far more often than it
-means "cites nothing", and any citation count taken from it is a lower bound.
+11.9 references per citation across the whole corpus, and 87.5% of them name the PMID of the
+work they cite — so this is a graph between PubMed ids, not just a pile of strings. Sample only
+the modern records and the first figure is 36.9, which is the useful warning about this table:
+the average is dragged down by everything old, because a reference list only exists where a
+publisher deposited one. Coverage is a publisher-by-publisher matter and thins out going
+backwards, so a reference count of zero means "not deposited" far more often than it means
+"cites nothing", and any citation count taken from it is a lower bound.
+
+Note that `pubmed_references` holds 600.7 M rows for those 492 M edges: a revised citation
+carries its whole reference list again, and the engine keeps one row per `(pmid, seq)`. Use
+`FINAL` here too, or count `uniqExact((pmid, seq))`.
 
 How far it thins is easiest to see one baseline file at a time, since the baseline is cut in
 PMID order. `pubmed26n0611.xml.gz` holds 30,000 citations and 1,497 references; its neighbours

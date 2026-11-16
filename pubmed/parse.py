@@ -181,6 +181,9 @@ def citation_row(art):
         'status': mc.get('Status') or '',
         'deleted': 0,
         'title': text(article, 'ArticleTitle'),
+        # Non-English articles carry NLM's bracketed translation in ArticleTitle and the real
+        # title here. For a few tens of thousands ArticleTitle is empty and this is the only one.
+        'vernacular_title': text(article, 'VernacularTitle'),
         'abstract': abstract_of(article),
         'coi_statement': text(mc, 'CoiStatement'),
         'journal': text(journal, 'Title') if journal is not None else '',

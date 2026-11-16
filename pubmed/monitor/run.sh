@@ -20,9 +20,19 @@ assert_query "a file is loaded once" "
 assert_query "every file that was read put its citations in" "
     SELECT countIf(records_loaded != citations) = 0 FROM \`$DB\`.pubmed_files FINAL"
 
-assert_unique pubmed pmid "a PMID appears once"
-assert_query "every citation has a title" "
-    SELECT countIf(empty(title) AND deleted = 0) / count() < 0.001 FROM \`$DB\`.pubmed"
+# Not assert_unique, which counts rows: this table keeps every revision NCBI has issued, so a
+# PMID appears as many times as the record has changed. What has to hold is that replacement
+# collapses them to exactly one row each.
+assert_query "replacement collapses revisions to one row per PMID" "
+    SELECT (SELECT count() FROM \`$DB\`.pubmed FINAL) = (SELECT uniqExact(pmid) FROM \`$DB\`.pubmed)"
+
+# In some language. 11.6% of PubMed was not published in English, and for those `title` is NLM's
+# bracketed translation - which for a few tens of thousands of records NLM never made, leaving
+# ArticleTitle empty in the source and the only title in VernacularTitle. A check on `title`
+# alone reads that as missing data; it is the opposite, a title we would have thrown away.
+assert_query "every citation has a title in some language" "
+    SELECT countIf(empty(title) AND empty(vernacular_title) AND deleted = 0) / count() < 0.001
+    FROM \`$DB\`.pubmed FINAL"
 
 # MeSH is what makes a record MEDLINE rather than merely PubMed, so the two should agree: an
 # indexed record carries headings and an unindexed one does not. Not absolutely - a citation

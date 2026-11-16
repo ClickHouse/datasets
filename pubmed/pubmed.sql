@@ -23,6 +23,7 @@ ATTACH TABLE datasets.pubmed UUID '5bb42722-d291-5a6b-9f3d-64cc415ad8ac'
     deleted UInt8 DEFAULT 0 COMMENT '1 if NCBI has withdrawn the citation',
 
     title String,
+    vernacular_title String COMMENT 'The title in the language it was published in, where the article was not published in English. `title` is then NLM''s English translation, in square brackets - 4.8 M of 41.4 M citations - and for a few tens of thousands of records NLM supplies no translation at all and `title` is empty, so this is the only title there is.',
     abstract String COMMENT 'Sections of a structured abstract are joined with a blank line, each under its own label',
     coi_statement String COMMENT 'The conflict-of-interest declaration, where the publisher supplied one',
 
@@ -80,7 +81,7 @@ ATTACH TABLE datasets.pubmed UUID '5bb42722-d291-5a6b-9f3d-64cc415ad8ac'
 
     loaded_at DateTime DEFAULT now(),
 
-    -- Full-text search over `abstract` and `title`, case-insensitively. The `preprocessor` folds each
+    -- Full-text search over `abstract`, `title` and `vernacular_title`, case-insensitively. The `preprocessor` folds each
     -- token as it is stored and folds the search term the same way at query time, so the column
     -- itself is untouched and `hasToken(abstract, 'Word')` matches whatever case the text used.
     --
@@ -89,7 +90,8 @@ ATTACH TABLE datasets.pubmed UUID '5bb42722-d291-5a6b-9f3d-64cc415ad8ac'
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
     -- See "Full-text search" in the top-level README.
     INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1,
-    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
+    INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1,
+    INDEX vernacular_title_text(vernacular_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(vernacular_title)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(date_revised)
 ORDER BY pmid
