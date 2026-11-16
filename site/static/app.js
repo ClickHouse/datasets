@@ -207,6 +207,15 @@ class Runner {
     this.pageSize = ROWS_PER_PAGE;
     this.sql = '';
     this.ctl = null;
+    /* The id the server knows the in-flight query by, so that stopping can name it. Null
+       between runs, which is also what "nothing to stop" is tested by. */
+    this.queryId = null;
+    /* The buttons that start this card's query, and so also the buttons that stop it. Held by
+       the runner rather than by the caller because a run can begin without a click: sorting,
+       filtering or paging a result re-runs the query through `Play.host.run`, and the button
+       has to say `stop` for those too - it already acts as stop, and a button that stops a
+       query while reading `run` is worse than one that does nothing. */
+    this.buttons = [];
     /* The element reports server progress packets as an event rather than touching the progress
        line itself, so one result can be shown with or without one.
 
@@ -223,8 +232,46 @@ class Runner {
     });
   }
 
+  /* The run buttons of the card this runner belongs to, and what they say. */
+  useButtons(buttons) { this.buttons = [].concat(buttons || []).filter(Boolean); }
+  setRunning(running) {
+    for (const b of this.buttons) {
+      b.textContent = running ? 'stop' : 'run';
+      b.classList.toggle('stopping', running);
+    }
+  }
+
+  /* Stop the query in flight, as Play's Stop does: drop the request, and then tell the server to
+     drop the query.
+
+     Dropping the request alone is NOT enough, whatever the obvious reading of "ClickHouse
+     cancels a query whose client has gone away" suggests. The server learns that the socket is
+     dead when it next writes to it, and a query that is still reading has nothing to write yet -
+     which is exactly the sort of query someone presses stop on. Measured against this reader:
+     a `SELECT count() FROM numbers(2e11) WHERE sipHash64(number) % 3 = 0` whose client was
+     killed outright was still in `system.processes`, still accumulating elapsed time, eighteen
+     seconds later, and went on until it had read all two hundred billion rows.
+
+     So every run carries a `query_id` of its own and stopping kills that id by name. The id goes
+     over as a query parameter rather than being pasted into the text, so nothing about its
+     contents can change what the statement means. ASYNC because the button must answer at once:
+     the server acknowledges the signal and the query unwinds on its own. The response is
+     ignored - there is nowhere to show it, and the one failure it has is the happy one: a query
+     that ended between the click and the kill leaves nothing to match, and the server answers
+     `NOTHING_TO_KILL`. */
   cancel() {
-    if (this.ctl) { this.ctl.abort(); this.ctl = null; this.ended(false); }
+    if (!this.ctl) return;
+    this.ctl.abort();
+    this.ctl = null;
+    const id = this.queryId;
+    this.queryId = null;
+    this.ended(false);
+    this.setRunning(false);
+    if (id) {
+      fetch(CH + '/?' + new URLSearchParams({ param_id: id }),
+            { method: 'POST', body: 'KILL QUERY WHERE query_id = {id:String} ASYNC' })
+        .catch(() => {});
+    }
   }
 
   /* Every path out of a run goes through here. The gradient means "this much of the query is
@@ -266,6 +313,9 @@ class Runner {
          someone would write them after attaching the collection, so the request carries the
          default database rather than the page rewriting the SQL. */
       database: DB,
+      /* Named by us rather than by the server, which is what makes the query stoppable: see
+         `cancel`. Fresh for every run, so no request can collide with another's id. */
+      query_id: this.queryId,
       add_http_cors_header: '1',
       framing_output_format: 'None',
       default_format: FORMAT,
@@ -355,10 +405,15 @@ class Runner {
 
   async run(sql) {
     if (sql !== undefined) this.sql = sql;
+    /* A run supersedes the one before it, and superseding it means stopping it - on the server
+       as well, or a reader who re-runs an expensive query while it is still going has left two
+       of them going. Play ends a tab's previous run through the same `cancelTabRun`. */
     this.cancel();
     const el = this.result;
     const ctl = new AbortController();
     this.ctl = ctl;
+    this.queryId = newQueryId();
+    this.setRunning(true);
 
     /* Hold the space the last run took while this one is fetched. Clearing the table collapses
        the card, the page jumps up under the pointer, and it jumps back when the rows arrive -
@@ -512,9 +567,29 @@ class Runner {
       el.renderError(String(e));
       this.ended(false);
     } finally {
-      if (this.ctl === ctl) this.ctl = null;
+      /* Only if this run is still the current one. A superseded run returns here after the run
+         that superseded it has already started, and must not take that one's id, its button or
+         its abort handle with it. */
+      if (this.ctl === ctl) { this.ctl = null; this.queryId = null; this.setRunning(false); }
     }
   }
+}
+
+/* A name for one run, for the server to know it by and for `KILL QUERY` to find it again.
+
+   `crypto.randomUUID` is the obvious source and is not always there: it is gated on a secure
+   context, so a page served over plain http from anything but localhost does not have it, and
+   this site is served over plain http. `getRandomValues` is not gated, and sixteen random bytes
+   are the same thing in a different spelling. The last resort is for an engine with no `crypto`
+   at all: the id only has to be unique among the handful of queries one browser has in flight. */
+function newQueryId() {
+  const c = typeof crypto !== 'undefined' ? crypto : null;
+  if (c && c.randomUUID) return c.randomUUID();
+  if (c && c.getRandomValues) {
+    return Array.from(c.getRandomValues(new Uint8Array(16)),
+                      b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return 'site-' + Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
 }
 
 /* The components call `postOne()` (through `Play.host.run`) when a sort, filter or page change
@@ -533,25 +608,19 @@ function runnerFor(host) {
 
 /* Run `sql`, showing the result inside `host`. While it is in flight the button becomes the way
    to stop it, rather than a disabled label: a query against a few hundred billion rows can take
-   a while, and someone who mistyped one should not have to wait it out or reload the page.
+   a while, and someone who mistyped one should not have to wait it out or reload the page. The
+   same affordance Play gives its own Run button, which reads `Stop` for as long as a query is
+   running, and the same mechanism behind it (`Runner.cancel`).
 
-   Stopping is just dropping the request. ClickHouse cancels a query whose HTTP client has gone
-   away, which is also all Play's own Stop does. */
+   The labelling is the runner's, not this function's, because a run can start without going
+   through here - a sort, a filter or a page change re-runs the query from inside Play's result
+   component - and the button has to follow those too. */
 async function runInto(sql, host, buttons) {
   const runner = runnerFor(host);
   /* A card has more than one way to start the same query - the one in its header and the one in
      the corner of the editor - and they have to say the same thing while it is in flight. */
-  const all = [].concat(buttons || []).filter(Boolean);
-  const label = (text, running) => all.forEach(b => {
-    b.textContent = text;
-    b.classList.toggle('stopping', running);
-  });
-  label('stop', true);
-  try {
-    await runner.run(sql);
-  } finally {
-    label('run', false);
-  }
+  runner.useButtons(buttons);
+  return runner.run(sql);
 }
 
 /* ---------- the editor ----------
