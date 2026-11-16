@@ -123,6 +123,7 @@ overture	geo
 peeringdb	network
 photos	images
 pubchem	science
+pubmed	science
 pwned_passwords	security
 rbn	radio,timeseries
 rdns	network
