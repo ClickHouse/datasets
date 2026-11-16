@@ -11,8 +11,8 @@
 -- these are the bytes the published results were measured on rather than something shaped like
 -- them.
 --
--- **No sort key, and that is the measurement.** `ORDER BY tuple()` keeps the rows in the order
--- the generator produced them, which is random. Nine of the benchmark's ten grouping queries
+-- **No sort key, and that is the measurement.** There is no ORDER BY below, so the rows stay
+-- as the generator produced them, which is random. Nine of the benchmark's ten grouping queries
 -- group by a different column - id1, id2, id3, id1+id2, id1+id2+id3, id4, id6 - so sorting the
 -- table on any one of them would make that one query unrepresentatively fast and do nothing for
 -- the others. A benchmark table that has been helpfully indexed is not the benchmark.
@@ -36,5 +36,4 @@ ATTACH TABLE datasets.h2o_g1_1e9_1e1_0_0 UUID '839f9142-4b9a-5e13-af93-75032ff3f
     v3 Float64
 )
 ENGINE = MergeTree
-ORDER BY tuple()
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

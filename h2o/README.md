@@ -50,8 +50,8 @@ wants the largest two values in each of ten million groups.
 
 ## Why the tables have no sort key
 
-`ORDER BY tuple()`, so ClickHouse writes the rows in the order the generator produced them, which
-is random.
+The table definitions have no `ORDER BY` clause at all, so ClickHouse writes the rows in the order
+the generator produced them, which is random.
 
 This is deliberate and it is the only honest choice. Nine of the ten questions group by a
 different column — `id1`, `id2`, `id3`, `id1, id2`, `id4`, `id5`, `id6`, all six at once — so a
