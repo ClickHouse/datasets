@@ -664,7 +664,7 @@ r2_public_url() { printf '%s/%s' "$R2_PUBLIC_URL" "$1"; }
 # instance, which decide how many parts a load leaves behind for merges to clean up.
 ch_insert_local() {
     local table="$1" query="$2"; shift 2
-    clickhouse local "$@" --query "$query FORMAT Native" \
+    ch_local "$@" --query "$query FORMAT Native" \
         | ch ${CH_INSERT_ARGS[@]+"${CH_INSERT_ARGS[@]}"} ${INSERT_QUERY_ID:+--query_id "$INSERT_QUERY_ID"} --query "INSERT INTO \`$DB\`.\`$table\` FORMAT Native"
 }
 
@@ -787,8 +787,31 @@ fetch_raw() {
 # Date helpers (via clickhouse-local, so they work identically everywhere)
 ################################################################################
 
-chl() { clickhouse local "$@"; }
-sql_scalar() { clickhouse local --query "SELECT $1" --output-format TSVRaw; }
+# Every clickhouse-local invocation in this repository goes through here, because the default is
+# shared state. With no --path, `clickhouse local` puts its database in
+# ~/.local/share/clickhouse-local and takes a lock on it, so a second one started while the first
+# is still running dies with:
+#
+#     Code: 76. Cannot lock file .../clickhouse-local/status.
+#     Another server instance in same directory is already running
+#
+# Which is fine on a laptop and wrong here, where a dozen loaders run at once. Found 2026-11-17:
+# nyc_taxi finished its 1.3-billion-row table and then failed on the very next statement, because
+# other datasets were loading at the same time. It had been a lottery until then, not a guarantee,
+# which is the worst kind of bug to leave in place.
+#
+# A private directory per call, removed afterwards. $DATASETS_STATE_DIR rather than /tmp because
+# a transform can spill, and that is where this host has room.
+ch_local() {
+    local dir rc=0
+    dir="$(mktemp -d "${DATASETS_STATE_DIR:-${TMPDIR:-/tmp}}/ch-local-XXXXXX")" \
+        || { warn "could not make a temporary directory for clickhouse local"; return 1; }
+    clickhouse local --path "$dir" "$@" || rc=$?
+    rm -rf "$dir"
+    return $rc
+}
+chl() { ch_local "$@"; }
+sql_scalar() { ch_local --query "SELECT $1" --output-format TSVRaw; }
 # date_add <YYYY-MM-DD> <interval, e.g. '1 DAY'>
 # Date32, not Date: Date starts at 1970-01-01 and silently clamps anything earlier to it, so a loop over
 # a historical catalog would advance from 1900 straight to 1970 and then never move.
