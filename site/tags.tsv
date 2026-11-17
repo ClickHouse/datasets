@@ -99,6 +99,7 @@ musicbrainz	music
 mylnikov	geo,network
 nara	government
 nasa_firms	climate
+natural_earth	geo
 ncbi_genomes	science
 ndbc_buoys	climate
 neso	energy
@@ -147,6 +148,7 @@ tennis	sport
 textbench	logs,text
 textusenet	text
 three_body	science,math
+tinystories	science,text
 tpcds_sf1	benchmark
 tpcds_sf10	benchmark
 tpcds_sf100	benchmark
