@@ -11,6 +11,18 @@
 -- say which file a row came from and the geo functions work on the column directly:
 -- `pointInPolygon(p, geom[1])` behaves exactly as it does on a typed MultiPolygon column.
 --
+-- **Name the shape for anything higher-order.** `arrayExists(..., geom)` is refused - "Argument 2
+-- of function arrayExists must be Array. Found Geometry instead" - and the way through is the
+-- subcolumn: `geom.MultiPolygon`, `geom.MultiLineString`, `geom.Point`. It is resolved per row
+-- and is NULL where the row is another shape.
+--
+-- A cast is not the way through. `geom::MultiPolygon` is resolved once for the whole column, and
+-- this column holds every shape at once, so it fails with "CAST AS Array can only be performed
+-- between same-dimensional array types" - and it fails even behind a
+-- `WHERE geometry_type = 'MultiPolygon'`, because a filter does not change a column's type. It
+-- does work on a table that happens to hold one shape, which is how it looked right in a test
+-- and wrong on the real data.
+--
 -- **`geometry_type` is not decoration.** `Geometry` is a union by shape and not a tagged one: a
 -- Polygon and a MultiLineString are both stored as an array of arrays of points and read back
 -- identically, so nothing in the value says which it was. This column is the source's own answer,

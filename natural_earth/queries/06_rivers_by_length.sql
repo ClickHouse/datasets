@@ -5,7 +5,7 @@ SELECT name,
                                    arraySlice(line, 1, length(line) - 1),
                                    arraySlice(line, 2)))) / 1000) AS km
 FROM natural_earth
-ARRAY JOIN geom::MultiLineString AS line
+ARRAY JOIN geom.MultiLineString AS line
 WHERE scale = '10m' AND layer = 'rivers_lake_centerlines' AND name != '' AND length(line) > 1
 GROUP BY name
 ORDER BY km DESC

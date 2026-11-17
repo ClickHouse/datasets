@@ -41,11 +41,24 @@ stored as an array of arrays of points, and read back identically; nothing in th
 which it was. That is why `geometry_type` is a column — it is the source's own answer, and the
 only thing distinguishing the two rings of a lake from two separate rivers.
 
-**Higher-order array functions refuse it.** `geom[1]` works, but `arrayExists(…, geom)` fails with
-*"Argument 2 of function arrayExists must be Array. Found Geometry instead"*. Cast first:
-`arrayExists(poly -> pointInPolygon(p, poly), geom::MultiPolygon)`. And walking the parts is
-usually necessary rather than optional — France is three polygons and metropolitan France is not
-the first, so testing `geom[1]` alone finds nothing.
+**Higher-order array functions need the shape named.** `geom[1]` works, but
+`arrayExists(…, geom)` fails with *"Argument 2 of function arrayExists must be Array. Found
+Geometry instead"*. The answer is the subcolumn — `geom.MultiPolygon`, `geom.MultiLineString`,
+`geom.Point` — which is per row and yields NULL where the row is some other shape:
+
+```sql
+WHERE arrayExists(poly -> pointInPolygon(p, poly), geom.MultiPolygon)
+```
+
+A **cast** is the thing that does not work here. `geom::MultiPolygon` is resolved once for the
+whole column, and this column holds every shape at once, so it fails with *"CAST AS Array can
+only be performed between same-dimensional array types"* — and it fails even with
+`WHERE geometry_type = 'MultiPolygon'`, because the filter does not change the column's type. It
+appears to work on a table that happens to hold one shape, which is exactly how this was nearly
+missed.
+
+And walking the parts is usually necessary rather than optional — France is three polygons and
+metropolitan France is not the first, so testing `geom[1]` alone finds nothing.
 
 The map is strings because the layers do not agree on types. Cast at the point of use:
 `properties['POP_EST']::Float64`. `natural_earth_layers` lists which keys each layer has, so you

@@ -3,7 +3,7 @@
 SELECT properties['ADM0NAME'] AS country,
        name,
        properties['POP_MAX']::Float64 AS population,
-       round((geom::Point).1, 2) AS lon, round((geom::Point).2, 2) AS lat
+       round(geom.Point.1, 2) AS lon, round(geom.Point.2, 2) AS lat
 FROM natural_earth
 WHERE scale = '10m' AND layer = 'populated_places' AND properties['POP_MAX'] != ''
 ORDER BY population DESC

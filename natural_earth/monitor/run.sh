@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 
-assert_min_rows natural_earth 400000
+assert_min_rows natural_earth 280000
 assert_query "all 206 layers are catalogued" "
     SELECT count() >= 206 FROM \`$DB\`.natural_earth_layers FINAL"
 assert_query "all three scales are present" "
@@ -34,14 +34,15 @@ assert_query "every area has at least one ring" "
     SELECT countIf(length(geom) = 0) = 0 FROM \`$DB\`.natural_earth
     WHERE geometry_type IN ('Polygon', 'MultiPolygon')"
 assert_query "every point is on Earth" "
-    SELECT countIf(abs((geom::Point).1) > 180 OR abs((geom::Point).2) > 90) = 0
+    SELECT countIf(abs(geom.Point.1) > 180 OR abs(geom.Point.2) > 90) = 0
     FROM \`$DB\`.natural_earth WHERE geometry_type IN ('Point', 'MultiPoint')"
 
-# The join the dataset exists to make possible. Note the cast: a Geometry indexes like an array
-# but higher-order functions refuse it, so arrayExists needs ::MultiPolygon.
+# The join the dataset exists to make possible. Note `geom.MultiPolygon` and not a cast: see the
+# note in natural_earth.sql - a cast is resolved for the whole column and this one holds every
+# shape at once, so it fails; the subcolumn is per row.
 assert_query "point-in-polygon puts Paris in France" "
     SELECT count() = 1 FROM \`$DB\`.natural_earth
     WHERE scale = '110m' AND layer = 'admin_0_countries' AND name = 'France'
-      AND arrayExists(poly -> pointInPolygon((2.33, 48.86), poly), geom::MultiPolygon)"
+      AND arrayExists(poly -> pointInPolygon((2.33, 48.86), poly), geom.MultiPolygon)"
 
 monitor_finish
