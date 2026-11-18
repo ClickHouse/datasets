@@ -60,6 +60,26 @@ everything, and the first request to a given dataset pays for that dataset's att
 server, and it installs the handlers. Both are local to the serving node, so neither needs a
 publish — only a change to a dataset's README, queries or tags does.
 
+### "File ... does not exist" from the reader means restart it
+
+A reader that has been up across a mutation can end up holding an object-key map that has moved
+on. The symptom is a query that fails on a file rather than on a table:
+
+```
+Code: 107. DB::Exception: File store/ae0/<uuid>/all_1_1_1_168/cid.cmrk2 does not exist:
+(while reading column cid) ... on disk __tmp_internal_... of type s3
+```
+
+`count()` still works, because it is answered from part metadata and never opens the file, so the
+table looks healthy until someone selects a column. Seen on 2026-11-18 against
+`pubchem_compounds`, two days after a MATERIALIZE INDEX rewrote its parts; in a browser it
+arrives as nothing more useful than `TypeError: network error`.
+
+It is not fixed by waiting. `old_parts_lifetime` and `empty_parts_lifetime` are both 86,400 on
+the writer, so the parts themselves are kept well beyond any reader's refresh interval — the
+stale thing is the reader's own map. `infra/reader/run.sh --restart` rebuilds every disk's
+listing and clears it, in about a minute.
+
 ### A published SCHEMA change needs the reader re-attached
 
 A reader picks up new *data* on its own: every table carries a
