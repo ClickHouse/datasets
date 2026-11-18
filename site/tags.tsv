@@ -141,7 +141,10 @@ small_graphs	science,math
 snowset	benchmark,logs
 soccer	sport
 spot_prices	cloud,finance,timeseries
-ssb	benchmark
+ssb_sf1	benchmark
+ssb_sf10	benchmark
+ssb_sf100	benchmark
+ssb_sf1000	benchmark
 stackoverflow	web
 stocks	finance
 tennis	sport
@@ -152,9 +155,11 @@ tinystories	science,text
 tpcds_sf1	benchmark
 tpcds_sf10	benchmark
 tpcds_sf100	benchmark
+tpcds_sf1000	benchmark
 tpch_sf1	benchmark
 tpch_sf10	benchmark
 tpch_sf100	benchmark
+tpch_sf1000	benchmark
 tranco	network
 tw_weather	climate
 uk_postcodes	geo
