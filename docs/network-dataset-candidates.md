@@ -149,6 +149,22 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
 * **Rapid7 Project Sonar / scans.io** — effectively retired.
 * **IYP (Internet Yellow Pages)** — listings were flaky when probed, and it is derived from
   sources already listed above, so low marginal value.
+* **MerkleMap DNS records database** — technically ideal and licence-blocked. One
+  `merklemap_dns_records_database_25_10_2024.jsonl.xz`, **41.0 GiB compressed, 417.6 GiB
+  uncompressed** in 17,818 xz blocks (so it parallel-decompresses), measured 2026-11-20 from a
+  copy on an internal host. JSON Lines, one object per hostname, each carrying a `results` array
+  of per-record-type answers — `A`, `AAAA`, `CAA`, `MX`, `NS`, `SOA`, `TXT`, `HTTPS`, `NAPTR`,
+  `PTR`, `SVCB`, `TLSA` — with a `query_timestamp` on every one and an `error` object where the
+  lookup failed. Scanned 2024-10-22, over 700 million hostnames and more than 4 billion records,
+  the hostnames taken from certificate transparency logs. It would have been a strong companion
+  to `openintel` and `rdns`: forward records, far wider in type coverage than either.
+
+  **It is licensed CC BY-NC-SA 4.0**, and the vendor sells commercial use separately ("Request
+  commercial use" on the same page). The live page now 404s; the licence line is in the
+  2024-11-10 Wayback capture of `merklemap.com/dns-records-database`. Non-commercial rules it out
+  of this collection on the same grounds as GADM, and the ShareAlike term would reach further
+  than the dataset itself. Dropped 2026-11-20 without loading. Revisit only with a commercial
+  licence in hand.
 
 ## Recommendation
 
