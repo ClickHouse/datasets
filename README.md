@@ -310,6 +310,7 @@ this project writes to the bucket.
 | [tpch_sf100](tpch_sf100/) | TPC-H, scale factor 100 — the classic decision-support benchmark, 8 tables and 22 queries | `tpch_sf100_customer`, `tpch_sf100_lineitem`, `tpch_sf100_nation`, `tpch_sf100_orders`, `tpch_sf100_part`, `tpch_sf100_partsupp`, `tpch_sf100_region`, `tpch_sf100_supplier` | static |
 | [tranco](tranco/) | Tranco top sites ranking — a research-grade ranking of the million most popular websites | `tranco` | cron `30 * * * *` |
 | [tw_weather](tw_weather/) | Taiwan historical weather — 132 million hourly and daily observations | `tw_weather` | static |
+| [twitter_mpi](twitter_mpi/) | Twitter (MPI) — a two-billion-edge follower graph, with the answers in the box | `twitter_mpi_edges`, `twitter_mpi_reference`, `twitter_mpi_vertices` | static |
 | [uk_postcodes](uk_postcodes/) | UK postcodes — the ONS Postcode Directory | `uk_postcodes` | cron `15 5 8 * *` |
 | [uk_price_paid](uk_price_paid/) | UK property prices — every residential sale in England and Wales since 1995 | `uk_price_paid` | cron `0 4 * * 2` |
 | [us_wind_turbines](us_wind_turbines/) | US wind turbines — every utility-scale turbine in the United States | `us_wind_turbines` | cron `30 5 12 * *` |

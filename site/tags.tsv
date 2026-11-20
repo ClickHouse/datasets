@@ -164,6 +164,7 @@ tpch_sf100	benchmark
 tpch_sf1000	benchmark
 tranco	network
 tw_weather	climate
+twitter_mpi	benchmark,science
 uk_postcodes	geo
 uk_price_paid	finance
 us_wind_turbines	climate
