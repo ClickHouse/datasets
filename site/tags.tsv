@@ -22,7 +22,7 @@ census2012	security
 chronicling_america	text,news
 cia_readingroom	government,text
 cisco_umbrella	network
-clickhouse_git	software
+clickhouse_git	software,code
 coffeeshop	benchmark
 commons	images,web
 companies	finance
