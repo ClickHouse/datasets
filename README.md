@@ -149,7 +149,7 @@ this project writes to the bucket.
 |---|---|---|---|
 | [acs_pums](acs_pums/) | ACS PUMS — the microdata almost every American statistic comes from | `acs_pums_files`, `acs_pums_household`, `acs_pums_labels`, `acs_pums_person`, `acs_pums_variables` | cron `25 9 * * 4` |
 | [adsb](adsb/) | ADS-B aircraft positions — every flight, as the aircraft themselves broadcast it | `planes`, `planes_sample10`, `planes_sample100` | cron `0 */6 * * *` |
-| [ais](ais/) | Ship positions — every vessel in US coastal waters, as AIS broadcast it | `ais_positions` | cron `0 13 * * *` |
+| [ais](ais/) | AIS — 18.6 billion ship position reports, worldwide | `ais_positions`, `ais_vessel_names` | cron `30 4 * * *` |
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews — 151 million of them, 1995 to 2015, with the full text | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark, resurrected | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [arxiv](arxiv/) | arXiv — every paper since 1991, with abstracts and the authors' own source | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
@@ -198,6 +198,7 @@ this project writes to the bucket.
 | [faostat](faostat/) | FAOSTAT — what the world grows, eats, trades, fertilises and emits | `faostat_datasets`, `faostat_observations` | cron `40 3 * * 2` |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [fec](fec/) | US campaign finance — every contribution and expenditure the FEC has published since 1980 | `fec_candidate_committee_links`, `fec_candidates`, `fec_committee_contributions`, `fec_committee_transfers`, `fec_committees`, `fec_files`, `fec_individual_contributions`, `fec_operating_expenditures` | cron `0 6 * * 1` |
+| [flickr](flickr/) | Flickr — 217 million geotagged photos, with their metadata | `flickr_photos` | static |
 | [fourchan_pol](fourchan_pol/) | 4chan /pol/ — 134.5 million posts, scored for toxicity and tagged for entities | `fourchan_pol_chunks`, `fourchan_pol_entities`, `fourchan_pol_posts`, `fourchan_pol_threads` | static |
 | [fourplebs](fourplebs/) | 4plebs — a billion 4chan posts from eleven boards, including the deleted ones | `fourplebs_boards`, `fourplebs_files`, `fourplebs_image_files`, `fourplebs_images`, `fourplebs_posts` | cron `0 4 20 2,8 *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places — a global point-of-interest directory, openly licensed | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |

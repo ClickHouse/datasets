@@ -51,6 +51,7 @@ f1db	sport,transport
 faostat	government,science,timeseries
 fcc_amateur	government
 fec	government,finance
+flickr	images,geo
 fourchan_pol	text,web
 fourplebs	text,web
 foursquare_places	geo
