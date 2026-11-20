@@ -2,26 +2,39 @@
 # runner: machine
 # cpu: 32
 # memory: 128G
-# disk: 1000G
+# disk: 100G
 # mode: once
 # timeout: 720h
-# Backfills adsb.lol day by day from 2023-01-01 and ADS-B Exchange month by month from 2022-01, resuming from the table state.
+# Imports planes, planes_sample10 and planes_sample100 from the ClickHouse Cloud service that the
+# adsb.exposed pipeline feeds.
+#
+# The service holds 385 billion rows - the parsed, deduplicated result of every adsb.lol daily and
+# ADS-B Exchange monthly since 2022 - and re-deriving that from the JSON traces would take months
+# of downloading. `update/run.sh` and `lib.sh` keep the table current from the upstream archives
+# once it is here; this is only the initial fill.
+#
+# **airplanes.live is excluded.** We are not permitted to offer bulk access to it, and it is 226 of
+# the 385 billion rows. The other three sources are fine, including the empty one - that is the
+# 2022-02-01 to 2024-04-21 archive, loaded before the pipeline recorded a data_source at all.
+# 159,063,506,242 rows remain. The filter is a WHERE at the source, so those rows never travel.
+#
+# Smallest table first. sample100 is a forty-minute end-to-end check of the schema, the Enum
+# alignment and the Morton slicing before the full table commits days to the same code path.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-source "$DATASET_DIR/lib.sh"
-ensure_prereqs clickhouse aws wget curl
+source "$DATASET_DIR/cloud.sh"
+ensure_prereqs clickhouse
+adsb_cloud_require
 create_tables
-cd "$WORK_DIR"
-d="$(ch_query "SELECT if(count() = 0, toDate('${ADSBLOL_FROM:-2023-01-01}'), max(date) + 1) FROM \`$DB\`.planes WHERE data_source = 'adsb.lol'")"
-while [ "$d" \< "$(today_utc)" ]; do
-    rc=0; adsblol_load_day "$d" || rc=$?
-    [ $rc != 2 ] || warn "adsb.lol $d is not available"
-    d="$(date_add "$d" '1 DAY')"
-done
-m="$(ch_query "SELECT if(count() = 0, toDate('${ADSBEXCHANGE_FROM:-2022-01-01}'), toStartOfMonth(max(date)) + INTERVAL 1 MONTH) FROM \`$DB\`.planes WHERE data_source = 'adsbexchange'")"
-while [ "$m" \< "$(sql_scalar "toStartOfMonth(today())")" ]; do
-    rc=0; adsbexchange_load_month "$m" || rc=$?
-    [ $rc != 2 ] || warn "adsbexchange $m is not available"
-    m="$(date_add "$m" '1 MONTH')"
-done
-log "done: $(table_rows planes) rows"
+mkdir -p "$WORK_DIR"
+
+# Chunk counts are chosen so a slice is roughly 100-300 million rows: small enough that losing one
+# to a dropped connection costs minutes, large enough that the per-slice count queries are noise.
+adsb_cloud_copy planes_mercator_sample100 planes_sample100 "${ADSB_CHUNKS_SAMPLE100:-16}"
+log "planes_sample100: $(printf "%'d" "$(table_rows planes_sample100)") rows"
+
+adsb_cloud_copy planes_mercator_sample10 planes_sample10 "${ADSB_CHUNKS_SAMPLE10:-64}"
+log "planes_sample10: $(printf "%'d" "$(table_rows planes_sample10)") rows"
+
+adsb_cloud_copy planes_mercator planes "${ADSB_CHUNKS:-512}"
+log "done: $(printf "%'d" "$(table_rows planes)") rows"

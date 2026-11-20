@@ -1,2 +1,0 @@
--- Vessel types (AIS type codes: 70-79 cargo, 80-89 tanker, 60-69 passenger, 30 fishing, 36-37 pleasure craft).
-SELECT multiIf(vessel_type BETWEEN 70 AND 79, 'cargo', vessel_type BETWEEN 80 AND 89, 'tanker', vessel_type BETWEEN 60 AND 69, 'passenger', vessel_type = 30, 'fishing', vessel_type IN (36, 37), 'pleasure', vessel_type BETWEEN 31 AND 32, 'towing', 'other') AS type, uniq(mmsi) AS vessels FROM ais_positions WHERE timestamp >= (SELECT max(timestamp) - INTERVAL 30 DAY FROM ais_positions) GROUP BY type ORDER BY vessels DESC;

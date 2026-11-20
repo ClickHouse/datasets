@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# runner: inline
+# runner: machine
+# cpu: 16
+# memory: 64G
+# disk: 50G
 # mode: once
 # timeout: 240h
-# Loads every day from AIS_FROM (default 2018-01-01), resuming from max(timestamp).
+# Imports the AIS tables from the ClickHouse Cloud service that also holds the planes data.
+#
+# The source merges two feeds under one schema: AISHub's global terrestrial feed from 2024-03, and
+# NOAA MarineCadastre's US coastal archive for 2024. `data_source` keeps them apart. Everything
+# here may be redistributed, so unlike adsb nothing is filtered out.
+#
+# Earlier versions of this dataset scraped MarineCadastre's yearly CSVs directly and never ran;
+# the Cloud copy is both wider (global, not US) and already parsed, so the loader now copies it.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-source "$DATASET_DIR/lib.sh"
-ensure_prereqs clickhouse aws wget curl
+source "$DATASET_DIR/cloud.sh"
+ensure_prereqs clickhouse
+ais_cloud_require
 create_tables
-cd "$WORK_DIR"
-d="$(ch_query "SELECT if(count() = 0, toDate('${AIS_FROM:-2018-01-01}'), toDate(max(timestamp)) + 1) FROM \`$DB\`.ais_positions")"
-while [ "$d" \< "$(today_utc)" ]; do
-    rc=0; ais_load_day "$d" || rc=$?
-    if [ $rc = 2 ]; then
-        if [ "$(sql_scalar "toDate('$d') < today() - 120")" = 1 ]; then warn "$d not available; skipping"; else log "$d not published yet"; break; fi
-    elif [ $rc != 0 ]; then die "failed to load $d"; fi
-    [ "${d:8:2}" != 01 ] || log "loaded through $d ($(table_rows ais_positions) rows)"
-    d="$(date_add "$d" '1 DAY')"
-done
+mkdir -p "$WORK_DIR"
+
+ais_cloud_copy ais_vessel_names ais_vessel_names 'mmsi' ais_vessel_names "${AIS_CHUNKS_NAMES:-16}"
+log "ais_vessel_names: $(printf "%'d" "$(table_rows ais_vessel_names)") rows"
+
+ais_cloud_copy ais_mercator ais_positions 'mortonEncode(mercator_x, mercator_y)' ais_mercator_sample100 "${AIS_CHUNKS:-64}"
+log "done: $(printf "%'d" "$(table_rows ais_positions)") rows"

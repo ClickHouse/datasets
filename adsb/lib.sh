@@ -1,4 +1,7 @@
-# Loads readsb "trace_full" JSON files (globe history format) into a staging table and moves them into planes.
+# Loads readsb "trace_full" JSON files (globe history format) into a staging table and appends them
+# to planes. This is the incremental path; the initial fill comes from the Cloud service, see
+# cloud.sh. Kept in step with the upstream pipeline in ClickHouse/marketing-etl (adsblol.sh,
+# adsbe.sh, process-file.sh) - the comments below say which of its lessons each part encodes.
 TRACE_STRUCT="icao String, r String, t String, dbFlags Int32, noRegData Bool, ownOp String, year UInt16, timestamp Decimal64(3), desc String,
     trace Array(Tuple(Decimal64(3), Float64, Float64, String, Float32, Float32, UInt32, Int32,
         Tuple(alert Int64, alt_geom Int64, gva Int64, nac_p Int64, nac_v Int64, nic Int64, nic_baro Int64, rc Int64, sda Int64, sil Int64, sil_type String, spi Int64,
@@ -7,7 +10,10 @@ TRACE_STRUCT="icao String, r String, t String, dbFlags Int32, noRegData Bool, ow
               tas Int64, tat Int64, true_heading Float64, wd Int64, ws Int64, track_rate Float64, nav_heading Float64),
         LowCardinality(String), Int32, Int32, Int32, Float32))"
 
-# traces_select <file glob> <data_source>
+# traces_select <file glob> <data_source> [compression]
+# Compression is a parameter because the two sources no longer agree: adsb.lol ships the traces
+# gzipped inside its tar, while the ADS-B Exchange files are decompressed on download (see below),
+# and passing 'gz' for those made every file unreadable.
 traces_select() { cat <<SQL
 WITH arrayJoin(trace) AS elem, elem.1 AS time_offset, elem.9 AS aircraft
 SELECT
@@ -21,16 +27,16 @@ SELECT
     aircraft.track_rate, aircraft.nav_heading,
     elem.10 AS source, elem.11 AS geometric_altitude, elem.12 AS geometric_vertical_rate, elem.13 AS indicated_airspeed, elem.14 AS roll_angle,
     '$2' AS data_source
-FROM file('$1', JSONEachRow, '$TRACE_STRUCT', 'gz')
+FROM file('$1', JSONEachRow, '$TRACE_STRUCT', '${3:-gz}')
 SQL
 }
 
-# load_traces <glob> <data_source> <label>: staging -> samples -> atomic append into planes
+# load_traces <glob> <data_source> <label> [compression]: staging -> samples -> append into planes
 load_traces() {
-    local glob="$1" src="$2" label="$3" s
+    local glob="$1" src="$2" label="$3" comp="${4:-gz}" s
     s="$(create_staging planes)"
     log "$label: parsing traces"
-    ch_insert_local "$s" "$(traces_select "$glob" "$src")" --engine_file_skip_empty_files 1 --input_format_allow_errors_ratio 0.01 --input_format_allow_errors_num 100000 --max_threads "$(nproc)"
+    ch_insert_local "$s" "$(traces_select "$glob" "$src" "$comp")" --engine_file_skip_empty_files 1 --input_format_allow_errors_ratio 0.01 --input_format_allow_errors_num 100000 --max_threads "$(nproc)"
     local n; n="$(table_rows "$s")"
     [ "$n" -gt 0 ] || { warn "$label: no rows parsed"; ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; }
     ch_query "INSERT INTO \`$DB\`.planes_sample10 SELECT * FROM \`$DB\`.\`$s\` WHERE rand() % 10 = 0"
@@ -39,9 +45,23 @@ load_traces() {
     log "$label: $n rows loaded"
 }
 
-# adsblol_load_day <YYYY-MM-DD>: downloads the daily release from GitHub (split tar parts), mirrors it, loads it. Returns 2 if not published.
+# drop_corrupt_traces <directory>
+# Upstream archives occasionally contain a corrupted gzip member. One of them used to fail the
+# whole day forever, so the file is dropped instead - the cost is a single aircraft's trace.
+drop_corrupt_traces() {
+    find "$1" -path '*/traces/*' -name '*.json' -print0 2>/dev/null |
+        xargs -0 -r -P16 -n200 sh -c 'for f; do gzip -t "$f" 2>/dev/null || { echo "removing corrupted $f" >&2; rm -f "$f"; }; done' _
+}
+
+# adsblol_load_day <YYYY-MM-DD>: downloads the daily release from GitHub (split tar parts), mirrors
+# it, loads it. Returns 2 if there is nothing to load yet or ever.
+#
+# A full day is about 3.5 GB. A smaller archive is usually still being uploaded, so it is left for
+# the next run - but only for a week. adsb.lol has had outages (2026-05-05 is 236 MB, 2026-05-06
+# does not exist at all) and waiting for them to be fixed blocks every later day behind them, so
+# after seven days whatever exists is loaded, or the day is given up on.
 adsblol_load_day() {
-    local d="$1" year name url found=0
+    local d="$1" year name url found=0 old size
     year="$(sql_scalar "toYear(toDate('$d'))")"
     name="v$(sql_scalar "formatDateTime(toDate('$d'), '%Y.%m.%d')")-planes-readsb-prod-0"
     rm -rf "$name" "$name".tar*
@@ -58,20 +78,101 @@ adsblol_load_day() {
     [ "$found" = 1 ] || return 2
     mkdir -p "$name" && cat "$name".tar* | tar -x -C "$name"
     rm -f "$name".tar*
-    [ "$(du -bs "$name" | cut -f1)" -gt 1000000000 ] || { warn "$name is suspiciously small; skipping"; rm -rf "$name"; return 2; }
-    load_traces "$name/*readsb*/traces/**/*.json" adsb.lol "adsb.lol $d"
+    drop_corrupt_traces "$name"
+
+    size="$(du -bs "$name" 2>/dev/null | cut -f1)"
+    old="$(sql_scalar "toDate('$d') < today() - 7")"
+    if [ "${size:-0}" -lt 1000000000 ] && [ "$old" != 1 ]; then
+        log "adsb.lol $d is only $(( ${size:-0} / 1000000 )) MB; probably still uploading, will retry"
+        rm -rf "$name"; return 2
+    fi
+    if [ -z "$(find "$name" -path '*/traces/*' -name '*.json' -print -quit 2>/dev/null)" ]; then
+        warn "adsb.lol $d has no traces upstream; skipping"
+        rm -rf "$name"; return 2
+    fi
+    load_traces "$name/*readsb*/traces/**/*.json" adsb.lol "adsb.lol $d" gz
     rm -rf "$name"
 }
 
-# adsbexchange_load_month <YYYY-MM-01>: the hires-traces sample of the first day of the month. Returns 2 if not available.
+# adsbexchange_load_month <YYYY-MM-01>: the hires-traces sample of the first day of the month.
+# Returns 2 if not available.
+#
+# Driven by the published index.json rather than by recursive wget: the listing is authoritative,
+# it gives the exact file count to check completeness against, and crawling the directory tree
+# fetched far more than the traces.
 adsbexchange_load_month() {
-    local m="$1" path
+    local m="$1" path base total have round prefix attempt
     path="$(sql_scalar "formatDateTime(toDate('$m'), '%Y/%m/%d')")"
-    url_exists "https://samples.adsbexchange.com/hires-traces/$path/" || return 2
-    rm -rf samples.adsbexchange.com
-    wget -q --recursive --no-parent --no-clobber "https://samples.adsbexchange.com/hires-traces/$path/" || true
-    [ -d "samples.adsbexchange.com/hires-traces/$path" ] || return 2
-    r2_upload_dir "samples.adsbexchange.com/hires-traces/$path" "$(r2_raw_prefix "adsbexchange/hires-traces/$path")"
-    load_traces "samples.adsbexchange.com/hires-traces/$path/**/*.json" adsbexchange "adsbexchange $m"
-    rm -rf samples.adsbexchange.com
+    base="https://samples.adsbexchange.com/hires-traces/$path"
+    url_exists "$base/index.json" || return 2
+    rm -rf adsbe-work && mkdir -p adsbe-work && cd adsbe-work || return 1
+
+    chl --query "SELECT format('$base/{}/trace_full_{}.json', substring(x, -2), arrayJoin(*) AS x) FROM url('$base/index.json')" > urls.txt || { cd ..; return 2; }
+    total="$(wc -l < urls.txt)"
+    [ "$total" -gt 0 ] || { warn "adsbexchange $m: empty index"; cd ..; return 2; }
+
+    # The server sends gzip Content-Encoding whether or not it was asked for. Resuming a download
+    # splices a plain partial body onto the rest of a gzip one and produces garbage that failed the
+    # whole month, so never resume - re-fetch, and let --compression=auto decode.
+    for round in 1 2 3; do
+        xargs -P8 -n100 wget --no-verbose --no-clobber --compression=auto \
+            --tries=10 --waitretry=30 --retry-on-http-error=429,500,502,503,504 < urls.txt 2>&1 |
+            grep -v -F -e ' URL:' -e 'already there' || true
+        adsbexchange_validate
+        have="$(find . -maxdepth 1 -name 'trace_full_*.json' | wc -l)"
+        log "adsbexchange $m: round $round, $have of $total files are valid"
+        [ "$have" -lt "$total" ] || break
+    done
+
+    # A handful of files are permanently broken upstream; a failed download is not the same thing.
+    if [ "$((have * 1000))" -lt "$((total * 995))" ]; then
+        warn "adsbexchange $m: only $have of $total files; leaving it for the next run"
+        cd ..; return 1
+    fi
+
+    r2_upload_dir . "$(r2_raw_prefix "adsbexchange/hires-traces/$path")"
+
+    # A month is ~250 GB of JSON. One long insert kept dying, so it goes in batches named by the
+    # two-character prefix the files are bucketed under, each retried, each recorded when it lands.
+    touch done
+    for prefix in $(find . -maxdepth 1 -name 'trace_full_*.json' -printf '%f\n' | cut -c12-13 | sort -u); do
+        grep -qxF "$prefix" done && continue
+        for attempt in 1 2 3; do
+            load_traces "trace_full_${prefix}*.json" adsbexchange "adsbexchange $m [$prefix]" none &&
+                { echo "$prefix" >> done; break; }
+            warn "adsbexchange $m: batch $prefix failed (attempt $attempt)"
+            sleep 60
+        done
+        grep -qxF "$prefix" done || { warn "adsbexchange $m: giving up on batch $prefix for now"; cd ..; return 1; }
+    done
+    cd .. && rm -rf adsbe-work
+}
+
+# Decompresses anything still raw gzip, parses every newly arrived file, and deletes what does not
+# parse so the next round fetches it again. Only files created since the last pass are checked -
+# by ctime, because wget sets mtime from the server.
+adsbexchange_validate() {
+    local f newer=()
+    for f in *.json.gz; do
+        [ -e "$f" ] || continue
+        gzip -dc "$f" > "${f%.gz}.tmp" && mv "${f%.gz}.tmp" "${f%.gz}" && rm -f "$f" || rm -f "$f" "${f%.gz}.tmp"
+    done
+    [ -e validated ] && newer=(-cnewer validated)
+    touch validated.new
+    find . -maxdepth 1 -name 'trace_full_*.json' "${newer[@]}" -print0 | xargs -0 -r -P8 -n200 python3 -I -c '
+import gzip, json, os, sys
+for f in sys.argv[1:]:
+    try:
+        with open(f, "rb") as fh:
+            data = fh.read()
+        if data[:2] == b"\x1f\x8b":
+            data = gzip.decompress(data)
+            with open(f + ".tmp", "wb") as out:
+                out.write(data)
+            os.replace(f + ".tmp", f)
+        json.loads(data)
+    except Exception:
+        print("removing invalid file", f, flush=True)
+        os.remove(f)
+' && mv validated.new validated
 }
