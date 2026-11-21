@@ -27,7 +27,10 @@ ensure_prereqs clickhouse curl python3
 create_tables
 mkdir -p "$WORK_DIR"
 
-[ "$(table_rows osm_nodes)" != 0 ] || die "osm_nodes is empty; run populate first"
+# Existence, not a count. Once a diff has been applied, `SELECT count()` on osm_nodes can no
+# longer be answered from part metadata - the lightweight deletes mean it has to read _row_exists
+# across ten billion rows - and that turned into five minutes of this script doing nothing useful.
+[ -n "$(ch_query "SELECT 1 FROM \`$DB\`.osm_nodes LIMIT 1")" ] || die "osm_nodes is empty; run populate first"
 
 from="$(ch_query "SELECT max(sequence) FROM \`$DB\`.osm_replication FINAL")"
 if [ -z "$from" ] || [ "$from" = 0 ]; then
@@ -72,4 +75,7 @@ while [ "$next" -le "$latest" ]; do
     [ -z "${OSM_MAX_DIFFS:-}" ] || [ "$applied" -lt "$OSM_MAX_DIFFS" ] || { log "stopping after $applied diffs (OSM_MAX_DIFFS)"; break; }
 done
 
-log "done: applied $applied diff(s); osm_nodes $(printf "%'d" "$(table_rows osm_nodes)") rows, history $(printf "%'d" "$(table_rows osm_nodes_history)")"
+# From part metadata rather than count(), for the same reason. It counts rows a lightweight
+# delete has marked but not yet merged away, so it reads slightly high until merges catch up -
+# which is fine for a log line and is not fine for a monitor, where the exact count is used.
+log "done: applied $applied diff(s); approximately $(ch_query "SELECT formatReadableQuantity(sum(rows)) FROM system.parts WHERE database = '$DB' AND active AND table = 'osm_nodes'") nodes"
