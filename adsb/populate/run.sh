@@ -37,4 +37,8 @@ KEEP="data_source != 'airplanes.live'"
 cloud_copy planes_mercator_sample100 planes_sample100 "$MORTON" planes_mercator_sample100 "${ADSB_CHUNKS_SAMPLE100:-16}" "$KEEP"
 cloud_copy planes_mercator_sample10  planes_sample10  "$MORTON" planes_mercator_sample10  "${ADSB_CHUNKS_SAMPLE10:-64}"  "$KEEP"
 cloud_copy planes_mercator           planes           "$MORTON" planes_mercator_sample100 "${ADSB_CHUNKS:-512}"          "$KEEP"
+# The update loop reloads whatever the ledger does not account for, and a reload appends rather
+# than replaces, so the ledger has to describe the import before the first update runs.
+source "$DATASET_DIR/lib.sh"
+adsb_seed_ledger
 log "done: $(printf "%'d" "$(table_rows planes)") rows"

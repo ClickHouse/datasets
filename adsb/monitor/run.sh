@@ -12,12 +12,26 @@ assert_min_rows planes_sample100 1580000000
 assert_query "airplanes.live is excluded" "SELECT count() = 0 FROM \`$DB\`.planes WHERE data_source = 'airplanes.live'"
 assert_query "airplanes.live is excluded from sample10" "SELECT count() = 0 FROM \`$DB\`.planes_sample10 WHERE data_source = 'airplanes.live'"
 assert_query "airplanes.live is excluded from sample100" "SELECT count() = 0 FROM \`$DB\`.planes_sample100 WHERE data_source = 'airplanes.live'"
-# The three remaining feeds should all be there.
 assert_query "all three feeds are present" "SELECT count() = 3 FROM (SELECT DISTINCT data_source FROM \`$DB\`.planes)"
 # Sampling ratios, loosely: the samples are the upstream ones, drawn before our filter, so they
 # are 10% and 1% of the same population and should stay close to that against the full table.
 assert_query "sample10 is about a tenth of the table" "SELECT abs((SELECT count() FROM \`$DB\`.planes_sample10) / (SELECT count() FROM \`$DB\`.planes) - 0.1) < 0.01"
 assert_query "sample100 is about a hundredth of the table" "SELECT abs((SELECT count() FROM \`$DB\`.planes_sample100) / (SELECT count() FROM \`$DB\`.planes) - 0.01) < 0.002"
+
+# The ledger has to describe the table, in both directions.
+#
+# A date with rows but no ledger entry means the updater does not know it is there and would load
+# it again - and a reload appends rather than replaces, so that is the duplication failure.
+assert_query "every day in the table is in the ledger" "
+    SELECT count() = 0 FROM (
+        SELECT DISTINCT data_source, if(data_source = 'adsbexchange', toStartOfMonth(date), date) AS unit
+        FROM \`$DB\`.planes
+        WHERE unit NOT IN (SELECT unit FROM \`$DB\`.adsb_loads FINAL WHERE status = 'loaded'))"
+# And a day the ledger calls loaded with nothing behind it means an insert that wrote nothing.
+assert_query "every loaded day in the ledger has rows" "
+    SELECT count() = 0 FROM \`$DB\`.adsb_loads FINAL
+    WHERE status = 'loaded' AND rows_loaded = 0 AND note = ''"
+
 # Freshness, from the incremental path rather than the import.
 assert_query "adsb.lol data is at most 4 days old" "SELECT max(date) >= today() - 4 FROM \`$DB\`.planes WHERE data_source = 'adsb.lol'"
 assert_query "recent days have > 10 M positions" "SELECT min(c) > 10000000 FROM (SELECT date, count() AS c FROM \`$DB\`.planes WHERE data_source = 'adsb.lol' AND date >= today() - 10 AND date <= today() - 4 GROUP BY date)"

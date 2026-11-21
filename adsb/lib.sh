@@ -176,3 +176,31 @@ for f in sys.argv[1:]:
         os.remove(f)
 ' && mv validated.new validated
 }
+
+# adsb_seed_ledger
+# Records what is already in `planes` so the update loop does not fetch it again.
+#
+# This is the dangerous moment in the whole design. The update loop reloads any unit the ledger
+# does not account for, and reloading a day that is already in the table does not replace it - it
+# appends it a second time. So an empty ledger against a full table is not a slow start, it is
+# silent duplication of two years of data, and the update refuses to run in that state.
+#
+# The grouping reads `data_source` and `date` across the whole table. They are an Enum8 and a
+# Date, the two narrowest columns there are, so this costs far less than its row count suggests,
+# and it is exact - which a sample would not be. A day present in the table but missing from a 1%
+# sample would be re-fetched and duplicated, and that is precisely the failure being avoided.
+adsb_seed_ledger() {
+    local n
+    n="$(ch_query "SELECT count() FROM \`$DB\`.adsb_loads FINAL")"
+    [ "$n" = 0 ] || { log "adsb_loads already has $n entries; not reseeding"; return 0; }
+    log "seeding adsb_loads from the dates present in planes"
+    ch_query "INSERT INTO \`$DB\`.adsb_loads (data_source, unit, status, rows_loaded, note)
+        SELECT data_source,
+               if(data_source = 'adsbexchange', toStartOfMonth(date), date) AS unit,
+               'loaded' AS status,
+               sum(c) AS rows_loaded,
+               'imported from the Cloud service' AS note
+        FROM (SELECT data_source, date, count() AS c FROM \`$DB\`.planes GROUP BY data_source, date)
+        GROUP BY data_source, unit"
+    log "adsb_loads: $(ch_query "SELECT count() FROM \`$DB\`.adsb_loads FINAL") units recorded"
+}

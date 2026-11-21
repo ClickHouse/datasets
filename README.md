@@ -148,7 +148,7 @@ this project writes to the bucket.
 | Dataset | Description | Tables | Updates |
 |---|---|---|---|
 | [acs_pums](acs_pums/) | ACS PUMS — the microdata almost every American statistic comes from | `acs_pums_files`, `acs_pums_household`, `acs_pums_labels`, `acs_pums_person`, `acs_pums_variables` | cron `25 9 * * 4` |
-| [adsb](adsb/) | ADS-B aircraft positions — every flight, as the aircraft themselves broadcast it | `planes`, `planes_sample10`, `planes_sample100` | cron `0 */6 * * *` |
+| [adsb](adsb/) | ADS-B aircraft positions — every flight, as the aircraft themselves broadcast it | `adsb_loads`, `planes`, `planes_sample10`, `planes_sample100` | cron `0 */6 * * *` |
 | [ais](ais/) | AIS — 18.6 billion ship position reports, worldwide | `ais_positions`, `ais_vessel_names` | cron `30 4 * * *` |
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews — 151 million of them, 1995 to 2015, with the full text | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark, resurrected | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
@@ -267,7 +267,7 @@ this project writes to the bucket.
 | [openalex](openalex/) | OpenAlex — the scholarly record as a graph | `openalex_abstracts`, `openalex_authors`, `openalex_authorships`, `openalex_files`, `openalex_funders`, `openalex_institutions`, `openalex_publishers`, `openalex_references`, `openalex_sources`, `openalex_topics`, `openalex_works` | cron `30 5 * * 2` |
 | [openintel](openintel/) | OpenINTEL — the same DNS questions asked of the whole namespace, every day since 2016 | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
 | [opsd](opsd/) | Open Power System Data — European electricity, hourly | `opsd`, `opsd_columns` | cron `40 4 * * 3` |
-| [osm](osm/) | OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100` | cron `0 12 * * 3` |
+| [osm](osm/) | OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100`, `osm_replication` | cron `30 3 * * *` |
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [peeringdb](peeringdb/) | PeeringDB — the address book the interconnection economy runs on | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
 | [photos](photos/) | Photos — 217 million geotagged Flickr photos, with tags and every size's URL | `photos` | static |
