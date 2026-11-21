@@ -17,9 +17,10 @@
 # backstop if the copy ever needs to be exact again.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-source "$DATASET_DIR/cloud.sh"
+source "$REPO_ROOT/lib/cloud-import.sh"
 ensure_prereqs clickhouse
-ais_cloud_require
+export CLOUD_PREFIX=ADSB
+cloud_require
 create_tables
 
 ais_update_table() { # <source> <dest>
@@ -28,7 +29,7 @@ ais_update_table() { # <source> <dest>
     if [ "$before" = 0 ]; then warn "$dst is empty; run populate first"; return 0; fi
     w="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.\`$dst\`")"
     log "$dst: fetching rows after $w"
-    ais_cloud --query "SELECT * FROM \`$AIS_CH_DB\`.\`$src\` WHERE timestamp > '$w' FORMAT Native" \
+    cloud_client --query "SELECT * FROM \`$CLOUD_DB\`.\`$src\` WHERE timestamp > '$w' FORMAT Native" \
         | ch --query "INSERT INTO \`$DB\`.\`$dst\` FORMAT Native" || die "$dst: update failed"
     after="$(table_rows "$dst")"
     log "$dst: $(printf "%'d" "$((after - before))") new rows, $(printf "%'d" "$after") total"

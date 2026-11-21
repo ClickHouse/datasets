@@ -5,7 +5,8 @@
 # disk: 50G
 # mode: once
 # timeout: 240h
-# Imports the AIS tables from the ClickHouse Cloud service that also holds the planes data.
+# Imports the AIS tables from the ClickHouse Cloud service that also holds the planes data, so the
+# credentials are the same ADSB_CH_* ones - one service, two datasets.
 #
 # The source merges two feeds under one schema: AISHub's global terrestrial feed from 2024-03, and
 # NOAA MarineCadastre's US coastal archive for 2024. `data_source` keeps them apart. Everything
@@ -15,14 +16,13 @@
 # the Cloud copy is both wider (global, not US) and already parsed, so the loader now copies it.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-source "$DATASET_DIR/cloud.sh"
+source "$REPO_ROOT/lib/cloud-import.sh"
 ensure_prereqs clickhouse
-ais_cloud_require
+export CLOUD_PREFIX=ADSB
+cloud_require
 create_tables
 mkdir -p "$WORK_DIR"
 
-ais_cloud_copy ais_vessel_names ais_vessel_names 'mmsi' ais_vessel_names "${AIS_CHUNKS_NAMES:-16}"
-log "ais_vessel_names: $(printf "%'d" "$(table_rows ais_vessel_names)") rows"
-
-ais_cloud_copy ais_mercator ais_positions 'mortonEncode(mercator_x, mercator_y)' ais_mercator_sample100 "${AIS_CHUNKS:-64}"
+cloud_copy ais_vessel_names ais_vessel_names 'mmsi' ais_vessel_names "${AIS_CHUNKS_NAMES:-16}"
+cloud_copy ais_mercator ais_positions 'mortonEncode(mercator_x, mercator_y)' ais_mercator_sample100 "${AIS_CHUNKS:-64}"
 log "done: $(printf "%'d" "$(table_rows ais_positions)") rows"

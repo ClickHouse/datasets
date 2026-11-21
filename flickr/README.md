@@ -42,6 +42,13 @@ Flickr's numeric code, not a string:
 | 8 | United States Government Work |
 | 9–10 | Public Domain Dedication (CC0) and Public Domain Mark |
 
+## Null Island
+
+235,293 photos — 0.11% of the table — sit at exactly latitude 0, longitude 0, in the Gulf of
+Guinea where nothing is. They are GPS failures and unset defaults rather than a filtering
+mistake: the filter that defines this dataset kept every row with a numerically valid pair, and
+(0, 0) is numerically valid. Exclude them explicitly if you are mapping or clustering.
+
 ## Two things about the geometry
 
 The table is sorted by `mortonEncode(mercator_x, mercator_y)` with `minmax` indexes on both, so a

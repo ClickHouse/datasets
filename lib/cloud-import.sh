@@ -79,7 +79,22 @@ cloud_slice() {
         | ch --query "INSERT INTO \`$DB\`.\`$dst\` FORMAT Native" || return 1
 
     got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond")" || return 1
-    [ "$got" = "$want" ] || { warn "$dst slice $i: copied $got rows, the source has $want"; return 1; }
+    # A slice is allowed to be a few rows out, and the reason is not sloppiness. Both sides derive
+    # the key from the same lat/lon with the same expression, but ClickHouse is free to evaluate
+    # `toUInt32(4294967295 * ...)` to a value one unit apart on either machine, and a row whose
+    # Morton value sits exactly on a boundary then belongs to this slice on one side and to its
+    # neighbour on the other. The row is copied either way - it is counted in the wrong bucket, not
+    # lost. Measured on planes_sample100: 3, 25 and 115 rows out of ~100 million per slice.
+    #
+    # A dropped connection loses far more than that, so the gap is still worth failing on when it
+    # is large. And it is not the real guarantee: cloud_copy compares the totals exactly at the
+    # end, which no amount of boundary drift can satisfy if a slice is genuinely short.
+    local slack=$(( want / 100000 + 1000 ))
+    if [ "$got" != "$want" ]; then
+        local diff=$(( got > want ? got - want : want - got ))
+        [ "$diff" -le "$slack" ] || { warn "$dst slice $i: copied $got rows, the source has $want"; return 1; }
+        log "$dst slice $i: $got rows against the source's $want, within boundary slack"
+    fi
     touch "$marks/$i"
 }
 
@@ -129,7 +144,15 @@ cloud_copy() {
 
     local done_n; done_n="$(find "$marks" -type f | wc -l)"
     [ "$done_n" = "$total" ] || die "$dst: $done_n of $total slices finished; re-run to continue"
-    log "$dst: all $total slices done, $(printf "%'d" "$(table_rows "$dst")") rows"
+
+    # The guarantee. Slices are disjoint and together cover the whole key space, so if every one
+    # of them landed, our total must equal the source's exactly - boundary drift moves rows
+    # between slices and cannot change the sum.
+    local src_total our_total
+    src_total="$(cloud_client --query "SELECT count() FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter")" || die "$dst: could not count the source"
+    our_total="$(table_rows "$dst")"
+    [ "$our_total" = "$src_total" ] || die "$dst: holds $our_total rows against the source's $src_total"
+    log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, exactly matching the source"
 }
 
 # cloud_copy_small <src table> <dst table>

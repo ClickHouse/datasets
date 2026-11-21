@@ -18,23 +18,23 @@
 # 2022-02-01 to 2024-04-21 archive, loaded before the pipeline recorded a data_source at all.
 # 159,063,506,242 rows remain. The filter is a WHERE at the source, so those rows never travel.
 #
-# Smallest table first. sample100 is a forty-minute end-to-end check of the schema, the Enum
-# alignment and the Morton slicing before the full table commits days to the same code path.
+# Smallest table first. sample100 is an end-to-end check of the schema, the Enum alignment and the
+# Morton slicing before the full table commits days to the same code path.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
-source "$DATASET_DIR/cloud.sh"
+source "$REPO_ROOT/lib/cloud-import.sh"
 ensure_prereqs clickhouse
-adsb_cloud_require
+export CLOUD_PREFIX=ADSB
+cloud_require
 create_tables
 mkdir -p "$WORK_DIR"
 
+MORTON='mortonEncode(mercator_x, mercator_y)'
+KEEP="data_source != 'airplanes.live'"
+
 # Chunk counts are chosen so a slice is roughly 100-300 million rows: small enough that losing one
 # to a dropped connection costs minutes, large enough that the per-slice count queries are noise.
-adsb_cloud_copy planes_mercator_sample100 planes_sample100 "${ADSB_CHUNKS_SAMPLE100:-16}"
-log "planes_sample100: $(printf "%'d" "$(table_rows planes_sample100)") rows"
-
-adsb_cloud_copy planes_mercator_sample10 planes_sample10 "${ADSB_CHUNKS_SAMPLE10:-64}"
-log "planes_sample10: $(printf "%'d" "$(table_rows planes_sample10)") rows"
-
-adsb_cloud_copy planes_mercator planes "${ADSB_CHUNKS:-512}"
+cloud_copy planes_mercator_sample100 planes_sample100 "$MORTON" planes_mercator_sample100 "${ADSB_CHUNKS_SAMPLE100:-16}" "$KEEP"
+cloud_copy planes_mercator_sample10  planes_sample10  "$MORTON" planes_mercator_sample10  "${ADSB_CHUNKS_SAMPLE10:-64}"  "$KEEP"
+cloud_copy planes_mercator           planes           "$MORTON" planes_mercator_sample100 "${ADSB_CHUNKS:-512}"          "$KEEP"
 log "done: $(printf "%'d" "$(table_rows planes)") rows"
