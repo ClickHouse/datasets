@@ -93,6 +93,22 @@ class Budget:
         return left / max(1, self.remaining)
 
 
+def pool_seconds_per_request(budgets):
+    """The pace the whole pool can sustain, not the pace one credential can.
+
+    Each credential can spend `remaining` requests before its own reset, so it supports
+    `remaining / time_left` requests a second, and the pool supports the sum of those. Pacing on a
+    single budget instead - which is what this did - held ten tokens to the rate of one.
+
+    It matters because a cycle costs up to three requests and the floor interval is a second, so a
+    busy hour asks for around 10,800 requests. That is twice what one token has and comfortably
+    inside what ten do: with a pool the collector runs at its floor instead of throttling itself
+    against a limit it is nowhere near.
+    """
+    rate = sum(1.0 / b.seconds_per_request() for b in budgets)
+    return 1.0 / rate if rate > 0 else 3600.0
+
+
 def last_page(headers):
     """The last page number the server says exists, from the Link header.
 
@@ -257,8 +273,9 @@ def main():
             interval = max(MIN_INTERVAL, interval / 2)
         elif overlap_here > new_here * 2:
             interval = min(MAX_INTERVAL, interval * 1.2)
-        # ...but never faster than the remaining quota can sustain.
-        interval = max(interval, budget.seconds_per_request() * (1 if TOKENS else 1))
+        # ...but never faster than the remaining quota can sustain. Across every credential, not
+        # just the one this cycle happened to pick.
+        interval = max(interval, pool_seconds_per_request(budgets))
 
         now = time.time()
         if batch and (len(batch) >= FLUSH_EVENTS or now - last_flush >= FLUSH_SECONDS):
