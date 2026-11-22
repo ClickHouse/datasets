@@ -89,28 +89,42 @@ def strip(path, n):
     return "/".join(parts[n:]) if len(parts) > n else ""
 
 
-def members(archive):
-    """(path, size, read) for every regular file, from a tar or a zip, without extracting."""
-    if zipfile.is_zipfile(archive):
+def members(archive, max_bytes=None, allow_zip=True):
+    """(path, size, data) for every regular file in a tar or zip, without extracting to disk.
+
+    `data` is None for a member larger than max_bytes - it is never read. That matters more than
+    it looks: Debian's source archive has 54 files over 300 MB and texlive-extra is a 3.3 GB
+    tarball, so a worker that reads every member before deciding whether it wants it needs
+    gigabytes of memory to skip something it was always going to skip.
+
+    allow_zip=False skips the zip sniff, which needs to seek. Pass it when `archive` is an HTTP
+    response being streamed - a tar can be read forward-only, and that is how a 3 GB archive goes
+    past without ever being 3 GB anywhere.
+    """
+    if allow_zip and zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as z:
             for info in z.infolist():
                 if info.is_dir():
                     continue
-                yield info.filename, info.file_size, lambda i=info, z=z: z.read(i)
+                if max_bytes is not None and info.file_size > max_bytes:
+                    yield info.filename, info.file_size, None
+                    continue
+                yield info.filename, info.file_size, z.read(info)
         return
-    if hasattr(archive, "seek"):
+    if allow_zip and hasattr(archive, "seek"):
         archive.seek(0)
-    # Streaming mode: one pass, no seeking back, which is what lets this read from a pipe and
-    # from a 400 MB sdist without holding it in memory.
+    # Streaming mode: one pass, no seeking back, which is what lets this read from a pipe.
     with tarfile.open(fileobj=archive, mode="r|*") as t:
         for info in t:
             if not info.isfile():
                 continue
+            if max_bytes is not None and info.size > max_bytes:
+                yield info.name, info.size, None
+                continue
             f = t.extractfile(info)
             if f is None:
                 continue
-            data = f.read()
-            yield info.name, info.size, lambda d=data: d
+            yield info.name, info.size, f.read()
 
 
 def main():
@@ -131,17 +145,16 @@ def main():
     n_files = n_lines = 0
 
     try:
-        for raw_path, size, read in members(fh):
+        for raw_path, size, data in members(fh, a.max_bytes):
             path = strip(raw_path, a.strip_components)
             if not path or path.endswith("/"):
                 continue
             row = {"package": a.package, "version": a.version, "path": path,
                    "size": int(size), "language": language_of(path),
                    "lines": 0, "skipped": ""}
-            if size > a.max_bytes:
+            if data is None:
                 row["skipped"] = "too_large"
             else:
-                data = read()
                 if b"\x00" in data:
                     row["skipped"] = "binary"
                 else:

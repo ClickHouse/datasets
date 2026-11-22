@@ -67,16 +67,15 @@ def one(package, version, subpath):
     lines_out, files_out = io.StringIO(), io.StringIO()
     n_files = n_lines = 0
     try:
-        for raw_path, size, read in package_lines.members(io.BytesIO(blob)):
+        for raw_path, size, data in package_lines.members(io.BytesIO(blob), MAX_BYTES):
             p = package_lines.strip(raw_path, 1)
             if not p or p.endswith("/"):
                 continue
             row = {"package": package, "version": version, "path": p, "size": int(size),
                    "language": package_lines.language_of(p), "lines": 0, "skipped": ""}
-            if size > MAX_BYTES:
+            if data is None:
                 row["skipped"] = "too_large"
             else:
-                data = read()
                 if b"\x00" in data:
                     row["skipped"] = "binary"
                 else:

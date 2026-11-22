@@ -182,6 +182,7 @@ this project writes to the bucket.
 | [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
 | [cve](cve/) | cve — every CVE ever issued, and whether anyone is actually using it | `cve`, `cve_affected`, `cve_epss`, `cve_kev`, `cve_metrics`, `cve_references` | cron `25 * * * *` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings — a million Wikipedia abstracts as 1536-dimension vectors | `dbpedia` | static |
+| [debian](debian/) | Debian — every line of the source of an operating system | `debian_files`, `debian_lines`, `debian_packages` | cron `40 1 * * 2` |
 | [dino10b](dino10b/) | DINO10B — ten billion image descriptors, and the right answers | `dino10b_files`, `dino10b_ground_truth`, `dino10b_queries`, `dino10b_train`, `dino10b_vectors` | static |
 | [discogs](discogs/) | Discogs — every pressing of every record, catalogued by the people who own them | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [edgar_logs](edgar_logs/) | SEC EDGAR access logs — who read which company filing, 2003 to 2017 | `edgar_filers`, `edgar_logs`, `edgar_logs_days` | static |

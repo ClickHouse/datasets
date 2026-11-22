@@ -35,6 +35,7 @@ crossref	science
 crux	network
 cve	security,software
 dbpedia	science,vector
+debian	software,code
 dino10b	benchmark,images,science,vector
 discogs	music
 edgar_logs	finance,logs

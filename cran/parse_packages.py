@@ -70,13 +70,29 @@ def main():
     a = ap.parse_args()
 
     text = open(a.packages, encoding="utf-8", errors="replace").read()
-    n = 0
+    n = dup = 0
+    # THE INDEX LISTS FIFTEEN PACKAGES TWICE.
+    #
+    # The recommended packages - MASS, Matrix, boot, class, cluster, codetools, foreign,
+    # KernSmooth, lattice, mgcv, nlme, nnet, rpart, spatial, survival - appear once in the plain
+    # src/contrib listing and once more with `Path: <R version>/Recommended`, at the same
+    # version. Both URLs exist and serve byte-identical tarballs; the second is where R's
+    # installer looks when it wants the copy matched to an R release.
+    #
+    # Taking the index at face value fetched those fifteen twice, which doubled their lines and
+    # left line_number non-contiguous within their files - caught by the monitor, not by the
+    # loader. First occurrence wins, which is the plain src/contrib one.
+    seen = set()
     with open(a.rows, "w", encoding="utf-8") as rows, open(a.manifest, "w", encoding="utf-8") as man:
         for rec in records(text):
             name = rec.get("Package", "")
             version = rec.get("Version", "")
             if not name or not version:
                 continue
+            if name in seen:
+                dup += 1
+                continue
+            seen.add(name)
             published = rec.get("Published", "")
             # '2026-05-27 07:50:09 UTC' -> what DateTime's best_effort parser wants.
             published = re.sub(r"\s+UTC$", "", published)
@@ -97,7 +113,7 @@ def main():
             }, ensure_ascii=False, separators=(",", ":")) + "\n")
             man.write("%s\t%s\t%s\n" % (name, version, rec.get("Path", "")))
             n += 1
-    print("%d packages" % n)
+    print("%d packages%s" % (n, (", %d duplicate listing(s) ignored" % dup) if dup else ""))
 
 
 if __name__ == "__main__":

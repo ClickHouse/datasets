@@ -6,6 +6,10 @@ dataset_init
 assert_min_rows cran_packages 25000
 assert_min_rows cran_files 1500000
 assert_min_rows cran_lines 200000000
+# The index lists the fifteen recommended packages twice, once under `Path: <R>/Recommended`,
+# and taking it at face value fetched them twice. That is deduplicated at parse time now; this
+# is the check that would have caught it, and the one that will catch the next index quirk.
+assert_unique cran_packages package
 
 # The three tables are three views of one load and have to agree. cran_packages' totals are
 # built from cran_files, and cran_files' line counts are what cran_lines holds; a disagreement
@@ -47,8 +51,8 @@ assert_query "one version per package, consistent across the tables" "
 # Measurements, not assertions: the two numbers that say what kind of corpus this is this week.
 log "lines by language: $(ch_query "
     SELECT arrayStringConcat(arrayMap(x -> concat(x.1, ' ', formatReadableQuantity(x.2)),
-           arraySort(x -> -x.2, groupArray((language, lines)))[1:6]), ', ')
-    FROM (SELECT language, sum(lines) AS lines FROM \`$DB\`.cran_files
+           arraySlice(arraySort(x -> -x.2, groupArray((language, n))), 1, 6)), ', ')
+    FROM (SELECT language, sum(lines) AS n FROM \`$DB\`.cran_files
           WHERE skipped = '' AND language != '' GROUP BY language)")"
 log "not turned into lines: $(ch_query "
     SELECT concat(formatReadableQuantity(countIf(skipped != '')), ' of ',

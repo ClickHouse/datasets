@@ -6,17 +6,20 @@
 -- the loop has to be fast, and some of the oldest and most load-bearing packages on CRAN are
 -- mostly Fortran from the 1970s with an R wrapper.
 --
--- `files` and `lines` come from different tables and agree by construction - cran_files is the
--- inventory, cran_lines is the corpus - so this reads only the small one.
+-- The aliases avoid the column names on purpose. `sum(lines) AS lines` would make every later
+-- mention of `lines` in this statement refer to the aggregate rather than the column - ClickHouse
+-- resolves aliases across the whole SELECT - and `avg(lines)` would then be an aggregate inside
+-- an aggregate.
+WITH (SELECT sum(lines) FROM cran_files WHERE skipped = '') AS cran_lines_total
 SELECT
     language,
     count() AS files,
-    sum(lines) AS lines,
+    sum(lines) AS total_lines,
     round(avg(lines)) AS avg_lines_per_file,
-    round(100 * sum(lines) / (SELECT sum(lines) FROM cran_files WHERE skipped = ''), 1) AS pct,
+    round(100 * sum(lines) / cran_lines_total, 1) AS pct_of_cran,
     uniqExact(package) AS packages
 FROM cran_files
 WHERE skipped = '' AND language != ''
 GROUP BY language
-ORDER BY lines DESC
+ORDER BY total_lines DESC
 LIMIT 25;
