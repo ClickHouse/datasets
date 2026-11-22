@@ -30,6 +30,7 @@ courtlistener	government,text
 covid19	government
 cpan	software,code
 cran	software,code,science
+crates_io	software,code
 cricsheet	sport
 criteo	logs
 crossref	science
@@ -139,6 +140,7 @@ reversedns	network
 ripe_atlas	network
 rir_delegations	network
 rpki	network,security
+rubygems	software,code
 rum_archive	network
 sec_financials	finance
 sfpd_incidents	government
