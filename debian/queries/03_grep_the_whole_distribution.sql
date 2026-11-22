@@ -6,6 +6,16 @@
 --
 -- Swap the pattern for whatever you are actually looking for. A scan of a few billion lines is
 -- not free, but it is one query rather than a week of cloning repositories.
+--
+-- It is a grep, with a grep's limits: `line` has no idea whether it is code, a comment or a
+-- string, so a file warning you never to call gets() comes back alongside the files that do.
+-- 0ad's Decompose.cpp is a third kind of answer - it defines `gets` as a matrix macro.
+-- The character class does the exclusion on its own. `[^A-Za-z0-9_]` before `gets` rejects
+-- `fgets(` and `my_gets(` already, so no NOT LIKE is needed - and a NOT LIKE here is a trap:
+-- `_` is a single-character wildcard, so `NOT LIKE '%_gets%'` reads as "not: any character then
+-- gets", which throws away every indented call as well. This query had both, and the broken one
+-- made it match only a `gets(` in column one with nothing before it. It returned almost nothing
+-- and looked like it worked.
 SELECT
     package,
     archive,
@@ -15,7 +25,5 @@ SELECT
 FROM debian_lines
 WHERE (path LIKE '%.c' OR path LIKE '%.h' OR path LIKE '%.cc' OR path LIKE '%.cpp')
   AND match(line, '(^|[^A-Za-z0-9_])gets\s*\(')
-  AND line NOT LIKE '%fgets%'
-  AND line NOT LIKE '%_gets%'
 ORDER BY package, path, line_number
 LIMIT 50;
