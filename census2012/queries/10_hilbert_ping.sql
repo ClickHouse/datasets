@@ -1,5 +1,5 @@
 -- Which of the internet answered a ping in 2012, as a picture.
---     clickhouse client --queries-file 10_hilbert_ping.sql > ipv4.png
+--     clickhouse client --database datasets --queries-file 10_hilbert_ping.sql > ipv4.png
 --
 -- The whole IPv4 space as one 4096x4096 image, in the arrangement reversedns.space uses. Each
 -- pixel is a /24 - 4096 x 4096 is 2^24 pixels and IPv4 is 2^32 addresses - and the pixels are

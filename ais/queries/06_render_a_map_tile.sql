@@ -8,7 +8,7 @@
 -- Brightness is the log of the number of reports in a pixel. Linear makes the Channel and the
 -- Malacca Strait white and everything else black.
 --
---   clickhouse client --query "$(cat 06_render_a_map_tile.sql)" > ships.png
+--   clickhouse client --database datasets --query "$(cat 06_render_a_map_tile.sql)" > ships.png
 WITH 1024 AS w, 1024 AS h,
      0 AS zoom, 0 AS tile_x, 0 AS tile_y,
      bitShiftLeft(1::UInt64, 32 - zoom) AS tile_size,

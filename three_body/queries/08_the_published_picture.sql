@@ -1,6 +1,6 @@
 -- The plot the authors published, as they published it.
 --
---     clickhouse client --queries-file 08_the_published_picture.sql --format RawBLOB > eight.png
+--     clickhouse client --database datasets --queries-file 08_the_published_picture.sql --format RawBLOB > eight.png
 --
 -- Two per orbit for the 2,360 orbits of the three older catalogues: the path in real space,
 -- and the same orbit on the shape sphere, where a periodic solution is a closed curve on a

@@ -1,6 +1,6 @@
 -- Render a patch as a PNG, straight out of the stored GeoTIFF.
 --
---     clickhouse client --queries-file 06_render_one_patch.sql --format PNG > forest-1.png
+--     clickhouse client --database datasets --queries-file 06_render_one_patch.sql --format PNG > forest-1.png
 --
 -- The pixels are reachable by arithmetic because the files are uncompressed. 64 x 64 x 13
 -- bands x 2 bytes is 106,496, the files are 107,244, and the remaining 748 bytes are the TIFF

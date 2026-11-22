@@ -1,6 +1,6 @@
 -- Sloane's Gap: every integer to 10,000, against the number of sequences containing it.
 --
---     clickhouse client --queries-file 09_sloanes_gap.sql > gap.png
+--     clickhouse client --database datasets --queries-file 09_sloanes_gap.sql > gap.png
 --
 -- Drawn by the server as a PNG. Each dot is one integer: across the bottom its value, up the
 -- side how many of the 400,379 sequences contain it, on a log scale. The dense band falling

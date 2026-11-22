@@ -1,6 +1,6 @@
 -- Make a training example: take a clear chip, take a real cloud, and put one over the other.
 --
---     clickhouse client --queries-file 07_make_a_training_example.sql > example.png
+--     clickhouse client --database datasets --queries-file 07_make_a_training_example.sql > example.png
 --
 -- This is the recipe the dataset is built around. Only the 1,620 validation chips come
 -- pre-masked, so that everyone is scored against the same holes; for training you pair any of

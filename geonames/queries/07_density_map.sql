@@ -1,6 +1,6 @@
 -- Where the data is, drawn by the server as a PNG: a density map of all geonames.
 --
---     clickhouse client --queries-file 07_density_map.sql > density.png
+--     clickhouse client --database datasets --queries-file 07_density_map.sql > density.png
 --
 -- The canvas is fitted to the data's own bounding box, so a global dataset draws the world and a
 -- city one draws the city; nothing has to be known about the extent in advance. Each pixel is a

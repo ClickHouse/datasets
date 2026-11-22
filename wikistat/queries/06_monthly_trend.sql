@@ -1,6 +1,6 @@
 -- Monthly views of one page as a bar chart, drawn by the server as a transparent PNG.
 --
---     clickhouse client --queries-file 06_monthly_trend.sql > trend.png
+--     clickhouse client --database datasets --queries-file 06_monthly_trend.sql > trend.png
 --
 -- Each data point lands in one of the w pixel columns. Where several land in the same column, the
 -- column becomes a quantile chart: a pixel's opacity is the fraction of points that reach its height.

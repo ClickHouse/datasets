@@ -36,9 +36,9 @@ The first three queries redraw the figures on GML's
 text included:
 
 ```bash
-clickhouse client --queries-file noaa_gml/queries/01_recent_global_monthly_mean.sql    > recent.png
-clickhouse client --queries-file noaa_gml/queries/02_global_monthly_mean_since_1979.sql > global.png
-clickhouse client --queries-file noaa_gml/queries/03_annual_increase.sql               > increase.png
+clickhouse client --database datasets --queries-file noaa_gml/queries/01_recent_global_monthly_mean.sql    > recent.png
+clickhouse client --database datasets --queries-file noaa_gml/queries/02_global_monthly_mean_since_1979.sql > global.png
+clickhouse client --database datasets --queries-file noaa_gml/queries/03_annual_increase.sql               > increase.png
 ```
 
 ![Recent global monthly mean CO2](images/recent-global-monthly-mean.png)

@@ -1,6 +1,6 @@
 -- The whole planet as one image, drawn from the summary columns alone.
 --
---     clickhouse client --queries-file 06_the_world.sql > world.png
+--     clickhouse client --database datasets --queries-file 06_the_world.sql > world.png
 --
 -- The grid and the canvas are the same shape, which is the happy accident that makes this
 -- cheap. There are 360 x 6 = 2,160 squares of longitude and 180 x 6 = 1,080 of latitude, so a

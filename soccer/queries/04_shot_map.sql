@@ -1,7 +1,7 @@
 -- Where goals come from, drawn by the server as a PNG: every shot that scored, placed on the
 -- attacking half of the pitch.
 --
---     clickhouse client --queries-file 04_shot_map.sql > goals.png
+--     clickhouse client --database datasets --queries-file 04_shot_map.sql > goals.png
 --
 -- The pitch is normalised to 0-100 from the shooter's point of view, so x = 100 is always the
 -- goal being attacked and both teams' shots land in the same place.

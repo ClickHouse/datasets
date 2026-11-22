@@ -1,6 +1,6 @@
 -- NOAA's "Annual Global Increase of CO2", redrawn by the server as a PNG:
 --
---     clickhouse client --queries-file 03_annual_increase.sql > increase.png
+--     clickhouse client --database datasets --queries-file 03_annual_increase.sql > increase.png
 --
 -- The figure at https://gml.noaa.gov/ccgg/trends/gl_gr.html: how much CO2 the atmosphere
 -- gained each year, 1 January to 31 December, with a black line across each complete decade at

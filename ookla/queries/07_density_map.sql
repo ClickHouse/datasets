@@ -1,7 +1,7 @@
 -- Where the speed tests are, drawn by the server as a PNG: a density map of every test Ookla has
 -- published, weighted by how many were taken in each tile.
 --
---     clickhouse client --queries-file 07_density_map.sql > density.png
+--     clickhouse client --database datasets --queries-file 07_density_map.sql > density.png
 --
 -- The canvas is fitted to the data's own bounding box, so nothing has to be known about the
 -- extent in advance. The box is padded to the canvas's shape rather than stretched to it, so the

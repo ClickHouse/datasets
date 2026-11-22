@@ -1,5 +1,5 @@
 -- The reverse DNS of the whole internet, as a picture: which parts of IPv4 have PTR records.
---     clickhouse client --queries-file 09_hilbert_rdns.sql > ipv4.png
+--     clickhouse client --database datasets --queries-file 09_hilbert_rdns.sql > ipv4.png
 --
 -- The whole IPv4 space as one 4096x4096 image, in the arrangement reversedns.space uses. Each
 -- pixel is a /24 - 4096 x 4096 is 2^24 pixels and IPv4 is 2^32 addresses - and the pixels are

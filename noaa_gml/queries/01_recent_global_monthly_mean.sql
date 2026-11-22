@@ -1,6 +1,6 @@
 -- NOAA's "Recent Global Monthly Mean CO2", redrawn by the server as a PNG:
 --
---     clickhouse client --queries-file 01_recent_global_monthly_mean.sql > recent.png
+--     clickhouse client --database datasets --queries-file 01_recent_global_monthly_mean.sql > recent.png
 --
 -- The figure at https://gml.noaa.gov/ccgg/trends/global.html: the global monthly mean (red
 -- circles) and the same series with the seasonal cycle removed (black squares), from January

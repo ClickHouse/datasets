@@ -1,6 +1,6 @@
 -- Whether the firehose collector is actually capturing the stream.
 --
---     clickhouse client --queries-file 09_is_the_collector_keeping_up.sql
+--     clickhouse client --database datasets --queries-file 09_is_the_collector_keeping_up.sql
 --
 -- The whole GH archive story is about loss nobody noticed. Fidelity degraded from early 2026 and
 -- was only caught months later by users comparing table sizes (igrigorik/gharchive.org#310,

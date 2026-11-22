@@ -15,7 +15,7 @@
 -- red in the flight levels. Brightness is the log of how many reports fell in the pixel, because
 -- a linear scale makes the approach paths into Heathrow white and the Atlantic black.
 --
---   clickhouse client --query "$(cat 03_map_tile.sql)" > planes.png
+--   clickhouse client --database datasets --query "$(cat 03_map_tile.sql)" > planes.png
 WITH 1024 AS w, 1024 AS h,
      6 AS zoom, 33 AS tile_x, 21 AS tile_y,   -- Central Europe; 0, 0, 0 is the whole world
      bitShiftLeft(1::UInt64, 32 - zoom) AS tile_size,

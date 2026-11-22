@@ -1,6 +1,6 @@
 -- Render the same chip's crop labels, in the palette hls_crops_classes carries.
 --
---     clickhouse client --queries-file 07_render_its_labels.sql > mask.png
+--     clickhouse client --database datasets --queries-file 07_render_its_labels.sql > mask.png
 --
 -- Put this beside the output of queries/06 and the two line up pixel for pixel: the river, the
 -- lake, the roads and every field boundary are in the same places. That is the whole point of

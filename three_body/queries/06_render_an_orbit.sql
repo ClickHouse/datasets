@@ -1,6 +1,6 @@
 -- Draw one orbit, straight out of the trajectory table.
 --
---     clickhouse client --queries-file 06_render_an_orbit.sql > figure-eight.png
+--     clickhouse client --database datasets --queries-file 06_render_an_orbit.sql > figure-eight.png
 --
 -- FORMAT PNG wants columns named x, y and r, g, b on a fixed 1024 x 1024 canvas, so the work
 -- is fitting the orbit to it: find the bounding box of all three paths, scale to the shorter

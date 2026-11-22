@@ -1,6 +1,6 @@
 -- Sixty-four orbits on one sheet, eight by eight.
 --
---     clickhouse client --queries-file 07_contact_sheet.sql > sheet.png
+--     clickhouse client --database datasets --queries-file 07_contact_sheet.sql > sheet.png
 --
 -- Same drawing as 06, but each orbit is fitted to its own 128-pixel cell instead of the whole
 -- canvas, so sixty-four quite different-looking solutions can be compared at a glance. The

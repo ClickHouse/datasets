@@ -1,6 +1,6 @@
 -- NOAA's "Global Monthly Mean CO2" - the whole record since 1979 - redrawn by the server:
 --
---     clickhouse client --queries-file 02_global_monthly_mean_since_1979.sql > global.png
+--     clickhouse client --database datasets --queries-file 02_global_monthly_mean_since_1979.sql > global.png
 --
 -- The second figure at https://gml.noaa.gov/ccgg/trends/global.html: every global monthly mean
 -- (red) and the deseasonalised trend through them (black). 337 ppm in January 1979, past 425

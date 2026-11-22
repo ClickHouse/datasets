@@ -48,8 +48,8 @@ ClickHouse can draw the patches itself. `FORMAT PNG` takes columns named `x`, `y
 canvas, where `x` and `y` are literal pixel positions.
 
 ```bash
-clickhouse client --queries-file eurosat/queries/06_render_one_patch.sql --format PNG > forest-1.png
-clickhouse client --queries-file eurosat/queries/07_contact_sheet.sql   --format PNG > sheet.png
+clickhouse client --database datasets --queries-file eurosat/queries/06_render_one_patch.sql --format PNG > forest-1.png
+clickhouse client --database datasets --queries-file eurosat/queries/07_contact_sheet.sql   --format PNG > sheet.png
 ```
 
 `06` draws one patch, scaled sixteen times to fill the canvas. `07` draws 256 of them as a

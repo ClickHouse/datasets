@@ -86,8 +86,8 @@ set the canvas, and the channels are built as arrays while the blob is still one
 1.8 MB image is never unnested.
 
 ```bash
-clickhouse client --queries-file hls_gapfill/queries/06_the_gap_and_the_truth.sql      > gap.png
-clickhouse client --queries-file hls_gapfill/queries/07_make_a_training_example.sql    > example.png
+clickhouse client --database datasets --queries-file hls_gapfill/queries/06_the_gap_and_the_truth.sql      > gap.png
+clickhouse client --database datasets --queries-file hls_gapfill/queries/07_make_a_training_example.sql    > example.png
 ```
 
 ![three dates, truth above and gap below](images/gap-and-truth.png)

@@ -1,6 +1,6 @@
 -- The growing season as a three-frame animation, from one row.
 --
---     clickhouse client --queries-file 08_the_season_as_an_animation.sql > season.png
+--     clickhouse client --database datasets --queries-file 08_the_season_as_an_animation.sql > season.png
 --
 -- The eighteen bands are six bands seen three times, so the three dates are already in the row
 -- and an animation is just a `t` column. FORMAT PNG writes an APNG when `t` is present; one unit

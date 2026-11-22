@@ -1,6 +1,6 @@
 -- Render a chip as a PNG, straight out of the stored GeoTIFF.
 --
---     clickhouse client --queries-file 06_render_one_chip.sql > chip.png
+--     clickhouse client --database datasets --queries-file 06_render_one_chip.sql > chip.png
 --
 -- The pixels are reachable by arithmetic because the file is uncompressed: 1,838 bytes of TIFF
 -- header and then 903,168 little-endian Int16 samples, pixel-interleaved. reinterpret() converts

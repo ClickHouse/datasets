@@ -1,6 +1,6 @@
 -- One square of ground as a shaded relief map, drawn from its height array.
 --
---     clickhouse client --queries-file 07_render_one_square.sql > relief.png
+--     clickhouse client --database datasets --queries-file 07_render_one_square.sql > relief.png
 --
 -- 600 x 600 heights become a 600 x 600 image, one pixel per sample - no scaling, because the
 -- canvas is set to the raster rather than the other way round.

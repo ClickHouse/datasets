@@ -1,6 +1,6 @@
 -- 256 patches in one image: a contact sheet of the dataset.
 --
---     clickhouse client --queries-file 07_contact_sheet.sql --format PNG > sheet.png
+--     clickhouse client --database datasets --queries-file 07_contact_sheet.sql --format PNG > sheet.png
 --
 -- The arithmetic is tidy: FORMAT PNG draws on a fixed 1024 x 1024 canvas and a patch is
 -- 64 x 64, so a 16 x 16 grid of them fills it exactly, with no scaling and nothing left over.

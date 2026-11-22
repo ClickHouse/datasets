@@ -7,7 +7,7 @@
 -- to one organisation comes out a single flat colour, and the map reads as a map.
 --
 -- `FORMAT PNG` writes the image directly. Piping the result to a file gives a viewable tile:
---   clickhouse client --query "$(cat 05_render_a_tile_of_the_map.sql)" > tile.png
+--   clickhouse client --database datasets --query "$(cat 05_render_a_tile_of_the_map.sql)" > tile.png
 WITH 1024 AS w, 1024 AS h,
      0 AS zoom, 0 AS tile_x, 0 AS tile_y,
      bitShiftRight(65536, zoom) AS crop,

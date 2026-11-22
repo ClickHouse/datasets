@@ -86,10 +86,10 @@ and `..._height` set the canvas, which here is 896 × 896: exactly four screen p
 ground pixel, so nothing is cropped and nothing is left black.
 
 ```bash
-clickhouse client --queries-file hls_crops/queries/06_render_one_chip.sql           > chip.png
-clickhouse client --queries-file hls_crops/queries/07_render_its_labels.sql         > mask.png
-clickhouse client --queries-file hls_crops/queries/08_the_season_as_an_animation.sql > season.png
-clickhouse client --queries-file hls_crops/queries/09_contact_sheet.sql             > sheet.png
+clickhouse client --database datasets --queries-file hls_crops/queries/06_render_one_chip.sql           > chip.png
+clickhouse client --database datasets --queries-file hls_crops/queries/07_render_its_labels.sql         > mask.png
+clickhouse client --database datasets --queries-file hls_crops/queries/08_the_season_as_an_animation.sql > season.png
+clickhouse client --database datasets --queries-file hls_crops/queries/09_contact_sheet.sql             > sheet.png
 ```
 
 Every image below is the output of one of those queries, run exactly as it stands.

@@ -1,5 +1,5 @@
 -- Where the readers came from, as a picture of IPv4.
---     clickhouse client --queries-file 10_hilbert_clients.sql > ipv4.png
+--     clickhouse client --database datasets --queries-file 10_hilbert_clients.sql > ipv4.png
 --
 -- The whole IPv4 space as one 4096x4096 image, in the arrangement reversedns.space uses. Each
 -- pixel is a /24 - 4096 x 4096 is 2^24 pixels and IPv4 is 2^32 addresses - and the pixels are

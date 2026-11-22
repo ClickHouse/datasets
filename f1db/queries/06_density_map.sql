@@ -1,7 +1,7 @@
 -- Where Formula One goes, drawn by the server as a PNG: every circuit that has held a race,
 -- brighter where it has held more.
 --
---     clickhouse client --queries-file 06_density_map.sql > circuits.png
+--     clickhouse client --database datasets --queries-file 06_density_map.sql > circuits.png
 WITH 1200 AS w, 600 AS h,
      pts AS
      (

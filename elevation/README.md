@@ -107,8 +107,8 @@ correct. `queries/02` does it both ways.
 ## Drawing it
 
 ```bash
-clickhouse client --queries-file elevation/queries/06_the_world.sql       > world.png
-clickhouse client --queries-file elevation/queries/07_render_one_square.sql > relief.png
+clickhouse client --database datasets --queries-file elevation/queries/06_the_world.sql       > world.png
+clickhouse client --database datasets --queries-file elevation/queries/07_render_one_square.sql > relief.png
 ```
 
 ![the world, drawn from one row per pixel](images/world.png)

@@ -1,6 +1,6 @@
 -- Sixty-four chips on one sheet, west to east across the country.
 --
---     clickhouse client --queries-file 09_contact_sheet.sql > sheet.png
+--     clickhouse client --database datasets --queries-file 09_contact_sheet.sql > sheet.png
 --
 -- Every 60th chip in longitude order, laid out eight across on a 1024 x 1024 canvas at 128
 -- pixels a cell. Read it left to right, top to bottom and the country goes past: centre-pivot

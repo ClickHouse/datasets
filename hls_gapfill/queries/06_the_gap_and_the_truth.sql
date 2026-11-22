@@ -1,6 +1,6 @@
 -- One validation chip as the task sees it: three dates across, truth on top, gap below.
 --
---     clickhouse client --queries-file 06_the_gap_and_the_truth.sql > gap.png
+--     clickhouse client --database datasets --queries-file 06_the_gap_and_the_truth.sql > gap.png
 --
 -- Six panels on a 1344 x 896 canvas. The top row is `image`, the three dates the satellite
 -- actually saw; the bottom is `masked_image`, the same three with a real cloud shape zeroed
