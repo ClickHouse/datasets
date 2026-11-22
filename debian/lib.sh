@@ -83,8 +83,17 @@ debian_run() {
         return 0
     fi
 
-    s_lines="$(create_staging debian_lines)"
-    s_files="$(create_staging debian_files)"
+    # The keys the current index asks for, so a half-built staging table from an interrupted
+    # run can be checked against them and kept rather than thrown away. 135 GB is too much to
+    # re-fetch because chunk nine hit a filename that was not UTF-8.
+    python3 -c "
+import json, sys
+for line in open(sys.argv[1], encoding='utf-8'):
+    d = json.loads(line)
+    print(d['package'] + '\t' + d['version'])
+" "$man" > "$WORK_DIR/keys.tsv"
+    s_lines="$(resume_staging debian_lines "$WORK_DIR/keys.tsv")"
+    s_files="$(resume_staging debian_files "$WORK_DIR/keys.tsv")"
     s_packages="$(create_staging debian_packages)"
 
     ch_query "SELECT DISTINCT package FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"

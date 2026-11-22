@@ -130,7 +130,12 @@ def main():
 
     work = [json.loads(l) for l in open(a.manifest, encoding="utf-8") if l.strip()]
     done = files = lines = bad = 0
-    with open(a.lines, "w", encoding="utf-8") as lo, open(a.files, "w", encoding="utf-8") as fo:
+    # errors="replace" is insurance, not the fix: safe_path() already repairs the member
+    # names that are not valid UTF-8. But a chunk dying on one unencodable character after
+    # downloading a gigabyte is a bad trade, and a replacement character in a path is a far
+    # better outcome than losing the chunk.
+    with open(a.lines, "w", encoding="utf-8", errors="replace") as lo, \
+            open(a.files, "w", encoding="utf-8", errors="replace") as fo:
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
             for lt, ft, nf, nl, err in pool.map(one, work):
                 done += 1

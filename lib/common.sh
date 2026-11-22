@@ -583,6 +583,43 @@ replace_from_staging() {
     ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
 
+# resume_staging <table> <keys file: package<TAB>version per line>
+#
+# Returns the name of the staging table to use, keeping an existing one when it can be trusted.
+#
+# `create_staging` drops first, which is right for a load that takes minutes and wrong for one
+# that takes hours: the resume logic in a long loader can never fire, because the table it asks
+# "what have I already got?" was dropped two lines earlier. Debian is 43,892 source packages and
+# a failure 800 in should not cost those 800.
+#
+# Trusted means: every (package, version) in the staging table is one the current index still
+# asks for. If the index has moved on - a new upload, a removal - the half-built table is mixing
+# two vintages and is thrown away rather than finished. Checked on the distinct pairs, not on
+# every row, so it costs a scan of one small column.
+resume_staging() {
+    local t="$1" keys="$2" s="${3:-$1_staging}" stale k="${3:-$1_staging}_keys"
+    if table_exists "$s"; then
+        # The keys go into a table of their own rather than through `input()`, which only exists
+        # inside INSERT - a SELECT that uses it fails, and the empty result read as "stale" threw
+        # away a staging table that was perfectly good.
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
+        ch_query "CREATE TABLE \`$DB\`.\`$k\` (package String, version String)
+                  ENGINE = MergeTree ORDER BY package SETTINGS disk = '$(dataset_disk)'"
+        ch_insert_file "$k" "$keys" TabSeparated
+        stale="$(ch_query "
+            SELECT count() FROM (SELECT DISTINCT package, version FROM \`$DB\`.\`$s\`) AS s
+            LEFT ANTI JOIN \`$DB\`.\`$k\` AS m USING (package, version)")"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
+        if [ -n "$stale" ] && [ "$stale" = 0 ]; then
+            echo "$s"
+            return 0
+        fi
+        warn "$s holds $stale package(s) the current index no longer lists; starting it fresh"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
+    fi
+    create_staging "$t" "$s"
+}
+
 # full_load <table> "<SELECT ...>" [client options]
 # Loads a complete new version of <table> through a staging table and swaps it in
 # partition by partition, so readers never see an empty or half-loaded table.

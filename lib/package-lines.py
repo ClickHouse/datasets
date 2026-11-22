@@ -83,9 +83,28 @@ def language_of(path):
     return NAMES.get(base, "")
 
 
+def safe_path(path):
+    """Make a member name safe to write as UTF-8.
+
+    tarfile decodes member names with `surrogateescape`, so a tarball holding a filename that is
+    not valid UTF-8 - Latin-1 accents, Shift-JIS, a stray 0xED - comes back as a str containing
+    lone surrogates. Those are not encodable: writing one to a UTF-8 file raises
+    `UnicodeEncodeError: surrogates not allowed`, which is how Debian's chunk 9 died 800 packages
+    into a load. Round-tripping through the original bytes with `replace` puts U+FFFD where each
+    undecodable byte was, which is honest about what the archive actually contains.
+    """
+    if not path:
+        return path
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    return path
+
+
 def strip(path, n):
     """Drop the first n path components - the `package-1.2.3/` an archive wraps itself in."""
-    parts = path.split("/")
+    parts = safe_path(path).split("/")
     return "/".join(parts[n:]) if len(parts) > n else ""
 
 

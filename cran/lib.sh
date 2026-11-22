@@ -79,8 +79,9 @@ cran_run() {
         return 0
     fi
 
-    s_lines="$(create_staging cran_lines)"
-    s_files="$(create_staging cran_files)"
+    awk -F'\t' 'NF {printf "%s\t%s\n", $1, $2}' "$man" > "$WORK_DIR/keys.tsv"
+    s_lines="$(resume_staging cran_lines "$WORK_DIR/keys.tsv")"
+    s_files="$(resume_staging cran_files "$WORK_DIR/keys.tsv")"
     # The packages table is built last, from the files table, so its per-package totals cannot
     # disagree with what was actually read. Staging it now only to keep the three swaps together.
     s_packages="$(create_staging cran_packages)"
