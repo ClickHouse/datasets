@@ -28,6 +28,7 @@ commons	images,web
 companies	finance
 courtlistener	government,text
 covid19	government
+cpan	software,code
 cran	software,code,science
 cricsheet	sport
 criteo	logs

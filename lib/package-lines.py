@@ -27,6 +27,9 @@ expansion. A line of code is what is between the terminators.
 """
 import argparse
 import bz2
+import shutil
+import tempfile
+import threading
 import gzip
 import io
 import lzma
@@ -174,6 +177,116 @@ def members(archive, max_bytes=None, allow_zip=True, compression=None):
             if f is None:
                 continue
             yield info.name, info.size, f.read()
+
+
+# How much JSON a worker may hold before it spills. THE NUMBER THAT STOPS THE OOM KILLER.
+#
+# The first version of the Debian loader built a whole source package's rows in memory and handed
+# them back through `pool.map`, which also holds every finished result until the one before it
+# has been consumed. Debian has source packages whose text expands to tens of gigabytes of
+# JSONEachRow - linux, chromium, libreoffice - so six workers plus a queue of finished giants is
+# bounded by nothing. Chunk 52 was Killed after 977 million lines.
+FLUSH_BYTES = 8 << 20
+
+
+class Sink:
+    """The two output files, shared by every worker, written under one lock.
+
+    Writes arrive in whatever order the workers finish, which does not matter: ClickHouse sorts
+    by the table's key on insert, and these are JSONEachRow rows with every key on them.
+    """
+
+    def __init__(self, lines_path, files_path):
+        # errors="replace" is insurance, not the fix: safe_path() already repairs the member
+        # names that are not valid UTF-8. But a chunk dying on one unencodable character after
+        # downloading a gigabyte is a bad trade, and a replacement character in a path is a far
+        # better outcome than losing the chunk.
+        self.lines = open(lines_path, "w", encoding="utf-8", errors="replace")
+        self.files = open(files_path, "w", encoding="utf-8", errors="replace")
+        self.lock = threading.Lock()
+
+    def write(self, lines_text, files_text):
+        with self.lock:
+            if lines_text:
+                self.lines.write(lines_text)
+            if files_text:
+                self.files.write(files_text)
+
+    def write_streams(self, lines_fh, files_fh):
+        with self.lock:
+            shutil.copyfileobj(lines_fh, self.lines)
+            shutil.copyfileobj(files_fh, self.files)
+
+    def close(self):
+        self.lines.close()
+        self.files.close()
+
+
+class Buffer:
+    """One package's rows, bounded in memory and ALL-OR-NOTHING into the Sink.
+
+    Both halves of that matter and they pull against each other. Holding a whole source package
+    in memory is what the OOM killer objected to; writing it to the shared output as it goes is
+    what left robotraconteur half loaded when the connection reset in the middle of its upstream
+    tarball - 923 files of 1,783, no error that the resume could act on, because the chunk it was
+    in still succeeded.
+
+    So the overflow goes to a temporary file of this package's own, and nothing reaches the
+    shared output until the package is finished. A package that fails is discarded whole and the
+    resume refetches it, which is the behaviour the chunk-level atomicity was always assumed to
+    give and did not.
+    """
+
+    def __init__(self, sink):
+        self.sink = sink
+        self.lines = []
+        self.files = []
+        self.size = 0
+        self.spill_lines = None
+        self.spill_files = None
+
+    def _spill(self):
+        if self.spill_lines is None:
+            self.spill_lines = tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                                      errors="replace")
+            self.spill_files = tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                                      errors="replace")
+        self.spill_lines.write("".join(self.lines))
+        self.spill_files.write("".join(self.files))
+        self.lines = []
+        self.files = []
+        self.size = 0
+
+    def add_line(self, text):
+        self.lines.append(text)
+        self.size += len(text)
+        if self.size >= FLUSH_BYTES:
+            self._spill()
+
+    def add_file(self, text):
+        self.files.append(text)
+        self.size += len(text)
+
+    def commit(self):
+        """The package is complete: hand everything to the shared output, in one lock."""
+        if self.spill_lines is None:
+            self.sink.write("".join(self.lines), "".join(self.files))
+        else:
+            self._spill()
+            self.spill_lines.seek(0)
+            self.spill_files.seek(0)
+            self.sink.write_streams(self.spill_lines, self.spill_files)
+        self.discard()
+
+    def discard(self):
+        """The package failed: nothing of it reaches the output."""
+        for fh in (self.spill_lines, self.spill_files):
+            if fh is not None:
+                fh.close()
+        self.spill_lines = self.spill_files = None
+        self.lines = []
+        self.files = []
+        self.size = 0
 
 
 def main():
