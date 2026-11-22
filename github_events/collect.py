@@ -88,8 +88,16 @@ TOKENS = [t for t in os.environ.get("GITHUB_TOKENS", "").replace(",", " ").split
 
 
 def log(msg):
-    sys.stderr.write("%s collect: %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), msg))
-    sys.stderr.flush()
+    # Never let logging be the thing that kills the collector. stderr here is a pipe to a `tee`
+    # that is a sibling process, and when the whole process group is signalled that tee can go
+    # first: the write then raises, and on the way out that is precisely the moment the buffered
+    # events still need writing. Losing a log line is free; losing the buffer is not.
+    try:
+        sys.stderr.write("%s collect: %s\n"
+                         % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), msg))
+        sys.stderr.flush()
+    except Exception:
+        pass
 
 
 class Budget:
@@ -311,6 +319,9 @@ def _stop(signum, frame):
 def main():
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    # Same reason as the try in log(): a dead reader on stderr must not take the process down
+    # before the buffer is written.
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     budgets = [Budget(t) for t in TOKENS] or [Budget(None)]
     log("%d credential(s); %s" % (len(budgets), "authenticated" if TOKENS else
                                   "UNAUTHENTICATED - 60 requests an hour, expect to capture a few percent"))
