@@ -26,7 +26,10 @@ Line endings are stripped, CRLF included, and nothing else is touched - no trimm
 expansion. A line of code is what is between the terminators.
 """
 import argparse
+import bz2
+import gzip
 import io
+import lzma
 import json
 import os
 import sys
@@ -108,7 +111,30 @@ def strip(path, n):
     return "/".join(parts[n:]) if len(parts) > n else ""
 
 
-def members(archive, max_bytes=None, allow_zip=True):
+# Suffix -> the module that decompresses it. tarfile's own `r|*` is deliberately not used.
+#
+# Its `_Stream` class decompresses only the FIRST stream of a multi-stream file, and then every
+# later read raises `StreamError: End of stream already reached`. pbzip2 writes multi-stream
+# bzip2 as a matter of course, so this is not a corner case: seventeen Debian source packages
+# failed that way before it was noticed, all of them .tar.bz2, and Debian ships 1,722 of those.
+# bz2.BZ2File, gzip.GzipFile and lzma.LZMAFile all handle multi-stream correctly and all read
+# forward-only, so the archive still never lands anywhere.
+DECOMPRESSORS = {
+    "gz": lambda f: gzip.GzipFile(fileobj=f),
+    "tgz": lambda f: gzip.GzipFile(fileobj=f),
+    "bz2": lambda f: bz2.BZ2File(f),
+    "xz": lambda f: lzma.LZMAFile(f),
+    "lzma": lambda f: lzma.LZMAFile(f),
+}
+
+
+def compression_of(name):
+    """Which decompressor a filename calls for, or '' for an uncompressed tar."""
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    return ext if ext in DECOMPRESSORS else ""
+
+
+def members(archive, max_bytes=None, allow_zip=True, compression=None):
     """(path, size, data) for every regular file in a tar or zip, without extracting to disk.
 
     `data` is None for a member larger than max_bytes - it is never read. That matters more than
@@ -132,8 +158,12 @@ def members(archive, max_bytes=None, allow_zip=True):
         return
     if allow_zip and hasattr(archive, "seek"):
         archive.seek(0)
-    # Streaming mode: one pass, no seeking back, which is what lets this read from a pipe.
-    with tarfile.open(fileobj=archive, mode="r|*") as t:
+    # Decompress with the dedicated module when the caller knows the format, and let tarfile
+    # sniff only when it does not. Streaming either way: one pass, no seeking back.
+    stream, mode = archive, "r|*"
+    if compression:
+        stream, mode = DECOMPRESSORS[compression](archive), "r|"
+    with tarfile.open(fileobj=stream, mode=mode) as t:
         for info in t:
             if not info.isfile():
                 continue

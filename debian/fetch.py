@@ -19,10 +19,10 @@ would not be, so do not change DEB_MIRROR to one.
 import argparse
 import concurrent.futures
 import gzip
-import io
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -37,6 +37,17 @@ _spec.loader.exec_module(package_lines)
 UA = os.environ.get("DEB_UA", "ClickHouse public datasets (datasets@clickhouse.com)")
 MIRROR = os.environ.get("DEB_MIRROR", "https://deb.debian.org/debian")
 MAX_BYTES = int(os.environ.get("DEB_MAX_FILE_BYTES", str(1 << 20)))
+# How much JSON a worker may hold before it writes. THE NUMBER THAT STOPS THE OOM KILLER.
+#
+# The first version built a whole source package's rows in memory and handed them back through
+# `pool.map`, which also holds every finished result until the one before it has been consumed.
+# Debian has source packages whose text expands to tens of gigabytes of JSONEachRow - linux,
+# chromium, libreoffice - so six workers plus a queue of finished giants is not bounded by
+# anything. Chunk 52 was Killed after 977 million lines.
+#
+# Now a worker flushes to the shared file whenever it is holding this much, and the futures carry
+# nothing but counters.
+FLUSH_BYTES = int(os.environ.get("DEB_FLUSH_BYTES", str(8 << 20)))
 
 
 def open_url(url, attempts=4):
@@ -55,7 +66,62 @@ def open_url(url, attempts=4):
     raise RuntimeError("%s: %s" % (url, last))
 
 
-def emit(rows_lines, rows_files, package, version, archive, path, size, data):
+class Sink:
+    """The two output files, shared by every worker, written under one lock.
+
+    Writes arrive in whatever order the workers finish, which does not matter: ClickHouse sorts
+    by the table's key on insert, and these are JSONEachRow rows with every key on them.
+    """
+
+    def __init__(self, lines_path, files_path):
+        # errors="replace" is insurance, not the fix: safe_path() already repairs the member
+        # names that are not valid UTF-8. But a chunk dying on one unencodable character after
+        # downloading a gigabyte is a bad trade, and a replacement character in a path is a far
+        # better outcome than losing the chunk.
+        self.lines = open(lines_path, "w", encoding="utf-8", errors="replace")
+        self.files = open(files_path, "w", encoding="utf-8", errors="replace")
+        self.lock = threading.Lock()
+
+    def write(self, lines_text, files_text):
+        with self.lock:
+            if lines_text:
+                self.lines.write(lines_text)
+            if files_text:
+                self.files.write(files_text)
+
+    def close(self):
+        self.lines.close()
+        self.files.close()
+
+
+class Buffer:
+    """A worker's own buffer, flushed to the Sink whenever it gets big enough."""
+
+    def __init__(self, sink):
+        self.sink = sink
+        self.lines = []
+        self.files = []
+        self.size = 0
+
+    def add_line(self, text):
+        self.lines.append(text)
+        self.size += len(text)
+        if self.size >= FLUSH_BYTES:
+            self.flush()
+
+    def add_file(self, text):
+        self.files.append(text)
+        self.size += len(text)
+
+    def flush(self):
+        if self.lines or self.files:
+            self.sink.write("".join(self.lines), "".join(self.files))
+            self.lines = []
+            self.files = []
+            self.size = 0
+
+
+def emit(buf, package, version, archive, path, size, data):
     row = {"package": package, "version": version, "archive": archive, "path": path,
            "size": int(size), "language": package_lines.language_of(path),
            "lines": 0, "skipped": ""}
@@ -74,50 +140,52 @@ def emit(rows_lines, rows_files, package, version, archive, path, size, data):
             if parts and parts[-1] == "":
                 parts.pop()
             for i, line in enumerate(parts, 1):
-                rows_lines.write(json.dumps(
+                buf.add_line(json.dumps(
                     {"package": package, "version": version, "archive": archive,
                      "path": path, "line_number": i, "line": line},
-                    ensure_ascii=False, separators=(",", ":")))
-                rows_lines.write("\n")
+                    ensure_ascii=False, separators=(",", ":")) + "\n")
             row["lines"] = len(parts)
-    rows_files.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+    buf.add_file(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
     return row["lines"]
 
 
-def one(pkg):
+def one(pkg, sink):
     name, version, directory = pkg["package"], pkg["version"], pkg["directory"]
-    lines_out, files_out = io.StringIO(), io.StringIO()
+    buf = Buffer(sink)
     n_files = n_lines = 0
     missing = []
-    for a in pkg["archives"]:
-        url = "%s/%s/%s" % (MIRROR, directory, a["name"])
-        resp = open_url(url)
-        if resp is None:
-            missing.append(a["name"])
-            continue
-        try:
-            if a["archive"] == "diff":
-                # A format 1.0 .diff.gz is one patch against the upstream tree, not an archive.
-                data = gzip.GzipFile(fileobj=resp).read()
-                if len(data) > MAX_BYTES:
-                    data = None
-                n_lines += emit(lines_out, files_out, name, version, "diff",
-                                a["name"], a["size"], data)
-                n_files += 1
+    try:
+        for a in pkg["archives"]:
+            url = "%s/%s/%s" % (MIRROR, directory, a["name"])
+            resp = open_url(url)
+            if resp is None:
+                missing.append(a["name"])
                 continue
-            for raw, size, data in package_lines.members(resp, MAX_BYTES, allow_zip=False):
-                p = package_lines.strip(raw, a["strip"])
-                if not p or p.endswith("/"):
+            try:
+                if a["archive"] == "diff":
+                    # A format 1.0 .diff.gz is one patch against the upstream tree, not an archive.
+                    data = gzip.GzipFile(fileobj=resp).read()
+                    if len(data) > MAX_BYTES:
+                        data = None
+                    n_lines += emit(buf, name, version, "diff", a["name"], a["size"], data)
+                    n_files += 1
                     continue
-                n_lines += emit(lines_out, files_out, name, version, a["archive"],
-                                a["prefix"] + p, size, data)
-                n_files += 1
-        except Exception as e:                       # noqa: BLE001 - one bad archive, not the run
-            return "", "", 0, 0, "%s/%s: %s" % (name, a["name"], e)
-        finally:
-            resp.close()
-    err = ("missing: " + ", ".join(missing)) if missing else ""
-    return lines_out.getvalue(), files_out.getvalue(), n_files, n_lines, err
+                for raw, size, data in package_lines.members(
+                        resp, MAX_BYTES, allow_zip=False,
+                        compression=package_lines.compression_of(a["name"])):
+                    p = package_lines.strip(raw, a["strip"])
+                    if not p or p.endswith("/"):
+                        continue
+                    n_lines += emit(buf, name, version, a["archive"],
+                                    a["prefix"] + p, size, data)
+                    n_files += 1
+            finally:
+                resp.close()
+    except Exception as e:                       # noqa: BLE001 - one bad archive, not the run
+        buf.flush()
+        return n_files, n_lines, "%s: %s" % (name, e)
+    buf.flush()
+    return n_files, n_lines, ("missing: " + ", ".join(missing)) if missing else ""
 
 
 def main():
@@ -129,23 +197,21 @@ def main():
     a = ap.parse_args()
 
     work = [json.loads(l) for l in open(a.manifest, encoding="utf-8") if l.strip()]
+    sink = Sink(a.lines, a.files)
     done = files = lines = bad = 0
-    # errors="replace" is insurance, not the fix: safe_path() already repairs the member
-    # names that are not valid UTF-8. But a chunk dying on one unencodable character after
-    # downloading a gigabyte is a bad trade, and a replacement character in a path is a far
-    # better outcome than losing the chunk.
-    with open(a.lines, "w", encoding="utf-8", errors="replace") as lo, \
-            open(a.files, "w", encoding="utf-8", errors="replace") as fo:
+    try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
-            for lt, ft, nf, nl, err in pool.map(one, work):
+            futures = [pool.submit(one, w, sink) for w in work]
+            for fut in concurrent.futures.as_completed(futures):
+                nf, nl, err = fut.result()
                 done += 1
                 if err:
                     bad += 1
                     print("  %s" % err, file=sys.stderr)
-                lo.write(lt)
-                fo.write(ft)
                 files += nf
                 lines += nl
+    finally:
+        sink.close()
     print("%d source packages, %d files, %d lines, %d with problems"
           % (done, files, lines, bad), file=sys.stderr)
 
