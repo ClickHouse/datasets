@@ -7,15 +7,17 @@
 -- integrate: portability fixes, security backports, hard-coded paths, licence problems removed.
 --
 -- The packages at the top of this list are the ones Debian has to work hardest to carry.
+-- Grouped by (package, version), not by package: sid carries several source versions of 1,527
+-- packages at once, and their patch queues are different things.
 SELECT
     package,
+    version,
     countIf(startsWith(path, 'debian/patches/')) AS patch_files,
     sumIf(lines, startsWith(path, 'debian/patches/')) AS patch_lines,
-    sum(lines) AS all_packaging_lines,
-    (SELECT lines FROM debian_packages AS p WHERE p.package = debian_files.package) AS total_lines
+    sum(lines) AS all_packaging_lines
 FROM debian_files
 WHERE archive = 'debian' AND skipped = ''
-GROUP BY package
+GROUP BY package, version
 HAVING patch_files > 0
 ORDER BY patch_lines DESC
 LIMIT 30;

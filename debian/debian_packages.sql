@@ -10,6 +10,14 @@
 -- contrib, non-free and non-free-firmware, which matter for licensing - main is DFSG-free by
 -- definition and the others are not.
 --
+-- A SOURCE PACKAGE CAN BE IN SID AT SEVERAL VERSIONS AT ONCE, so the key is (package, version)
+-- and not package. The index lists every source version still needed by a binary present in the
+-- suite - a transition half finished, an old library whose reverse dependencies have not been
+-- rebuilt - and on the day this was written 1,527 of 42,365 source packages were there two or
+-- three times over: acl at 2.3.2-2, 2.3.2-3 and 2.4.0-1 together. Keeping all of them is not a
+-- choice to include history, it is what sid currently offers; dropping any would be discarding
+-- source Debian ships today.
+--
 -- `format` says how the source is packaged, and it determines what is in `debian_files`:
 --
 --   3.0 (quilt)    upstream .orig.tar.* plus a .debian.tar.xz holding only debian/ - 42,371
@@ -48,5 +56,5 @@ ATTACH TABLE datasets.debian_packages UUID 'b9cf205c-309b-53e5-b152-a8256d23d1b2
     bytes UInt64
 )
 ENGINE = MergeTree
-ORDER BY package
+ORDER BY (package, version)
 SETTINGS disk = 'datasets', refresh_parts_interval = 86400;

@@ -1,9 +1,10 @@
 # Debian — every line of the source of an operating system
 
-The complete source of all **43,892 source packages** in Debian unstable, one row per line: the
-C, C++, Rust, Go, Java, Python, Perl and shell that a general-purpose operating system is
-actually assembled from, at the versions Debian ships, with Debian's own packaging beside each
-one.
+The complete source of Debian unstable — **43,892 source package versions**, 42,365 distinct
+packages — one row per line: **6,261,193,611 lines** across 28 million files. 702 GiB of text,
+39.6 GiB on disk — the C, C++, Rust, Go, Java, Python, Perl and shell that a general-purpose
+operating system is actually assembled from, at the versions Debian ships, with Debian's own
+packaging beside each one.
 
 **135.5 GB of tarballs**, of which 128.6 GB is upstream source exactly as its authors released
 it, 4.3 GB extra upstream components, and 1.9 GB of Debian's own work.
@@ -25,9 +26,9 @@ latest; and the `.debian.tar.xz` carries a patch queue that exists nowhere else.
 
 | Table | Rows | Description |
 |---|---|---|
-| `debian_lines` | billions | one row per line of every text file |
-| `debian_files` | ~10 million | one row per file, including those that did not become lines |
-| `debian_packages` | 43,892 | one row per source package, from the archive's `Sources` index |
+| `debian_lines` | 6,261,193,611 | one row per line of every text file |
+| `debian_files` | 28,003,395 | one row per file, including those that did not become lines |
+| `debian_packages` | 43,892 | one row per source package **version**, from the `Sources` index |
 
 Source packages, not binary ones. `src:gcc-15` is one row and produces a hundred and forty
 `.deb`s; `binary` lists their names. A binary package has no source in it — the source package
@@ -58,6 +59,24 @@ Formats, which determine which of those a package has: 42,371 `3.0 (quilt)`, 840
 Sid is the only suite that has everything — stable is a frozen subset and testing is sid minus
 whatever is currently broken. `component` keeps `main` apart from `contrib`, `non-free` and
 `non-free-firmware`, which matters: main is DFSG-free by definition and the others are not.
+
+### A source package can be in sid at several versions at once
+
+**The key is `(package, version)`, not `package`.** The index lists every source version still
+needed by a binary present in the suite — a transition half finished, an old library whose
+reverse dependencies have not been rebuilt — so on the day this was written **1,527 of 42,365
+source packages were there two or three times over**: `acl` at `2.3.2-2`, `2.3.2-3` and `2.4.0-1`
+together.
+
+That is not history creeping in. Those are all versions sid currently offers, and dropping any of
+them would be discarding source Debian ships today. It does mean a query for one package should
+usually say which version it means, and that anything joining `debian_packages` to
+`debian_files` must join on both columns — joining on the name alone double-counts, which is how
+the first load's rollup came to claim 12.96 billion lines against an actual 6.26 billion.
+
+`debian_lines` and `debian_files` are sorted by `(package, archive, path…)` without the version,
+so the two or three versions of those 1,527 packages interleave. Rows are unaffected; only
+locality is, for 3.6% of packages.
 
 ## What a line is
 

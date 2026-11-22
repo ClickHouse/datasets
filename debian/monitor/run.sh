@@ -6,7 +6,12 @@ dataset_init
 assert_min_rows debian_packages 40000
 assert_min_rows debian_files 5000000
 assert_min_rows debian_lines 1000000000
-assert_unique debian_packages package
+# (package, version), not package. Debian's Sources index lists every source version still
+# needed by a binary in the suite, so 1,527 source packages are in sid at two or three versions
+# at once - acl at 2.3.2-2, 2.3.2-3 and 2.4.0-1 on the day this was written. A uniqueness check
+# on the name alone is simply false about the archive, and joining on it alone double-counts:
+# the first load's rollup said 12.96 billion lines against an actual 6.26 billion.
+assert_unique debian_packages "package, version"
 
 # The three tables are three views of one load and have to agree.
 assert_query "the package totals match the file inventory" "
@@ -18,8 +23,8 @@ assert_query "every source package was read" "
 # nowhere else.
 assert_query "line numbers are contiguous within every file" "
     SELECT count() = 0 FROM (
-        SELECT package, archive, path FROM \`$DB\`.debian_lines
-        GROUP BY package, archive, path HAVING max(line_number) != count()
+        SELECT package, version, archive, path FROM \`$DB\`.debian_lines
+        GROUP BY package, version, archive, path HAVING max(line_number) != count()
         SETTINGS max_bytes_before_external_group_by = 8000000000)"
 
 # Every non-native source package has upstream source and Debian packaging, and the packaging is
@@ -30,12 +35,17 @@ assert_query "Debian's packaging lives only in debian/" "
     FROM \`$DB\`.debian_files"
 assert_query "quilt packages have both halves" "
     SELECT count() = 0 FROM (
-        SELECT package FROM \`$DB\`.debian_files
-        WHERE package IN (SELECT package FROM \`$DB\`.debian_packages WHERE format = '3.0 (quilt)')
-        GROUP BY package HAVING uniqExactIf(archive, archive IN ('upstream', 'debian')) < 2)"
-assert_query "one version per source package across the tables" "
-    SELECT count() = 0 FROM (
-        SELECT package FROM \`$DB\`.debian_files GROUP BY package HAVING uniqExact(version) > 1)"
+        SELECT package, version FROM \`$DB\`.debian_files
+        WHERE (package, version) IN (
+            SELECT package, version FROM \`$DB\`.debian_packages WHERE format = '3.0 (quilt)')
+        GROUP BY package, version
+        HAVING uniqExactIf(archive, archive IN ('upstream', 'debian')) < 2)"
+# Not "one version per package" - sid genuinely has several of some. What has to hold is that
+# the two tables agree about which (package, version) pairs exist: every entry the index listed
+# was read, and nothing was read that the index did not list.
+assert_query "the index and the inventory agree on every (package, version)" "
+    SELECT (SELECT uniqExact((package, version)) FROM \`$DB\`.debian_packages)
+         = (SELECT uniqExact((package, version)) FROM \`$DB\`.debian_files)"
 
 log "lines by archive: $(ch_query "
     SELECT arrayStringConcat(arrayMap(x -> concat(x.1, ' ', formatReadableQuantity(x.2)),

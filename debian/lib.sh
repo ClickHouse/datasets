@@ -146,10 +146,10 @@ for line in open(sys.argv[2], encoding='utf-8'):
                     archive_bytes UInt64, files UInt32, text_files UInt32,
                     lines UInt64, bytes UInt64') AS p
         LEFT JOIN (
-            SELECT package, count() AS files, countIf(skipped = '') AS text_files,
+            SELECT package, version, count() AS files, countIf(skipped = '') AS text_files,
                    sum(lines) AS lines, sum(size) AS bytes
-            FROM \`$DB\`.\`$s_files\` GROUP BY package
-        ) AS f ON f.package = p.package
+            FROM \`$DB\`.\`$s_files\` GROUP BY package, version
+        ) AS f ON f.package = p.package AND f.version = p.version
         FORMAT JSONEachRow" < "$rows"
 
     replace_from_staging debian_lines "$s_lines"
