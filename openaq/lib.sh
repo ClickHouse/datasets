@@ -137,7 +137,7 @@ openaq_load_metadata() {
 
 # openaq_list_archive <output.tsv>: location_id, path, file_time, size of every file in the archive.
 # ~25,700 LIST pages and not a single GET. A LIST is paged and every page waits for the token of
-# the one before, so one query over the whole prefix takes well over an hour; nine, one per
+# the one before, so one query over the whole prefix takes 34 minutes; nine, one per
 # leading digit of the location id, each list their own prefix at the same time: 11 minutes. A glob naming
 # the locations - locationid={1,2,...} - does not help: ClickHouse does not expand the braces into
 # prefixes, and lists the whole archive to match them.
