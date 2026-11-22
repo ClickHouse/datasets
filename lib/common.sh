@@ -865,7 +865,11 @@ assert_query() {
 # optimize_aggregation_in_order costs nothing when the key is not a sort-key prefix and makes
 # the whole thing streaming when it is.
 assert_unique() {
-    local t="$1" key="$2" desc="${3:-$t: $2 is unique}"
+    # Not `desc="${3:-$t: $2 is unique}"` on the same line: `local` declares all three names
+    # before assigning any of them, so under `set -u` the default referring to `$t` fails with
+    # "t: unbound variable". It never showed because every caller so far passed a description.
+    local t="$1" key="$2" desc="${3:-}"
+    [ -n "$desc" ] || desc="$t: $key is unique"
     table_exists "$t" || { monitor_fail "table $t does not exist"; return; }
     assert_query "$desc" \
         "SELECT max(c) = 1 FROM (SELECT count() AS c FROM \`$DB\`.\`$t\` GROUP BY $key

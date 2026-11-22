@@ -271,6 +271,7 @@ this project writes to the bucket.
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [peeringdb](peeringdb/) | PeeringDB — the address book the interconnection economy runs on | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
 | [photos](photos/) | Photos — 217 million geotagged Flickr photos, with tags and every size's URL | `photos` | static |
+| [podcastindex](podcastindex/) | Podcast Index — every podcast feed there is | `podcastindex_snapshots`, `podcasts` | cron `40 5 * * *` |
 | [pubchem](pubchem/) | PubChem — the whole of open chemistry, 125 million compounds and what is known about them | `pubchem_assays`, `pubchem_bioactivity`, `pubchem_compounds`, `pubchem_files`, `pubchem_patents`, `pubchem_references`, `pubchem_substances`, `pubchem_synonyms` | cron `15 5 * * 3` |
 | [pubmed](pubmed/) | PubMed — every citation in the biomedical literature, with its MeSH headings and references | `pubmed`, `pubmed_files`, `pubmed_references` | cron `40 6 * * *` |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords — the SHA-1 of every password seen in a breach, and how often | `pwned_passwords` | cron `0 2 5 * *` |
