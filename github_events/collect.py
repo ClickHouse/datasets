@@ -20,6 +20,10 @@ What the API gives you, measured rather than assumed:
   - x-poll-interval says 60. Honouring it would capture 300 of the several thousand events a
     minute that GitHub actually emits, so this does not honour it; it stays inside the published
     rate limit instead, which is the real constraint.
+  - THE TIMELINE RUNS ABOUT FIVE MINUTES BEHIND. An event polled now carries a created_at of
+    roughly five minutes ago (measured 2026-11-22: 5.1 minutes). Nothing here can close that,
+    and it is worth knowing before reading a freshness check: the newest row in the table lags
+    real time by the API's delay plus however long the current batch has been buffered.
   - A CONDITIONAL REQUEST THAT RETURNS 304 STILL COSTS A REQUEST. This is widely believed to be
     free and it is not - measured unauthenticated, x-ratelimit-remaining went 58 -> 57 on a 304.
     ETags here save bandwidth and parsing, not quota.
