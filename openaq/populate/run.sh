@@ -3,7 +3,7 @@
 # mode: once
 # timeout: 72h
 # Every measurement in OpenAQ's open archive whose licence allows commercial use and
-# redistribution: ~9.4 million daily files, ~3 billion rows, since 2015. Safe to interrupt and
+# redistribution: 25.7 million daily files, ~8.5 billion rows, since 2015. Safe to interrupt and
 # re-run - openaq_files records what landed, and a re-run loads only what it does not hold.
 #
 #   OPENAQ_JOBS=8             batches loading at once

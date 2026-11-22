@@ -7,9 +7,9 @@ M="\`$DB\`.openaq_measurements"
 L="\`$DB\`.openaq_locations"
 F="\`$DB\`.openaq_files"
 
-# ~3.1 billion rows estimated from a 300-location random sample on 2026-11-22, of which an
+# 25.7 million files at ~330 rows each - ~8.5 billion rows - counted 2026-11-22, of which an
 # unknown share is excluded by licence; the floor is set to be met with room once that is known.
-assert_min_rows openaq_measurements 1500000000
+assert_min_rows openaq_measurements 3000000000
 assert_min_rows openaq_locations 20000
 assert_min_rows openaq_licenses 5
 

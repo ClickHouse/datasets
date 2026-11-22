@@ -1,5 +1,5 @@
 # OpenAQ: the measurements come from the open archive on AWS (anonymous S3, one gzipped CSV per
-# location per local day, ~9.4 million of them); the location and licence metadata from API v3,
+# location per local day, 25.7 million of them); the location and licence metadata from API v3,
 # which needs a free key in OPENAQ_API_KEY (config.env).
 #
 # One cycle - openaq_sync - serves both populate and update:
@@ -136,9 +136,9 @@ openaq_load_metadata() {
 ################################################################################
 
 # openaq_list_archive <output.tsv>: location_id, path, file_time, size of every file in the archive.
-# ~9,400 LIST pages and not a single GET. A LIST is paged and every page waits for the token of
-# the one before, so one query over the whole prefix takes over half an hour; nine, one per
-# leading digit of the location id, each list their own prefix at the same time. A glob naming
+# ~25,700 LIST pages and not a single GET. A LIST is paged and every page waits for the token of
+# the one before, so one query over the whole prefix takes well over an hour; nine, one per
+# leading digit of the location id, each list their own prefix at the same time: 11 minutes. A glob naming
 # the locations - locationid={1,2,...} - does not help: ClickHouse does not expand the braces into
 # prefixes, and lists the whole archive to match them.
 openaq_list_archive() {
@@ -156,9 +156,9 @@ openaq_list_archive() {
     cat "$out".[1-9] > "$out"; rm -f "$out".[1-9]
     n="$(wc -l < "$out")"
     # An empty or truncated listing is a complete load as far as the plan can tell. The archive
-    # held 9.4 million files in November 2026 and only grows; the ledger is a floor too.
+    # held 25.7 million files in November 2026 and only grows; the ledger is a floor too.
     floor="$(ch_query "SELECT uniqExact(path) FROM \`$DB\`.openaq_files")"
-    [ "$n" -ge 5000000 ] && [ "$n" -ge "${floor:-0}" ] \
+    [ "$n" -ge 20000000 ] && [ "$n" -ge "${floor:-0}" ] \
         || die "the archive listing has $n files, fewer than expected (ledger holds ${floor:-0}); refusing to plan from it"
     log "archive: $(printf "%'d" "$n") files"
 }

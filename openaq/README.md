@@ -6,7 +6,7 @@ aggregated by [OpenAQ](https://openaq.org) from hundreds of public sources and p
 open archive on AWS.
 
 - Measurements: [`s3://openaq-data-archive`](https://docs.openaq.org/aws/about), anonymous,
-  one gzipped CSV per location per local day — about 9.4 million files and 3 billion rows across
+  one gzipped CSV per location per local day — 25.7 million files and roughly 8.5 billion rows across
   56,534 locations (counted 2026-11-22)
 - Locations and licences: [OpenAQ API v3](https://docs.openaq.org/), which needs a free key
   (`OPENAQ_API_KEY` in `config.env`)
@@ -20,10 +20,10 @@ open archive on AWS.
 
 | Table | Rows | Description |
 |---|---|---|
-| `openaq_measurements` | ~3 B | One per sensor per reported time |
+| `openaq_measurements` | ~8.5 B | One per sensor per reported time |
 | `openaq_locations` | tens of thousands | Every location the API knows: place, operator, provider, reference monitor or sensor, licences, and whether it is loaded |
 | `openaq_licenses` | one per licence | The licences providers publish under, with what each permits |
-| `openaq_files` | ~9.4 M | The load ledger: every archive file loaded, with its Last-Modified |
+| `openaq_files` | ~25.7 M | The load ledger: every archive file loaded, with its Last-Modified |
 
 ## What is left out, and why
 
@@ -82,7 +82,7 @@ ORDER BY pm25_ugm3 DESC LIMIT 30
 ## How it is loaded
 
 Each run refreshes the location and licence metadata from the API, lists the whole archive
-with its Last-Modified times (nine parallel listings, no downloads), and loads every file of an
+with its Last-Modified times (nine parallel listings, about 11 minutes, no downloads), and loads every file of an
 included location whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
 the first run, then new and patched files. Files are read straight from S3 by the writer, a
 whole location or month per glob where everything in it is pending, in batches of up to 40,000
