@@ -25,9 +25,14 @@
 #
 # So the tables are ReplacingMergeTree keyed on what identifies a row, and a refresh simply
 # inserts the current state with a newer loaded_at; same key, newer row, old one superseded. The
-# handlers read FINAL. The one thing this cannot express is a deletion - a dataset removed from
-# the repository keeps its row - which is the price of not pulling the floor out from under a
-# reader, and is visible in site_datasets.loaded_at.
+# handlers read FINAL.
+#
+# Superseding cannot express a deletion, though: a dataset removed from the repository kept its
+# row, and the site went on listing it with no data (the bare `ssb`, retired 2026-11-20 in favour
+# of ssb_sf1..1000, showed as unloaded). site_prune deletes exactly those keys, by ALTER DELETE
+# and not by truncate, and that is safe for the reason above: every part holds a whole earlier
+# snapshot, so removing the retired keys never leaves a part empty, and the part it rewrites
+# becomes an outdated part with the full day's grace.
 site_refresh() {
     local what="$1" table="$2" n sql
     n="$(python3 "$DATASET_DIR/extract.py" "$what" | wc -l)"
@@ -49,6 +54,36 @@ site_refresh() {
     python3 "$DATASET_DIR/extract.py" "$what" | ch --query "$sql" \
         || { warn "$what: the insert failed"; return 1; }
     log "$table: $(printf "%'d" "$n") rows"
+    site_prune "$what" "$table" "$n"
+}
+
+# site_prune <what> <table> <extracted rows>
+# Deletes the rows whose key the repository no longer has. The key is the table's ORDER BY, which
+# is also the leading columns of the extract; both sides are compared as one tab-joined string so
+# that seq, a number, needs no type of its own. The extract is TSV, whose escaping is ClickHouse's
+# string-literal escaping except for the quote, so each key becomes a literal by escaping that.
+site_prune() {
+    local what="$1" table="$2" n="$3" k cols keys cond stale
+    case "$what" in
+        datasets) k=1; cols="toString(name)" ;;
+        queries)  k=3; cols="toString(dataset), toString(seq), toString(file)" ;;
+        tables)   k=2; cols="toString(dataset), toString(name)" ;;
+        *) return 0 ;;
+    esac
+    keys="$(python3 "$DATASET_DIR/extract.py" "$what" | python3 -c '
+import sys
+k = int(sys.argv[1])
+print(",".join("'\''" + "\\t".join(l.rstrip("\n").split("\t")[:k]).replace("'\''", "\\'\''") + "'\''"
+               for l in sys.stdin))' "$k")"
+    [ -n "$keys" ] || return 0
+    cond="concatWithSeparator('\t', $cols) NOT IN ($keys)"
+    stale="$(ch_query "SELECT count() FROM \`$DB\`.\`$table\` FINAL WHERE $cond")"
+    [ "$stale" -gt 0 ] || return 0
+    # A broken extract must not empty the site: refuse anything that looks like most of it.
+    [ "$stale" -lt "$n" ] || { warn "$table: $stale stale rows against $n current; not pruning"; return 1; }
+    log "$table: deleting $stale rows the repository no longer has, of: $(ch_query "SELECT arrayStringConcat(arraySort(groupUniqArray(${cols%%,*})), ' ') FROM \`$DB\`.\`$table\` FINAL WHERE $cond")"
+    ch --mutations_sync 2 --query "ALTER TABLE \`$DB\`.\`$table\` DELETE WHERE $cond" \
+        || { warn "$table: the prune failed"; return 1; }
 }
 
 site_columns() {
