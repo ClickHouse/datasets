@@ -278,7 +278,6 @@ this project writes to the bucket.
 | [pubmed](pubmed/) | PubMed — every citation in the biomedical literature, with its MeSH headings and references | `pubmed`, `pubmed_files`, `pubmed_references` | cron `40 6 * * *` |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords — the SHA-1 of every password seen in a breach, and how often | `pwned_passwords` | cron `0 2 5 * *` |
 | [rbn](rbn/) | Reverse Beacon Network — who was on the air, heard by whom, since 2009 | `rbn_files`, `rbn_spots` | cron `50 6 * * *` |
-| [rdns](rdns/) | Reverse DNS of the IPv4 address space — PTR records for 3.7 billion routable addresses | `rdns` | cron `0 0 1 */6 *` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
 | [repology](repology/) | Repology — every package in 670 repositories, and which of them are out of date | `repology_links`, `repology_maintainers`, `repology_packages`, `repology_problems`, `repology_project_cpe`, `repology_project_events`, `repology_project_releases`, `repology_projects`, `repology_repo_versions`, `repology_repositories`, `repology_repository_history`, `repology_snapshot`, `repology_statistics_history`, `repology_version_events`, `repology_vulnerable_cpes` | cron `30 6 * * *` |
 | [retrosheet](retrosheet/) | Baseball — the play-by-play record of the major leagues, reconstructed by Retrosheet | `retrosheet_ejections`, `retrosheet_games`, `retrosheet_parks`, `retrosheet_people`, `retrosheet_plays`, `retrosheet_teams` | cron `0 6 3 * *` |

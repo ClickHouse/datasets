@@ -97,14 +97,6 @@ becomes `web`, `01`, `clickhouse`, `cloud`. `hasToken` matches whole tokens and 
 like `myclickhousebox.example.com`, where the string is buried inside a longer label. See
 [`queries/04_find_hosts_by_name.sql`](queries/04_find_hosts_by_name.sql).
 
-## Relationship to `rdns`
-
-The [`rdns`](../rdns/) dataset in this repository describes the same kind of data and is not the
-same thing. It is a plan for a repeating full-space scan — every address, every six months,
-negative answers included, with a `ttl` column — and it has never been run. This one is a single
-finished scan of the addresses that answered, imported rather than collected, and it has no `ttl`
-because the source did not keep one.
-
 ## Example queries
 
 See [`queries/`](queries/).

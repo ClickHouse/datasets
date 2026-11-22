@@ -20,7 +20,7 @@ sizes and row counts are measured, not quoted from documentation. Anything liste
 `200` without credentials.
 
 What the collection already holds nearby: `openintel` (active DNS, 188 B rows), `census2012`
-(IPv4 service probes, 182 B rows), `rdns` (PTR for the routable IPv4 space), `cisco_umbrella` and
+(IPv4 service probes, 182 B rows), `reversedns` (PTR for the routable IPv4 space), `cisco_umbrella` and
 `tranco` (domain popularity), `cell_towers` and `mylnikov` (radio geolocation). There is **no
 routing data at all** — no BGP, no RPKI, no registry allocations, no interconnection.
 
@@ -157,7 +157,7 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
   `PTR`, `SVCB`, `TLSA` — with a `query_timestamp` on every one and an `error` object where the
   lookup failed. Scanned 2024-10-22, over 700 million hostnames and more than 4 billion records,
   the hostnames taken from certificate transparency logs. It would have been a strong companion
-  to `openintel` and `rdns`: forward records, far wider in type coverage than either.
+  to `openintel` and `reversedns`: forward records, far wider in type coverage than either.
 
   **It is licensed CC BY-NC-SA 4.0**, and the vendor sells commercial use separately ("Request
   commercial use" on the same page). The live page now 404s; the licence line is in the

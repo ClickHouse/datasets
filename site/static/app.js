@@ -1034,6 +1034,11 @@ function inlineInto(s, stash, base, names) {
              (_, alt, src) => stash('<img src="' + esc(resolveImage(src, base)) + '" alt="' + alt + '" loading="lazy">'))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
              (_, text, href) => '<a href="' + esc(resolveLink(href, base, names)) + '">' + text + '</a>')
+    /* An autolink, `<https://...>`. By now esc() has turned its brackets into entities, and the
+       URL inside is already escaped, so it goes into the attribute as it is. Stashed, so the
+       emphasis rules below cannot reach an underscore or asterisk in the address. */
+    .replace(/&lt;((?:https?|mailto):[^\s<>]+?)&gt;/g,
+             (_, url) => stash('<a href="' + url + '">' + url + '</a>'))
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>');
 }
