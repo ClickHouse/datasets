@@ -18,6 +18,12 @@
 # A restart is also the reliable way to pick up a publish: it rebuilds every disk's object list
 # from scratch, where a DETACH/ATTACH of one table can be served a stale listing - see the note
 # on the metadata cache in lib/publish.sh.
+#
+# config.d/ beside the config file carries the local overrides; no-store-gc.yaml is the one that
+# stops ClickHouse's store/ garbage collector from hiding site.assets, which it did on two
+# consecutive days and which would have deleted it thirty days later. The copy in
+# infra/reader/config.d/ here is the source of truth - see
+# docs/issue-store-gc-hides-live-table-under-async-load.md.
 set -euo pipefail
 
 CONFIG="${READER_CONFIG:-/home/ubuntu/work/reader-server/config.yaml}"

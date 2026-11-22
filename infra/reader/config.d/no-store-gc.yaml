@@ -1,0 +1,30 @@
+# Turn off the store/ garbage collector on the reader.
+#
+# DatabaseCatalogCleanupStoreDirectoryTask walks store/ once a day and, for any directory whose
+# UUID it cannot find in the catalog, revokes every permission on it (chmod 000) and sets its
+# modification time; thirty days later it deletes it. See maybeRemoveDirectory in
+# src/Interpreters/DatabaseCatalog.cpp.
+#
+# On this server it keeps hiding a table that is very much in use. `site.assets` - the static
+# files every page pulls - was hidden at 23:24:39 on 2026-11-20 and again, to the second, on
+# 2026-11-21, each time breaking the whole website with
+#
+#     Code: 76 ... Permission denied ... in table site.assets ... (CANNOT_OPEN_FILE)
+#
+# The task's own code says it must only run "after all databases are loaded, otherwise cleanup_task
+# may remove something that should not be removed". This server sets async_load_databases = 1, so
+# that guarantee does not hold: the task can run while a table is still being attached, find no
+# UUID mapping for a directory that has one, and hide it.
+#
+# There is nothing here for the collector to collect. Every real dataset lives on R2, and the only
+# local table is site.assets. Left alone, the next step after hiding is deletion on 2026-12-20.
+# Large values rather than zero, deliberately. Zero disables the task, but only at startup, where
+# createBackgroundTasks() checks the period before creating it at all. Setting zero on a running
+# server is worse than useless: the task reschedules itself with scheduleAfter(period * 1000) at
+# the end of every run, reading the live value, so zero means "run again immediately" - a spin.
+#
+# Ten years has the same practical effect from either direction, and the two timeouts below mean
+# that even if the task does run it finds nothing old enough to act on.
+database_catalog_unused_dir_cleanup_period_sec: 315360000
+database_catalog_unused_dir_hide_timeout_sec: 315360000
+database_catalog_unused_dir_rm_timeout_sec: 315360000
