@@ -24,23 +24,38 @@ What the API gives you, measured rather than assumed:
     free and it is not - measured unauthenticated, x-ratelimit-remaining went 58 -> 57 on a 304.
     ETags here save bandwidth and parsing, not quota.
   - 60 requests an hour unauthenticated, 5,000 a token. Sixty an hour is one a minute, which is
-    the x-poll-interval case: USABLE COVERAGE NEEDS A TOKEN.
+    the x-poll-interval case: USABLE COVERAGE NEEDS A TOKEN. And a token is not automatically
+    worth 5,000 - nine of the ten in GITHUB_TOKENS report a limit of 60 and always have, which
+    is the whole reason the pacing below works on the pool rather than on a token. See the note
+    in Budget.observe.
 
-The shape of the loop. Fetch page 1. Every event we have not seen goes in the batch. If page 1
-was entirely new, the window has moved further than one page and we fetch page 2, and the same
-for page 3 - so in the steady state this is one request a cycle and it deepens by itself exactly
-when it is falling behind. That is also the signal for the interval: a cycle that found no
-overlap at all is a cycle that lost events, and the poll gets faster; a cycle that was mostly
-overlap is wasting quota, and it gets slower.
+The shape of the loop. A sweep asks for every page the endpoint offers, all at once; every
+event not seen before goes in the batch. Sweeps are issued on the quota's pace and read in the
+order they were issued, so the next one goes out without waiting for the last to come back -
+what matters is the time between sweeps, and a sweep that took a second longer than usual must
+not push the next one a second later. Simultaneity within a sweep is not an optimisation
+either: fetched one after another the three pages come back covering much the same ground,
+because the feed moves under the pagination while the requests walk it, and three serial
+requests measured 204 distinct events where three concurrent ones measured 297.
+
+The health signal is the overlap between consecutive sweeps. Two sweeps that share nothing have
+a hole between them, and the endpoint offers no way back: it holds the last 300 events and that
+is all. Overlap is also the dial - a sweep that is nearly all overlap is wasting quota and the
+interval grows; one that is nearly all new is close to the edge and it shrinks. Page 1 cannot
+provide that signal on its own, because it does not drift forwards: it holds the same hundred
+events for about a second and then replaces every one of them, so two page 1s either match
+exactly or share nothing.
 
 It does not transform anything. The batch is the raw event JSON exactly as GitHub sent it, piped
 into a wrapper script that hands it to the same SQL the hourly archive loader uses. There is one
 definition of the eighty columns and the firehose cannot drift from the files.
 """
 import collections
+import concurrent.futures
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -51,7 +66,17 @@ API = os.environ.get("GHE_API", "https://api.github.com/events")
 # A safety bound only. The real ceiling comes from the Link header on page 1; this is here so a
 # misreported header cannot send the collector into an unbounded page walk.
 MAX_PAGES = int(os.environ.get("GHE_MAX_PAGES", "10"))
-MIN_INTERVAL = float(os.environ.get("GHE_MIN_INTERVAL", "1"))
+# A floor on the adaptive interval only; in practice the quota sets the pace, not this.
+MIN_INTERVAL = float(os.environ.get("GHE_MIN_INTERVAL", "0.3"))
+# How many sweeps may be on the wire at once. Two is what makes the period the pace rather than
+# the pace plus however long the last sweep happened to take - see the note in the loop.
+MAX_SWEEPS = int(os.environ.get("GHE_MAX_SWEEPS", "2"))
+# A sweep that has not come back by now is abandoned so the ones behind it can be read. `fetch`
+# gives up at 30s on its own, which is fifteen windows.
+SWEEP_DEADLINE = float(os.environ.get("GHE_SWEEP_DEADLINE", "10"))
+# How closely the loop watches for a sweep to come back. Small, because the whole point is that
+# the period between sweeps is the pace and not the pace rounded up to something coarser.
+TICK = float(os.environ.get("GHE_TICK", "0.05"))
 MAX_INTERVAL = float(os.environ.get("GHE_MAX_INTERVAL", "60"))
 FLUSH_SECONDS = float(os.environ.get("GHE_FLUSH_SECONDS", "300"))
 FLUSH_EVENTS = int(os.environ.get("GHE_FLUSH_EVENTS", "20000"))
@@ -78,34 +103,104 @@ class Budget:
 
     def __init__(self, token):
         self.token = token
-        self.remaining = 60 if token is None else 5000
+        self.limit = 60 if token is None else 5000
+        self.remaining = self.limit
         self.reset = time.time() + 3600
+        self.blocked_until = 0.0                             # a 403 that asked us to stop
+        self.next_ok = 0.0                                   # this credential's own pace
 
-    def observe(self, headers):
+    def roll(self):
+        """A quota window that has passed has refilled, whether or not we have asked since."""
+        if time.time() >= self.reset:
+            self.reset = time.time() + 3600
+            self.remaining = self.limit
+
+    def usable(self):
+        self.roll()
+        return time.time() >= self.blocked_until and self.remaining > 0
+
+    def take(self):
+        """Book a request against this credential and push its turn back by what it can afford.
+
+        `next_ok` accumulates rather than being set from now, so a sweep may take three requests
+        from one credential at once and simply owes three spacings for them. Spacing each
+        credential by its own `remaining / time left` is what lets credentials of very different
+        sizes share one rotation: a 5,000-an-hour token comes round about eighty times for each
+        turn a 60-an-hour one gets, which is the ratio of what they can afford.
+        """
+        self.remaining = max(0, self.remaining - 1)
+        self.next_ok = max(time.time(), self.next_ok) + self.seconds_per_request()
+
+    def observe(self, headers, status=200):
         try:
             self.remaining = int(headers.get("x-ratelimit-remaining", self.remaining))
             self.reset = float(headers.get("x-ratelimit-reset", self.reset))
         except (TypeError, ValueError):
             pass
+        # `x-ratelimit-limit: 60` ON A 200 IS A SMALL TOKEN, NOT AN IGNORED ONE.
+        #
+        # This code used to set such a credential aside until its reset, on the reading that 60 is
+        # the anonymous per-IP allowance and so the token was being ignored after tripping a
+        # secondary limit. That was wrong, and it cost most of the collector's throughput: nine of
+        # the ten tokens report 60 permanently. Verified on 2026-11-22 by probing /rate_limit from
+        # two different hosts - same nine, same number, same answer - while /user returned 200 and
+        # the right login for all ten. The nine are bot accounts created in one batch in June
+        # 2024; GitHub holds an account in that state to the unauthenticated rate. It is a
+        # property of the account, not of how we query it, and no amount of backing off changes
+        # it.
+        #
+        # So the limit is simply recorded. A credential worth 60 requests an hour is still worth
+        # 60 requests an hour, and `take` paces it to one a minute instead of discarding it.
+        try:
+            limit = int(headers.get("x-ratelimit-limit", 0))
+        except (TypeError, ValueError):
+            limit = 0
+        if limit:
+            self.limit = limit
+        retry = headers.get("retry-after")
+        if retry:
+            try:
+                self.blocked_until = max(self.blocked_until, time.time() + float(retry))
+            except (TypeError, ValueError):
+                pass
+        elif status in (403, 429) and not self.remaining:
+            self.blocked_until = max(self.blocked_until, self.reset)
 
     def seconds_per_request(self):
+        """How long this credential has to wait between requests.
+
+        What is left spread over the time left - but never faster than the credential's own
+        hourly allowance, because `remaining / time left` turns into nonsense as the reset comes
+        up. A 60-an-hour token with 59 requests left and ten seconds to go is entitled, on that
+        formula alone, to six requests a second; nine of them together claimed fifty, the pool
+        pace collapsed to its floor, and the collector spent an hour's quota in twenty minutes.
+        A continuous poller wants the sustained rate, not the sprint.
+        """
         left = max(1.0, self.reset - time.time())
-        return left / max(1, self.remaining)
+        return max(3600.0 / max(1, self.limit), left / max(1, self.remaining))
+
+
+def pick(budgets):
+    """The credential that has been waiting longest for its turn, or None if all are spent."""
+    ready = [b for b in budgets if b.usable()]
+    return min(ready, key=lambda b: b.next_ok) if ready else None
 
 
 def pool_seconds_per_request(budgets):
     """The pace the whole pool can sustain, not the pace one credential can.
 
     Each credential can spend `remaining` requests before its own reset, so it supports
-    `remaining / time_left` requests a second, and the pool supports the sum of those. Pacing on a
-    single budget instead - which is what this did - held ten tokens to the rate of one.
+    `remaining / time_left` requests a second, and the pool supports the sum of those.
 
-    It matters because a cycle costs up to three requests and the floor interval is a second, so a
-    busy hour asks for around 10,800 requests. That is twice what one token has and comfortably
-    inside what ten do: with a pool the collector runs at its floor instead of throttling itself
-    against a limit it is nowhere near.
+    It matters because a sweep costs three requests and the window turns over in a little over
+    two seconds, so keeping up asks for around 5,000 requests an hour. The pool here is one token
+    at 5,000 an hour and nine at 60 - 5,540 in all, which is enough at night and slightly short of
+    the daily peak. Both earlier versions of this gave most of that away: pacing on a single
+    budget held the whole pool to one token's rate, and setting the nine small ones aside as
+    throttled held it to a fifth of even that.
     """
-    rate = sum(1.0 / b.seconds_per_request() for b in budgets)
+    usable = [b for b in budgets if time.time() >= b.blocked_until] or budgets
+    rate = sum(1.0 / b.seconds_per_request() for b in usable)
     return 1.0 / rate if rate > 0 else 3600.0
 
 
@@ -127,8 +222,12 @@ def last_page(headers):
     return None
 
 
-def fetch(page, etag, budget):
-    """One conditional GET. Returns (status, events, headers)."""
+def fetch(page, etag, token):
+    """One conditional GET. Returns (status, events, headers).
+
+    Takes a token rather than a Budget because the pages of a cycle are fetched concurrently and
+    the budget is updated once, afterwards, in the main thread.
+    """
     # per_page=100 ALWAYS. The default is 30, and GitHub then offers ten pages of thirty to
     # cover the same 300-event buffer - ten requests for what three can fetch. The first version
     # of this asked for the bare endpoint and spent three times the quota for identical data;
@@ -139,16 +238,14 @@ def fetch(page, etag, budget):
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "clickhouse-datasets-github-events",
     })
-    if budget.token:
-        req.add_header("Authorization", "Bearer " + budget.token)
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
     if etag:
         req.add_header("If-None-Match", etag)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            budget.observe(r.headers)
             return r.status, json.loads(r.read().decode("utf-8")), r.headers
     except urllib.error.HTTPError as e:
-        budget.observe(e.headers)
         if e.code == 304:
             return 304, [], e.headers
         # 401 IS THE ONE THAT HIDES. A token that has expired or been revoked still looks like a
@@ -198,7 +295,22 @@ def pipe(script, data, what):
         return False
 
 
+# Set by SIGTERM/SIGINT so the loop can finish the cycle it is in, write out what it has
+# buffered, and only then go. A collector killed mid-buffer loses up to FLUSH_SECONDS of events,
+# and those events are gone for good - the endpoint only offers the last 300, which is two
+# seconds of stream, so there is nothing to go back for. Restarts are routine, so the shutdown
+# has to be clean.
+_stopping = False
+
+
+def _stop(signum, frame):
+    global _stopping
+    _stopping = True
+
+
 def main():
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
     budgets = [Budget(t) for t in TOKENS] or [Budget(None)]
     log("%d credential(s); %s" % (len(budgets), "authenticated" if TOKENS else
                                   "UNAUTHENTICATED - 60 requests an hour, expect to capture a few percent"))
@@ -212,73 +324,161 @@ def main():
     stat_minute = int(time.time() // 60)
     pages = 3                                                # until the first Link header says
 
+    # One executor for the life of the process. A sweep sends its pages together and waits for
+    # all of them, so it never needs more threads than there are pages.
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PAGES * MAX_SWEEPS)
+    pending = collections.deque()                            # sweeps on the wire, in issue order
+    next_sweep_at = time.time()
+    pace = MIN_INTERVAL
+    stat_sweeps = 0                                          # the first sweep has nothing to
+                                                             # overlap with and is not a loss
+
     while True:
-        # Spend from whichever credential has the most room.
-        budget = max(budgets, key=lambda b: b.remaining)
-        new_here = overlap_here = 0
-        deepest = 0
+        now = time.time()
 
-        for page in range(1, min(pages, MAX_PAGES) + 1):
-            status, events, headers = fetch(page, etags.get(page), budget)
-            deepest = page
-            stat["requests"] += 1
-            if status == 401:
-                stat["unauthorized"] += 1
-            stat["http_%d" % (status if status in (200, 304) else 0 if status == 0 else 4)] += 1
-            if status == 304:
-                break                                        # page 1 unchanged: nothing to do
-            if status == 422:
-                # "pagination is limited for this resource" - we asked past the real ceiling.
-                # Believe the server over the Link header and stop asking.
-                log("page %d is past the server's pagination limit; capping at %d" % (page, page - 1))
-                pages = max(1, page - 1)
+        # WHY THE WHOLE WINDOW AT ONCE, AND WHY THE NEXT SWEEP DOES NOT WAIT FOR THIS ONE.
+        #
+        # Measured against the live endpoint on 2026-11-22, because none of this is guessable:
+        #
+        # * Page 1 does not drift forwards, it jumps. Fetch it repeatedly and it holds exactly
+        #   the same hundred events for about a second and then replaces every one of them. Two
+        #   page 1s either match completely or share nothing at all - there is no in between. So
+        #   page 1 alone can never show an overlap, and an overlap is the only proof available
+        #   that nothing fell through.
+        # * Fetched serially, the three pages returned 204 distinct events between them: the feed
+        #   moves under the pagination while the requests are walking it, and pages 2 and 3 come
+        #   back over ground page 1 already gave us. Fetched concurrently they returned 297 to
+        #   299 of 300. A sweep has to be simultaneous to be worth three requests.
+        # * Sweeps two seconds apart overlapped by 24 to 63 events out of 300, which puts the
+        #   stream at about 128 events a second. The window is 300 events, so what a sweep has to
+        #   beat is 300 / 128 = 2.3 seconds between one sweep and the next.
+        #
+        # That last number is why sweeps overlap on the wire. A sweep takes 1.4s to 1.8s and
+        # occasionally much longer, so waiting for one before starting the next makes the period
+        # pace + however long the sweep took, and every excursion past 2.3s is events lost for
+        # good. Issuing on the pace and reading sweeps in issue order makes the period the pace
+        # and nothing else: measured over a minute, a quarter of the sweeps lost ground when the
+        # loop waited, and the arithmetic says none of them should have.
+        #
+        # Reading in issue order is what keeps the overlap honest. Out of order, the later sweep
+        # is read first, every event in it is new because the sweep that covered them has not
+        # been read yet, and a perfectly healthy poll looks like a total loss.
+        want = min(pages, MAX_PAGES)
+        if now >= next_sweep_at and len(pending) < MAX_SWEEPS:
+            pace = max(interval, pool_seconds_per_request(budgets) * want)
+            issued = []
+            for pg in range(1, want + 1):
+                budget = pick(budgets)
+                if budget is None:
+                    stat["no_credential"] += 1
+                    break
+                budget.take()
+                issued.append((pg, budget, pool.submit(fetch, pg, etags.get(pg), budget.token)))
+            if issued:
+                pending.append((now, issued))
+            # Never before the credentials themselves are ready. `pace` is an average over the
+            # pool; `next_ok` is the hard floor each credential sets for itself, and respecting
+            # it is what stops a fast patch from spending the hour's quota in twenty minutes and
+            # then leaving the stream unwatched until the reset.
+            ready_at = min((b.next_ok for b in budgets if b.usable()), default=now)
+            next_sweep_at = max(now + pace, ready_at)
+
+        # Read the oldest sweep once all of its pages are in - or give up on it, so that one
+        # request hanging on a dead socket cannot stop the sweeps behind it from being read.
+        if not pending:
+            if _stopping:
                 break
-            if status != 200:
-                time.sleep(min(MAX_INTERVAL, interval * 4))  # rate limited or broken; back off
-                break
-            etags[page] = headers.get("ETag")
-            if page == 1:
-                seen_last = last_page(headers)
-                if seen_last and seen_last != pages:
-                    log("the API now offers %d pages (was %d)" % (seen_last, pages))
-                    pages = seen_last
-            page_new = 0
-            for e in events:
-                i = e.get("id")
-                if i is None or i in seen:
-                    overlap_here += 1
+            time.sleep(TICK)
+            continue
+        sweep_started, issued = pending[0]
+        if not all(fut.done() for _, _, fut in issued):
+            if time.time() - sweep_started < SWEEP_DEADLINE:
+                time.sleep(TICK)
+                if not (_stopping or (batch and time.time() - last_flush >= FLUSH_SECONDS)
+                        or int(time.time() // 60) != stat_minute):
                     continue
-                seen[i] = None
-                batch.append(json.dumps(e, separators=(",", ":")))
-                page_new += 1
-            new_here += page_new
-            stat["events_seen"] += len(events)
-            # Caught up inside this page - no reason to pay for the next one.
-            if page_new < len(events):
-                break
+                sweep_started = None                         # housekeeping only, no sweep to read
+            else:
+                log("abandoning a sweep that did not come back in %.0fs" % SWEEP_DEADLINE)
+                pending.popleft()
+                stat["abandoned"] += 1
+                continue
 
-        stat["cycles"] += 1
-        stat["events_new"] += new_here
-        stat["overlap"] += overlap_here
-        if new_here and not overlap_here:
-            stat["lost_ground"] += 1
-        stat["deepest"] = max(stat["deepest"], deepest)
+        new_here = overlap_here = seen_here = 0
+        deepest = 0
+        if sweep_started is not None:
+            pending.popleft()
+            # Always in page order - page 1, the newest hundred, first - so that two runs over
+            # the same sweep count the same new and the same overlap. Which direction it goes in
+            # does not matter; that it is fixed does.
+            for pg, budget, fut in issued:
+                try:
+                    status, events, headers = fut.result()
+                except Exception as e:
+                    log("page %d: %s" % (pg, e))
+                    continue
+                if headers:
+                    budget.observe(headers, status)
+                deepest = max(deepest, pg)
+                stat["deepest"] = max(stat["deepest"], pg)
+                stat["requests"] += 1
+                if status == 401:
+                    stat["unauthorized"] += 1
+                stat["http_%d" % (status if status in (200, 304) else 0 if status == 0 else 4)] += 1
+                if status == 304:
+                    continue
+                if status == 422:
+                    if pages > pg - 1:
+                        log("page %d is past the server's pagination limit; capping at %d"
+                            % (pg, pg - 1))
+                    pages = max(1, pg - 1)
+                    continue
+                if status != 200:
+                    continue
+                etags[pg] = headers.get("ETag")
+                if pg == 1:
+                    seen_last = last_page(headers)
+                    if seen_last and seen_last != pages:
+                        log("the API now offers %d pages (was %d)" % (seen_last, pages))
+                        pages = seen_last
+                for e in events:
+                    i = e.get("id")
+                    if i is None or i in seen:
+                        overlap_here += 1
+                        continue
+                    seen[i] = None
+                    # The dedup set is ordered by first sight, so the oldest id is the first one
+                    # out. Without this it only grows - about half a million ids an hour at the
+                    # measured rate - and a collector meant to run for months eventually eats the
+                    # machine. SEEN_MAX has been in the file since the first version and was
+                    # never applied to anything; 200,000 is twenty-odd minutes of stream against
+                    # an endpoint that only ever offers the last 300 events.
+                    if len(seen) > SEEN_MAX:
+                        seen.popitem(last=False)
+                    batch.append(json.dumps(e, separators=(",", ":")))
+                    new_here += 1
+                seen_here += len(events)
+                stat["events_seen"] += len(events)
 
-        while len(seen) > SEEN_MAX:
-            seen.popitem(last=False)
-
-        # The interval follows the overlap. No overlap at all means the window moved past us and
-        # events were lost; plenty of overlap means we are paying for data we already have.
-        if new_here and not overlap_here:
-            interval = max(MIN_INTERVAL, interval / 2)
-        elif overlap_here > new_here * 2:
-            interval = min(MAX_INTERVAL, interval * 1.2)
-        # ...but never faster than the remaining quota can sustain. Across every credential, not
-        # just the one this cycle happened to pick.
-        interval = max(interval, pool_seconds_per_request(budgets))
+            stat["cycles"] += 1
+            stat_sweeps += 1
+            stat["events_new"] += new_here
+            stat["overlap"] += overlap_here
+            # A sweep with nothing in common with the one before it is the one unambiguous
+            # failure: the window turned over completely while we were away, and whatever was in
+            # it between the two sweeps is gone - the endpoint offers no way back. Anything else
+            # is a matter of how much margin is left, and the margin is the overlap.
+            if seen_here and not overlap_here and stat_sweeps > 1:
+                stat["lost_ground"] += 1
+                interval = max(MIN_INTERVAL, interval / 2)
+            elif seen_here and overlap_here < seen_here * 0.05:
+                interval = max(MIN_INTERVAL, interval * 0.8)
+            elif seen_here and overlap_here > seen_here * 0.5:
+                interval = min(MAX_INTERVAL, interval * 1.1)
+            stat["sweep_ms"] = int((time.time() - sweep_started) * 1000)
 
         now = time.time()
-        if batch and (len(batch) >= FLUSH_EVENTS or now - last_flush >= FLUSH_SECONDS):
+        if batch and (_stopping or len(batch) >= FLUSH_EVENTS or now - last_flush >= FLUSH_SECONDS):
             if pipe(INSERT, "\n".join(batch) + "\n", "insert"):
                 stat["inserted"] += len(batch)
                 batch = []
@@ -295,18 +495,32 @@ def main():
                 stat["cycles"], stat["requests"], stat["http_200"], stat["http_304"],
                 stat["http_4"] + stat["http_0"], stat["events_seen"], stat["events_new"],
                 stat["overlap"], stat["lost_ground"], stat["deepest"],
-                budget.remaining, int(interval * 1000),
+                sum(b.remaining for b in budgets), int(pace * 1000),
                 # A token that is rejected is not authentication, whatever the config says.
                 1 if TOKENS and not stat["unauthorized"] else 0))
             if STATS:
                 pipe(STATS, line + "\n", "stats")
-            log("%d new, %d overlap, %d requests, %d cycles that lost ground, interval %.1fs, quota %d"
+            log("%d new, %d overlap, %d requests, %d sweeps that lost ground, pace %.2fs, "
+                "last sweep %dms, quota %d"
                 % (stat["events_new"], stat["overlap"], stat["requests"],
-                   stat["lost_ground"], interval, budget.remaining))
+                   stat["lost_ground"], pace, stat["sweep_ms"],
+                   sum(b.remaining for b in budgets)))
             stat = collections.Counter()
             stat_minute = minute
 
-        time.sleep(interval)
+        if _stopping:
+            break
+
+        if sweep_started is None:                            # nothing was read this time round
+            time.sleep(TICK)
+
+    # The last flush. A collector killed mid-buffer loses up to FLUSH_SECONDS of events and
+    # those events are gone for good - the endpoint only offers the last 300, which is two
+    # seconds of stream, so there is nothing to go back for. Restarts are routine.
+    if batch and pipe(INSERT, "\n".join(batch) + "\n", "insert"):
+        log("stopping; wrote the last %d event(s)" % len(batch))
+    else:
+        log("stopping; %d event(s) lost with the buffer" % len(batch))
 
 
 if __name__ == "__main__":

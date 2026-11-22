@@ -95,11 +95,28 @@ assert_query "the collector reported in the last hour" "
 assert_query "the collector is authenticated" "
     SELECT min(authenticated) = 1 FROM \`$DB\`.github_events_firehose
     WHERE minute >= now() - INTERVAL 1 HOUR"
-# A poll that finds events it already had is a poll that missed nothing in between. Some cycles
-# lose ground when GitHub spikes; a majority of them means the collector cannot keep up.
+# A sweep that finds events it already had is a sweep that missed nothing in between, and a
+# sweep that shares nothing with the one before it is a hole that cannot be filled - the endpoint
+# offers the last 300 events and no way back.
+#
+# The bound is 0.2 and that is not a design target, it is the ceiling the credentials impose.
+# Measured 2026-11-22: a sweep every 2.1s, which is as often as 5,540 requests an hour affords,
+# leaves about 250 of the 300-event window to the stream and 50 as margin, and roughly one sweep
+# in seven finds the margin gone. Ten tokens honoured at 5,000 would put this near zero; nine of
+# ours are held to 60. Above 0.2 something has actually broken - a credential lost, the archive
+# pass starving the collector - rather than the known shortfall.
 assert_query "the collector is keeping up with the firehose" "
-    SELECT sum(cycles) = 0 OR sum(lost_ground_cycles) / sum(cycles) < 0.25
+    SELECT sum(cycles) = 0 OR sum(lost_ground_cycles) / sum(cycles) < 0.2
     FROM \`$DB\`.github_events_firehose WHERE minute >= now() - INTERVAL 1 HOUR"
+# The margin, as a number rather than a pass. Overlap is what is left of the 300-event window
+# after the stream has moved on between sweeps: at 20% there is room for GitHub to get busier,
+# at 2% the next spike is lost events. It is logged rather than asserted because the credentials
+# available set a ceiling on it that no amount of alerting will raise.
+log "collector margin, last hour: $(ch_query "
+    SELECT if(sum(events_seen) = 0, 'no sweeps',
+        concat(toString(round(100 * sum(overlap_events) / sum(events_seen), 1)),
+               '% of each sweep was already seen'))
+    FROM \`$DB\`.github_events_firehose WHERE minute >= now() - INTERVAL 1 HOUR")"
 assert_query "the collector has quota left" "
     SELECT min(rate_limit_remaining) > 0 FROM \`$DB\`.github_events_firehose
     WHERE minute >= now() - INTERVAL 1 HOUR"
