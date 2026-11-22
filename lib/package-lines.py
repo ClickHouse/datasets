@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Turn a source archive into one JSON row per line of every text file in it.
+
+    package-lines.py --package dplyr --version 1.1.4 --files-out files.jsonl pkg.tar.gz > lines.jsonl
+    package-lines.py --package x --version 1.0 --strip-components 1 - < pkg.tar.gz > lines.jsonl
+
+Written once for every ecosystem in this collection: CRAN tarballs, crates, gems, npm tgz and
+PyPI sdists are all tar archives with a single top-level directory, and the only thing that
+differs is where the name and version come from. Zip is handled too, for the registries that
+publish wheels and nothing else.
+
+Two streams come out, because they answer different questions. Lines are the corpus. The file
+rows are the inventory - they are the only record of what was *not* turned into lines, which is
+the first thing anyone will ask about a code dataset. A binary blob, a 40 MB generated parser, a
+file that is not valid UTF-8: each of those gets a file row saying so and no line rows.
+
+WHAT COUNTS AS TEXT, AND WHY IT IS NOT `file`.
+Running libmagic over a hundred million files costs more than reading them. The test here is the
+one that actually matters for a line-oriented corpus: decode as UTF-8, and reject anything
+holding a NUL byte. A NUL is what separates every binary format from every source file, and a
+decode failure means the content cannot be stored in a String column without lying about it.
+Latin-1 source files do exist and are lost by this; they are rare enough, and recorded as
+`not_utf8` rather than silently dropped.
+
+Line endings are stripped, CRLF included, and nothing else is touched - no trimming, no tab
+expansion. A line of code is what is between the terminators.
+"""
+import argparse
+import io
+import json
+import os
+import sys
+import tarfile
+import zipfile
+
+# Files above this are recorded and skipped. The cap is not about disk - it is that a single
+# generated file of a million lines is not code anybody wants to read, and it would be a tenth of
+# a small package's row count on its own.
+DEFAULT_MAX_BYTES = 1 << 20
+
+# Extension -> language. Deliberately short: it covers what the ecosystems in this collection
+# actually ship, and anything unknown gets an empty string rather than a guess.
+LANGUAGES = {
+    "r": "R", "rd": "Rd", "rmd": "R Markdown", "rnw": "Sweave",
+    "py": "Python", "pyx": "Cython", "pyi": "Python",
+    "js": "JavaScript", "mjs": "JavaScript", "cjs": "JavaScript", "jsx": "JavaScript",
+    "ts": "TypeScript", "tsx": "TypeScript", "coffee": "CoffeeScript",
+    "rb": "Ruby", "rake": "Ruby", "gemspec": "Ruby", "erb": "ERB",
+    "rs": "Rust", "go": "Go", "java": "Java", "kt": "Kotlin", "scala": "Scala",
+    "c": "C", "h": "C", "cc": "C++", "cpp": "C++", "cxx": "C++", "hpp": "C++", "hh": "C++",
+    "m": "Objective-C", "mm": "Objective-C++", "swift": "Swift",
+    "pl": "Perl", "pm": "Perl", "pod": "POD", "t": "Perl",
+    "php": "PHP", "lua": "Lua", "jl": "Julia", "hs": "Haskell", "ml": "OCaml",
+    "ex": "Elixir", "exs": "Elixir", "erl": "Erlang", "clj": "Clojure",
+    "sh": "Shell", "bash": "Shell", "zsh": "Shell", "fish": "Shell",
+    "ps1": "PowerShell", "bat": "Batch", "cmd": "Batch",
+    "sql": "SQL", "html": "HTML", "htm": "HTML", "css": "CSS", "scss": "SCSS", "less": "Less",
+    "xml": "XML", "json": "JSON", "yaml": "YAML", "yml": "YAML", "toml": "TOML", "ini": "INI",
+    "md": "Markdown", "rst": "reStructuredText", "tex": "TeX", "txt": "Text",
+    "cmake": "CMake", "mk": "Make", "makefile": "Make", "dockerfile": "Dockerfile",
+    "f": "Fortran", "f90": "Fortran", "f95": "Fortran", "for": "Fortran",
+    "asm": "Assembly", "s": "Assembly", "proto": "Protocol Buffers", "graphql": "GraphQL",
+    "vim": "Vim script", "el": "Emacs Lisp", "lisp": "Lisp", "scm": "Scheme",
+    "dart": "Dart", "nim": "Nim", "zig": "Zig", "v": "V", "cs": "C#", "fs": "F#", "vb": "Visual Basic",
+}
+# Whole-name matches, for the files that carry their type in the name and not an extension.
+NAMES = {
+    "makefile": "Make", "gnumakefile": "Make", "dockerfile": "Dockerfile",
+    "rakefile": "Ruby", "gemfile": "Ruby", "vagrantfile": "Ruby", "guardfile": "Ruby",
+    "cmakelists.txt": "CMake", "configure": "Shell", "configure.ac": "M4", "configure.in": "M4",
+    "description": "DCF", "namespace": "R", "license": "Text", "licence": "Text",
+    "readme": "Text", "news": "Text", "copying": "Text", "install": "Text", "authors": "Text",
+}
+
+
+def language_of(path):
+    base = os.path.basename(path).lower()
+    if base in NAMES:
+        return NAMES[base]
+    _, _, ext = base.rpartition(".")
+    if ext and ext != base:
+        return LANGUAGES.get(ext, "")
+    return NAMES.get(base, "")
+
+
+def strip(path, n):
+    """Drop the first n path components - the `package-1.2.3/` an archive wraps itself in."""
+    parts = path.split("/")
+    return "/".join(parts[n:]) if len(parts) > n else ""
+
+
+def members(archive):
+    """(path, size, read) for every regular file, from a tar or a zip, without extracting."""
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                yield info.filename, info.file_size, lambda i=info, z=z: z.read(i)
+        return
+    if hasattr(archive, "seek"):
+        archive.seek(0)
+    # Streaming mode: one pass, no seeking back, which is what lets this read from a pipe and
+    # from a 400 MB sdist without holding it in memory.
+    with tarfile.open(fileobj=archive, mode="r|*") as t:
+        for info in t:
+            if not info.isfile():
+                continue
+            f = t.extractfile(info)
+            if f is None:
+                continue
+            data = f.read()
+            yield info.name, info.size, lambda d=data: d
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("archive")
+    ap.add_argument("--package", required=True)
+    ap.add_argument("--version", default="")
+    ap.add_argument("--files-out", default="")
+    ap.add_argument("--strip-components", type=int, default=1)
+    ap.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
+    a = ap.parse_args()
+
+    fh = sys.stdin.buffer if a.archive == "-" else open(a.archive, "rb")
+    if a.archive == "-":
+        fh = io.BytesIO(fh.read())                       # zip detection needs to seek
+    files_out = open(a.files_out, "w", encoding="utf-8") if a.files_out else None
+    out = sys.stdout
+    n_files = n_lines = 0
+
+    try:
+        for raw_path, size, read in members(fh):
+            path = strip(raw_path, a.strip_components)
+            if not path or path.endswith("/"):
+                continue
+            row = {"package": a.package, "version": a.version, "path": path,
+                   "size": int(size), "language": language_of(path),
+                   "lines": 0, "skipped": ""}
+            if size > a.max_bytes:
+                row["skipped"] = "too_large"
+            else:
+                data = read()
+                if b"\x00" in data:
+                    row["skipped"] = "binary"
+                else:
+                    try:
+                        text = data.decode("utf-8")
+                    except UnicodeDecodeError:
+                        row["skipped"] = "not_utf8"
+                    else:
+                        # splitlines() would also split on \v, \f, \x1c and U+2028, which appear
+                        # inside string literals in real source and would invent lines that the
+                        # file does not have. Only \n and \r\n end a line here.
+                        text = text.replace("\r\n", "\n")
+                        lines = text.split("\n")
+                        if lines and lines[-1] == "":
+                            lines.pop()
+                        for i, line in enumerate(lines, 1):
+                            out.write(json.dumps(
+                                {"package": a.package, "version": a.version, "path": path,
+                                 "line_number": i, "line": line},
+                                ensure_ascii=False, separators=(",", ":")))
+                            out.write("\n")
+                        row["lines"] = len(lines)
+                        n_lines += len(lines)
+            n_files += 1
+            if files_out:
+                files_out.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+    finally:
+        if files_out:
+            files_out.close()
+        if a.archive != "-":
+            fh.close()
+    print("%s %s: %d files, %d lines" % (a.package, a.version, n_files, n_lines), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

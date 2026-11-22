@@ -175,6 +175,7 @@ this project writes to the bucket.
 | [companies](companies/) | Companies — seventeen million of them, as they looked at the end of 2023 | `companies` | static |
 | [courtlistener](courtlistener/) | American case law — every opinion CourtListener holds, Supreme Court to state trial courts | `courtlistener_citation_map`, `courtlistener_citations`, `courtlistener_clusters`, `courtlistener_courts`, `courtlistener_dockets`, `courtlistener_opinions` | cron `0 5 12 1,4,7,10 *` |
 | [covid19](covid19/) | COVID-19 Open Data — daily cases, deaths and tests for every country and region | `covid19` | static |
+| [cran](cran/) | CRAN — every line of every R package | `cran_files`, `cran_lines`, `cran_packages` | cron `20 3 * * 1` |
 | [cricsheet](cricsheet/) | Cricsheet — ball by ball for 23,216 cricket matches, transcribed by volunteers | `cricsheet_deliveries`, `cricsheet_matches` | cron `0 5 * * *` |
 | [criteo](criteo/) | Criteo 1 TB click logs — 24 days of ad traffic, the largest public click dataset | `criteo` | static |
 | [crossref](crossref/) | Crossref — the metadata behind DOIs: every article, chapter, preprint and dataset | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
