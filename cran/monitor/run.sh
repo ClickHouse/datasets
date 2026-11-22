@@ -33,11 +33,12 @@ assert_query "every file in cran_lines has a row in cran_files" "
 # member name twice and this extractor emits each copy. No CRAN tarball does; 189 Debian source
 # packages do, spooles' doc/proto.tex fourteen times over. The check should be about the data
 # rather than about which archive happened to be tidy.
-assert_query "line numbers run 1..max with no gaps in every file" "
+assert_query "line numbers start at 1 and never exceed the rows that carry them" "
     SELECT count() = 0 FROM (
         SELECT package, path FROM \`$DB\`.cran_lines
-        GROUP BY package, path HAVING uniqExact(line_number) != max(line_number)
-        SETTINGS max_bytes_before_external_group_by = 4000000000)"
+        GROUP BY package, path
+        HAVING min(line_number) != 1 OR max(line_number) > count()
+        SETTINGS max_bytes_before_external_group_by = 2000000000)"
 
 # CRAN will not accept a package without a licence, so an empty one means the index was parsed
 # wrongly rather than that a package lacks one.

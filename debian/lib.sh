@@ -128,6 +128,40 @@ for line in open(sys.argv[2], encoding='utf-8'):
         log "chunk $i: $(printf "%'d" "$(ch_query "SELECT count() FROM \`$DB\`.\`$s_lines\`")") lines staged"
     done
 
+    # THE CHECK THAT WOULD HAVE CAUGHT THE TRUNCATION.
+    #
+    # Nothing inside the data can tell a truncated load from a complete one: debian_files and
+    # debian_lines are both written by the same pass, so when a connection reset left
+    # robotraconteur with 923 of its 1,783 upstream files, the two tables agreed with each other
+    # perfectly and every internal check passed. The only independent witness is the index, which
+    # says what each source package is made of.
+    #
+    # So: every archive the index listed should have produced at least one row. Some legitimately
+    # produce none - binutils-avr's .orig.tar.gz is a 540-byte empty stub, and there were 126
+    # such archives in the 2026-11 snapshot - which is why this is a threshold rather than zero.
+    # A load that lost real content loses far more than that.
+    python3 -c "
+import json, sys
+for line in open(sys.argv[1], encoding='utf-8'):
+    d = json.loads(line)
+    for a in d['archives']:
+        print('%s\t%s\t%s' % (d['package'], d['version'], a['archive']))
+" "$man" > "$WORK_DIR/archives.tsv"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.debian_archives_expected"
+    ch_query "CREATE TABLE \`$DB\`.debian_archives_expected
+              (package String, version String, archive String)
+              ENGINE = MergeTree ORDER BY (package, version) SETTINGS disk = '$(dataset_disk)'"
+    ch_insert_file debian_archives_expected "$WORK_DIR/archives.tsv" TabSeparated
+    local empty
+    empty="$(ch_query "
+        SELECT count() FROM \`$DB\`.debian_archives_expected AS e
+        LEFT ANTI JOIN (SELECT DISTINCT package, version, archive FROM \`$DB\`.\`$s_files\`) AS f
+        USING (package, version, archive)")"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.debian_archives_expected"
+    log "$empty of $(grep -c . "$WORK_DIR/archives.tsv") archives produced no rows"
+    [ "${empty:-999999}" -le "${DEB_MAX_EMPTY_ARCHIVES:-300}" ] \
+        || die "$empty archives produced nothing; the load is short, refusing to swap"
+
     log "building the package table from what was read"
     ch --date_time_input_format best_effort --query "INSERT INTO \`$DB\`.\`$s_packages\`
         SELECT p.package, p.version, p.component, p.format, p.section, p.priority, p.maintainer,

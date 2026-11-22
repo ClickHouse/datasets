@@ -18,18 +18,25 @@ assert_query "the package totals match the file inventory" "
     SELECT (SELECT sum(lines) FROM \`$DB\`.debian_packages) = (SELECT count() FROM \`$DB\`.debian_lines)"
 assert_query "every source package was read" "
     SELECT countIf(files = 0) = 0 FROM \`$DB\`.debian_packages"
-# Line numbers run 1..max with no gaps. The test is on DISTINCT line numbers, not on the row
-# count, because a tar may legally hold the same member name more than once and this extractor
-# emits each copy: 1,759 paths in 189 source packages are duplicated that way, spooles' own
-# doc/proto.tex fourteen times and one path forty-four. Comparing count() to max() flags all of
-# those as broken when nothing is. uniqExact() is the invariant that actually holds - a file
-# missing a line fails it, a file stored twice does not.
-assert_query "line numbers run 1..max with no gaps in every file" "
+# Line numbers start at 1 and never run past the number of rows carrying them.
+#
+# Not `uniqExact(line_number) = max(line_number)`, which is the exact invariant but needs a hash
+# set per group: 28 million groups over six billion rows went through 7.45 GiB and died. And not
+# `count() = max()` either, because a tar may legally hold the same member name more than once
+# and this extractor emits each copy - 1,759 paths in 189 source packages, spooles' own
+# doc/proto.tex fourteen times and one path forty-four - so every one of those would be called
+# broken.
+#
+# min()/max()/count() are O(1) per group and catch what matters: a file whose lines were dropped
+# has max() past its row count, and a file numbered from 0 or from nothing fails min(). What it
+# cannot distinguish is a duplicated member from a doubled insert, which is the price of the
+# archive being allowed to do the former.
+assert_query "line numbers start at 1 and never exceed the rows that carry them" "
     SELECT count() = 0 FROM (
         SELECT package, version, archive, path FROM \`$DB\`.debian_lines
         GROUP BY package, version, archive, path
-        HAVING uniqExact(line_number) != max(line_number)
-        SETTINGS max_bytes_before_external_group_by = 8000000000)"
+        HAVING min(line_number) != 1 OR max(line_number) > count()
+        SETTINGS max_bytes_before_external_group_by = 2000000000)"
 # ...and the duplicates stay rare. Cheap, because debian_files has one row per member.
 assert_query "duplicate member names stay a rounding error" "
     SELECT countIf(c > 1) < 5000 FROM (
