@@ -18,28 +18,42 @@ assert_query "the package totals match the file inventory" "
     SELECT (SELECT sum(lines) FROM \`$DB\`.debian_packages) = (SELECT count() FROM \`$DB\`.debian_lines)"
 assert_query "every source package was read" "
     SELECT countIf(files = 0) = 0 FROM \`$DB\`.debian_packages"
-# Line numbers are 1-based and contiguous within a file. A package fetched twice - which is what
-# a duplicate listing in the index causes, and CRAN's index has fifteen - shows up here and
-# nowhere else.
-assert_query "line numbers are contiguous within every file" "
+# Line numbers run 1..max with no gaps. The test is on DISTINCT line numbers, not on the row
+# count, because a tar may legally hold the same member name more than once and this extractor
+# emits each copy: 1,759 paths in 189 source packages are duplicated that way, spooles' own
+# doc/proto.tex fourteen times and one path forty-four. Comparing count() to max() flags all of
+# those as broken when nothing is. uniqExact() is the invariant that actually holds - a file
+# missing a line fails it, a file stored twice does not.
+assert_query "line numbers run 1..max with no gaps in every file" "
     SELECT count() = 0 FROM (
         SELECT package, version, archive, path FROM \`$DB\`.debian_lines
-        GROUP BY package, version, archive, path HAVING max(line_number) != count()
+        GROUP BY package, version, archive, path
+        HAVING uniqExact(line_number) != max(line_number)
         SETTINGS max_bytes_before_external_group_by = 8000000000)"
+# ...and the duplicates stay rare. Cheap, because debian_files has one row per member.
+assert_query "duplicate member names stay a rounding error" "
+    SELECT countIf(c > 1) < 5000 FROM (
+        SELECT count() AS c FROM \`$DB\`.debian_files GROUP BY package, version, archive, path)"
 
-# Every non-native source package has upstream source and Debian packaging, and the packaging is
-# only ever debian/. If a `debian` row appears outside debian/ the graft of the tarballs into one
-# tree has gone wrong.
-assert_query "Debian's packaging lives only in debian/" "
-    SELECT countIf(archive = 'debian' AND NOT startsWith(path, 'debian/')) = 0
+# A .debian.tar.xz is supposed to hold nothing but debian/, and overwhelmingly it does: 66 files
+# of 28 million, across 23 source packages, are outside it - chameleon-cursor-theme ships
+# generated cursor PNGs at the top level, and dpkg-source accepted it. Bounded rather than
+# forbidden, because the thing this is really guarding is the graft of three tarballs into one
+# tree, and that going wrong would put thousands of files in the wrong place, not sixty-six.
+assert_query "Debian's packaging is essentially all under debian/" "
+    SELECT countIf(archive = 'debian' AND NOT startsWith(path, 'debian/')) < 1000
     FROM \`$DB\`.debian_files"
-assert_query "quilt packages have both halves" "
+# Every quilt package has its Debian half. Not "both halves": 110 of them have no plain
+# `upstream` archive, and both reasons are legitimate. asterisk-core-sounds' upstream arrives as
+# sixteen `.orig-<component>` tarballs and no plain .orig at all; binutils-avr's 540-byte
+# .orig.tar.gz is an empty stub that yields no members. The debian/ half is the one that is
+# always there, and the one whose absence would mean the loader dropped an archive.
+assert_query "every quilt package has its debian/ half" "
     SELECT count() = 0 FROM (
         SELECT package, version FROM \`$DB\`.debian_files
         WHERE (package, version) IN (
             SELECT package, version FROM \`$DB\`.debian_packages WHERE format = '3.0 (quilt)')
-        GROUP BY package, version
-        HAVING uniqExactIf(archive, archive IN ('upstream', 'debian')) < 2)"
+        GROUP BY package, version HAVING countIf(archive = 'debian') = 0)"
 # Not "one version per package" - sid genuinely has several of some. What has to hold is that
 # the two tables agree about which (package, version) pairs exist: every entry the index listed
 # was read, and nothing was read that the index did not list.

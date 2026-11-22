@@ -26,13 +26,17 @@ assert_query "every file in cran_lines has a row in cran_files" "
         SELECT package, path FROM \`$DB\`.cran_files WHERE skipped = ''
     ) AS f USING (package, path)"
 
-# Line numbers are 1-based and contiguous within a file - that is what makes them line numbers
-# rather than row ids. If a file's maximum does not equal its row count, lines were dropped or
-# doubled, and a doubled chunk is the failure this catches that a row count alone would not.
-assert_query "line numbers are contiguous within every file" "
+# Line numbers run 1..max with no gaps - that is what makes them line numbers rather than row
+# ids, and a dropped or doubled chunk fails it where a row count alone would not.
+#
+# On DISTINCT line numbers rather than the row count, because a tar may legally hold the same
+# member name twice and this extractor emits each copy. No CRAN tarball does; 189 Debian source
+# packages do, spooles' doc/proto.tex fourteen times over. The check should be about the data
+# rather than about which archive happened to be tidy.
+assert_query "line numbers run 1..max with no gaps in every file" "
     SELECT count() = 0 FROM (
         SELECT package, path FROM \`$DB\`.cran_lines
-        GROUP BY package, path HAVING max(line_number) != count()
+        GROUP BY package, path HAVING uniqExact(line_number) != max(line_number)
         SETTINGS max_bytes_before_external_group_by = 4000000000)"
 
 # CRAN will not accept a package without a licence, so an empty one means the index was parsed

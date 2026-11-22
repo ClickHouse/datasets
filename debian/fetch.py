@@ -21,7 +21,9 @@ import concurrent.futures
 import gzip
 import json
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -89,16 +91,47 @@ class Sink:
             if files_text:
                 self.files.write(files_text)
 
+    def write_streams(self, lines_fh, files_fh):
+        with self.lock:
+            shutil.copyfileobj(lines_fh, self.lines)
+            shutil.copyfileobj(files_fh, self.files)
+
     def close(self):
         self.lines.close()
         self.files.close()
 
 
 class Buffer:
-    """A worker's own buffer, flushed to the Sink whenever it gets big enough."""
+    """One package's rows, bounded in memory and ALL-OR-NOTHING into the Sink.
+
+    Both halves of that matter and they pull against each other. Holding a whole source package
+    in memory is what the OOM killer objected to; writing it to the shared output as it goes is
+    what left robotraconteur half loaded when the connection reset in the middle of its upstream
+    tarball - 923 files of 1,783, no error that the resume could act on, because the chunk it was
+    in still succeeded.
+
+    So the overflow goes to a temporary file of this package's own, and nothing reaches the
+    shared output until the package is finished. A package that fails is discarded whole and the
+    resume refetches it, which is the behaviour the chunk-level atomicity was always assumed to
+    give and did not.
+    """
 
     def __init__(self, sink):
         self.sink = sink
+        self.lines = []
+        self.files = []
+        self.size = 0
+        self.spill_lines = None
+        self.spill_files = None
+
+    def _spill(self):
+        if self.spill_lines is None:
+            self.spill_lines = tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                                      errors="replace")
+            self.spill_files = tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                                      errors="replace")
+        self.spill_lines.write("".join(self.lines))
+        self.spill_files.write("".join(self.files))
         self.lines = []
         self.files = []
         self.size = 0
@@ -107,18 +140,32 @@ class Buffer:
         self.lines.append(text)
         self.size += len(text)
         if self.size >= FLUSH_BYTES:
-            self.flush()
+            self._spill()
 
     def add_file(self, text):
         self.files.append(text)
         self.size += len(text)
 
-    def flush(self):
-        if self.lines or self.files:
+    def commit(self):
+        """The package is complete: hand everything to the shared output, in one lock."""
+        if self.spill_lines is None:
             self.sink.write("".join(self.lines), "".join(self.files))
-            self.lines = []
-            self.files = []
-            self.size = 0
+        else:
+            self._spill()
+            self.spill_lines.seek(0)
+            self.spill_files.seek(0)
+            self.sink.write_streams(self.spill_lines, self.spill_files)
+        self.discard()
+
+    def discard(self):
+        """The package failed: nothing of it reaches the output."""
+        for fh in (self.spill_lines, self.spill_files):
+            if fh is not None:
+                fh.close()
+        self.spill_lines = self.spill_files = None
+        self.lines = []
+        self.files = []
+        self.size = 0
 
 
 def emit(buf, package, version, archive, path, size, data):
@@ -181,10 +228,10 @@ def one(pkg, sink):
                     n_files += 1
             finally:
                 resp.close()
-    except Exception as e:                       # noqa: BLE001 - one bad archive, not the run
-        buf.flush()
-        return n_files, n_lines, "%s: %s" % (name, e)
-    buf.flush()
+    except Exception as e:                       # noqa: BLE001 - one bad package, not the run
+        buf.discard()
+        return 0, 0, "%s: %s (nothing of it written; the next run refetches it)" % (name, e)
+    buf.commit()
     return n_files, n_lines, ("missing: " + ", ".join(missing)) if missing else ""
 
 

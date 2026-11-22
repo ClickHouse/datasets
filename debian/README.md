@@ -89,6 +89,14 @@ Debian is where that inventory earns its place. The largest source package in th
 of TeX fonts; others are game assets, sample datasets, firmware and pre-rendered documentation.
 By file count the skipped share looks modest; by bytes it is most of the archive.
 
+### A tarball may hold the same path more than once
+
+tar permits it and 189 source packages do it — `spooles` has `doc/proto.tex` fourteen times, and
+one path somewhere appears forty-four times. Every copy is kept, with its own lines numbered from
+1, because the archive is what it is; extracting to disk would silently leave you only the last
+one. 1,759 paths of 28 million files are affected. If you want the on-disk result, `LIMIT 1 BY
+package, version, archive, path` on `debian_files` gives it.
+
 ## On reuse
 
 These are other people's copyrighted works redistributed in full. Everything in `main` is
