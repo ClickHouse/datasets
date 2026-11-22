@@ -104,10 +104,11 @@ def one(pkg, sink):
                     n_lines += emit(buf, name, version, "diff", a["name"], a["size"], data)
                     n_files += 1
                     continue
+                wrapper = package_lines.Wrapper(a["strip"])
                 for raw, size, data in package_lines.members(
                         resp, MAX_BYTES, allow_zip=False,
                         compression=package_lines.compression_of(a["name"])):
-                    p = package_lines.strip(raw, a["strip"])
+                    p = wrapper(raw)
                     if not p or p.endswith("/"):
                         continue
                     n_lines += emit(buf, name, version, a["archive"],

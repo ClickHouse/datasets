@@ -108,10 +108,42 @@ def safe_path(path):
     return path
 
 
+class Wrapper:
+    """Strips the directory an archive wraps itself in - IF it wraps itself in one.
+
+    The convention is `Dist-1.00/lib/Foo.pm`, and dropping that leading component is what
+    `tar --strip-components=1` does and what every consumer expects to see. The convention is
+    not universal: 46 CPAN distributions put their files at the top level with no wrapper at
+    all, one of them named, helpfully, Acme-Testing-BadPackages-WithoutRootdir. Stripping a
+    component there turns every path into the empty string and deletes the whole archive -
+    silently, with no error, because an empty path just gets skipped.
+
+    So the first member decides for the archive. No slash in it means no wrapper and nothing is
+    stripped; a slash makes its first component the candidate, and only members that start with
+    it lose it. One pass, no lookahead, which is what a streaming reader can afford.
+    """
+
+    def __init__(self, components=1):
+        self.enabled = components > 0
+        self.prefix = None
+        self.decided = False
+
+    def __call__(self, path):
+        path = safe_path(path)
+        if not self.enabled:
+            return path
+        if not self.decided:
+            head, sep, _ = path.partition("/")
+            self.prefix = head + "/" if sep else None
+            self.decided = True
+        if self.prefix and path.startswith(self.prefix):
+            return path[len(self.prefix):]
+        return path
+
+
 def strip(path, n):
-    """Drop the first n path components - the `package-1.2.3/` an archive wraps itself in."""
-    parts = safe_path(path).split("/")
-    return "/".join(parts[n:]) if len(parts) > n else ""
+    """One-shot form, for callers that handle a single archive and nothing else."""
+    return Wrapper(n)(path)
 
 
 # Suffix -> the module that decompresses it. tarfile's own `r|*` is deliberately not used.
@@ -307,8 +339,9 @@ def main():
     n_files = n_lines = 0
 
     try:
+        wrapper = Wrapper(a.strip_components)
         for raw_path, size, data in members(fh, a.max_bytes):
-            path = strip(raw_path, a.strip_components)
+            path = wrapper(raw_path)
             if not path or path.endswith("/"):
                 continue
             row = {"package": a.package, "version": a.version, "path": path,

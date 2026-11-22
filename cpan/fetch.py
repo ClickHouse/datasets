@@ -117,9 +117,10 @@ def one(dist, sink):
             stream, allow_zip, comp = io.BytesIO(resp.read()), True, None
         else:
             stream, allow_zip, comp = resp, False, package_lines.compression_of(path)
+        wrapper = package_lines.Wrapper(1)
         for raw, size, data in package_lines.members(stream, MAX_BYTES,
                                                      allow_zip=allow_zip, compression=comp):
-            p = package_lines.strip(raw, 1)
+            p = wrapper(raw)
             if not p or p.endswith("/"):
                 continue
             row = {"distribution": name, "version": version, "path": p, "size": int(size),
