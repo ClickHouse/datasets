@@ -8,7 +8,7 @@ appear. The report is at
 
 The data has never been published. The benchmark ships a generator instead, and everyone who runs
 it produces the files again on their own machine, which is why — unlike
-[`tpch_sf100`](../tpch_sf100/) or [`ssb`](../ssb/) — you cannot simply download them from
+[`tpch_sf100`](../tpch_sf100/) or [`ssb_sf100`](../ssb_sf100/) — you cannot simply download them from
 anywhere. This is that generator's output, run once, with the seed the script has always used.
 
 - Source: [duckdblabs/db-benchmark](https://github.com/duckdblabs/db-benchmark) —
@@ -137,7 +137,7 @@ measured startup rather than work.
 
 - [`one_billion_row_challenge`](../one_billion_row_challenge/) — the other generated billion-row
   aggregation, with one group-by column and a far simpler question
-- [`ssb`](../ssb/), [`tpch_sf100`](../tpch_sf100/), [`tpcds_sf100`](../tpcds_sf100/) — generated
+- [`ssb_sf100`](../ssb_sf100/), [`tpch_sf100`](../tpch_sf100/), [`tpcds_sf100`](../tpcds_sf100/) — generated
   benchmarks that measure joins and the optimiser rather than raw grouping
 - [`clickbench`](https://benchmark.clickhouse.com/) — the analytics benchmark whose dataset,
   [`metrica`](../metrica/), is real web traffic rather than a generator
