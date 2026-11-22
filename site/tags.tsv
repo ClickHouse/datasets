@@ -1,8 +1,8 @@
 # Subject tags for the website, one line per dataset. Edited by hand; site/populate reads it.
 # dataset	tags
 acs_pums	government
-adsb	transport
-ais	transport
+adsb	transport,geo
+ais	transport,geo
 amazon_reviews	reviews,text
 amplab	benchmark
 arxiv	science
