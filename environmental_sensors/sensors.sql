@@ -1,8 +1,8 @@
 -- Sensor.Community: measurements of tens of thousands of citizen air-quality and weather sensors worldwide since 2015 (20+ billion rows).
 ATTACH TABLE datasets.sensors UUID '2fe9f5d0-bb18-52ce-80e4-10ce05ab0d10'
 (
-    sensor_id UInt16,
-    sensor_type Enum8('other' = 0, 'BME280' = 1, 'BMP180' = 2, 'BMP280' = 3, 'DHT22' = 4, 'DS18B20' = 5, 'HPM' = 6, 'HTU21D' = 7, 'PMS1003' = 8, 'PMS3003' = 9, 'PMS5003' = 10, 'PMS6003' = 11, 'PMS7003' = 12, 'PPD42NS' = 13, 'SDS011' = 14),
+    sensor_id UInt32 COMMENT 'Sensor.Community sensor id; passed 65535 in September 2021',
+    sensor_type Enum8('other' = 0, 'BME280' = 1, 'BMP180' = 2, 'BMP280' = 3, 'DHT22' = 4, 'DS18B20' = 5, 'HPM' = 6, 'HTU21D' = 7, 'PMS1003' = 8, 'PMS3003' = 9, 'PMS5003' = 10, 'PMS6003' = 11, 'PMS7003' = 12, 'PPD42NS' = 13, 'SDS011' = 14, 'SPS30' = 15, 'SHT31' = 16, 'SHT30' = 17, 'SHT35' = 18, 'SEN5X' = 19, 'SCD30' = 20, 'NEXTPM' = 21, 'SHT10' = 22, 'SHT11' = 23, 'SHT15' = 24),
     location UInt32,
     lat Float32,
     lon Float32,
