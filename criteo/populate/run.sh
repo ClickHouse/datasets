@@ -42,13 +42,24 @@ for d in $DAYS; do
     [ "$n" -gt 100 ] || die "$d: only $n Parquet files listed"
     # One url() over all of the day's files, as a {a,b,...} alternation, so the server reads them in parallel.
     url="$REPO/resolve/main/data/day=$d/{$(sed 's|.*/||' <<<"$files" | paste -sd,)}"
-    expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")"
-    log "$d: $n files, $expected rows"
-    s="$(create_staging criteo "criteo_staging_${d//-/}")"
-    ch_query "INSERT INTO \`$DB\`.\`$s\`
-        SELECT toDate('$d') AS date, CAST(label, 'UInt8') AS clicked, $INTS,
-               $CATS
-        FROM url('$url', Parquet)" "${HF[@]}" --max_insert_threads 8 --max_execution_time 0
+    # Hugging Face answers 429 to anonymous clients after a few thousand requests in a few
+    # minutes (measured: about 5,700), and a day is ~250 files read with several range requests
+    # each. A failed attempt leaves only its own staging table, which the next attempt replaces.
+    s="criteo_staging_${d//-/}" ok=0
+    for attempt in $(seq 1 "${CRITEO_TRIES:-6}"); do
+        if expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")" &&
+           log "$d: $n files, $expected rows (attempt $attempt)" &&
+           create_staging criteo "$s" >/dev/null &&
+           ch_query "INSERT INTO \`$DB\`.\`$s\`
+               SELECT toDate('$d') AS date, CAST(label, 'UInt8') AS clicked, $INTS,
+                      $CATS
+               FROM url('$url', Parquet)" "${HF[@]}" --max_insert_threads 8 --max_execution_time 0; then
+            ok=1; break
+        fi
+        warn "$d: attempt $attempt failed; waiting 10 minutes"
+        sleep 600
+    done
+    [ "$ok" = 1 ] || die "$d: failed ${CRITEO_TRIES:-6} times"
     got="$(table_rows "$s")"
     [ "$got" = "$expected" ] || die "$d: staged $got rows, the Parquet footers say $expected; $s left for inspection"
     append_from_staging criteo "$s"
