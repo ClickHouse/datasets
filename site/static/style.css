@@ -147,7 +147,8 @@ h1 .cur { color: var(--accent); }
   background: var(--bg); color: var(--fg);
 }
 #q:focus { outline: none; border-bottom: 2px solid var(--accent); }
-.counts { color: var(--dim); font-size: 14px; padding: 8px 16px; }
+.counts { color: var(--dim); font-size: 14px; padding: 8px 16px;
+  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .tagbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 10px; border-bottom: 1px solid var(--line); }
 .tag {
   background: var(--tag-bg); color: var(--fg); border: 1px solid var(--line);
