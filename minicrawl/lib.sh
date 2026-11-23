@@ -1,30 +1,90 @@
-UA='User-Agent: Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:84.0) Gecko/20100101 Firefox/84.0'
-CHUNK=10000
-# crawl_day: crawls the latest complete Tranco list and inserts raw results for today, then computes the processed table.
-crawl_day() {
-    local d; d="$(today_utc)"
-    cd "$WORK_DIR"
-    ch_query "SELECT rank, domain FROM \`$DB\`.tranco WHERE date = (SELECT date FROM \`$DB\`.tranco WHERE date >= today() - 10 AND rank > 0 GROUP BY date HAVING count() > 500000 ORDER BY date DESC LIMIT 1) AND NOT startsWith(domain, '-') ORDER BY rank FORMAT TSV" > domains.tsv
-    local total; total="$(wc -l < domains.tsv)"
-    [ "$total" -gt 100000 ] || die "domain list too short ($total): is the tranco dataset loaded?"
-    local done_domains; done_domains="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE date = '$d'")"
-    log "crawling $total domains (already done today: $done_domains)"
-    split -l "$CHUNK" -d -a 3 domains.tsv chunk.
-    local i=0
-    for chunk in chunk.*; do
-        i=$((i+1))
-        if [ $(( (i - 1) * CHUNK )) -lt "$done_domains" ]; then continue; fi   # resume after the chunks already inserted today
-        rm -rf out && mkdir out
-        cut -f2 "$chunk" | parallel --jobs 100 --timeout 20 "curl -v -s -S --compressed --max-redirs 10 --max-time 10 -H '$UA' -L 'http://{}' -o 'out/{}.out' 2> 'out/{}.log' || true"
-        ch_insert_local minicrawl "
-            SELECT toDate('$d') AS date, r.rank, r.domain, ifNull(l.log, '') AS log, ifNull(c.content, '') AS content
-            FROM file('$chunk', TSV, 'rank UInt32, domain String') AS r
-            LEFT JOIN (SELECT extract(_path, 'out/(.*)\\.log\$') AS domain, raw AS log FROM file('out/*.log', RawBLOB, 'raw String')) AS l ON r.domain = l.domain
-            LEFT JOIN (SELECT extract(_path, 'out/(.*)\\.out\$') AS domain, raw AS content FROM file('out/*.out', RawBLOB, 'raw String')) AS c ON r.domain = c.domain
-            SETTINGS join_use_nulls = 1, engine_file_skip_empty_files = 1"
-        log "chunk $i/$(( (total + CHUNK - 1) / CHUNK )) done"
-    done
-    rm -rf out chunk.* domains.tsv
-    log "processing"
-    sed -e "s/__DB__/\`$DB\`/g" -e "s/__DATE__/$d/g" "$DATASET_DIR/update/process.sql" | ch --max_execution_time 0 --multiquery
+# The crawl itself runs on the ClickHouse Cloud service in MARKETING_CH_* (config.env): a crawler
+# inserts the curl transcript and the HTML of each front page into default.minicrawl, and the
+# materialized view views.minicrawl_processor parses them into default.minicrawl_processed. That
+# parsed table is what this dataset copies, under the name minicrawl; see populate/run.sh.
+#
+# This dataset used to crawl from the writer itself, into a raw table that update/process.sql then
+# parsed (the same transformation as the view's). Both went when the raw table did - git history
+# has them.
+
+source "$REPO_ROOT/lib/cloud-import.sh"
+CLOUD_PREFIX=MARKETING
+CLOUD_SRC=minicrawl_processed
+
+# Ours in our order. rank is a String at the source.
+MC_COLUMNS="date, toUInt32(rank) AS rank, domain, is_idn, top_level_domain, success, log, title, text, converted_content,
+    curl_error, curl_error_code, num_redirects, final_url, final_url_domain, redirect_urls, resolved_address,
+    resolved_address_ipv4, resolved_address_ipv6, final_resolved_address, final_resolved_address_ipv4,
+    final_resolved_address_ipv6, is_https, http_version, http_code, http_message, all_header_names, headers,
+    last_headers, server_full, server, server_time, last_modified, expires, connection, content_type_all,
+    content_type, content_type_charset, real_content_length, header_content_length, transfer_encoding,
+    powered_by_full, powered_by, redirect_by, age, has_etag, has_csp, has_hsts, hsts_max_age,
+    hsts_include_subdomains, csp_report, keep_alive_timeout, keep_alive_max, via, header_content_language,
+    header_content_country, accept_client_hints, accept_ranges, upgrade_protocols, tls_version, tls_cipher,
+    alpn_protocol, certificate_ok, certificate_cn, certificate_issuer, certificate_issuer_country,
+    certificate_start_date, certificate_expire_date, doctype_tag, doctype, doctype_id, doctype_url, is_utf8,
+    unique_tags, tags_attributes, links, images, scripts, iframes, stylesheets, external_links, external_images,
+    external_scripts, external_iframes, external_stylesheets, external_links_domains, external_images_domains,
+    external_scripts_domains, external_iframes_domains, external_stylesheets_domains, script_languages, icon,
+    xml_namespaces, bom, html_language_full, html_language, html_language_country, meta, generator, nel_url,
+    nel_group"
+
+# What the check hashes, the same expressions on both sides: every scalar column as it is, and the
+# length of every String that can be large and of every array and map. Hashing the HTML, the log
+# and the tag attributes themselves would read the bulk of 18 TiB a second time on each side,
+# and what a copy can lose is rows, not bytes inside a value that arrived.
+MC_CHECKED="date, toUInt32(rank), domain, is_idn, top_level_domain, success, length(log), title, length(text),
+    length(converted_content), curl_error, curl_error_code, num_redirects, final_url, final_url_domain,
+    length(redirect_urls), resolved_address, resolved_address_ipv4, resolved_address_ipv6, final_resolved_address,
+    final_resolved_address_ipv4, final_resolved_address_ipv6, is_https, http_version, http_code, http_message,
+    length(all_header_names), length(headers), length(last_headers), server_full, server, server_time,
+    last_modified, expires, connection, content_type_all, content_type, content_type_charset, real_content_length,
+    header_content_length, transfer_encoding, powered_by_full, powered_by, redirect_by, age, has_etag, has_csp,
+    has_hsts, hsts_max_age, hsts_include_subdomains, csp_report, keep_alive_timeout, keep_alive_max, via,
+    header_content_language, header_content_country, accept_client_hints, accept_ranges, length(upgrade_protocols),
+    tls_version, tls_cipher, alpn_protocol, certificate_ok, certificate_cn, certificate_issuer,
+    certificate_issuer_country, certificate_start_date, certificate_expire_date, doctype_tag, doctype, doctype_id,
+    doctype_url, is_utf8, length(unique_tags), length(tags_attributes), length(links), length(images),
+    length(scripts), length(iframes), length(stylesheets), length(external_links), length(external_images),
+    length(external_scripts), length(external_iframes), length(external_stylesheets),
+    length(external_links_domains), length(external_images_domains), length(external_scripts_domains),
+    length(external_iframes_domains), length(external_stylesheets_domains), length(script_languages), icon,
+    length(xml_namespaces), bom, html_language_full, html_language, html_language_country, length(meta), generator,
+    nel_url, nel_group"
+
+# The source holds byte-identical duplicates of some (domain, date) pairs (populate/run.sh has the
+# counts); one of each is copied, and the source side of the check is deduplicated the same way.
+MC_DEDUP="LIMIT 1 BY domain, date"
+
+# minicrawl_cutoff: the last day populate copies, pinned on first use - see populate/run.sh.
+minicrawl_cutoff() {
+    local c; c="$(state_get cutoff)"
+    if [ -z "$c" ]; then
+        c="$(date -u -d '2 days ago' +%F)"
+        state_set cutoff "$c"
+    fi
+    printf '%s' "$c"
+}
+
+# cloud_check <condition> -> "count<TAB>hash" of the source rows matching it, deduplicated
+cloud_check() {
+    cloud_client --query "SELECT count(), sum(cityHash64(*)) FROM (
+        SELECT $MC_CHECKED FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $1 $MC_DEDUP) FORMAT TSV"
+}
+
+# local_check <table> <condition> -> the same over our table; not deduplicated, so a row copied
+# twice shows up rather than being hidden.
+local_check() {
+    ch_query "SELECT count(), sum(cityHash64(*)) FROM (SELECT $MC_CHECKED FROM \`$DB\`.\`$1\` WHERE $2) FORMAT TSV"
+}
+
+# cloud_copy_into <table> <condition>
+# A row is about 225 KB uncompressed on average, so blocks are sized by bytes: a million-row
+# default would be a quarter of a terabyte. min_insert_block_size_bytes decides the size of the
+# parts the insert writes, and so how much compact_staging has to merge before the move.
+cloud_copy_into() {
+    cloud_client --max_block_size 1024 \
+        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $2 $MC_DEDUP FORMAT Native" \
+        | ch --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-2147483648}" \
+             --max_memory_usage 0 --query "INSERT INTO \`$DB\`.\`$1\` FORMAT Native"
 }

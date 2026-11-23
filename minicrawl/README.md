@@ -1,21 +1,40 @@
 # Mini-crawl of the top million websites — the front page of each, fetched every day
 
 Every day, the front page of each of the one million most popular websites (from the Tranco list) is fetched
-with `curl`. The raw table keeps the verbose curl transcript (DNS, TLS handshake, certificate, headers,
-redirects) and the HTML; the processed table parses them into 120+ typed columns: server software, TLS
-version and cipher, certificate issuer, HTTP version and headers, HSTS/CSP, redirects, doctype, charset,
-language, generator, linked scripts/styles/images and their domains, and more. A longitudinal record of the web.
+with `curl`, and the verbose transcript (DNS, TLS handshake, certificate, headers, redirects) and the HTML are
+parsed into 120+ typed columns: server software, TLS version and cipher, certificate issuer, HTTP version and
+headers, HSTS/CSP, redirects, doctype, charset, language, generator, linked scripts/styles/images and their
+domains, the page text, and the HTML itself. A longitudinal record of the web since June 2024.
 
-- Source: the sites themselves (HTTP GET of `http://<domain>/`, following redirects), 10 s timeout
-- Updates: daily (the crawl takes most of a day)
+- Source: the sites themselves (HTTP GET of `http://<domain>/`, following redirects, 10 s timeout). The crawl
+  runs on a ClickHouse Cloud service, and this dataset is copied from it.
+- Updates: daily, a day once it is two days old (the crawl of a day takes most of it).
+- Gaps: the crawl stopped from 2025-10-14 to 2025-11-30 and from 2026-05-13 to 2026-11-19, and some days are
+  partial. Those are absences at the source, not here.
 
 ## Tables
 
 | Table | Rows | Description |
 |---|---|---|
-| `minicrawl` | 1 M/day | Raw: date, rank, domain, curl log, HTML content |
-| `minicrawl_processed` | 1 M/day | Parsed features of the crawl (see the table definition for all columns) |
+| `minicrawl` | 614 M | One row per site per day (see the table definition for all columns) |
+
+`log` is the curl transcript, `converted_content` the HTML re-encoded to UTF-8 from the charset the server
+declared, and `text` the visible text extracted from it. A (domain, date) pair the crawler stored twice is kept
+once.
+
+## Full-text search
+
+`text` and `converted_content` carry case-insensitive text indexes (tokens of letters and digits, lowercased),
+so a word search over the whole history reads only the pages that contain it:
+
+```sql
+SELECT date, domain, title FROM minicrawl WHERE hasToken(converted_content, 'ClickHouse');
+SELECT count() FROM minicrawl WHERE hasAllTokens(text, 'privacy policy');
+```
+
+`hasToken` and `hasAllTokens` / `hasAnyTokens` with a string argument are lowercased for you. With an array
+argument they are not: write `hasAnyTokens(text, ['clickhouse', 'duckdb'])` in lowercase, or it matches nothing.
 
 ## Example queries
 
-See [`queries/`](queries/): web server and CMS market share, HTTPS/HSTS adoption, third-party scripts, certificate issuers.
+See [`queries/`](queries/): web server and CMS market share, HTTPS/HSTS adoption, third-party scripts, certificate issuers, full-text search.
