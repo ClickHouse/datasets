@@ -28,7 +28,10 @@ OPENAQ_API="https://api.openaq.org/v3"
 OPENAQ_CSV_STRUCT='c1 String, c2 String, c3 String, c4 String, c5 String, c6 String, c7 String, c8 String, c9 String, c10 String, c11 String, c12 String'
 : "${OPENAQ_JOBS:=8}"
 : "${OPENAQ_BATCH_FILES:=40000}"
-: "${OPENAQ_BATCH_GLOBS:=200}"
+# Each glob is its own s3() read with up to max_threads streams, so a batch's thread demand is
+# globs x max_threads. 200 globs at max_threads = 32 asked for thousands of threads per query, and
+# eight such queries hit the server's 10,000-thread cap (CANNOT_SCHEDULE_TASK) on 2026-11-23.
+: "${OPENAQ_BATCH_GLOBS:=50}"
 # Batches that may fail before the run stops starting new ones. The source is a public S3 bucket
 # that does not rate-limit; a failure here is far more likely a file the parser rejects - which
 # repeats - than weather, and a run that carries on turns a bug into a silently partial table.
@@ -296,7 +299,7 @@ openaq_load_batch() {
                    if(wide, c11, c9) AS value, _path, _time,
                    c12 != '' OR (wide AND (c6 != '' OR c8 != '')) AS layout_unknown
             FROM (SELECT *, c10 != '' AS wide FROM ($union)))
-        SETTINGS input_format_csv_skip_first_lines = 1, input_format_csv_allow_variable_number_of_columns = 1, max_threads = 32, max_insert_threads = 4,
+        SETTINGS input_format_csv_skip_first_lines = 1, input_format_csv_allow_variable_number_of_columns = 1, max_threads = 4, max_insert_threads = 4,
                  min_insert_block_size_rows = 8000000, min_insert_block_size_bytes = 1073741824" </dev/null; then
         mkdir -p "$WORK_DIR/failed"; touch "$WORK_DIR/failed/$name"
         if [ "$(ls "$WORK_DIR/failed" | wc -l)" -ge "$OPENAQ_MAX_FAILURES" ]; then
