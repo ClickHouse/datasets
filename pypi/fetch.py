@@ -80,7 +80,7 @@ def one(proj, sink):
     try:
         resp = open_url(url)
         if resp is None:
-            return 0, 0, "%s %s: not downloadable" % (name, version)
+            return 0, 0, "GONE %s %s: the file host no longer serves it" % (name, version)
         is_zip = filename.lower().endswith(".zip")
         source = resp
         if is_zip:
@@ -136,26 +136,48 @@ def main():
     ap.add_argument("--lines", required=True)
     ap.add_argument("--files", required=True)
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("PYPI_JOBS", "6")))
+    # Two kinds of "produced no rows", recorded separately so the load can tell them apart
+    # from a failure. `--gone` is a sdist the file host no longer serves; `--empty` is one
+    # that downloaded cleanly and contained nothing. Both are normal in small numbers and
+    # neither means the load is short - what means that is an index entry in neither list
+    # and in no table.
+    ap.add_argument("--gone")
+    ap.add_argument("--empty")
     a = ap.parse_args()
 
     work = [json.loads(l) for l in open(a.manifest, encoding="utf-8") if l.strip()]
     sink = package_lines.Sink(a.lines, a.files)
-    done = files = lines = bad = 0
+    gone_fh = open(a.gone, "a", encoding="utf-8") if a.gone else None
+    empty_fh = open(a.empty, "a", encoding="utf-8") if a.empty else None
+    done = files = lines = bad = gone = empty = 0
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
-            futures = [pool.submit(one, w, sink) for w in work]
+            futures = {pool.submit(one, w, sink): w for w in work}
             for fut in concurrent.futures.as_completed(futures):
+                proj = futures[fut]
                 nf, nl, err = fut.result()
                 done += 1
-                if err:
+                if err.startswith("GONE "):
+                    gone += 1
+                    if gone_fh:
+                        gone_fh.write("%s\t%s\n" % (proj["name"], proj["version"]))
+                elif err:
                     bad += 1
-                    print("  %s" % err, file=sys.stderr)
+                    if bad <= 50:
+                        print("  %s" % err, file=sys.stderr)
+                elif nf == 0:
+                    empty += 1
+                    if empty_fh:
+                        empty_fh.write("%s\t%s\n" % (proj["name"], proj["version"]))
                 files += nf
                 lines += nl
     finally:
         sink.close()
-    print("%d projects, %d files, %d lines, %d with problems" % (done, files, lines, bad),
-          file=sys.stderr)
+        for fh in (gone_fh, empty_fh):
+            if fh:
+                fh.close()
+    print("%d projects, %d files, %d lines, %d gone, %d empty, %d with problems"
+          % (done, files, lines, gone, empty, bad), file=sys.stderr)
 
 
 if __name__ == "__main__":

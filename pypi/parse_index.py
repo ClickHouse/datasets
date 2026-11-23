@@ -29,11 +29,17 @@ mirror maintained by a third party and a mirror can go stale; comparing the two 
 finds out, rather than quietly shipping last month's PyPI.
 """
 import argparse
-import csv
 import gzip
 import json
 import sys
 from collections import defaultdict
+
+import csv
+# PyPI's `summary` and npm's `description` can be enormous - a project that pasted its whole
+# README into the field. Python's csv module refuses a field over 131,072 characters by
+# default and raises mid-stream, which is how pypi's first parse died after a 70-minute
+# export. The columns are truncated when written out; this only has to let them be read.
+csv.field_size_limit(1 << 31)
 
 try:
     from packaging.version import Version, InvalidVersion

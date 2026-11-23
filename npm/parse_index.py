@@ -16,10 +16,16 @@ This is deliberately streaming and keyed on one value per package: the whole exp
 fit comfortably in memory at npm's size, so only the current best row per name is kept.
 """
 import argparse
-import csv
 import gzip
 import json
 import sys
+
+import csv
+# PyPI's `summary` and npm's `description` can be enormous - a project that pasted its whole
+# README into the field. Python's csv module refuses a field over 131,072 characters by
+# default and raises mid-stream, which is how pypi's first parse died after a 70-minute
+# export. The columns are truncated when written out; this only has to let them be read.
+csv.field_size_limit(1 << 31)
 
 
 def main():

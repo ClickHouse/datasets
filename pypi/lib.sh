@@ -116,7 +116,7 @@ pypi_run() {
     local work="$WORK_DIR" export="$WORK_DIR/sdists.csv.gz" simple="$WORK_DIR/simple.json"
     local rows="$WORK_DIR/projects.jsonl" man="$WORK_DIR/manifest.jsonl"
     local todo="$WORK_DIR/todo.jsonl" have="$WORK_DIR/have.txt" keys="$WORK_DIR/keys.tsv"
-    local s_lines s_files s_projects chunk n i total empty
+    local s_lines s_files s_projects chunk n i total empty unaccounted t
 
     mkdir -p "$work"
     log "fetching the simple index, for the name cross-check"
@@ -176,6 +176,7 @@ for line in open(sys.argv[2], encoding='utf-8'):
         i=$((i + 1))
         PYPI_JOBS="$PYPI_JOBS" python3 -I "$DATASET_DIR/fetch.py" --manifest "$chunk" \
             --lines "$work/lines.jsonl" --files "$work/files.jsonl" --jobs "$PYPI_JOBS" \
+            --gone "$work/gone.tsv" --empty "$work/empty.tsv" \
             || die "chunk $i failed"
         ch_insert_file "$s_lines" "$work/lines.jsonl" JSONEachRow
         ch_insert_file "$s_files" "$work/files.jsonl" JSONEachRow
@@ -189,16 +190,46 @@ for line in open(sys.argv[2], encoding='utf-8'):
     ch_query "CREATE TABLE \`$DB\`.pypi_keys_expected (name String, version String)
               ENGINE = MergeTree ORDER BY name SETTINGS disk = '$(dataset_disk)'"
     ch_insert_file pypi_keys_expected "$keys" TabSeparated
+    # Three reasons a project can produce no rows, and only one of them is a problem:
+    #
+    #   GONE   the file host no longer serves the sdist. PyPI allows project deletion, and
+    #          BigQuery's metadata snapshot is older than the fetch. Normal in quantity.
+    #   EMPTY  the sdist downloaded and contained nothing. Legal, and PyPI has plenty.
+    #   neither - this run did not read it and cannot say why. THAT is a short load.
+    #
+    # Counting only the first number, as this used to, cannot tell a registry that has
+    # started refusing everything from one that is simply full of deleted projects.
+    local gone_n
+    for t in gone empty; do
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.pypi_keys_$t"
+        ch_query "CREATE TABLE \`$DB\`.pypi_keys_$t (name String, version String)
+                  ENGINE = MergeTree ORDER BY name SETTINGS disk = '$(dataset_disk)'"
+        [ -s "$work/$t.tsv" ] && ch_insert_file "pypi_keys_$t" "$work/$t.tsv" TabSeparated
+    done
     empty="$(ch_query "
         SELECT count() FROM \`$DB\`.pypi_keys_expected AS e
         LEFT ANTI JOIN (SELECT DISTINCT name, version FROM \`$DB\`.\`$s_files\`) AS f
         USING (name, version)")"
+    gone_n="$(ch_query "SELECT count() FROM \`$DB\`.pypi_keys_gone")"
+    unaccounted="$(ch_query "
+        SELECT count() FROM \`$DB\`.pypi_keys_expected AS e
+        LEFT ANTI JOIN (SELECT DISTINCT name, version FROM \`$DB\`.\`$s_files\`) AS f
+        USING (name, version)
+        LEFT ANTI JOIN \`$DB\`.pypi_keys_gone AS g USING (name, version)
+        LEFT ANTI JOIN \`$DB\`.pypi_keys_empty AS z USING (name, version)")"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.pypi_keys_expected"
-    log "$empty of $total projects produced no rows"
-    # Releases do get deleted by their owners between the metadata snapshot and the fetch, and
-    # an empty sdist is legal, so the bound is generous in absolute terms and tight as a share.
-    [ "${empty:-99999999}" -le "${PYPI_MAX_EMPTY:-20000}" ] \
-        || die "$empty projects produced nothing; the load is short, refusing to swap"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.pypi_keys_gone"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.pypi_keys_empty"
+    log "$empty of $total projects produced no rows: $gone_n gone from the file host, $unaccounted unaccounted for"
+    [ "${unaccounted:-99999999}" -le "${PYPI_MAX_UNACCOUNTED:-2000}" ] \
+        || die "$unaccounted projects were neither read, nor gone, nor empty; refusing to swap"
+    # And a separate bound on `gone`, because a file host that has started refusing
+    # everything would otherwise be fully "accounted for" and pass.
+    python3 -I -c "
+import sys
+sys.exit(0 if int(sys.argv[1]) / max(int(sys.argv[2]), 1) < float(sys.argv[3]) else 1)
+" "$gone_n" "$total" "${PYPI_MAX_GONE_SHARE:-0.25}" \
+        || die "$gone_n of $total sdists are not served any more; that is too many to be deletions"
 
     log "building the project table from what was read"
     ch --query "INSERT INTO \`$DB\`.\`$s_projects\`
