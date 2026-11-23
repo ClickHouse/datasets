@@ -146,6 +146,15 @@ the README rendered as markdown.
 - **download** opens a format menu — Parquet, JSON lines + zstd and CSV + zstd first, then the
   rest. Each is a plain link to `/<db>/<table>.<format>`; ClickHouse answers with a
   `Content-Disposition`, so the browser saves it. Compression comes from the extension.
+  A table over 1 GiB compressed gets a modal instead of the menu: install ClickHouse, start a
+  server, attach the table (or the dataset, or the collection), and export it with
+  `clickhouse client ... INTO OUTFILE` in the format of your choice — a single browser request
+  for that much data runs for a long time and cannot be resumed.
+- **download** on a query's result works as Play's does: pick a format (JSON lines by default,
+  or any format by name) and the query is sent again with `default_format` and a
+  `Content-Disposition`. It carries the reader's sort and filters but not the page, so the file is
+  the whole result. The form goes into a hidden frame, so a query that fails is reported in an
+  alert instead of replacing the page with the error text.
 - Every example query is syntax-highlighted, editable in place, and runs against the same server.
 
 Results are requested as `JSONStringsEachRowWithProgress`, the format Play's own result element

@@ -59,6 +59,10 @@ SEEDS = [
     # arrive even for a query that asked for Pretty or PNG. `base64ToBytes` decodes the payload
     # those events carry.
     'base64ToBytes',
+    # Downloading a result the way Play's download button does: a query that sets its own
+    # `framing_output_format` would save a packet stream under the chosen extension, and Play
+    # refuses it with this check rather than producing a mislabeled file.
+    'detectFramingSetting',
 ]
 
 # Definitions we deliberately do not take, because they belong to the Play application rather
@@ -203,6 +207,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    detectFramingSetting,
     base64ToBytes,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,

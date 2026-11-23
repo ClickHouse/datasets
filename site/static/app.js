@@ -162,6 +162,188 @@ function downloadBody(buffer, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+/* ---------- popup menus ----------
+   A small panel under the button that opened it, right-aligned to it, appended to <body> so no
+   card clips it. One at a time: opening one closes any other. It goes away on a click outside it
+   or on Escape. Returns the panel, already in the document. */
+function openMenu(btn, html) {
+  $$('.menu').forEach(m => m.remove());
+  const m = document.createElement('div');
+  m.className = 'menu';
+  m.innerHTML = html;
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect();
+  m.style.top = (window.scrollY + r.bottom + 4) + 'px';
+  m.style.left = Math.max(8, window.scrollX + r.right - m.offsetWidth) + 'px';
+  const close = () => {
+    m.remove();
+    document.removeEventListener('click', outside);
+    document.removeEventListener('keydown', key);
+  };
+  const outside = ev => { if (!m.contains(ev.target)) close(); };
+  const key = ev => { if (ev.key === 'Escape') { close(); btn.focus(); } };
+  /* Deferred, or the click that opened the menu would reach this listener and close it again. */
+  setTimeout(() => {
+    document.addEventListener('click', outside);
+    document.addEventListener('keydown', key);
+  }, 0);
+  m.close = close;
+  return m;
+}
+
+/* ---------- downloading a result ----------
+   What Play's download button does, for the result of a card: choose a format, and the query
+   that produced the result is sent again with `default_format` set to it and a
+   Content-Disposition naming the file, so the browser saves the answer instead of rendering it.
+   The format list, its default (JSON lines) and the extensions are Play's own.
+
+   The download is the WHOLE result, with the sort and the column filters the reader applied to
+   it, but without the page. Play sends the page too, but Play only pages when the reader asks
+   it to; this site pages every result by default (`ROWS_PER_PAGE`) so the browser is not handed
+   a billion rows to draw. Downloading the 25 rows on screen is not what anyone pressing download
+   wants, and the same query in Play would have downloaded all of it. */
+const RESULT_FORMATS = [
+  ['CSV', 'CSV'], ['CSVWithNames', 'CSVWithNames'], ['TSV', 'TSV'], ['JSON', 'JSON'],
+  ['NDJSON', 'JSONLines'], ['Parquet', 'Parquet'], ['Markdown', 'Markdown'],
+];
+const RESULT_DEFAULT_FORMAT = 'NDJSON';
+const RESULT_EXTENSIONS = { CSVWithNames: 'csv', NDJSON: 'jsonl', JSONEachRow: 'jsonl', Markdown: 'md' };
+
+/* The file extension for a format. A format typed in under "Other" lands here as written, and
+   the extension goes inside a quoted header value inside a quoted map literal, so anything but
+   letters, digits and underscores is dropped rather than escaped. */
+function resultExtension(format) {
+  const ext = RESULT_EXTENSIONS[format] || BINARY_FORMATS[format.toLowerCase()] || format.toLowerCase();
+  return ext.replace(/[^a-z0-9_]/g, '') || 'out';
+}
+
+/* The form is submitted into a hidden frame rather than into the page, which is the one place
+   this differs from Play. A successful download never loads anything into the frame - the
+   browser hands an attachment to its download manager, and no `load` fires - but a query that
+   fails before its first byte answers with the error and no Content-Disposition, and submitted
+   into the page that would replace the dataset page with a bare error message.
+
+   So a `load` in the frame IS the failure. Its text usually cannot be read from there: the
+   server labels the error with the content type of the format asked for (application/x-ndjson,
+   text/csv...), which the browser will not render, and the frame gets the browser's own error
+   page, which is cross-origin. The request is therefore made once more with fetch to read what
+   the server said. That second answer is an error too, small and immediate; if it is not - the
+   failure was transient - it is dropped the moment its status arrives, so a result is never
+   pulled into memory. A failure in the middle of a long result arrives inside the file, as it
+   does in Play: the status line has been sent by then. */
+let downloadFrame = null;
+
+async function reportDownloadFailure(action, query) {
+  const ctl = new AbortController();
+  const body = new FormData();
+  body.append('query', query);
+  let text;
+  try {
+    const r = await fetch(action, { method: 'POST', body, signal: ctl.signal });
+    if (r.ok) { ctl.abort(); text = 'The server did not send the file. Try the download again.'; }
+    else text = (await r.text()).trim();
+  } catch (e) {
+    text = String(e);
+  }
+  alert('The download failed:\n\n' + text);
+}
+
+async function downloadResult(runner, format) {
+  const sql = runner.sql;
+  if (!sql) return;
+
+  /* Play refuses a query that sets its own framing: the server would stream framing packets in
+     place of the chosen format and the file would be saved under the wrong extension. */
+  let framing = null;
+  try { framing = await Play.detectFramingSetting(sql); } catch (e) { /* lexer unavailable */ }
+  if (framing && (framing.user_framing || framing.user_sets_session_framing)) {
+    alert('This query chooses its own framing_output_format, which overrides the download ' +
+          'format, so the file would contain framing packets instead of ' + format + '. Remove ' +
+          'the framing_output_format setting from the query to download the result as ' + format + '.');
+    return;
+  }
+  /* A trailing FORMAT clause would win over `default_format`, so it is cut out - found with the
+     lexer, so a 'FORMAT TSV' inside a string is left alone. */
+  let clause = null;
+  try { clause = await Play.detectExplicitFormatClause(sql); } catch (e) { /* see above */ }
+  const query = clause ? sql.slice(0, clause.start) + sql.slice(clause.end) : sql;
+
+  const ext = resultExtension(format);
+  const params = new URLSearchParams({
+    database: DB,
+    enable_http_compression: '1',
+    /* Read from the query cache - the run that put the result on screen usually left it there -
+       but do not write a whole result into it. */
+    use_query_cache: '1', enable_reads_from_query_cache: '1', enable_writes_to_query_cache: '0',
+    query_cache_nondeterministic_function_handling: 'save',
+    framing_output_format: 'None',
+    default_format: format,
+    http_response_headers: "{'Content-Disposition':'attachment; filename=\"result." + ext + "\"'}",
+  });
+  const shape = Play.shapeUrlParams({
+    sortColumns: runner.cell.sortColumns, filters: runner.cell.filters,
+    pagination: { page: 0, size: 0 },
+  });
+
+  if (!downloadFrame) {
+    downloadFrame = document.createElement('iframe');
+    downloadFrame.name = 'ds-download';
+    downloadFrame.hidden = true;
+    document.body.appendChild(downloadFrame);
+  }
+  const action = CH + '/?' + params + shape;
+  downloadFrame.onload = () => {
+    /* The frame's own empty document, loaded when it was created, is not a failure. */
+    let doc = null;
+    try { doc = downloadFrame.contentDocument; } catch (e) { /* cross-origin: an error page */ }
+    if (doc && doc.URL === 'about:blank') return;
+    reportDownloadFailure(action, query);
+  };
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = action;
+  form.enctype = 'multipart/form-data';
+  form.target = downloadFrame.name;
+  form.hidden = true;
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'query';
+  input.value = query;
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
+}
+
+/* The format picker: Play's select, with "Other..." opening a field for any format name. */
+function showResultDownload(btn, runner) {
+  const m = openMenu(btn,
+    '<div class="lbl">Download result</div>' +
+    '<div class="dlform">' +
+      '<label>Format <select class="fmt">' +
+        RESULT_FORMATS.map(f => '<option value="' + f[0] + '"' +
+          (f[0] === RESULT_DEFAULT_FORMAT ? ' selected' : '') + '>' + f[1] + '</option>').join('') +
+        '<option value="other">Other…</option></select></label>' +
+      '<input class="other" type="text" hidden placeholder="Format name, e.g. Arrow, Avro">' +
+      '<button type="button" class="go">Download</button>' +
+    '</div>');
+  const select = $('.fmt', m), other = $('.other', m);
+  select.focus();
+  select.addEventListener('change', () => {
+    other.hidden = select.value !== 'other';
+    if (!other.hidden) other.focus();
+  });
+  const go = () => {
+    const format = select.value === 'other' ? other.value.trim() : select.value;
+    if (!format) { other.focus(); return; }
+    m.close();
+    downloadResult(runner, format);
+  };
+  $('.go', m).addEventListener('click', go);
+  other.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+}
+
 function styleResultShadow(el) {
   try {
     const sheet = new CSSStyleSheet();
@@ -229,6 +411,11 @@ class Runner {
        has to say `stop` for those too - it already acts as stop, and a button that stops a
        query while reading `run` is worse than one that does nothing. */
     this.buttons = [];
+    /* The card's `download`, if it has one: offered only while the result on screen is the
+       complete answer of a query that succeeded, since what it downloads is that query again.
+       Hidden for the length of a run - a sort or a page change included - and shown again by
+       `ended(true)`. */
+    this.downloadButton = null;
     /* The element reports server progress packets as an event rather than touching the progress
        line itself, so one result can be shown with or without one.
 
@@ -248,6 +435,7 @@ class Runner {
   /* The run buttons of the card this runner belongs to, and what they say. */
   useButtons(buttons) { this.buttons = [].concat(buttons || []).filter(Boolean); }
   setRunning(running) {
+    if (running && this.downloadButton) this.downloadButton.hidden = true;
     for (const b of this.buttons) {
       b.textContent = running ? 'stop' : 'run';
       b.classList.toggle('stopping', running);
@@ -294,6 +482,7 @@ class Runner {
   ended(ok) {
     if (ok) this.progress.finish(); else this.progress.stop();
     this.progress.clearBar();
+    if (this.downloadButton) this.downloadButton.hidden = !ok;
     const out = this.result.parentNode;
     if (out) out.style.minHeight = '';
   }
@@ -664,6 +853,7 @@ function runnerFor(host) {
   if (!host._runner) {
     host._runner = new Runner(host);
     host._runner.cell.runner = host._runner;
+    host._runner.downloadButton = host._downloadButton || null;
   }
   return host._runner;
 }
@@ -922,6 +1112,22 @@ function queryBox(host, sql, button, opts) {
   editor.appendChild(inEditor);
 
   const buttons = [button, inEditor].filter(Boolean);
+
+  /* Download the result, beside the header's run button - hidden until there is a result. */
+  if (button && button.parentNode) {
+    const dl = document.createElement('button');
+    dl.type = 'button';
+    dl.className = 'ico dl-result';
+    dl.textContent = 'download';
+    dl.title = 'Download the result';
+    dl.hidden = true;
+    button.parentNode.insertBefore(dl, button);
+    /* Picked up by `runnerFor` when the first run creates the runner: creating it here would
+       put an empty result element into every card before anything has been run. */
+    out._downloadButton = dl;
+    dl.addEventListener('click', () => showResultDownload(dl, runnerFor(out)));
+  }
+
   const run = () => {
     if (opts.anchor) setAnchor(opts.anchor, input.value === sql ? null : input.value);
     return runInto(input.value, out, buttons);
@@ -1254,7 +1460,7 @@ function initStars() {
 
 window.DS = {
   esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme, initStars,
-  runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor,
+  runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
   CH, DB,
 };
