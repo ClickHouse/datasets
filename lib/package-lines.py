@@ -162,10 +162,18 @@ class Wrapper:
             return ""
         if not self.enabled:
             return path
-        if not self.decided and not self._is_metadata(path):
+        if not self.decided:
             head, sep, _ = path.partition("/")
-            self.prefix = head + "/" if sep else None
-            self.decided = True
+            # A metadata entry with a slash in it still reveals the wrapper correctly -
+            # `Dist-1.00/._README` names the same `Dist-1.00/` a real file would. What it must
+            # not be allowed to do is conclude the OPPOSITE: `._Dist-1.00`, with no slash,
+            # would otherwise mean "this archive is flat" and stop anything being stripped.
+            if sep:
+                self.prefix = head + "/"
+                self.decided = True
+            elif not self._is_metadata(path):
+                self.prefix = None
+                self.decided = True
         if self.prefix and path.startswith(self.prefix):
             return path[len(self.prefix):]
         return path
