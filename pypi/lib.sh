@@ -70,8 +70,10 @@ pypi_export() {
        "SELECT 1" >/dev/null 2>&1 \
         || die "bq cannot create jobs as the service account; run lib/bigquery-credentials.sh"
     log "exporting PyPI's sdist index from BigQuery (10.2 M rows, about half an hour)"
-    bq --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --format=csv \
-       --max_rows=20000000 "$(cat "$DATASET_DIR/sql/newest_sdists.sql")" \
+    # The query goes in on STDIN, not as an argument. The file starts with a `--` SQL comment
+    # and bq's flag parser takes that for a flag: "unknown command line flag '-- One row per'".
+    bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --format=csv \
+       --max_rows=20000000 < "$DATASET_DIR/sql/newest_sdists.sql" \
        | gzip -1 > "$out.part" || die "the BigQuery export failed"
     [ "$(zcat "$out.part" | head -2 | wc -l)" -eq 2 ] || die "the BigQuery export came back empty"
     mv "$out.part" "$out"
