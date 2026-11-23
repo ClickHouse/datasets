@@ -1433,8 +1433,33 @@ function initTheme() {
   });
 }
 
+/* ---------- GitHub stars ----------
+   Fetched anonymously from the GitHub API, which allows 60 requests an hour per visitor IP, so the
+   answer is kept in localStorage for an hour. Any failure - rate limit, a private repository, no
+   network - leaves the bare star in place; the link works regardless. */
+function initStars() {
+  const el = $('#stars .n');
+  if (!el) return;
+  const KEY = 'gh-stars', TTL = 3600e3;
+  const show = (n) => {
+    el.textContent = '\u2605 ' + (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : n.toLocaleString('en-US'));
+  };
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (c && Date.now() - c.t < TTL) { show(c.n); return; }
+  } catch (e) {}
+  fetch('https://api.github.com/repos/ClickHouse/datasets')
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((d) => {
+      if (typeof d.stargazers_count !== 'number') return;
+      show(d.stargazers_count);
+      try { localStorage.setItem(KEY, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {}
+    })
+    .catch(() => {});
+}
+
 window.DS = {
-  esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme,
+  esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme, initStars,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
   CH, DB,

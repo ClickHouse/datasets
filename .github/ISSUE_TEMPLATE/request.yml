@@ -1,0 +1,52 @@
+name: Request a new dataset
+description: Suggest a dataset to load and publish.
+title: "Dataset request: "
+labels: ["dataset request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Datasets here are loaded **in full** and republished for anyone to attach, so the most useful
+        requests say where the complete data lives and under what terms it may be redistributed.
+  - type: input
+    id: name
+    attributes:
+      label: Dataset
+      description: What it is called.
+      placeholder: e.g. NOAA Global Historical Climatology Network
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Where the complete data can be downloaded - a bulk dump, an API, a bucket.
+      placeholder: https://...
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence
+      description: The licence or terms of use, with a link if you have one. "Unknown" is fine.
+  - type: input
+    id: size
+    attributes:
+      label: Approximate size
+      description: Rows, bytes, or files - whatever you know.
+  - type: dropdown
+    id: updates
+    attributes:
+      label: How often does it change?
+      options:
+        - Never (a fixed snapshot)
+        - Yearly or less
+        - Monthly
+        - Daily
+        - Continuously
+        - Not sure
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is interesting
+      description: What you would query it for, and anything about the data worth knowing.
