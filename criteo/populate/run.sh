@@ -18,7 +18,7 @@ ensure_prereqs clickhouse
 create_tables
 REPO="https://huggingface.co/datasets/criteo/CriteoClickLogs"
 API="https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/main/data"
-HF=(--max_http_get_redirects 10 --enable_url_encoding 0 --use_hive_partitioning 0)
+HF=(--max_http_get_redirects 10 --enable_url_encoding 0 --use_hive_partitioning 0 --max_query_size 16777216)
 INTS="$(for i in $(seq 1 13); do printf 'integer_feature_%d AS int%d, ' "$i" "$i"; done | sed 's/, $//')"
 # Eight hex characters, read as one big-endian number so that hex(icat) is the source's string. The
 # throwIf is there because reinterpret on a shorter string pads in silence; it has never fired.
@@ -42,6 +42,15 @@ criteo_resolve() {
         wait="$(sed -n 's/^[Rr]etry-[Aa]fter: //p' <<<"$h")"
         sleep "$(( ${wait:-30} + 5 ))"
     done
+}
+
+# ch_file_query "SQL" [client options]: ch_query through a file. A day's 250 signed URLs are about
+# 250 KB of query, and one command-line argument is limited to 128 KB ("Argument list too long").
+ch_file_query() {
+    local q="$1"; shift
+    mkdir -p "$WORK_DIR"
+    printf '%s\n' "$q" > "$WORK_DIR/query.sql"
+    ch "$@" --queries-file "$WORK_DIR/query.sql" </dev/null
 }
 
 # The day directories, from the repository tree rather than a hard-coded range.
@@ -68,10 +77,10 @@ for d in $DAYS; do
     for attempt in $(seq 1 "${CRITEO_TRIES:-6}"); do
         if url="{$(while read -r f; do criteo_resolve "$REPO/resolve/main/$f" || exit 1; done <<<"$files" | paste -sd,)}" &&
            [ "$(tr ',' '\n' <<<"$url" | grep -c '^{\?https://')" = "$n" ] &&
-           expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")" &&
+           expected="$(ch_file_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")" &&
            log "$d: $n files, $expected rows (attempt $attempt)" &&
            create_staging criteo "$s" >/dev/null &&
-           ch_query "INSERT INTO \`$DB\`.\`$s\`
+           ch_file_query "INSERT INTO \`$DB\`.\`$s\`
                SELECT toDate('$d') AS date, CAST(label, 'UInt8') AS clicked, $INTS,
                       $CATS
                FROM url('$url', Parquet)" "${HF[@]}" --max_insert_threads 8 --max_execution_time 0; then
