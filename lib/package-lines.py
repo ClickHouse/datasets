@@ -74,6 +74,10 @@ LANGUAGES = {
     "asm": "Assembly", "s": "Assembly", "proto": "Protocol Buffers", "graphql": "GraphQL",
     "vim": "Vim script", "el": "Emacs Lisp", "lisp": "Lisp", "scm": "Scheme",
     "dart": "Dart", "nim": "Nim", "zig": "Zig", "v": "V", "cs": "C#", "fs": "F#", "vb": "Visual Basic",
+    # Gentoo's two. Both are bash, and both are named apart from it because the whole point of
+    # the gentoo dataset is to count them: an ebuild is one package's recipe, an eclass is the
+    # shared build logic several thousand of them inherit.
+    "ebuild": "Ebuild", "eclass": "Eclass",
 }
 # Whole-name matches, for the files that carry their type in the name and not an extension.
 NAMES = {

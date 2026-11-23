@@ -63,6 +63,7 @@ frb	government,finance,timeseries
 gaia	astronomy
 gbif	science
 gdelt	news,text
+gentoo	software,code
 geonames	geo
 github_api	software
 github_events	logs,software
