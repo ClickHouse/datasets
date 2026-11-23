@@ -2,7 +2,7 @@
 # runner: inline
 # mode: once
 # timeout: 30d
-# Copies the crawl from the ClickHouse Cloud service in MARKETING_CH_* (config.env), table default.minicrawl_processed, in domain ranges, each staged, verified and appended whole.
+# Copies the crawl from the ClickHouse Cloud service in MARKETING_CH_* (config.env), table default.minicrawl_processed, in domain ranges, each verified against the source by count and hash.
 #
 # The Cloud service runs the crawler: it inserts the raw curl transcripts into default.minicrawl
 # and a materialized view (views.minicrawl_processor) parses them into default.minicrawl_processed,
@@ -28,22 +28,34 @@
 # A unit of work is a range of domain, the first column of the sort key on both sides, so every
 # slice is a primary key range at the source and here. A date range would be the natural unit
 # and is ruinous: the source cannot prune on the second key column, so each day would read all
-# 18 TiB. A slice is built in a staging table of its own, its row count and a hash compared with
-# the source's for the same range, and only then moved into the table. A slice with any rows in
-# the main table therefore arrived whole, which makes a re-run safe: it skips those and rebuilds
-# the rest. The boundaries come from a deterministic sample and are cached.
+# 18 TiB. The boundaries come from a deterministic sample and are cached.
+#
+# NO STAGING TABLE, against the usual rule for long inserts, and the reason is measured. A slice
+# staged and compacted before its move spent 29 minutes copying and then 2 h 6 min in
+# compact_staging: every merge rebuilds the text index of converted_content, and HTML split on
+# non-alphanumerics has an enormous vocabulary (one merge of 5.4 GiB took 16 minutes and 12 GiB).
+# Compaction bought nothing else - the source's own 6-day parts hold converted_content at 11.8:1,
+# so compression does not need a domain's days side by side. So slices insert straight into the
+# table, as lib/cloud-import.sh does for adsb, and the merges happen in the background at the
+# pool's pace instead of in front of each slice.
+#
+# What staging gave - a failure leaves nothing behind - comes from the same two phases as
+# cloud_copy: a slice is marked done only after its range here matches the source by count and
+# hash, and before any copying starts, every unmarked slice that holds rows (an interrupted run)
+# has its range cleared with a lightweight DELETE, serially, with nothing else writing. The
+# ranges are disjoint, so a slice's check sees only its own rows.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 cloud_require
 create_tables
-# The table reuses the UUID of the raw table it replaced (lib/table-uuid.sh of the name); see
-# the query-condition-cache note in docs/ - cheap, and only needed once, but harmless to repeat.
+# The table reuses the UUID of the raw table it replaced (lib/table-uuid.sh of the name), and the
+# query condition cache keys on the UUID - see docs/. Harmless to repeat.
 ch_query "SYSTEM DROP QUERY CONDITION CACHE" >/dev/null 2>&1 || true
 
-SLICES="${MINICRAWL_SLICES:-256}"
-PAR="${MINICRAWL_PARALLEL:-4}"
+SLICES="${MINICRAWL_SLICES:-512}"
+PAR="${MINICRAWL_PARALLEL:-8}"
 CUTOFF="$(minicrawl_cutoff)"
 log "copying every day up to and including $CUTOFF"
 
@@ -60,6 +72,7 @@ if [ ! -s "$bounds_file" ]; then
 fi
 mapfile -t B < "$bounds_file"
 N=$(( ${#B[@]} + 1 ))
+marks="$STATE_DIR/populate.done.d"; mkdir -p "$marks"
 
 # slice_cond <i>: half-open domain range; the first and last are open-ended.
 slice_cond() {
@@ -67,38 +80,41 @@ slice_cond() {
     [ "$i" = 0 ] || c+=("domain >= unhex('${B[i-1]}')")
     [ "$i" = $((N - 1)) ] || c+=("domain < unhex('${B[i]}')")
     [ ${#c[@]} -gt 0 ] || c+=(1)
-    printf '%s' "${c[0]}${c[1]:+ AND ${c[1]}}"
-}
-
-slice_done() {
-    [ "$(ch_query "SELECT count() > 0 FROM \`$DB\`.minicrawl WHERE $(slice_cond "$1") AND date <= '$CUTOFF'")" = 1 ]
+    printf '%s AND date <= %s' "${c[0]}${c[1]:+ AND ${c[1]}}" "'$CUTOFF'"
 }
 
 load_slice() {
-    local i="$1" cond s want got
-    cond="$(slice_cond "$i") AND date <= '$CUTOFF'"
+    local i="$1" cond want got
+    cond="$(slice_cond "$i")"
     want="$(cloud_check "$cond")" || { warn "slice $i: could not check the source"; return 1; }
-    [ "$(cut -f1 <<<"$want")" != 0 ] || { log "slice $i: empty"; return 0; }
-    s="$(create_staging minicrawl "minicrawl_staging_$(printf '%03d' "$i")")"
+    if [ "$(cut -f1 <<<"$want")" = 0 ]; then touch "$marks/$i"; log "slice $i: empty"; return 0; fi
     log "slice $i/$N: copying $(printf "%'d" "$(cut -f1 <<<"$want")") rows"
-    cloud_copy_into "$s" "$cond" \
-        || { warn "slice $i: the copy failed; $s will be rebuilt on the next run"; return 1; }
-    got="$(local_check "$s" "$cond")"
-    [ "$got" = "$want" ] || { warn "slice $i: staged [$got], the source has [$want]; $s is left for inspection"; return 1; }
-    append_from_staging minicrawl "$s"
+    cloud_copy_into minicrawl "$cond" \
+        || { warn "slice $i: the copy failed; its range is cleared and copied again on the next run"; return 1; }
+    got="$(local_check minicrawl "$cond")"
+    [ "$got" = "$want" ] || { warn "slice $i: copied [$got], the source has [$want]; cleared and copied again on the next run"; return 1; }
+    touch "$marks/$i"
     log "slice $i/$N: done, $(printf "%'d" "$(cut -f1 <<<"$got")") rows"
 }
 
+# Repair, serially and before anything writes.
 pending=()
 for (( i = 0; i < N; i++ )); do
-    slice_done "$i" || pending+=("$i")
+    [ ! -e "$marks/$i" ] || continue
+    pending+=("$i")
+    got="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $(slice_cond "$i")")"
+    [ "${got:-0}" != 0 ] || continue
+    warn "slice $i: $got rows left by an interrupted run, clearing before the copy starts"
+    ch_query "DELETE FROM \`$DB\`.minicrawl WHERE $(slice_cond "$i")" || die "slice $i: could not clear the range"
 done
+
 # MINICRAWL_ONLY=<i> loads that one slice and stops: a smoke test of the whole path on 1/N of the data.
 if [ -n "${MINICRAWL_ONLY:-}" ]; then
-    load_slice "$MINICRAWL_ONLY" || die "slice $MINICRAWL_ONLY failed"
+    [ -e "$marks/$MINICRAWL_ONLY" ] || load_slice "$MINICRAWL_ONLY" || die "slice $MINICRAWL_ONLY failed"
     log "slice $MINICRAWL_ONLY loaded; MINICRAWL_ONLY is set, so stopping here"
     exit 0
 fi
+
 log "$N slices, ${#pending[@]} to load, $PAR at a time"
 for i in "${pending[@]}"; do
     while [ "$(jobs -rp | wc -l)" -ge "$PAR" ]; do wait -n || true; done
@@ -106,11 +122,8 @@ for i in "${pending[@]}"; do
 done
 wait
 
-failed=0
-for (( i = 0; i < N; i++ )); do
-    slice_done "$i" || { warn "slice $i is not loaded"; failed=$((failed + 1)); }
-done
-[ "$failed" = 0 ] || die "$failed of $N slices are missing; re-run to continue"
+done_n="$(find "$marks" -type f | wc -l)"
+[ "$done_n" = "$N" ] || die "$done_n of $N slices are done; re-run to continue"
 
 want="$(cloud_check "date <= '$CUTOFF'")" || die "could not check the source"
 got="$(local_check minicrawl "date <= '$CUTOFF'")"

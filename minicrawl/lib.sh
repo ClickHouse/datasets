@@ -79,12 +79,29 @@ local_check() {
 }
 
 # cloud_copy_into <table> <condition>
-# A row is about 225 KB uncompressed on average, so blocks are sized by bytes: a million-row
-# default would be a quarter of a terabyte. min_insert_block_size_bytes decides the size of the
-# parts the insert writes, and so how much compact_staging has to merge before the move.
+# A row is about 225 KB uncompressed on average and pages run to 357 MiB, so blocks are sized by
+# bytes: a million-row default would be a quarter of a terabyte.
+#
+# Writer memory is mostly the text index of each block being built, times the insert threads.
+# The writer runs 16 insert threads, each squashing its own block up to the byte threshold before
+# it writes a part, so with 2 GiB blocks one insert held 61 GiB after 18 GiB of input without
+# having written a part; two threads of 1 GiB still peaked at 32 GiB. The copy is bound by the
+# one stream out of Cloud (~50-150 MB/s), so one thread of 512 MiB loses nothing, and several
+# slices can run side by side.
+#
+# The read is unordered. Reading in sort order looked attractive and is not affordable at the
+# source, a shared production service of 108 GiB: it keeps a stream open on every part that
+# overlaps the range (~210) and peaked at 10.8-14.7 GB for one query, and with 1024-row blocks its
+# merge once asked for a 32 GiB chunk (pages run to 357 MiB, and a site that serves one daily
+# puts hundreds side by side) and was killed at the service limit. Unordered it takes 1-2 GB. Order
+# does not matter for size either: the source's 6-day parts, every domain mixed, hold
+# converted_content at 11.8:1. (A test range that came out at 2.9:1 was one domain serving a 357
+# MiB application/octet-stream blob as its front page, 25 of the range's 32.6 GiB.) The per-query
+# memory cap makes a runaway our failure - the next run redoes the slice - never the service's.
 cloud_copy_into() {
-    cloud_client --max_block_size 1024 \
+    cloud_client --max_block_size 1024 --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
         --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $2 $MC_DEDUP FORMAT Native" \
-        | ch --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-2147483648}" \
-             --max_memory_usage 0 --query "INSERT INTO \`$DB\`.\`$1\` FORMAT Native"
+        | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
+             --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
+             --query "INSERT INTO \`$DB\`.\`$1\` FORMAT Native"
 }
