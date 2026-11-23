@@ -260,18 +260,21 @@ openaq_load_batch() {
     done < "$b/globs"
     n="$(wc -l < "$b/files.tsv")"
     qid="openaq-$name-$(date -u +%s)-$$"
-    # Strict on purpose: toUInt32 and toFloat64 throw on anything that is not a number, the
-    # datetime must be the one format the archive uses, and the location in the row must be the
-    # location in the path. A file that breaks any of these fails its batch loudly rather than
-    # landing as zeros. parseDateTimeBestEffort is safe here only because the regex has already
+    # Strict on purpose: toUInt32 and toFloat64 throw on anything that is not a number, and the
+    # datetime must be the one format the archive uses. A file that breaks any of these fails
+    # its batch loudly rather than landing as zeros. parseDateTimeBestEffort is safe here only because the regex has already
     # pinned the year: it returns the epoch for anything before 1970 without complaint.
     if ! ch --max_query_size 67108864 --query_id "$qid" --query "
         INSERT INTO \`$DB\`.openaq_measurements
             (parameter, location_id, sensor_id, datetime, utc_offset, value, units, location, lat, lon, file_time)
         SELECT parameter,
-               toUInt32(location_id) + throwIf(toUInt32(location_id) != toUInt32(extract(_path, 'locationid=(\\d+)/')),
-                                               'location_id in the row does not match the path')
-                                     + throwIf(layout_unknown, 'a row in neither the nine- nor the eleven-column layout') AS location_id,
+               -- The row's location, not the path's. Some 2021 files of the Polish GIOS network
+               -- hold a neighbour's readings: location-60180-20210109.csv.gz carries 71 rows of
+               -- 60181 (its own sensor 386083 and its own name), and 60181 has no file for that
+               -- day and no copy of those readings anywhere else. The row describes itself
+               -- consistently; the path is the export's mistake. Dropping such rows would lose
+               -- them outright, and rejecting the file stopped the populate at batch 419.
+               toUInt32(location_id) + throwIf(layout_unknown, 'a row in neither the nine- nor the eleven-column layout') AS location_id,
                toUInt32(sensors_id),
                -- OrNull and one check covering both, because the order in which ClickHouse
                -- evaluates the two halves of a sum is not defined: with the plain parser, a bad

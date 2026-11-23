@@ -72,6 +72,12 @@ provider: group or filter by `units` along with `parameter`.
 `datetime + INTERVAL utc_offset MINUTE`. A file covers one local day, so its last row can be
 midnight of the next.
 
+**A row's location is the row's, not its file's.** Some 2021 files of the Polish GIOS network
+carry a neighbouring station's readings — `location-60180-20210109.csv.gz` holds 71 rows of
+location 60181, with 60181's own sensor and name, and 60181 has no file of its own for that day.
+The rows are loaded under the location they name, so `openaq_files.location_id` (taken from the
+path) and `openaq_measurements.location_id` do not always agree for those files.
+
 **Patched files and FINAL.** OpenAQ re-publishes files when it back-fills a gap, and the daily
 update reloads any file whose Last-Modified has moved. The table is a `ReplacingMergeTree` on
 `(parameter, location_id, sensor_id, datetime)`, so the newer version replaces the older at the
