@@ -1,7 +1,7 @@
 # Loads readsb "trace_full" JSON files (globe history format) into a staging table and appends them
 # to planes. This is the incremental path; the initial fill comes from the Cloud service, see
-# cloud.sh. Kept in step with the upstream pipeline in ClickHouse/marketing-etl (adsblol.sh,
-# adsbe.sh, process-file.sh) - the comments below say which of its lessons each part encodes.
+# cloud.sh. Kept in step with the upstream pipeline's loaders (adsblol.sh, adsbe.sh,
+# process-file.sh) - the comments below say which of its lessons each part encodes.
 TRACE_STRUCT="icao String, r String, t String, dbFlags Int32, noRegData Bool, ownOp String, year UInt16, timestamp Decimal64(3), desc String,
     trace Array(Tuple(Decimal64(3), Float64, Float64, String, Float32, Float32, UInt32, Int32,
         Tuple(alert Int64, alt_geom Int64, gva Int64, nac_p Int64, nac_v Int64, nic Int64, nic_baro Int64, rc Int64, sda Int64, sil Int64, sil_type String, spi Int64,

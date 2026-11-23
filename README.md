@@ -618,6 +618,5 @@ original publishers and is redistributed under each dataset's own license, state
 ## Sources
 
 The initial collection comes from the ClickHouse [example datasets](https://clickhouse.com/docs/getting-started/example-datasets),
-the [marketing-etl](https://github.com/ClickHouse/marketing-etl) pipelines and the datasets behind
-[adsb.exposed](https://adsb.exposed/) ([source](https://github.com/ClickHouse/adsb.exposed)). Licenses are
+and the datasets behind [adsb.exposed](https://adsb.exposed/) ([source](https://github.com/ClickHouse/adsb.exposed)). Licenses are
 per dataset; see each README.

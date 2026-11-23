@@ -36,9 +36,8 @@ the first day of each month) and the empty string (47.1 B) — that last one is 
 `populate/run.sh` imports from the ClickHouse service the upstream pipeline writes to, in slices of
 that table's own Morton sort key, rather than re-deriving the whole history from JSON traces —
 which would be months of downloading. `update/run.sh` then keeps it current from the archives
-directly, and `lib.sh` holds that path; it tracks the loaders in
-[ClickHouse/marketing-etl](https://github.com/ClickHouse/marketing-etl) and the comments say which
-of their hard-won fixes each part encodes.
+directly, and `lib.sh` holds that path; it tracks the upstream loaders and the comments say
+which of their hard-won fixes each part encodes.
 
 ## Example queries
 
