@@ -69,10 +69,16 @@ sensors_load_month() {
 # sensors_day_url <YYYY-MM-DD>: the archive keeps the current year at the top level as plain CSV
 # and moves past years under /<year>/ as .csv.gz; the old loader knew only the first and would
 # have reported every day from 2023 to 2025 as unpublished.
+#
+# Three tries, a minute apart, before a day counts as unpublished: a day that is "missing" for
+# more than three days is skipped, so one failed request must not be able to make it look absent.
 sensors_day_url() {
-    local d="$1" u
-    for u in "$SC_ARCHIVE/$d/" "$SC_ARCHIVE/${d:0:4}/$d/"; do
-        url_exists "$u" && { echo "$u"; return 0; }
+    local d="$1" u try
+    for try in 1 2 3; do
+        [ "$try" = 1 ] || sleep 60
+        for u in "$SC_ARCHIVE/$d/" "$SC_ARCHIVE/${d:0:4}/$d/"; do
+            url_exists "$u" && { echo "$u"; return 0; }
+        done
     done
     return 1
 }
@@ -87,10 +93,15 @@ sensors_load_day() {
     local d="$1" u n missing round qid
     u="$(sensors_day_url "$d")" || return 2
     rm -rf "$d" && mkdir "$d"
-    curl -fsS --retry 5 --max-time 600 "$u" | grep -o 'href="[^"?/]*\.csv\(\.gz\)\?"' | sed 's/^href="//; s/"$//' \
+    # The directory exists, so from here a failure is the source's, not an unpublished day. This
+    # used to return 2 on an empty listing, and an SSL EOF on the 2023-03-02 index made the
+    # populate skip that day as "missing in the archive".
+    curl -fsS --retry 5 --retry-all-errors --max-time 600 -o "$d.index" "$u" || die "$d: could not list $u"
+    grep -o 'href="[^"?/]*\.csv\(\.gz\)\?"' "$d.index" | sed 's/^href="//; s/"$//' \
         | grep -v -e '_laerm_' -e '_radiation_' > "$d.list" || true
+    rm -f "$d.index"
     n="$(wc -l < "$d.list")"
-    [ "$n" -gt 100 ] || { rm -rf "$d" "$d.list"; return 2; }
+    [ "$n" -gt 100 ] || die "$d: $u lists only $n files"
     # In parallel: one file at a time is ~6 files/s, two hours a day of the archive; 32 at once is
     # about two minutes. curl --retry does not retry every failure, so the missing are fetched again.
     # Each file is written as .part and renamed only when curl exits zero: a transfer cut short
