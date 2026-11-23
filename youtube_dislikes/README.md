@@ -5,7 +5,9 @@ removed the public dislike count: title, uploader, upload date, views, likes, di
 ads and comment flags, description. 1.98 TB uncompressed.
 
 - Source: https://archive.org/download/dislikes_youtube_2021_12_video_json_files, mirrored as zstd JSON at
-  https://clickhouse-public-datasets.s3.amazonaws.com/youtube/original/files/
+  https://clickhouse-public-datasets.s3.amazonaws.com/youtube/original/files/. The table is copied
+  from a ClickHouse Cloud service where those files were already parsed (4,557,605,031 rows), and
+  checked slice by slice against it by row count and hash.
 - Updates: none
 
 ## Tables
