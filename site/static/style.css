@@ -483,13 +483,43 @@ table.tables th.n { text-align: left; }
    in both lists. */
 table.tables td.n { text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .icons { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+/* Above everything a result draws. The result table's header cells carry inline z-indexes from
+   Play - 100 and up, and 2000 and up for a pinned column - and the result element makes no
+   stacking context of its own, so with the 50 this used to have, a `view` opened above a menu
+   put the table's header on top of it. */
 .menu {
   position: absolute; background: var(--bg); border: 1px solid var(--fg);
-  padding: 4px 0; z-index: 50; min-width: 210px;
+  padding: 4px 0; z-index: 10000; min-width: 210px;
 }
 .menu a { display: block; padding: 5px 14px; color: var(--fg); font-size: 14px; }
 .menu a:hover { background: var(--accent); color: var(--bg); text-decoration: none; }
 .menu .sep { border-top: 1px solid var(--line); margin: 4px 0; }
 .menu .lbl { padding: 4px 14px; color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
 .menu .unit { color: inherit; opacity: .6; }
+/* The result download: Play's format select, an "Other" field, and the button. */
+.menu .dlform { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; }
+.menu .dlform label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.menu .dlform select, .menu .dlform input {
+  flex: 1; font-family: inherit; font-size: 14px; padding: 3px 4px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+}
+.menu .dlform .go { font-weight: 700; }
+
+/* How to download a table too large for the browser. A <dialog> opened with showModal() sits in
+   the browser's top layer, above every z-index on the page, and brings the backdrop, Escape and
+   the focus trap with it. */
+dialog.bigdl {
+  width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--fg);
+}
+dialog.bigdl::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.bigdl > .top {
+  position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between;
+  align-items: center; gap: 10px; padding: 10px 16px; background: var(--chip-bg);
+}
+dialog.bigdl > .top .t { font-weight: 700; font-size: 16px; color: var(--header); }
+dialog.bigdl .body { padding: 4px 16px 16px; }
+dialog.bigdl p { margin: 12px 0; line-height: 1.5; }
+dialog.bigdl h3 { font-size: 15px; margin: 18px 0 6px; color: var(--header); }
+dialog.bigdl .card { border: 1px solid var(--line); margin: 6px 0; }
 footer { padding: 24px 16px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); margin-top: 30px; }
