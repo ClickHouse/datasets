@@ -126,6 +126,7 @@ one_trillion_row_challenge	benchmark
 ontime	transport
 ookla	network
 openalex	network,science
+openaq	climate,science,timeseries,geo
 openintel	network
 opsd	energy
 osm	geo
