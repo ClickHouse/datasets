@@ -56,7 +56,7 @@ pypi_live_fingerprint() {
 # The BigQuery export. Separated out because it is the slow, chargeable step and a rerun
 # within PYPI_EXPORT_MAX_AGE_HOURS reuses what is on disk rather than paying for it again.
 pypi_export() {
-    local out="$1" age b tmp n total
+    local out="$1" age b tmp n
     local buckets="${PYPI_EXPORT_BUCKETS:-8}"
     if [ -s "$out" ]; then
         age=$(( ($(date +%s) - $(stat -c %Y "$out")) / 3600 ))
@@ -76,7 +76,6 @@ pypi_export() {
     # and nothing on disk until it finishes or dies. A finished bucket is kept, so a rerun
     # picks up where it stopped.
     mkdir -p "$out.buckets"
-    total=0
     for (( b = 0; b < buckets; b++ )); do
         tmp="$out.buckets/$b.csv.gz"
         if [ -s "$tmp" ]; then
@@ -89,11 +88,14 @@ pypi_export() {
             | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
                  --format=csv --max_rows=20000000 \
             | gzip -1 > "$tmp.part" || die "the BigQuery export failed on bucket $b"
-        n="$(zcat "$tmp.part" | wc -l)"
+        # LINES, not records: a `summary` or `description` field can contain newlines, and
+        # bq quotes them correctly, so one record can span several lines - bucket 0 of pypi
+        # was 5,016,202 lines for 1,274,235 records. This is only a non-empty check; the
+        # authoritative record count comes from parse_index.py, which parses the CSV properly.
+        n="$(zcat "$tmp.part" | head -3 | wc -l)"
         [ "$n" -gt 1 ] || die "bucket $b came back empty"
         mv "$tmp.part" "$tmp"
-        total=$((total + n - 1))
-        log "bucket $((b + 1)) of $buckets: $(printf "%'d" "$((n - 1))") rows"
+        log "bucket $((b + 1)) of $buckets: $(du -h "$tmp" | cut -f1) compressed"
     done
 
     # One file, header from the first bucket only.
@@ -107,7 +109,7 @@ pypi_export() {
     done
     mv "$out.part" "$out"
     rm -rf "$out.buckets"
-    log "exported $(printf "%'d" "$total") sdist rows"
+    log "export complete: $(du -h "$out" | cut -f1) compressed"
 }
 
 pypi_run() {
