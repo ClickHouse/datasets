@@ -6,7 +6,7 @@ aggregated by [OpenAQ](https://openaq.org) from hundreds of public sources and p
 open archive on AWS.
 
 - Measurements: [`s3://openaq-data-archive`](https://docs.openaq.org/aws/about), anonymous,
-  one gzipped CSV per location per local day — 25.7 million files and roughly 8.5 billion rows across
+  one gzipped CSV per location per local day — 25.7 million files and 3.14 billion rows across
   56,534 locations (counted 2026-11-22)
 - Locations and licences: [OpenAQ API v3](https://docs.openaq.org/), which needs a free key
   (`OPENAQ_API_KEY` in `config.env`)
@@ -20,7 +20,7 @@ open archive on AWS.
 
 | Table | Rows | Description |
 |---|---|---|
-| `openaq_measurements` | ~8.5 B | One per sensor per reported time |
+| `openaq_measurements` | 3.14 B | One per sensor per reported time |
 | `openaq_locations` | tens of thousands | Every location the API knows: place, operator, provider, reference monitor or sensor, licences, and whether it is loaded |
 | `openaq_licenses` | one per licence | The licences providers publish under, with what each permits |
 | `openaq_files` | ~25.7 M | The load ledger: every archive file loaded, with its Last-Modified |
@@ -77,6 +77,11 @@ carry a neighbouring station's readings — `location-60180-20210109.csv.gz` hol
 location 60181, with 60181's own sensor and name, and 60181 has no file of its own for that day.
 The rows are loaded under the location they name, so `openaq_files.location_id` (taken from the
 path) and `openaq_measurements.location_id` do not always agree for those files.
+
+**Some rows carry the longitude twice.** 2,242 mobile-campaign locations in Korea and Hong
+Kong (2021–2022) publish `lat` equal to `lon` — `114.2069, 114.2069` — in 20,082,075 rows, 0.6%
+of the table. The real latitude is not in the archive, and these locations are not in the API
+to recover it from; they are loaded as published. `WHERE lat != lon` leaves them out of a map.
 
 **Rows without a position are skipped.** A row whose file gives neither latitude nor longitude
 is not loaded (lat and lon are not Nullable here). Three such rows were seen, from a test location
