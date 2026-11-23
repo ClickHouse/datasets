@@ -1,0 +1,43 @@
+name: File a complaint
+description: Report a problem with a dataset - copyright, licence, personal data, or wrong content.
+title: "Complaint: "
+labels: ["complaint"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues here are **public**. If your complaint involves personal information, or you would
+        rather not discuss it in the open, email **[legal@clickhouse.com](mailto:legal@clickhouse.com)**
+        instead, and include the dataset name and the records concerned.
+  - type: input
+    id: dataset
+    attributes:
+      label: Dataset
+      placeholder: e.g. hits
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of complaint
+      options:
+        - Copyright or licence
+        - Personal data or privacy
+        - Incorrect or misleading data
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: |
+        What the problem is and which tables or records it concerns. For copyright or licence
+        complaints, say what you hold the rights to and where the terms are stated.
+    validations:
+      required: true
+  - type: textarea
+    id: remedy
+    attributes:
+      label: What you would like done
+      description: e.g. remove the records, correct them, add attribution.

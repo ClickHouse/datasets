@@ -235,6 +235,7 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
 .card > .head .t { font-weight: 700; font-size: 16px; color: var(--header); }
+.card > .head .issues { display: flex; gap: 16px; font-size: 14px; white-space: nowrap; }
 /* A link to the example itself, so one can be pointed at in a message or a bug report. It
    sits immediately right of the title - `margin-right: auto` keeps the run button at the far
    end, which `justify-content: space-between` would otherwise undo by spreading three
