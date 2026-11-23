@@ -2,27 +2,56 @@
 # runner: inline
 # mode: once
 # timeout: 48h
-# Loads the 24 daily files of the Criteo 1 TB click logs, one day at a time through a staging table
-# (resumable: days already present in the table are skipped).
+# Loads the Criteo 1 TB click logs from Criteo's own Hugging Face repository, one day at a time.
+#
+# The original download (storage.googleapis.com/criteo-cail-datasets/day_N.gz) answers 403 since
+# its billing account was closed. criteo/CriteoClickLogs on Hugging Face is the same 24 days,
+# republished by Criteo as Snappy Parquet with the real dates (2015-02-15 .. 2015-03-10) in a
+# `day=` directory per day, ~250 files each, 276 GB in all.
+#
+# Each day goes into a staging table of its own and is checked against the row counts in the
+# Parquet footers before append_from_staging moves it in, so a day is either all there or absent,
+# and "is the day in the table" is the whole resume logic.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 ensure_prereqs clickhouse
 create_tables
-BASE="${CRITEO_BASE_URL:-https://storage.googleapis.com/criteo-cail-datasets}"
-COLS="label UInt8, $(seq -f 'int%g String' 1 13 | paste -sd,), $(seq -f 'cat%g String' 1 26 | paste -sd,)"
-SELECT_CATS="$(seq -f 'reinterpretAsUInt32(unhex(cat%g)) AS icat%g' 1 26 | paste -sd,)"
-SELECT_INTS="$(seq -f 'toInt32OrZero(int%g) AS int%g' 1 13 | paste -sd,)"
-for day in $(seq 0 23); do
-    d="$(sql_scalar "toDate('2000-01-01') + $day")"
-    if [ "$(ch_query "SELECT count() FROM \`$DB\`.criteo WHERE date = '$d'")" != 0 ]; then
-        log "day $day ($d) already loaded"; continue
+REPO="https://huggingface.co/datasets/criteo/CriteoClickLogs"
+API="https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/main/data"
+HF=(--max_http_get_redirects 10 --enable_url_encoding 0 --use_hive_partitioning 0)
+INTS="$(for i in $(seq 1 13); do printf 'integer_feature_%d AS int%d, ' "$i" "$i"; done | sed 's/, $//')"
+# Eight hex characters, read as one big-endian number so that hex(icat) is the source's string. The
+# throwIf is there because reinterpret on a shorter string pads in silence; it has never fired.
+CATS="$(for i in $(seq 1 26); do
+    c="categorical_feature_$i"
+    printf "CAST(reinterpretAsUInt32(reverse(unhex($c))) + throwIf(ifNull(length($c), 8) != 8 OR NOT match(ifNull($c, '00000000'), '^[0-9a-f]{8}\$'), 'not an eight-hex-char hash in $c'), 'Nullable(UInt32)') AS icat$i,\n"
+done | sed '$ s/,$//')"
+
+# The day directories, from the repository tree rather than a hard-coded range.
+DAYS="$(curl -fsS --retry 5 "$API" | ch_local --input-format JSONEachRow --structure 'path String, type String' \
+          --query "SELECT extract(path, 'day=(\\d{4}-\\d{2}-\\d{2})') FROM table WHERE type = 'directory' ORDER BY 1")"
+[ "$(wc -w <<<"$DAYS")" = 24 ] || die "expected 24 day directories, got: $DAYS"
+
+for d in $DAYS; do
+    if [ "$(ch_query "SELECT count() FROM \`$DB\`.criteo WHERE date = '$d'" --use_query_condition_cache 0)" != 0 ]; then
+        log "$d already loaded"; continue
     fi
-    log "loading day $day ($d)"
-    s="$(create_staging criteo)"
+    files="$(curl -fsS --retry 5 "$API/day=$d" | ch_local --input-format JSONEachRow --structure 'path String, type String' \
+               --query "SELECT path FROM table WHERE type = 'file' AND endsWith(path, '.parquet') ORDER BY 1")"
+    n="$(wc -l <<<"$files")"
+    [ "$n" -gt 100 ] || die "$d: only $n Parquet files listed"
+    # One url() over all of the day's files, as a {a,b,...} alternation, so the server reads them in parallel.
+    url="$REPO/resolve/main/data/day=$d/{$(sed 's|.*/||' <<<"$files" | paste -sd,)}"
+    expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")"
+    log "$d: $n files, $expected rows"
+    s="$(create_staging criteo "criteo_staging_${d//-/}")"
     ch_query "INSERT INTO \`$DB\`.\`$s\`
-        SELECT toDate('$d') AS date, label AS clicked, $SELECT_INTS, $SELECT_CATS
-        FROM url('$BASE/day_$day.gz', 'TSV', '$COLS')
-        SETTINGS input_format_tsv_empty_as_default = 1, max_insert_threads = 8, input_format_parallel_parsing = 1"
+        SELECT toDate('$d') AS date, CAST(label, 'UInt8') AS clicked, $INTS,
+               $CATS
+        FROM url('$url', Parquet)" "${HF[@]}" --max_insert_threads 8 --max_execution_time 0
+    got="$(table_rows "$s")"
+    [ "$got" = "$expected" ] || die "$d: staged $got rows, the Parquet footers say $expected; $s left for inspection"
     append_from_staging criteo "$s"
+    log "$d: $got rows appended"
 done
 log "done: $(table_rows criteo) rows"
