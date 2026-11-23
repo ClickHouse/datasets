@@ -132,6 +132,14 @@ h1 .cur { color: var(--accent); }
   border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-family: inherit;
 }
 #theme:hover { border-color: var(--accent); color: var(--accent); }
+/* The GitHub star counter, in the same box as the theme switcher and just to its left. */
+#stars {
+  float: right; margin-right: 8px; font-size: 14px; line-height: normal; padding: 4px 10px;
+  border: 1px solid var(--line); color: var(--fg);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+#stars svg { display: block; width: 14px; height: 14px; }
+#stars:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
 
 #q {
   width: 100%; padding: 12px 16px; font-size: 18px; font-family: inherit;
