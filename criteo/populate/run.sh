@@ -27,6 +27,23 @@ CATS="$(for i in $(seq 1 26); do
     printf "CAST(reinterpretAsUInt32(reverse(unhex($c))) + throwIf(ifNull(length($c), 8) != 8 OR NOT match(ifNull($c, '00000000'), '^[0-9a-f]{8}\$'), 'not an eight-hex-char hash in $c'), 'Nullable(UInt32)') AS icat$i,\n"
 done | sed '$ s/,$//')"
 
+# criteo_resolve <resolve url> -> the signed CDN URL it redirects to. Waits out a 429.
+criteo_resolve() {
+    local h code loc wait tries=0
+    while :; do
+        h="$(curl -sS -I --max-time 60 "$1" | tr -d '\r')" || h=""
+        code="$(awk 'NR == 1 {print $2}' <<<"$h")"
+        loc="$(sed -n 's/^[Ll]ocation: //p' <<<"$h")"
+        if [ "$code" = 302 ] && [[ "$loc" == https://* ]] && [[ "$loc" != *,* ]]; then
+            echo "$loc"; return 0
+        fi
+        tries=$((tries + 1))
+        [ "$tries" -lt 20 ] || { warn "cannot resolve $1: HTTP ${code:-none}"; return 1; }
+        wait="$(sed -n 's/^[Rr]etry-[Aa]fter: //p' <<<"$h")"
+        sleep "$(( ${wait:-30} + 5 ))"
+    done
+}
+
 # The day directories, from the repository tree rather than a hard-coded range.
 DAYS="$(curl -fsS --retry 5 "$API" | ch_local --input-format JSONEachRow --structure 'path String, type String' \
           --query "SELECT extract(path, 'day=(\\d{4}-\\d{2}-\\d{2})') FROM table WHERE type = 'directory' ORDER BY 1")"
@@ -41,13 +58,17 @@ for d in $DAYS; do
     n="$(wc -l <<<"$files")"
     [ "$n" -gt 100 ] || die "$d: only $n Parquet files listed"
     # One url() over all of the day's files, as a {a,b,...} alternation, so the server reads them in parallel.
-    url="$REPO/resolve/main/data/day=$d/{$(sed 's|.*/||' <<<"$files" | paste -sd,)}"
-    # Hugging Face answers 429 to anonymous clients after a few thousand requests in a few
-    # minutes (measured: about 5,700), and a day is ~250 files read with several range requests
-    # each. A failed attempt leaves only its own staging table, which the next attempt replaces.
+    # Hugging Face's /resolve/ endpoint allows an anonymous IP 3,000 requests per fixed 5-minute
+    # window (the `ratelimit-policy` header) and answers 429 after that. Every range request
+    # ClickHouse makes into a Parquet file would be one of them. So each file is resolved once,
+    # here, to the signed CDN URL it redirects to (us.aws.cdn.hf.co, valid for an hour, not
+    # counted), and ClickHouse reads those. A failed attempt leaves only its own staging table,
+    # which the next attempt replaces.
     s="criteo_staging_${d//-/}" ok=0
     for attempt in $(seq 1 "${CRITEO_TRIES:-6}"); do
-        if expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")" &&
+        if url="{$(while read -r f; do criteo_resolve "$REPO/resolve/main/$f" || exit 1; done <<<"$files" | paste -sd,)}" &&
+           [ "$(tr ',' '\n' <<<"$url" | grep -c '^{\?https://')" = "$n" ] &&
+           expected="$(ch_query "SELECT sum(num_rows) FROM url('$url', ParquetMetadata)" "${HF[@]}")" &&
            log "$d: $n files, $expected rows (attempt $attempt)" &&
            create_staging criteo "$s" >/dev/null &&
            ch_query "INSERT INTO \`$DB\`.\`$s\`
