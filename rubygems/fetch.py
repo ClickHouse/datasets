@@ -122,26 +122,39 @@ def main():
     ap.add_argument("--lines", required=True)
     ap.add_argument("--files", required=True)
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("RUBYGEMS_JOBS", "6")))
+    # Gems that downloaded cleanly and contained nothing. About 1% of RubyGems is published
+    # with an empty data.tar.gz - squatted names, abandoned first publishes - and without
+    # recording them the load cannot tell "upstream is empty" from "we failed to read it",
+    # which is the whole point of checking the output against the index.
+    ap.add_argument("--empty")
     a = ap.parse_args()
 
     work = [json.loads(l) for l in open(a.manifest, encoding="utf-8") if l.strip()]
     sink = package_lines.Sink(a.lines, a.files)
-    done = files = lines = bad = 0
+    empty_fh = open(a.empty, "a", encoding="utf-8") if a.empty else None
+    done = files = lines = bad = empty = 0
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
-            futures = [pool.submit(one, w, sink) for w in work]
+            futures = {pool.submit(one, w, sink): w for w in work}
             for fut in concurrent.futures.as_completed(futures):
+                gem = futures[fut]
                 nf, nl, err = fut.result()
                 done += 1
                 if err:
                     bad += 1
                     print("  %s" % err, file=sys.stderr)
+                elif nf == 0:
+                    empty += 1
+                    if empty_fh:
+                        empty_fh.write("%s\t%s\n" % (gem["name"], gem["version"]))
                 files += nf
                 lines += nl
     finally:
         sink.close()
-    print("%d gems, %d files, %d lines, %d with problems" % (done, files, lines, bad),
-          file=sys.stderr)
+        if empty_fh:
+            empty_fh.close()
+    print("%d gems, %d files, %d lines, %d empty upstream, %d with problems"
+          % (done, files, lines, empty, bad), file=sys.stderr)
 
 
 if __name__ == "__main__":
