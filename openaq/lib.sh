@@ -298,7 +298,12 @@ openaq_load_batch() {
                    if(wide, c7, c6) AS lon, if(wide, c9, c7) AS parameter, if(wide, c10, c8) AS units,
                    if(wide, c11, c9) AS value, _path, _time,
                    c12 != '' OR (wide AND (c6 != '' OR c8 != '')) AS layout_unknown
-            FROM (SELECT *, c10 != '' AS wide FROM ($union)))
+            FROM (SELECT *, c10 != '' AS wide FROM ($union))
+            -- A row that gives no position at all - both coordinates empty - is skipped: lat and
+            -- lon are not Nullable, and NaN is refused by the materialized map coordinates. Seen
+            -- in three rows of a test location (397216, 2022-12-04). A coordinate that is present
+            -- but not a number still fails the batch.
+            WHERE NOT (c5 = '' AND if(wide, c7, c6) = ''))
         SETTINGS input_format_csv_skip_first_lines = 1, input_format_csv_allow_variable_number_of_columns = 1, max_threads = 4, max_insert_threads = 4,
                  min_insert_block_size_rows = 8000000, min_insert_block_size_bytes = 1073741824" </dev/null; then
         mkdir -p "$WORK_DIR/failed"; touch "$WORK_DIR/failed/$name"

@@ -78,6 +78,10 @@ location 60181, with 60181's own sensor and name, and 60181 has no file of its o
 The rows are loaded under the location they name, so `openaq_files.location_id` (taken from the
 path) and `openaq_measurements.location_id` do not always agree for those files.
 
+**Rows without a position are skipped.** A row whose file gives neither latitude nor longitude
+is not loaded (lat and lon are not Nullable here). Three such rows were seen, from a test location
+(397216) on 2022-12-04; a coordinate that is present but not a number stops the load instead.
+
 **Patched files and FINAL.** OpenAQ re-publishes files when it back-fills a gap, and the daily
 update reloads any file whose Last-Modified has moved. The table is a `ReplacingMergeTree` on
 `(parameter, location_id, sensor_id, datetime)`, so the newer version replaces the older at the
