@@ -95,7 +95,7 @@ ORDER BY pm25_ugm3 DESC LIMIT 30
 ## How it is loaded
 
 Each run refreshes the location and licence metadata from the API, lists the whole archive
-with its Last-Modified times (nine parallel listings, about 11 minutes, no downloads), and loads every file of an
+with its Last-Modified times (nine parallel listings, about 11 minutes, no downloads), and loads every file of a
 location not excluded by licence whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
 the first run, then new and patched files. Files are read straight from S3 by the writer, a
 whole location or month per glob where everything in it is pending, in batches of up to 40,000
