@@ -13,10 +13,4 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse aws wget curl zstd
 create_tables
 cd "$WORK_DIR"
-d="$(ch_query "SELECT toDate(max(timestamp)) + 1 FROM \`$DB\`.sensors")"
-[ "$d" != "1970-01-02" ] || die "table is empty; run populate first"
-while [ "$d" \< "$(today_utc)" ]; do
-    rc=0; sensors_load_day "$d" || rc=$?
-    if [ $rc = 2 ]; then [ "$(sql_scalar "toDate('$d') < today() - 3")" = 1 ] && warn "$d missing in the archive; skipping" || { log "$d not published yet"; break; }; fi
-    d="$(date_add "$d" '1 DAY')"
-done
+sensors_load_days
