@@ -18,10 +18,11 @@
 #   when the first run starts, written to the state dir and reused by every later run. A slice
 #   copied on the tenth day of this load holds exactly the days a slice copied on the first did.
 #   update/run.sh takes the days after the cutoff.
-# - It has duplicate rows: a (domain, date) pair inserted twice, byte-identical, 390,751 of them
-#   in June 2024, 271,742 in September 2025 and about half of every day since the restart. The
-#   copy keeps one (LIMIT 1 BY domain, date), which is what our ReplacingMergeTree would do
-#   anyway, and the check compares against the source deduplicated the same way.
+# - It has more than one row for some (domain, date) pairs: 390,751 extra in June 2024 and
+#   271,742 in September 2025, which are second crawls of the same day hours later, and about
+#   half of every day since the restart, which are byte-identical re-inserts. One row per pair is
+#   kept - the later crawl, chosen deterministically (mc_pick in lib.sh explains why that matters)
+#   - and the check compares against the source deduplicated the same way.
 # - rank is a String there; every value is numeric (checked 2026-11-23) and toUInt32 fails loudly
 #   rather than writing a zero if that ever stops being true.
 #

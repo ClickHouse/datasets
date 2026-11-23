@@ -19,8 +19,8 @@ domains, the page text, and the HTML itself. A longitudinal record of the web si
 | `minicrawl` | 614 M | One row per site per day (see the table definition for all columns) |
 
 `log` is the curl transcript, `converted_content` the HTML re-encoded to UTF-8 from the charset the server
-declared, and `text` the visible text extracted from it. A (domain, date) pair the crawler stored twice is kept
-once.
+declared, and `text` the visible text extracted from it. There is one row per site per day: on the days in
+June 2024 and September 2025 when the crawler ran twice, the later crawl is kept.
 
 ## Full-text search
 

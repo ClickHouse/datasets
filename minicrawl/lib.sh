@@ -52,8 +52,26 @@ MC_CHECKED="date, toUInt32(rank), domain, is_idn, top_level_domain, success, len
     length(xml_namespaces), bom, html_language_full, html_language, html_language_country, length(meta), generator,
     nel_url, nel_group"
 
-# The source holds byte-identical duplicates of some (domain, date) pairs (populate/run.sh has the
-# counts); one of each is copied, and the source side of the check is deduplicated the same way.
+# The source holds more than one row for some (domain, date) pairs, and they are of two kinds. In
+# June 2024 and September 2025 the crawler ran twice on some days, hours apart - two real crawls,
+# different server_time and sometimes different pages: 342 such pairs in one 1/512 slice. Since
+# the 2026-11-20 restart the duplicates are byte-identical re-inserts. The table holds one row per
+# site per day, so one is kept: THE LATER CRAWL OF THE DAY, as the ReplacingMergeTree would keep
+# the later insert.
+#
+# The choice has to be deterministic, and that is the whole point. `LIMIT 1 BY` alone keeps an
+# arbitrary row, so the source check and the copy picked different crawls and slice 3 came back
+# with the right count and the wrong hash. So the row kept is the one with the largest
+# (server_time, hash of the checked columns) in its pair - the hash breaks ties when server_time is
+# zero or equal - and LIMIT 1 BY then only chooses among rows identical in every checked column,
+# which the check cannot tell apart. Reading the cheap columns twice at the source is the cost.
+#
+# mc_pick <condition> -> a WHERE clause selecting the kept row of every pair matching it
+mc_pick() {
+    printf '%s' "$1 AND (domain, date, (server_time, cityHash64($MC_CHECKED))) IN (
+        SELECT domain, date, max((server_time, cityHash64($MC_CHECKED)))
+        FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $1 GROUP BY domain, date)"
+}
 MC_DEDUP="LIMIT 1 BY domain, date"
 
 # minicrawl_cutoff: the last day populate copies, pinned on first use - see populate/run.sh.
@@ -69,7 +87,7 @@ minicrawl_cutoff() {
 # cloud_check <condition> -> "count<TAB>hash" of the source rows matching it, deduplicated
 cloud_check() {
     cloud_client --query "SELECT count(), sum(cityHash64(*)) FROM (
-        SELECT $MC_CHECKED FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $1 $MC_DEDUP) FORMAT TSV"
+        SELECT $MC_CHECKED FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$1") $MC_DEDUP) FORMAT TSV"
 }
 
 # local_check <table> <condition> -> the same over our table; not deduplicated, so a row copied
@@ -100,7 +118,7 @@ local_check() {
 # memory cap makes a runaway our failure - the next run redoes the slice - never the service's.
 cloud_copy_into() {
     cloud_client --max_block_size 1024 --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
-        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $2 $MC_DEDUP FORMAT Native" \
+        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
         | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
              --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
              --query "INSERT INTO \`$DB\`.\`$1\` FORMAT Native"
