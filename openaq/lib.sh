@@ -273,14 +273,22 @@ openaq_load_batch() {
                                                'location_id in the row does not match the path')
                                      + throwIf(layout_unknown, 'a row in neither the nine- nor the eleven-column layout') AS location_id,
                toUInt32(sensors_id),
-               parseDateTimeBestEffort(datetime, 'UTC')
-                   + throwIf(NOT match(datetime, '^(19[7-9]\\d|2\\d{3})-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d([+-]\\d\\d:\\d\\d|Z)\$'),
+               -- OrNull and one check covering both, because the order in which ClickHouse
+               -- evaluates the two halves of a sum is not defined: with the plain parser, a bad
+               -- value died inside it with a message about digits, before the check could name it.
+               ifNull(parseDateTimeBestEffortOrNull(datetime, 'UTC'), toDateTime(0, 'UTC'))
+                   + throwIf(parseDateTimeBestEffortOrNull(datetime, 'UTC') IS NULL
+                             OR NOT match(datetime, '^(19[7-9]\\d|2\\d{3})-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d([+-]\\d\\d:\\d\\d|Z)\$'),
                              'unexpected datetime format'),
                if(endsWith(datetime, 'Z'), 0,
                   if(substring(datetime, 20, 1) = '-', -1, 1) * (toInt16(substring(datetime, 21, 2)) * 60 + toInt16(substring(datetime, 24, 2)))),
                toFloat64(value), units, location, toFloat64(lat), toFloat64(lon), _time
         FROM (
-            SELECT c1 AS location_id, c2 AS sensors_id, c3 AS location, c4 AS datetime, c5 AS lat,
+            SELECT c1 AS location_id, c2 AS sensors_id, c3 AS location,
+                   -- Newfoundland's offsets were written with a sign on the minutes as well -
+                   -- 2016-04-13T00:30:00-02:-30 for UTC-2:30 - and the parser refuses them.
+                   -- Only a negative hour is mended; any other oddity still fails the format check.
+                   replaceRegexpOne(c4, '^(.*[-]\\d\\d):-(\\d\\d)\$', '\\\\1:\\\\2') AS datetime, c5 AS lat,
                    if(wide, c7, c6) AS lon, if(wide, c9, c7) AS parameter, if(wide, c10, c8) AS units,
                    if(wide, c11, c9) AS value, _path, _time,
                    c12 != '' OR (wide AND (c6 != '' OR c8 != '')) AS layout_unknown
@@ -309,9 +317,17 @@ openaq_load_batch() {
 # openaq_sync <script path>: the whole cycle. The script is re-entered with --batch for each batch.
 openaq_sync() {
     local script="$1" listing="$WORK_DIR/listing.tsv" batches="$WORK_DIR/batches" total failed=0
-    openaq_load_metadata
-    openaq_list_archive "$listing"
-    openaq_plan "$listing" "$batches"
+    # OPENAQ_RESUME=1 loads the batches an interrupted run left planned, skipping the twelve
+    # minutes of metadata and listing. Safe because a batch's files stay pending until it is
+    # recorded; a file patched in between is loaded in its newer form under its older
+    # Last-Modified, and the next full run simply loads it again.
+    if [ "${OPENAQ_RESUME:-0}" = 1 ] && [ -n "$(ls -A "$batches" 2>/dev/null)" ]; then
+        log "resuming the batches already planned in $batches"
+    else
+        openaq_load_metadata
+        openaq_list_archive "$listing"
+        openaq_plan "$listing" "$batches"
+    fi
     rm -rf "$WORK_DIR/failed" "$WORK_DIR/stop"
     total="$(find "$batches" -mindepth 1 -maxdepth 1 -type d | wc -l)"
     if [ "$total" = 0 ]; then log "nothing to load"; return 0; fi
