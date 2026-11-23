@@ -16,7 +16,16 @@ OPENAQ_API="https://api.openaq.org/v3"
 # Read as plain CSV, by position, every field a String converted explicitly below. CSVWithNames
 # with a structure matches by name and fills a missing column with defaults in silence; by
 # position, a reordered file trips one of the strict conversions or the location check instead.
-OPENAQ_CSV_STRUCT='location_id String, sensors_id String, location String, datetime String, lat String, lon String, parameter String, units String, value String'
+#
+# Two layouts, and a glob mixes them. Nearly every file is the nine columns
+#   location_id,sensors_id,location,datetime,lat,lon,parameter,units,value
+# but some from early 2016 carry eleven, with lat and lon each followed by an empty duplicate:
+#   location_id,sensors_id,location,datetime,lat,lat,lon,lon,parameter,units,value
+#   404,707,Soddy Daisy-404,2016-03-06T14:00:00-05:00,35.14,,-85.1697,,o3,ppm,0.039
+# A nine-column read of one of those fails with "There is no line feed. "�" found instead" - the
+# first byte of µg/m³ - which stopped the first populate after nine batches. So twelve columns
+# are read, a short row padded with empties, and a row is the wide layout when its tenth is set.
+OPENAQ_CSV_STRUCT='c1 String, c2 String, c3 String, c4 String, c5 String, c6 String, c7 String, c8 String, c9 String, c10 String, c11 String, c12 String'
 : "${OPENAQ_JOBS:=8}"
 : "${OPENAQ_BATCH_FILES:=40000}"
 : "${OPENAQ_BATCH_GLOBS:=200}"
@@ -261,7 +270,8 @@ openaq_load_batch() {
             (parameter, location_id, sensor_id, datetime, utc_offset, value, units, location, lat, lon, file_time)
         SELECT parameter,
                toUInt32(location_id) + throwIf(toUInt32(location_id) != toUInt32(extract(_path, 'locationid=(\\d+)/')),
-                                               'location_id in the row does not match the path') AS location_id,
+                                               'location_id in the row does not match the path')
+                                     + throwIf(layout_unknown, 'a row in neither the nine- nor the eleven-column layout') AS location_id,
                toUInt32(sensors_id),
                parseDateTimeBestEffort(datetime, 'UTC')
                    + throwIf(NOT match(datetime, '^(19[7-9]\\d|2\\d{3})-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d([+-]\\d\\d:\\d\\d|Z)\$'),
@@ -269,8 +279,13 @@ openaq_load_batch() {
                if(endsWith(datetime, 'Z'), 0,
                   if(substring(datetime, 20, 1) = '-', -1, 1) * (toInt16(substring(datetime, 21, 2)) * 60 + toInt16(substring(datetime, 24, 2)))),
                toFloat64(value), units, location, toFloat64(lat), toFloat64(lon), _time
-        FROM ($union)
-        SETTINGS input_format_csv_skip_first_lines = 1, max_threads = 32, max_insert_threads = 4,
+        FROM (
+            SELECT c1 AS location_id, c2 AS sensors_id, c3 AS location, c4 AS datetime, c5 AS lat,
+                   if(wide, c7, c6) AS lon, if(wide, c9, c7) AS parameter, if(wide, c10, c8) AS units,
+                   if(wide, c11, c9) AS value, _path, _time,
+                   c12 != '' OR (wide AND (c6 != '' OR c8 != '')) AS layout_unknown
+            FROM (SELECT *, c10 != '' AS wide FROM ($union)))
+        SETTINGS input_format_csv_skip_first_lines = 1, input_format_csv_allow_variable_number_of_columns = 1, max_threads = 32, max_insert_threads = 4,
                  min_insert_block_size_rows = 8000000, min_insert_block_size_bytes = 1073741824" </dev/null; then
         mkdir -p "$WORK_DIR/failed"; touch "$WORK_DIR/failed/$name"
         if [ "$(ls "$WORK_DIR/failed" | wc -l)" -ge "$OPENAQ_MAX_FAILURES" ]; then
