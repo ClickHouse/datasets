@@ -21,12 +21,12 @@ listed="$(state_get loadable_files 0)"
 assert_query "the ledger holds the files the archive listed for loadable locations ($listed)" "
     SELECT $listed > 0 AND uniqExact(path) >= 0.995 * $listed FROM $F"
 
-# The licence gate: nothing from a location that is not included, and nothing from one the API
-# does not know (whose licence therefore nobody checked). A location the API later re-licenses
-# leaves its old rows behind, and this is what notices.
-assert_query "no measurements from locations excluded by licence or unknown to the API" "
+# The licence gate: nothing from a location whose recorded licence forbids commercial use or
+# redistribution. A location the API later re-licenses leaves its old rows behind, and this is
+# what notices. (Locations the API does not know are loaded by decision - see lib.sh.)
+assert_query "no measurements from locations excluded by licence" "
     SELECT count() = 0 FROM $M
-    WHERE location_id NOT IN (SELECT id FROM $L WHERE included)"
+    WHERE location_id IN (SELECT id FROM $L WHERE NOT included)"
 
 # OpenAQ writes a day's file 72 hours after the day ends; anything older than a week is a stall.
 assert_query "measurements at most 7 days old" "SELECT max(datetime) >= now() - INTERVAL 7 DAY FROM $M"

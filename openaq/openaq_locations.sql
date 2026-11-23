@@ -1,7 +1,8 @@
 -- Every monitoring location OpenAQ knows about, from api.openaq.org/v3/locations: where it is,
 -- who runs it, whether it is a reference monitor or a low-cost sensor, and the licences its data
 -- is under. `included` says whether its measurements are in openaq_measurements; the ones whose
--- licence forbids commercial use or redistribution are not, and `excluded_because` says why.
+-- recorded licence forbids commercial use or redistribution are not, and `excluded_because` says
+-- why. A location with no licence recorded is included.
 ATTACH TABLE datasets.openaq_locations UUID 'ba297ad4-00d3-5351-a32e-95cb11d66012'
 (
     id UInt32,

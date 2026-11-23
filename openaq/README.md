@@ -25,17 +25,30 @@ open archive on AWS.
 | `openaq_licenses` | one per licence | The licences providers publish under, with what each permits |
 | `openaq_files` | ~25.7 M | The load ledger: every archive file loaded, with its Last-Modified |
 
-## What is left out, and why
+## Licences, and what is left out
 
 The archive carries no licence; each provider publishes under its own terms, and OpenAQ's
 [terms of use](https://docs.openaq.org/about/terms) make those terms binding on whoever uses the
-data. Some forbid commercial use — the ACT Government's copyright terms for the Canberra
-monitors, for one. This collection is for anyone, for any purpose, so a location's measurements
-are loaded only if it has at least one licence recorded and **every** licence it lists allows
-both commercial use and redistribution. The rest are listed in `openaq_locations` with
-`included = false` and the reason in `excluded_because` — `queries/05` totals them — and their
-measurements are not in `openaq_measurements`. A location in the archive that the API does not
-know at all is out too: nobody can say what its terms are.
+data. OpenAQ records twelve licences (`openaq_licenses`), and as of 2026-11-23 exactly one of
+them forbids anything: the ACT Government's copyright terms, which do not allow commercial use,
+cover four monitors in Canberra. **A location whose recorded licence forbids commercial use or
+redistribution is left out** — listed in `openaq_locations` with `included = false` and the
+reason in `excluded_because` (`queries/05`), with no rows in `openaq_measurements`.
+
+Everything else is in, including two groups whose terms OpenAQ does not record:
+
+| | Locations | Share of the archive's files |
+|---|---|---|
+| Licence recorded, permits commercial use and redistribution | 19,644 | 77% |
+| **No licence recorded** — all of China (ChinaAQIData), Korea, India's CPCB, Chile, Thailand, the Netherlands, Taiwan and more | 6,094 | 17.5% |
+| **Not in the API at all** — mostly retired (747 reported in the last 30 days) | 30,792 | 5.4% |
+| ACT Government, excluded | 4 | 0.03% |
+
+Leaving out the unlicensed groups would have removed whole countries over an empty field.
+They are published openly by OpenAQ on AWS Open Data, under terms in which data publishers
+grant OpenAQ the right to redistribute; if you build on them commercially, check the original
+provider's terms. `openaq_locations.license_names` is empty for the first group, and the second
+has no row in `openaq_locations`.
 
 Licences are judged per location, not per period: a location that was under a restrictive
 licence for part of its history is excluded for all of it.
@@ -83,7 +96,7 @@ ORDER BY pm25_ugm3 DESC LIMIT 30
 
 Each run refreshes the location and licence metadata from the API, lists the whole archive
 with its Last-Modified times (nine parallel listings, about 11 minutes, no downloads), and loads every file of an
-included location whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
+location not excluded by licence whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
 the first run, then new and patched files. Files are read straight from S3 by the writer, a
 whole location or month per glob where everything in it is pending, in batches of up to 40,000
 files, eight at a time. Parsing is strict: a non-numeric value, a timestamp in an unexpected

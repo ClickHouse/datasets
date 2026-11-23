@@ -82,10 +82,17 @@ openaq_load_metadata() {
     [ "$(table_rows "$s")" -gt 0 ] || die "the API returned no licences"
     replace_from_staging openaq_licenses "$s"
 
-    # A location may be loaded only if it has at least one licence and every licence it lists is
-    # known and allows both commercial use and redistribution: this collection is published for
-    # anyone, for any purpose, and OpenAQ's terms make provider terms binding on users. A
-    # location with no licence recorded has terms nobody can check, so it is out as well.
+    # A location is left out when a licence recorded for it forbids commercial use or
+    # redistribution: this collection is published for anyone, for any purpose, and OpenAQ's
+    # terms make provider terms binding on users. On 2026-11-23 that was one licence of twelve -
+    # the ACT Government's, four Canberra stations. A licence id the API does not describe is
+    # left out too, since nobody can say what it permits.
+    #
+    # A location with no licence recorded is loaded, and so is one the API does not know at all.
+    # That was a decision, taken 2026-11-23 with the numbers in front of it: they are 23% of the
+    # archive's files - every Chinese, Korean and Indian (CPCB) station among them - and OpenAQ
+    # publishes them openly on AWS Open Data under terms in which publishers grant it the right
+    # to redistribute. Leaving them out would have removed whole countries over an empty field.
     s="$(create_staging openaq_locations)"
     ch_insert_local "$s" "
         WITH lic AS (
@@ -96,8 +103,7 @@ openaq_load_metadata() {
             ARRAY JOIN JSONExtractArrayRaw(json, 'results') AS r),
         (SELECT mapFromArrays(groupArray(id), groupArray(why)) FROM lic) AS why_by_id
         SELECT *,
-               multiIf(empty(license_ids), 'no licence recorded',
-                       NOT arrayAll(i -> mapContains(why_by_id, i), license_ids), 'a licence the API does not describe',
+               multiIf(NOT arrayAll(i -> mapContains(why_by_id, i), license_ids), 'a licence the API does not describe',
                        arrayStringConcat(arrayFilter(x -> x != '',
                            arrayMap((i, n) -> if(why_by_id[i] = '', '', concat(n, ' ', why_by_id[i])), license_ids, license_names)), '; ')
                ) AS excluded_because,
@@ -182,7 +188,7 @@ openaq_plan() {
         INSERT INTO listing FROM INFILE '$listing' FORMAT TSV;
         SELECT 'listed', uniqExact(location_id), count() FROM listing
         UNION ALL SELECT 'loadable', uniqExact(location_id), count() FROM listing
-            WHERE location_id IN (SELECT id FROM \`$DB\`.openaq_locations WHERE included)
+            WHERE location_id NOT IN (SELECT id FROM \`$DB\`.openaq_locations WHERE NOT included)
         UNION ALL SELECT 'unknown to the API', uniqExact(location_id), count() FROM listing
             WHERE location_id NOT IN (SELECT id FROM \`$DB\`.openaq_locations)
         INTO OUTFILE '$WORK_DIR/plan-summary.tsv' TRUNCATE FORMAT TSV;
@@ -194,7 +200,7 @@ openaq_plan() {
                    count() OVER (PARTITION BY location_id) AS lt,
                    count() OVER (PARTITION BY location_id, month) AS mt
             FROM listing
-            WHERE location_id IN (SELECT id FROM \`$DB\`.openaq_locations WHERE included))
+            WHERE location_id NOT IN (SELECT id FROM \`$DB\`.openaq_locations WHERE NOT included))
         WHERE (path, file_time) NOT IN (SELECT path, file_time FROM \`$DB\`.openaq_files)
         ORDER BY location_id, path
         INTO OUTFILE '$pending' TRUNCATE FORMAT TSV" || die "planning failed"
