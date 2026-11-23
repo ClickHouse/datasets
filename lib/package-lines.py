@@ -78,6 +78,10 @@ LANGUAGES = {
     # the gentoo dataset is to count them: an ebuild is one package's recipe, an eclass is the
     # shared build logic several thousand of them inherit.
     "ebuild": "Ebuild", "eclass": "Eclass",
+    # Arch's. `.install` is a bash hook script that runs around installation; a file named
+    # exactly `install` is still the documentation file NAMES maps to Text, because the
+    # whole-name table is consulted first.
+    "srcinfo": "SRCINFO", "install": "Shell",
 }
 # Whole-name matches, for the files that carry their type in the name and not an extension.
 NAMES = {
@@ -86,6 +90,7 @@ NAMES = {
     "cmakelists.txt": "CMake", "configure": "Shell", "configure.ac": "M4", "configure.in": "M4",
     "description": "DCF", "namespace": "R", "license": "Text", "licence": "Text",
     "readme": "Text", "news": "Text", "copying": "Text", "install": "Text", "authors": "Text",
+    "pkgbuild": "PKGBUILD", ".srcinfo": "SRCINFO", "apkbuild": "APKBUILD",
 }
 
 
