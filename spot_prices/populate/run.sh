@@ -70,6 +70,12 @@ main() {
         warn "no FGCS artifact; skipping the placement scores"
     fi
 
+    # The Cloud mirror fills the event feed from where the JSON archive stops (2024-06-08) to
+    # wherever that collector reached - and every other silence in our own feed that it covers.
+    # Before the API backfill, which is the part that can still be re-fetched next week.
+    log "filling the AWS event feed's holes from the Cloud mirror"
+    spot_import_cloud || warn "Cloud mirror: not finished; re-run populate or let update resume it"
+
     if command -v aws >/dev/null 2>&1 && aws sts get-caller-identity >/dev/null 2>&1; then
         log "backfilling the 90 days the API still remembers"
         for i in $(seq 90 -1 0); do

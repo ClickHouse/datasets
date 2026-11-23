@@ -49,6 +49,17 @@ assert_query "all three clouds are present" \
 assert_query "the AWS event history still reaches back to 2014" \
     "SELECT min(date) <= '2014-05-01' FROM \`$DB\`.spot_prices WHERE source = 'aws-api'"
 
+# The 2024-06 .. 2026-01 stretch exists only because the Cloud mirror filled it, and the mirror's
+# own longest silence there is twelve minutes. An hour without a single AWS event anywhere in it
+# means a window was lost - or a monthly unit landed short and the ledger was written anyway.
+assert_query "the AWS event feed has no hour-long silence between 2024-03-10 and 2026-01-07" "
+    SELECT max(nt - t) < 3600 FROM (
+        SELECT t, leadInFrame(t) OVER (ORDER BY t ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nt
+        FROM (SELECT DISTINCT time AS t FROM \`$DB\`.spot_prices
+              WHERE cloud = 'aws' AND source = 'aws-api'
+                AND time >= '2024-03-10 06:36:16' AND time <= '2026-01-07 05:34:20'))
+    WHERE nt > t"
+
 assert_query "every ledger unit has rows in the table" "
     SELECT count() = 0 FROM (
         SELECT unit, first_time, last_time FROM \`$DB\`.spot_prices_sources FINAL

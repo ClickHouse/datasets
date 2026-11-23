@@ -11,6 +11,8 @@ output of the same API, in the formats its successive command-line tools emitted
     `ec2-describe-spot-price-history` tool (2014-2015, 2017-2022)
   * `SpotPriceHistory` JSON from the current `aws ec2 describe-spot-price-history`
     (2024)
+  * the same API's records as collected by ClickHouse into a ClickHouse Cloud
+    table (2024-06 to 2026-01, and any later gap in the live collection)
 
 This is factual price information published by AWS through an open API.
 
