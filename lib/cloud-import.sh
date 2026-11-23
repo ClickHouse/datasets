@@ -118,6 +118,48 @@ cloud_copy() {
     local src="$1" dst="$2" key="$3" sample="$4" n="${5:-32}" filter="${6:-1}"
     local par="${CLOUD_PARALLEL:-4}" bounds=() i lo hi last cond got marks
 
+    # THE SOURCE IS LIVE. adsb's service is fed continuously by the adsb.exposed pipeline -
+    # measured at 21 rows a second into the 1% sample alone, so about 2,000 a second into the
+    # full table. A copy that takes days therefore finishes against a source that has moved on,
+    # and the exact-total check below can never be satisfied: planes_sample100 came out
+    # 2,862,478 rows short, which is 1.54 days of ingest and exactly the age of its slices.
+    # Nothing was lost; the question was unanswerable.
+    #
+    # So a copy is pinned to a WATERMARK. CLOUD_WATERMARK names a monotonic column - `time` for
+    # adsb - and the ceiling is taken once, from the source, and then applied to every slice and
+    # to both sides of every count. It is written next to the marks and REUSED BY A RESUMED RUN,
+    # which is the part that matters: slices copied on Friday and slices copied on Monday have to
+    # share one ceiling or the totals cannot agree.
+    #
+    # THE WATERMARK BOUNDS THE QUESTION, NOT THE COPY. Slices still take everything in their
+    # range, because the alternative is worse: a slice copied today under a ceiling of Friday
+    # would hold three days less than its neighbours, and adsb's update seeds its ledger from
+    # "dates present in planes" - so a date present in most of the key space and missing from
+    # one slice would be recorded as loaded and never filled. The update's own comment calls
+    # that hole "permanent and silent".
+    #
+    # Instead both COUNTS are taken under the watermark. Slices are disjoint and cover the key
+    # space, and every slice ran after the watermark, so each one necessarily holds every row
+    # below it - the two sides must then agree exactly. Rows above the watermark are extra,
+    # ragged, and the business of the incremental update rather than of this check.
+    #
+    # Without CLOUD_WATERMARK the behaviour is exactly as before, for sources that do not move.
+    local wm_col="${CLOUD_WATERMARK:-}" wm_file="$WORK_DIR/$dst.watermark" wm=""
+    if [ -n "$wm_col" ]; then
+        if [ -s "$wm_file" ]; then
+            wm="$(cat "$wm_file")"
+            log "$dst: verifying against the pinned watermark $wm_col <= '$wm'"
+        else
+            # A fresh copy pins at the source's current maximum. A copy already under way must
+            # be given a watermark that PRECEDES its earliest slice, by writing the file.
+            wm="$(cloud_client --query "SELECT max($wm_col) FROM \`$CLOUD_DB\`.\`$src\`")" \
+                || die "$dst: could not read the watermark from the source"
+            [ -n "$wm" ] || die "$dst: the source returned an empty watermark"
+            mkdir -p "$WORK_DIR"; printf '%s' "$wm" > "$wm_file"
+            log "$dst: pinned verification at $wm_col <= '$wm'"
+        fi
+    fi
+
     mapfile -t bounds < <(cloud_bounds "$sample" "$key" "$n" "$WORK_DIR/$dst.bounds" "$filter") \
         || die "$dst: could not compute bounds"
     bounds=(0 "${bounds[@]}" 18446744073709551615)
@@ -149,10 +191,19 @@ cloud_copy() {
     # of them landed, our total must equal the source's exactly - boundary drift moves rows
     # between slices and cannot change the sum.
     local src_total our_total
-    src_total="$(cloud_client --query "SELECT count() FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter")" || die "$dst: could not count the source"
-    our_total="$(table_rows "$dst")"
+    local wm_cond=""; [ -n "$wm" ] && wm_cond=" AND $wm_col <= '$wm'"
+    src_total="$(cloud_client --query "SELECT count() FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter$wm_cond")" || die "$dst: could not count the source"
+    # Count OUR side under the watermark too. Without this the comparison is still against a
+    # moving target: the source is pinned and we are not, so any row that arrived after the
+    # watermark - and a resumed copy will have picked some up - counts on one side only.
+    if [ -n "$wm" ]; then
+        our_total="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\`${wm_cond:+ WHERE $wm_col <= '$wm'}")" \
+            || die "$dst: could not count our side under the watermark"
+    else
+        our_total="$(table_rows "$dst")"
+    fi
     [ "$our_total" = "$src_total" ] || die "$dst: holds $our_total rows against the source's $src_total"
-    log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, exactly matching the source"
+    log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, exactly matching the source${wm:+ as of $wm}"
 }
 
 # cloud_copy_small <src table> <dst table>

@@ -25,6 +25,10 @@ dataset_init
 source "$REPO_ROOT/lib/cloud-import.sh"
 ensure_prereqs clickhouse
 export CLOUD_PREFIX=ADSB
+# The service is fed continuously - about 2,000 rows a second - so the completeness check is
+# pinned to a watermark on `time`. See cloud_copy in lib/cloud-import.sh for why it bounds the
+# question rather than the copy.
+export CLOUD_WATERMARK="${CLOUD_WATERMARK:-time}"
 cloud_require
 create_tables
 mkdir -p "$WORK_DIR"
