@@ -56,7 +56,8 @@ pypi_live_fingerprint() {
 # The BigQuery export. Separated out because it is the slow, chargeable step and a rerun
 # within PYPI_EXPORT_MAX_AGE_HOURS reuses what is on disk rather than paying for it again.
 pypi_export() {
-    local out="$1" age
+    local out="$1" age b tmp n total
+    local buckets="${PYPI_EXPORT_BUCKETS:-8}"
     if [ -s "$out" ]; then
         age=$(( ($(date +%s) - $(stat -c %Y "$out")) / 3600 ))
         if [ "$age" -lt "${PYPI_EXPORT_MAX_AGE_HOURS:-24}" ]; then
@@ -66,17 +67,47 @@ pypi_export() {
     fi
     [ -n "${BQ_BILLING_PROJECT:-}" ] \
         || die "BQ_BILLING_PROJECT is unset; run lib/bigquery-credentials.sh (see docs/bigquery-credentials.md)"
-    bq --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --dry_run \
+    bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --dry_run \
        "SELECT 1" >/dev/null 2>&1 \
         || die "bq cannot create jobs as the service account; run lib/bigquery-credentials.sh"
-    log "exporting PyPI's sdist index from BigQuery (10.2 M rows, about half an hour)"
-    # The query goes in on STDIN, not as an argument. The file starts with a `--` SQL comment
-    # and bq's flag parser takes that for a flag: "unknown command line flag '-- One row per'".
-    bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --format=csv \
-       --max_rows=20000000 < "$DATASET_DIR/sql/newest_sdists.sql" \
-       | gzip -1 > "$out.part" || die "the BigQuery export failed"
-    [ "$(zcat "$out.part" | head -2 | wc -l)" -eq 2 ] || die "the BigQuery export came back empty"
+
+    # One query per bucket. See sql/newest_sdists.sql for why this is split at all: bq holds
+    # every row in memory before emitting any, so a single 10.2 M-row export is 5+ GB of RSS
+    # and nothing on disk until it finishes or dies. A finished bucket is kept, so a rerun
+    # picks up where it stopped.
+    mkdir -p "$out.buckets"
+    total=0
+    for (( b = 0; b < buckets; b++ )); do
+        tmp="$out.buckets/$b.csv.gz"
+        if [ -s "$tmp" ]; then
+            log "bucket $((b + 1)) of $buckets: already exported"
+            continue
+        fi
+        log "exporting bucket $((b + 1)) of $buckets from BigQuery"
+        sed -e "s/__BUCKETS__/$buckets/g" -e "s/__BUCKET__/$b/g" \
+            "$DATASET_DIR/sql/newest_sdists.sql" \
+            | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
+                 --format=csv --max_rows=20000000 \
+            | gzip -1 > "$tmp.part" || die "the BigQuery export failed on bucket $b"
+        n="$(zcat "$tmp.part" | wc -l)"
+        [ "$n" -gt 1 ] || die "bucket $b came back empty"
+        mv "$tmp.part" "$tmp"
+        total=$((total + n - 1))
+        log "bucket $((b + 1)) of $buckets: $(printf "%'d" "$((n - 1))") rows"
+    done
+
+    # One file, header from the first bucket only.
+    : > "$out.part"
+    for (( b = 0; b < buckets; b++ )); do
+        if [ "$b" -eq 0 ]; then
+            cat "$out.buckets/$b.csv.gz" >> "$out.part"
+        else
+            zcat "$out.buckets/$b.csv.gz" | tail -n +2 | gzip -1 >> "$out.part"
+        fi
+    done
     mv "$out.part" "$out"
+    rm -rf "$out.buckets"
+    log "exported $(printf "%'d" "$total") sdist rows"
 }
 
 pypi_run() {
