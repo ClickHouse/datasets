@@ -103,6 +103,22 @@ sql = sql.replace('__ST_BYTES__', 'st.bytes' if has_sizes else '0')
 sql = sql.replace('__ST_BYTES_U__', 'st.bytes_uncompressed' if has_uncompressed else '0')
 print('recorded sizes: ' + ('available' if has_sizes else 'not on this server yet, showing live only')
       + '; uncompressed: ' + ('available' if has_uncompressed else 'not published yet, live only'))
+
+# The writer's published record of when each table last received rows (and its size, an hour old
+# at most). Probed the same way: a server attached before table_stats was published must still
+# serve pages, just without the update times. Either way the result has the same columns.
+try:
+    has_stats = q("SELECT count() FROM system.tables WHERE database = 'datasets'"
+                  " AND name = 'table_stats'") == '1'
+except Exception:
+    has_stats = False
+sql = sql.replace('__STATS__',
+    "(SELECT table, last_update, rows, bytes, bytes_uncompressed FROM datasets.table_stats"
+    " WHERE time = (SELECT max(time) FROM datasets.table_stats))" if has_stats else
+    "(SELECT '' AS table, toDateTime(0) AS last_update, toUInt64(0) AS rows,"
+    " toUInt64(0) AS bytes, toUInt64(0) AS bytes_uncompressed LIMIT 0)")
+print('update times: ' + ('from datasets.table_stats' if has_stats
+                          else 'table_stats not attached here yet, not shown'))
 # Split on semicolons that end a statement, keeping string literals intact.
 stmts, cur, i, n = [], [], 0, len(sql)
 while i < n:

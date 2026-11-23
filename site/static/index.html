@@ -34,6 +34,7 @@ document.documentElement.setAttribute('data-theme', t ||
     <th class="n sortable" data-sort="bytes">size</th>
     <th class="n sortable" data-sort="bytes_uncompressed">uncompressed</th>
     <th class="n sortable" data-sort="tables">tables</th>
+    <th class="n sortable" data-sort="updated" title="When rows last arrived in any of its tables">updated</th>
   </tr></thead>
   <tbody id="rows"></tbody>
   <tfoot id="total"></tfoot>
@@ -156,7 +157,8 @@ document.documentElement.setAttribute('data-theme', t ||
   }
 
   /* Sorting is by one figure at a time and always descending - the question a size column
-     answers is "which are the big ones", never "which are the smallest". Clicking the column
+     answers is "which are the big ones", never "which are the smallest", and the one the
+     updated column answers is "what changed lately". Clicking the column
      that is already sorted returns the list to its default order, alphabetical by name. */
   let sortBy = null;
   const elHead = D.$('table.list thead');
@@ -189,7 +191,11 @@ document.documentElement.setAttribute('data-theme', t ||
       '<td class="n">' + D.rows(sum('rows')) + '</td>' +
       '<td class="n">' + D.bytes(sum('bytes')) + '</td>' +
       '<td class="n">' + D.bytes(sum('bytes_uncompressed')) + '</td>' +
-      '<td class="n">' + sum('tables') + '</td></tr>';
+      '<td class="n">' + sum('tables') + '</td>' +
+      /* Not a sum: the newest of them, so a filtered list says how current the freshest
+         dataset in it is. */
+      '<td class="n">' + D.updated(Math.max(0, ...hits.map(r => Number(r.updated || 0)))) +
+      '</td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
@@ -201,9 +207,10 @@ document.documentElement.setAttribute('data-theme', t ||
         '<td class="n bar"' + bar(r.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
             (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
+        '<td class="n">' + D.updated(r.updated) + '</td>' +
       '</tr>' +
-      '<tr class="desc"><td colspan="6">' + context(r, term) + '</td></tr>').join('') ||
-      '<tr class="top"><td colspan="6">Nothing matches.</td></tr>';
+      '<tr class="desc"><td colspan="7">' + context(r, term) + '</td></tr>').join('') ||
+      '<tr class="top"><td colspan="7">Nothing matches.</td></tr>';
   }
 
   q.addEventListener('input', render);

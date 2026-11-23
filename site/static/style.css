@@ -119,6 +119,8 @@ header { border-bottom: 2px solid var(--fg); padding: 18px 16px 14px; margin-bot
 .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
 .titlerow .meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
 .cadence { color: var(--dim); font-size: 13px; white-space: nowrap; }
+/* A relative time, with the exact one on hover; never broken across a line. */
+.updated { white-space: nowrap; cursor: help; }
 /* "datasets / name", GitHub-style: the collection in magenta, the dataset in the link colour,
    so the two halves of the path are told apart by hue rather than by weight alone. */
 h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: 0.5px; color: var(--magenta); }
@@ -478,6 +480,8 @@ button:disabled { opacity: .5; cursor: default; }
    cell stretch the table - and the page - to the width of the widest result. */
 table.tables { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.tables col.w { width: 15%; }
+/* The last update: "23 h ago" or a date, never longer than either. */
+table.tables col.wu { width: 12%; }
 /* Name on the left, its actions pushed to the right of the same cell. */
 table.tables td.namecell { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 table.tables td code { overflow-wrap: anywhere; }

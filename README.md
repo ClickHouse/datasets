@@ -437,7 +437,8 @@ BUCKET/
                            definitions readers attach, and nothing else. Written by lib/publish.sh.
   data/<dataset>/          one plain_rewritable disk per dataset, holding that dataset's tables. Object keys
                            are opaque; ClickHouse keeps the path mapping under <prefix>/__meta/
-  data/monitoring/         the datasets.monitoring health table
+  data/monitoring/         the datasets.monitoring health table, and datasets.table_stats: when every table
+                           last received rows, and its size, snapshotted hourly
   raw/<dataset>/...        original source files where they are worth keeping (gharchive hours, pageview dumps,
                            TLC parquet, repository archives, ...), as plain files readable with s3()
 ```
@@ -453,6 +454,7 @@ lib/                       shared shell library and tooling
   cron.sh                  generates /etc/cron.d/datasets from the script headers
   ec2.sh                   the shared EC2 machine (create/resize/exec via SSM), IAM bootstrap, spot fleets
   monitor-all.sh           runs all monitors, records results into datasets.monitoring
+  record-stats.sh          records when every table last received rows, and its size, into datasets.table_stats
   verify.sh                attaches a dataset anonymously in a throwaway clickhouse-local and runs its queries
   table-uuid.sh            deterministic UUID for a table name
   writer-disks.sh          generates the writer's config.d: one writable disk per dataset

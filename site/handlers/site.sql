@@ -28,6 +28,15 @@
 -- the server has those columns, and 0 where it does not. A published schema only changes when
 -- the whole database is republished, so a handler that referenced the columns unconditionally
 -- broke every page on any server that had not caught up yet.
+--
+-- __STATS__ is the same idea for datasets.table_stats, the writer's hourly snapshot of when
+-- every table last received rows and how big it is (infra/writer/table_stats.sql): the latest
+-- snapshot where the server has the table, and an empty relation of the same shape where it
+-- does not, so the pages show no update times rather than fail. It is the only source of the
+-- update time - a reader has no way to see it for itself - and the preferred source of the
+-- recorded sizes, being an hour old at most where site_tables' are as old as the last
+-- `site populate`. Both come out of the published data, so the site needs nothing from the
+-- writer but the bucket.
 
 DROP HANDLER IF EXISTS site_index;
 DROP HANDLER IF EXISTS site_dataset;
@@ -157,12 +166,16 @@ WITH
     sizes AS
     (
         SELECT st.dataset                              AS name,
-               sum(ifNull(t.total_rows,  __ST_ROWS__))  AS rows,
-               sum(ifNull(t.total_bytes, __ST_BYTES__)) AS bytes,
-               sum(ifNull(t.total_bytes_uncompressed, __ST_BYTES_U__)) AS bytes_uncompressed,
+               sum(ifNull(t.total_rows,  if(u.table != '', u.rows, __ST_ROWS__)))  AS rows,
+               sum(ifNull(t.total_bytes, if(u.table != '', u.bytes, __ST_BYTES__))) AS bytes,
+               sum(ifNull(t.total_bytes_uncompressed,
+                          if(u.table != '', u.bytes_uncompressed, __ST_BYTES_U__))) AS bytes_uncompressed,
+               -- When rows last arrived in any of its tables. See __STATS__ at the top.
+               max(toUInt32(u.last_update))            AS last_update,
                count()                                 AS n_tables
         FROM datasets.site_tables AS st FINAL
         LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
+        LEFT JOIN __STATS__ AS u ON u.table = st.name
         GROUP BY st.dataset
     ),
     rows AS
@@ -172,10 +185,11 @@ WITH
                      -- has to mean the documentation, not just the title.
                      d.readme,
                      d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0),
-                     ifNull(s.bytes_uncompressed, 0), ifNull(s.n_tables, 0)
+                     ifNull(s.bytes_uncompressed, 0), ifNull(s.n_tables, 0),
+                     ifNull(s.last_update, 0)
                )::Tuple(name String, title String, summary String, doc String,
                         tags Array(String), rows UInt64, bytes UInt64,
-                        bytes_uncompressed UInt64, tables UInt64) AS r
+                        bytes_uncompressed UInt64, tables UInt64, updated UInt32) AS r
         FROM datasets.site_datasets AS d FINAL
         LEFT JOIN sizes AS s ON s.name = d.name
         ORDER BY d.name
@@ -213,12 +227,17 @@ WITH
 
     tbls AS
     (
-        SELECT tuple(st.name, ifNull(t.total_rows, __ST_ROWS__), ifNull(t.total_bytes, __ST_BYTES__),
-                     ifNull(t.total_bytes_uncompressed, __ST_BYTES_U__), st.attach_sql)
+        SELECT tuple(st.name,
+                     ifNull(t.total_rows,  if(u.table != '', u.rows, __ST_ROWS__)),
+                     ifNull(t.total_bytes, if(u.table != '', u.bytes, __ST_BYTES__)),
+                     ifNull(t.total_bytes_uncompressed,
+                            if(u.table != '', u.bytes_uncompressed, __ST_BYTES_U__)),
+                     toUInt32(u.last_update), st.attach_sql)
                ::Tuple(name String, rows UInt64, bytes UInt64, bytes_uncompressed UInt64,
-                       create String) AS r
+                       updated UInt32, create String) AS r
         FROM datasets.site_tables AS st FINAL
         LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
+        LEFT JOIN __STATS__ AS u ON u.table = st.name
         WHERE st.dataset = {ds:String}
         ORDER BY st.name
     ),

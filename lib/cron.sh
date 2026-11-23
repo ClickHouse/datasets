@@ -97,6 +97,12 @@ EOF
     # AGAIN, sequentially, to record the results - overlapping the two doubles the load at
     # exactly the hour that already proved too heavy.
     printf '%s %s cd %s && lib/monitor-all.sh --record >/dev/null 2>&1\n' "0 9 * * *" "$user" "$repo"
+    # When every table last received rows, and its size, into the published datasets.table_stats
+    # - how a reader, the website included, knows how current the collection is. Hourly, so that a
+    # dataset updated every hour does not read as a day stale; a fraction of a second each time.
+    # Not tied to the dataset list, for the same reason as the line above, and because a static
+    # dataset is never scheduled yet still needs its row.
+    printf '%s %s cd %s && lib/record-stats.sh >/dev/null 2>&1\n' "55 * * * *" "$user" "$repo"
 }
 
 cmd="${1:-render}"; shift || true

@@ -55,6 +55,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
   /* Tags and cadence sit beside the name, on the title row; the line below is the description
      alone. The cron expression is said in words - "10 * * * *" is "every hour", and the ten
      past is a slot chosen to spread the load, not something to read. */
+  const lastUpdate = Math.max(0, ...P.tables.map(t => Number(t.updated || 0)));
   D.$('#meta').innerHTML =
     /* Each tag links to the list filtered by it. A fragment, not a query parameter: ClickHouse
        reads an unknown query parameter as a setting and answers UNKNOWN_SETTING. */
@@ -62,7 +63,11 @@ query editor and result table are the ones from the server's own Play UI.</foote
                     D.esc(t) + '</a>').join(' ') +
     '<span class="cadence">' + D.esc(
       P.update_mode === 'cron' ? 'updated ' + D.cadence(P.schedule)
-      : P.update_mode === 'daemon' ? 'updated continuously' : 'static') + '</span>';
+      : P.update_mode === 'daemon' ? 'updated continuously' : 'static') +
+      /* The schedule says how often it is meant to change; this says when it last did - the
+         newest of its tables. For a static dataset that is when it was loaded. */
+      (lastUpdate ? ' &middot; ' + (P.update_mode === 'static' ? 'loaded ' : 'last ') +
+                    D.updated(lastUpdate) : '') + '</span>';
   D.$('#sub').textContent = P.title;
 
   /* Highlight a block of SQL in place. Play's lexer is WebAssembly and loads on first use, so
@@ -124,11 +129,13 @@ query editor and result table are the ones from the server's own Play UI.</foote
          width of the widest result. Fixed widths make the cell definite, which is also what lets
          the result cap itself at 100% and scroll inside. */
       '<table class="tables"><colgroup><col><col class="w"><col class="w"><col class="w">' +
+      '<col class="wu">' +
       '</colgroup><thead><tr>' +
         '<th>table</th>' +
         '<th class="n sortable' + on('rows') + '" data-sort="rows">rows</th>' +
         '<th class="n sortable' + on('bytes') + '" data-sort="bytes">size</th>' +
         '<th class="n sortable' + on('bytes_uncompressed') + '" data-sort="bytes_uncompressed">uncompressed</th>' +
+        '<th class="n sortable' + on('updated') + '" data-sort="updated" title="When rows last arrived">updated</th>' +
         '</tr></thead><tbody>' + list.map(t =>
         /* The actions sit with the name they act on, at the right of its column, rather than in
            a column of their own at the far end of the row. */
@@ -141,8 +148,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
         '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
         '<td class="n bar"' + bar(t.bytes, maxBytes, byteScales) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
         '<td class="n bar"' + bar(t.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
-            (t.bytes_uncompressed ? D.bytes(t.bytes_uncompressed) : '') + '</td></tr>' +
-        '<tr class="viewrow"><td colspan="4"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
+            (t.bytes_uncompressed ? D.bytes(t.bytes_uncompressed) : '') + '</td>' +
+        '<td class="n">' + D.updated(t.updated) + '</td></tr>' +
+        '<tr class="viewrow"><td colspan="5"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
       ).join('') + '</tbody></table></div>';
   }
   renderTables();

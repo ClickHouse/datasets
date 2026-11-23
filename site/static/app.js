@@ -103,6 +103,27 @@ function bytes(n) {
   return (n < 10 && i ? n.toFixed(2) : n < 100 && i ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
 }
 
+/* When rows last arrived, from seconds since the epoch (site_tables.last_update; 0 is unknown).
+
+   Said relative to now, because the question is "is this current" and "3 h ago" answers it where
+   a timestamp makes the reader do the subtraction - and in their own time zone, which a server
+   formatting the string could not know. Past two months the age stops being the interesting part
+   and the date is shown instead. The exact time, in UTC, is on hover. */
+function updated(ts) {
+  ts = Number(ts || 0);
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const exact = d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
+  const text =
+    s < 120 ? 'just now'
+    : s < 3600 ? Math.floor(s / 60) + ' min ago'
+    : s < 48 * 3600 ? Math.floor(s / 3600) + ' h ago'
+    : s < 60 * 86400 ? Math.floor(s / 86400) + ' days ago'
+    : d.toISOString().slice(0, 10);
+  return '<span class="updated" title="last updated ' + exact + '">' + text + '</span>';
+}
+
 /* ---------- running a query ----------
 
    Play's result element is a streaming sink: `clear()`, then one `update()` per line of a
@@ -1459,7 +1480,7 @@ function initStars() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, bar, barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme, initStars,
+  esc, $, $$, rows, bytes, updated, bar,barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme, initStars,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
   CH, DB,

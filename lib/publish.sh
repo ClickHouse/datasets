@@ -68,6 +68,11 @@ render() {
            -e "s|disk = 'datasets'|disk = $(dataset_public_disk monitoring)|" \
            "$REPO_ROOT/infra/writer/monitoring.sql"
     echo
+    # And so is the record of when each table last changed, on the same disk.
+    sed -E -e "s/^ATTACH TABLE datasets\./ATTACH TABLE \`$DB\`./" \
+           -e "s|disk = 'datasets'|disk = $(dataset_public_disk monitoring)|" \
+           "$REPO_ROOT/infra/writer/table_stats.sql"
+    echo
     local ds f
     for ds in "${datasets[@]}"; do
         [ -d "$REPO_ROOT/$ds" ] || die "no such dataset: $ds"

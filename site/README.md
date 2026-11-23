@@ -17,7 +17,7 @@ browser ──GET /datasets──────────▶ HANDLER site_index 
 | Table | Rows | Description |
 |---|---|---|
 | `site_datasets` | 137 | One row per dataset: title, summary, README, tags, table list, cadence |
-| `site_tables` | 514 | Every table, with the exact `ATTACH` that a reader would run |
+| `site_tables` | 764 | Every table, with the exact `ATTACH` that a reader would run |
 | `site_queries` | 1,227 | Every example query, title and explanation split from its SQL |
 
 The static files are **not** among them. They live in a server-local `site.assets` table that
@@ -37,6 +37,20 @@ Table sizes are recorded in `site_tables` *and* read live from `system.tables`, 
 value preferred. The reader runs with `lazy_load_tables`, so `total_rows` is NULL for a table
 nothing has touched yet - which is almost all of them on a fresh start - and the recorded figure
 is what the page shows until the table is first read.
+
+The **last update** comes from `datasets.table_stats`, which is not the site's: the writer
+appends a snapshot of every table to it each hour (`lib/record-stats.sh`, from cron) and it is
+published with the collection, beside `datasets.monitoring`. So the site needs nothing from the
+writer but the bucket, and any reader can ask the same question the site does. A reader cannot
+work it out for itself - `system.tables` has no data modification time, and `system.parts` has
+one only for tables already loaded, moved by every merge and mutation. The writer's
+`system.part_log` is the only thing that tells an insert from a rewrite; what the snapshot means
+exactly is in [`infra/writer/table_stats.sql`](../infra/writer/table_stats.sql). A dataset's
+last update is the newest of its tables'.
+
+The same snapshot carries rows and bytes, and the pages prefer them to the copies in
+`site_tables`, which are only as fresh as the last `site populate`. The live `system.tables`
+figure still wins where the reader has one.
 
 ## Serving it
 
@@ -130,13 +144,16 @@ and every GET query on that server would get the website instead of an answer.
 
 ## What the pages do
 
-**`/datasets`** lists everything with its tags, rows, bytes and table count. The search box
+**`/datasets`** lists everything with its tags, rows, bytes, table count and last update
+("5 h ago", the date past two months, the exact UTC time on hover; sortable, newest first). The search box
 filters on name, title, tags *and the full README*, client-side over an index embedded in the
 page — 137 datasets is a few hundred kilobytes, so it needs no round trip and matches as you
 type. Where a term is found only in the body, the matching line is shown underneath. Tags are
 clickable and combine.
 
-**`/dataset/<name>`** shows the tables with live sizes, the `curl | sh` install line, a
+**`/dataset/<name>`** shows when the dataset last changed beside its cadence ("updated every
+hour · last 42 min ago", "static · loaded 56 days ago"), the tables with live sizes and their
+own last updates, the `curl | sh` install line, a
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 

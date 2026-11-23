@@ -25,6 +25,14 @@ assert_query "every example has a title and a statement" "
 # ReplacingMergeTree that is never truncated and so cannot express a deletion.
 assert_query "an example file appears once" "
     SELECT count() = uniqExact((dataset, file)) FROM \`$DB\`.site_queries FINAL"
+# The update times the pages show come from datasets.table_stats, appended hourly by
+# lib/record-stats.sh. If that stops, nothing breaks - every "updated" on the site just quietly
+# freezes at whenever it stopped, which reads as a collection nobody is maintaining.
+assert_query "table_stats has a snapshot from the last two hours" "
+    SELECT max(time) > now() - INTERVAL 2 HOUR FROM \`$DB\`.table_stats"
+assert_query "every table with rows has a last update" "
+    SELECT countIf(rows > 0 AND last_update = 0) = 0 FROM \`$DB\`.table_stats
+    WHERE time = (SELECT max(time) FROM \`$DB\`.table_stats)"
 assert_query "every example points at a dataset that exists" "
     SELECT countIf(d.name = '') = 0 FROM \`$DB\`.site_queries AS q FINAL
     LEFT JOIN \`$DB\`.site_datasets AS d ON d.name = q.dataset"

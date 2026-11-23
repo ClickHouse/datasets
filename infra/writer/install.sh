@@ -41,4 +41,5 @@ ch_query "SELECT 1" >/dev/null || die "clickhouse-server did not start; see /var
 log "creating the local $DB database"
 ch_query "CREATE DATABASE IF NOT EXISTS \`$DB\` ENGINE = Atomic"
 DATASET=monitoring create_table "$here/monitoring.sql"
+DATASET=monitoring create_table "$here/table_stats.sql"
 log "writer ready: $(ch_query "SELECT count() FROM system.tables WHERE database = '$DB'") tables in $DB, $(ch_query "SELECT count() FROM system.disks") disks"
