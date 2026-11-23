@@ -49,8 +49,13 @@ sensors_load_month() {
             || die "$m: the copy from the cloud service failed"
     else
         log "$m: loading $want rows from the S3 mirror (sensor ids above 65535 are wrapped in the cloud table)"
+        # The neighbouring months' files too: they overlap by a couple of hours. 2022-08_bme280
+        # holds 48 rows of sensor 30343 timestamped 2022-09-01 00:00-01:56, and reading only the
+        # 2022-09 files left that month 48 rows short of the cloud table.
+        local prev next
+        prev="$(date_add "$m" '-1 MONTH')"; next="$(date_add "$m" '1 MONTH')"
         ch_query "INSERT INTO \`$DB\`.\`$s\` SELECT $SC_COLUMNS
-            FROM s3('$SC_MIRROR/${m:0:7}_*.csv.zst', NOSIGN, 'CSVWithNames', '$SC_STRUCT')
+            FROM s3('$SC_MIRROR/{${prev:0:7},${m:0:7},${next:0:7}}_*.csv.zst', NOSIGN, 'CSVWithNames', '$SC_STRUCT')
             WHERE timestamp >= toDateTime('$m') AND timestamp < toDateTime('$m') + INTERVAL 1 MONTH
             SETTINGS format_csv_delimiter = ';', input_format_allow_errors_ratio = 0.5, input_format_allow_errors_num = 10000, input_format_parallel_parsing = 0, date_time_input_format = 'best_effort', max_insert_threads = 16" \
             || die "$m: the load from the mirror failed"
