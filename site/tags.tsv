@@ -73,6 +73,7 @@ govinfo	government,text
 gtfs	transport
 gutenberg	web
 h2o	benchmark
+hackage	software,code
 hackernews	web
 hansard	government,text
 hls_crops	images

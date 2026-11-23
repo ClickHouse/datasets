@@ -56,7 +56,13 @@ LANGUAGES = {
     "c": "C", "h": "C", "cc": "C++", "cpp": "C++", "cxx": "C++", "hpp": "C++", "hh": "C++",
     "m": "Objective-C", "mm": "Objective-C++", "swift": "Swift",
     "pl": "Perl", "pm": "Perl", "pod": "POD", "t": "Perl",
-    "php": "PHP", "lua": "Lua", "jl": "Julia", "hs": "Haskell", "ml": "OCaml",
+    "php": "PHP", "lua": "Lua", "jl": "Julia", "ml": "OCaml",
+    # Haskell's family. `hsc` and `chs` are Haskell with C bindings woven in, run through
+    # hsc2hs and c2hs before the compiler sees them; `hs-boot` is a Haskell interface written
+    # by hand to break a module cycle. All three are Haskell to read. `lhs` is not: it is a
+    # document with the code indented into it, so most of its lines are prose.
+    "hs": "Haskell", "hsc": "Haskell", "chs": "Haskell", "hs-boot": "Haskell",
+    "lhs": "Literate Haskell", "cabal": "Cabal", "idr": "Idris",
     "ex": "Elixir", "exs": "Elixir", "erl": "Erlang", "clj": "Clojure",
     "sh": "Shell", "bash": "Shell", "zsh": "Shell", "fish": "Shell",
     "ps1": "PowerShell", "bat": "Batch", "cmd": "Batch",
@@ -121,7 +127,21 @@ class Wrapper:
     So the first member decides for the archive. No slash in it means no wrapper and nothing is
     stripped; a slash makes its first component the candidate, and only members that start with
     it lose it. One pass, no lookahead, which is what a streaming reader can afford.
+
+    The first member is not always a real one. An archive rolled up on a Mac can begin with an
+    APPLEDOUBLE entry - `./._Dist-1.00`, a 244-byte resource fork for the directory itself -
+    which has no slash and would decide "no wrapper" for an archive that plainly has one.
+    Hackage's BirdPP-1.1 is exactly that, and all ten of its paths kept their `BirdPP-1.1/`.
+    So the decision skips any member whose own name begins with `._`, and the pax and GNU
+    long-name pseudo-entries beside them; those are metadata, never source, and they are let
+    through to be classified as binary like anything else.
     """
+
+    IGNORED = ("._", "PaxHeader", "@PaxHeader", "@LongLink")
+
+    @classmethod
+    def _is_metadata(cls, path):
+        return any(part.startswith(cls.IGNORED) for part in path.split("/") if part)
 
     def __init__(self, components=1):
         self.enabled = components > 0
@@ -130,9 +150,19 @@ class Wrapper:
 
     def __call__(self, path):
         path = safe_path(path)
+        # `tar c .` writes every member as `./Dist-1.00/lib/Foo.pm`. That leading `./` is not a
+        # directory, but it looks like one: taken as the wrapper it gets stripped INSTEAD of the
+        # real wrapper, and the archive keeps a `Dist-1.00/` on every path. 192 CPAN
+        # distributions came out that way, xmltv and jQuery among them. Normalise it off before
+        # anything looks at the path - including when stripping is disabled, since a caller that
+        # wants paths verbatim still does not want `./` on half of them.
+        while path.startswith("./"):
+            path = path[2:]
+        if path in (".", ""):
+            return ""
         if not self.enabled:
             return path
-        if not self.decided:
+        if not self.decided and not self._is_metadata(path):
             head, sep, _ = path.partition("/")
             self.prefix = head + "/" if sep else None
             self.decided = True

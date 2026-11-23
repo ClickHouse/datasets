@@ -64,4 +64,12 @@ log "not turned into lines: $(ch_query "
                   formatReadableQuantity(count()), ' files (',
                   toString(round(100 * countIf(skipped != '') / count(), 1)), '%)')
     FROM \`$DB\`.cran_files")"
+# The wrapper directory must be gone from every path. Two separate bugs put it back: a leading
+# `./` on every member (`tar c .`), which got stripped instead of the real wrapper and left 192
+# distributions carrying theirs, and an AppleDouble `._` entry as the first member, which made
+# the archive look flat so nothing was stripped at all. Both are fixed in lib/package-lines.py;
+# this is what notices if either returns.
+assert_query "the wrapper directory was stripped from every path" "
+    SELECT countIf(startsWith(path, concat(package, '-', version, '/'))) = 0 FROM \`$DB\`.cran_files"
+
 monitor_finish

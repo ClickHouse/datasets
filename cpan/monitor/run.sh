@@ -43,4 +43,12 @@ log "the most prolific authors: $(ch_query "
     SELECT arrayStringConcat(arrayMap(x -> concat(x.1, ' ', toString(x.2)),
            arraySlice(arraySort(x -> -x.2, groupArray((author, n))), 1, 5)), ', ')
     FROM (SELECT author, count() AS n FROM \`$DB\`.cpan_distributions GROUP BY author)")"
+# The wrapper directory must be gone from every path. Two separate bugs put it back: a leading
+# `./` on every member (`tar c .`), which got stripped instead of the real wrapper and left 192
+# distributions carrying theirs, and an AppleDouble `._` entry as the first member, which made
+# the archive look flat so nothing was stripped at all. Both are fixed in lib/package-lines.py;
+# this is what notices if either returns.
+assert_query "the wrapper directory was stripped from every path" "
+    SELECT countIf(startsWith(path, concat(distribution, '-', version, '/'))) = 0 FROM \`$DB\`.cpan_files"
+
 monitor_finish
