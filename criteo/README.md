@@ -1,18 +1,29 @@
 # Criteo 1 TB click logs — 24 days of ad traffic, the largest public click dataset
 
 The largest public click prediction dataset: 24 days of display-advertising traffic sampled by
-Criteo (about 4.4 billion rows, 1 TB uncompressed). Each row has a click label, 13 integer
-features and 26 categorical features (hashed). The days are labelled 2000-01-01 .. 2000-01-24
-(the real dates are not disclosed).
+Criteo, 2015-02-15 .. 2015-03-10, 4.4 billion rows (1 TB as the original TSV). Each row is one ad
+impression with a click label, 13 integer features (mostly counts) and 26 categorical features
+(hashed into 32 bits). What the features mean is not disclosed. Clicks and non-clicks were
+subsampled at different rates, so the click-through rate here (about 3%) is not Criteo's real one.
 
-- Source: https://ailab.criteo.com/download-criteo-1tb-click-logs-dataset/ (`day_0.gz` .. `day_23.gz`)
+- Source: https://huggingface.co/datasets/criteo/CriteoClickLogs (Criteo's own republication as
+  Parquet; the original `day_N.gz` download at storage.googleapis.com/criteo-cail-datasets has
+  returned 403 since its billing account was closed)
+- License: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), Criteo AI Lab;
+  non-commercial
 - Updates: none
 
 ## Tables
 
 | Table | Rows | Description |
 |---|---|---|
-| `criteo` | 4.4 B | One row per ad impression; categorical hex values stored as UInt32 |
+| `criteo` | 4.4 B | One row per ad impression |
+
+A missing feature is `NULL`, as in the source, which is not the same as `0` (most integer features
+are counts and are often zero). `icat1` .. `icat26` are the source's eight-hex-character hashes as
+numbers: `lower(leftPad(hex(icat1), 8, '0'))` gives the source's string back (`hex` of an integer
+drops leading zero bytes). The original TSV release labelled the
+days 0 .. 23; `date` is the real day, from the Parquet partitioning.
 
 ## Example queries
 
