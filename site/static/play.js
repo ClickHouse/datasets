@@ -6898,6 +6898,226 @@ function tokensBeforeInlineInsertPayload(tokens)
 }
 
 
+/// Decide whether the query carries its own `framing_output_format` setting and, if so, whether that
+/// setting is a query-level choice (an inline `SETTINGS` clause), disables framing (`= 'None'`), or is
+/// a standalone `SET` statement that changes the setting for the whole session. Values the page cannot
+/// know upfront - `= DEFAULT` (a reset to the session/server default, which is `None` out of the box)
+/// and a query-parameter placeholder (`= {fmt:String}`, which may resolve to `None`) - are classified
+/// conservatively as disabling, so such a query is refused with a clear error instead of being sent
+/// with a request shape the response might not match. Used by `postImpl` to
+/// leave a query that chose its own framing untouched (its framing applies alone), to refuse a query
+/// that turns framing off (this page renders only the framed path), and to refuse a standalone
+/// `SET framing_output_format = ...` (this page appends its own `framing_output_format` to every
+/// request, so it cannot honor a session-level change and would silently override it on the next
+/// query). Returns `{ user_framing, user_disables_framing, user_sets_session_framing }`.
+///
+/// The detection walks the lexer tokens rather than matching the raw text, and it counts
+/// `framing_output_format = value` only when it appears in a real settings context: a top-level
+/// `SETTINGS` clause (at bracket depth 0) or a standalone `SET` statement (the setting is the leading
+/// keyword). A settings context is recognized by its list grammar, not by the keyword alone: the
+/// keyword must be followed by a settings list - `name = value` pairs, or bare `name` shorthand
+/// entries standing for `= true` (`ParserSetQuery` accepts those for `Bool` settings, so
+/// `SELECT 1 SETTINGS optimize_move_to_prewhere, framing_output_format = 'None'` is a valid query and
+/// the walk consumes such entries too) - separated by commas, and the context ends where
+/// that list grammar ends. An occurrence inside a string literal, a comment, a subquery's own
+/// `SETTINGS`, or the query body as an ordinary comparison is ignored - including next to a column
+/// that is merely NAMED `settings`, e.g. `SELECT settings, framing_output_format = 'None' FROM
+/// values('settings UInt8, framing_output_format String', (1, 'None'))`, where a keyword-only match
+/// would wrongly refuse the query as disabling framing. A plain regex is fooled by e.g.
+/// `SELECT 'framing_output_format = None'` (refused as if it disabled framing),
+/// `SELECT 'framing_output_format'` (framing silently dropped, so the compact default renders as raw
+/// text instead of a table), or `SELECT framing_output_format = 'None' FROM values(...)` (a boolean
+/// comparison refused as if it turned framing off). The `SETTINGS` clause may follow the `FORMAT`
+/// clause (`SELECT 1 FORMAT TSV SETTINGS framing_output_format = 'None'` is valid). A standalone
+/// `SET framing_output_format = ...` is distinguished from a query-level `SETTINGS` clause because the
+/// former persists in the session (when the connection uses a `session_id`), which this page cannot
+/// honor. When the lexer cannot produce a token list - WebAssembly is unavailable, or tokenization
+/// failed - the same walk runs over `fallbackTokenize`'s tokens, so the classification (and every
+/// context rule above) is identical in both paths.
+async function detectFramingSetting(query)
+{
+    const raw_tokens = await tokenizeWithFallback(query);
+    const tokens = tokensBeforeInlineInsertPayload(raw_tokens.filter(t => t.significant));
+    const has_ambiguous_post_format_settings = tokens.has_ambiguous_post_format_settings === true;
+    /// `ParserSetQuery` parses the setting name with a full identifier parser, so the name may also
+    /// be spelled as a quoted identifier: a backquoted `framing_output_format` in `SETTINGS` or `SET`
+    /// is the same real setting. Accept both spellings and compare by the unquoted, lowercased name;
+    /// returns null for a token that cannot be a setting name.
+    const settingName = (tok) => {
+        if (!tok) return null;
+        if (tok.type === TT.BareWord) return tok.token.toLowerCase();
+        if (tok.type === TT.QuotedIdentifier) return tok.token.slice(1, -1).toLowerCase();
+        return null;
+    };
+    let depth = 0;
+    /// True at the start of the query and right after a top-level `;`, so a leading `SET` is
+    /// recognized per statement.
+    let at_statement_start = true;
+    /// The server keeps duplicate `SETTINGS` entries and applies them in order, so the last
+    /// assignment wins: `SETTINGS framing_output_format = 'None', framing_output_format =
+    /// 'EventStream'` leaves framing enabled. The walk therefore records every assignment
+    /// (each overwriting the previous) and classifies after it, instead of exiting on the first.
+    let saw_query_setting = false;
+    let query_setting_disables = false;
+    for (let i = 0; i < tokens.length; ++i) {
+        const t = tokens[i];
+        const is_top_level_semicolon = depth === 0 && t.type === TT.Semicolon;
+        if (OPENING_BRACKETS.has(t.type)) {
+            ++depth;
+        } else if (CLOSING_BRACKETS.has(t.type)) {
+            if (depth > 0) --depth;
+        } else if (t.type === TT.BareWord && depth === 0) {
+            const lower = t.token.toLowerCase();
+            const is_settings = lower === 'settings';
+            const is_set = lower === 'set' && at_statement_start;
+            /// `SELECT settings x, ...` starts with exactly the same candidate shorthand-list
+            /// shape as `... SETTINGS x, ...`, but `settings` immediately following `SELECT` is
+            /// necessarily a select-list identifier. Do not let its later comma-separated
+            /// expression open a settings context merely because it eventually reaches `FROM`.
+            const follows_select = is_settings && tokens[i - 1]
+                && tokens[i - 1].type === TT.BareWord && tokens[i - 1].token.toLowerCase() === 'select';
+            /// A `settings` identifier can also occur later in a select list, where a preceding
+            /// comma proves it is an expression position rather than a clause. In particular,
+            /// `SELECT 1, settings x, framing_output_format = 'None' FROM ...` must not be
+            /// reshaped as a settings list.
+            const follows_select_list_separator = is_settings && tokens[i - 1]
+                && tokens[i - 1].type === TT.Comma;
+            /// A real settings context is not just the keyword: the keyword must be followed by an
+            /// actual settings list. A list entry is `name = value`, or - `ParserSetQuery` accepts
+            /// the shorthand form for `Bool` settings - a bare `name` standing for `name = true`,
+            /// so the list may well begin with one (`SELECT 1 SETTINGS optimize_move_to_prewhere,
+            /// framing_output_format = 'None'` is a valid query whose framing choice must be
+            /// honored). A leading `name = value` entry identifies a settings list on its own; a
+            /// leading shorthand entry is much weaker evidence - `SELECT settings x, ... FROM t` has
+            /// the same token shape - so such a list is trusted only when it also ENDS where a
+            /// settings list can end (see `list_ends_properly` below). A column merely named
+            /// `settings` in the query body stays out of the walk either way: in `SELECT settings,
+            /// framing_output_format = 'None' FROM values('settings UInt8, framing_output_format
+            /// String', (1, 'None'))` the keyword is followed by a `,` right away, in `SELECT
+            /// settings framing_output_format FROM t` by an implicit alias, and in `SELECT settings
+            /// x, framing_output_format = 'None' FROM t` the list would run into a `FROM`.
+            if ((is_settings || is_set) && !follows_select && !follows_select_list_separator
+                && settingName(tokens[i + 1]) !== null
+                && tokens[i + 2] && (tokens[i + 2].type === TT.Equals || tokens[i + 2].type === TT.Comma)) {
+                /// Walk the settings list itself - `name = value` pairs (or bare `name` shorthand
+                /// entries) separated by commas - and leave the settings context where the list
+                /// grammar ends, so nothing after the list (e.g. a trailing `FORMAT` clause) is
+                /// scanned as if it were a setting.
+                const opened_by_shorthand = tokens[i + 2].type !== TT.Equals;
+                const saved_saw_query_setting = saw_query_setting;
+                const saved_query_setting_disables = query_setting_disables;
+                let j = i + 1;
+                while (settingName(tokens[j]) !== null) {
+                    const name = settingName(tokens[j]);
+                    if (!tokens[j + 1] || tokens[j + 1].type !== TT.Equals) {
+                        /// A shorthand entry (`name` with no value, meaning `= true`). It is a list
+                        /// entry only where the list continues with a `,` or ends - at the end of the
+                        /// query or at a statement-terminating `;`. Anything else (a trailing
+                        /// `FORMAT` clause, an operator, an implicit alias) ends the list instead, so
+                        /// those tokens are not walked as if they were settings.
+                        const next = tokens[j + 1];
+                        const continues = next && next.type === TT.Comma;
+                        if (!continues && next && next.type !== TT.Semicolon) break;
+                        if (name === 'framing_output_format') {
+                            /// `framing_output_format` is a `String` setting, so the server rejects
+                            /// the shorthand form (only `Bool` settings can omit the value). Still
+                            /// count it as a query-level framing choice: the page then adds no
+                            /// framing of its own and the server's own error about the query is what
+                            /// the user sees, instead of an error about a request the page reshaped.
+                            if (is_set) {
+                                return { user_framing: false, user_disables_framing: false, user_sets_session_framing: true };
+                            }
+                            saw_query_setting = true;
+                            query_setting_disables = false;
+                        }
+                        ++j;
+                        if (continues) { ++j; continue; }
+                        break;
+                    }
+                    j += 2;
+                    /// A numeric value may carry a sign (`SETTINGS priority = -1`), which the lexer
+                    /// reports as a separate token.
+                    if (tokens[j] && (tokens[j].type === TT.Minus || tokens[j].type === TT.Plus)
+                        && tokens[j + 1] && tokens[j + 1].type === TT.Number) {
+                        ++j;
+                    }
+                    const value_token = tokens[j];
+                    if (!value_token) break;
+                    if (name === 'framing_output_format') {
+                        /// A standalone `SET framing_output_format = ...` changes the setting for the
+                        /// whole session; this page overrides `framing_output_format` on every request,
+                        /// so it cannot honor a session-level change and refuses it rather than
+                        /// silently overriding it.
+                        if (is_set) {
+                            return { user_framing: false, user_disables_framing: false, user_sets_session_framing: true };
+                        }
+                        saw_query_setting = true;
+                        if (value_token.type === TT.OpeningCurlyBrace) {
+                            /// A query-parameter placeholder (`= {fmt:String}`): the page cannot know
+                            /// what it resolves to (it may well be `None`), so classify it
+                            /// conservatively as disabling and refuse the query rather than send a
+                            /// request shape the response might not match.
+                            query_setting_disables = true;
+                        } else {
+                            /// A string-literal value carries its surrounding quotes.
+                            let value = value_token.token;
+                            if (value_token.type === TT.StringLiteral) {
+                                value = value.slice(1, -1);
+                            }
+                            value = value.toLowerCase();
+                            /// `ParserSetQuery` also accepts `= DEFAULT` - a reset to the session/server
+                            /// default, which the page cannot know (and which is `None` out of the box) -
+                            /// so it is classified as disabling too.
+                            query_setting_disables = value === 'none' || value === 'default';
+                        }
+                    }
+                    /// A query-parameter placeholder value (`{name:Type}`) spans several tokens
+                    /// (for any setting, not just the framing one); consume it so the walk continues
+                    /// at the list grammar after it.
+                    if (tokens[j].type === TT.OpeningCurlyBrace) {
+                        while (tokens[j] && tokens[j].type !== TT.ClosingCurlyBrace) ++j;
+                        if (!tokens[j]) break;
+                    }
+                    ++j;
+                    if (tokens[j] && tokens[j].type === TT.Comma) ++j;
+                    else break;
+                }
+                /// `tokens[j]` is now the token the list stopped at. A list that was opened by a
+                /// shorthand entry alone is trusted only when it ends where a settings list really
+                /// can end: at the end of the query, at a statement-terminating `;`, or at one of the
+                /// clauses that may follow a settings list. Anything else (a `FROM`, an operator, ...)
+                /// means the keyword was an ordinary identifier after all, so the walk is rolled back
+                /// and this occurrence contributes nothing - the page then keeps its own framing, as
+                /// it did before shorthand entries were understood at all.
+                const list_ends_properly = !tokens[j] || tokens[j].type === TT.Semicolon
+                    || tokens[j].type === TT.OpeningRoundBracket
+                    || (tokens[j].type === TT.BareWord && SETTINGS_LIST_FOLLOWERS.has(tokens[j].token.toLowerCase()));
+                if (opened_by_shorthand && !list_ends_properly) {
+                    saw_query_setting = saved_saw_query_setting;
+                    query_setting_disables = saved_query_setting_disables;
+                } else {
+                    /// Resume the main walk right after the settings list (the loop's `++i` steps past
+                    /// the last consumed token).
+                    i = j - 1;
+                }
+            }
+        }
+        /// The next token starts a new statement only right after a top-level `;`.
+        at_statement_start = is_top_level_semicolon;
+    }
+    if (has_ambiguous_post_format_settings) {
+        return { user_framing: false, user_disables_framing: false, user_sets_session_framing: false, has_ambiguous_post_format_settings: true };
+    }
+    if (saw_query_setting) {
+        if (query_setting_disables) {
+            return { user_framing: false, user_disables_framing: true, user_sets_session_framing: false, has_ambiguous_post_format_settings: false };
+        }
+        return { user_framing: true, user_disables_framing: false, user_sets_session_framing: false, has_ambiguous_post_format_settings: false };
+    }
+    return { user_framing: false, user_disables_framing: false, user_sets_session_framing: false, has_ambiguous_post_format_settings: false };
+}
+
+
 /// Detect a real `FORMAT` clause in the query and return `{ name, start, end }` - the format name
 /// (e.g. `JSON`) and the character span of the whole `FORMAT <name>` clause in `query` - or `null`
 /// when there is none. Used by `postImpl` (via `detectExplicitFormat`) to decide whether the page's
@@ -7880,6 +8100,7 @@ global.Play = {
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
     formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    detectFramingSetting,
     base64ToBytes,
     formatReadableBytes, formatReadableRows,
     digitGroupsHTML,
