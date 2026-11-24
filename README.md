@@ -152,6 +152,7 @@ this project writes to the bucket.
 | [ais](ais/) | AIS — 18.6 billion ship position reports, worldwide | `ais_positions`, `ais_vessel_names` | cron `30 4 * * *` |
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews — 151 million of them, 1995 to 2015, with the full text | `amazon_reviews` | static |
 | [amplab](amplab/) | AMPLab Big Data Benchmark, resurrected | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
+| [arch](arch/) | Arch Linux — the official repositories and the AUR | `arch_aur`, `arch_packages` | cron `20 7 * * *` |
 | [arxiv](arxiv/) | arXiv — every paper since 1991, with abstracts and the authors' own source | `arxiv_papers`, `arxiv_tarballs`, `arxiv_text` | cron `15 3 * * *` |
 | [asos](asos/) | asos — every hour at every American airfield since 1940 | `asos_observations`, `asos_stations` | static |
 | [baci](baci/) | BACI — reconciled bilateral trade, every country pair and every product | `baci`, `baci_countries`, `baci_products`, `baci_years` | cron `20 6 1 * *` |
@@ -177,6 +178,7 @@ this project writes to the bucket.
 | [covid19](covid19/) | COVID-19 Open Data — daily cases, deaths and tests for every country and region | `covid19` | static |
 | [cpan](cpan/) | CPAN — every line of every Perl distribution | `cpan_distributions`, `cpan_files`, `cpan_lines` | cron `10 4 * * 3` |
 | [cran](cran/) | CRAN — every line of every R package | `cran_files`, `cran_lines`, `cran_packages` | cron `20 3 * * 1` |
+| [crates_io](crates_io/) | crates.io — every line of every Rust crate | `crates_io_crates`, `crates_io_files`, `crates_io_lines` | cron `50 2 * * 4` |
 | [cricsheet](cricsheet/) | Cricsheet — ball by ball for 23,216 cricket matches, transcribed by volunteers | `cricsheet_deliveries`, `cricsheet_matches` | cron `0 5 * * *` |
 | [crossref](crossref/) | Crossref — the metadata behind DOIs: every article, chapter, preprint and dataset | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
@@ -208,20 +210,24 @@ this project writes to the bucket.
 | [gaia](gaia/) | Gaia DR3 — the position, motion, distance and colour of 1.81 billion stars | `gaia_files`, `gaia_source` | static |
 | [gbif](gbif/) | GBIF species occurrences — where every recorded organism has been seen | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
 | [gdelt](gdelt/) | GDELT — machine-coded news events from the world press, with tone and location | `gdelt_events`, `gdelt_files`, `gdelt_gkg`, `gdelt_gkg_v1`, `gdelt_mentions` | cron `25 * * * *` |
+| [gentoo](gentoo/) | Gentoo — the whole portage tree | `gentoo_ebuilds`, `gentoo_files`, `gentoo_lines`, `gentoo_packages` | cron `50 6 * * *` |
 | [geonames](geonames/) | GeoNames — 13.5 million named places on Earth | `geonames`, `geonames_admin_divisions`, `geonames_alternate_names`, `geonames_countries`, `geonames_feature_codes`, `geonames_hierarchy` | cron `50 4 * * 3` |
 | [github_api](github_api/) | GitHub repository and user metadata — REST API snapshots of the public graph | `github_repos`, `github_users` | cron `0 2 * * *` |
 | [github_events](github_events/) | GitHub events — an archive for the past, a collector for the present | `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
 | [github_repositories](github_repositories/) | GitHub repository archives — the source trees themselves | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [glam](glam/) | GLAM — aggregated Firefox telemetry | `glam_metrics`, `glam_requests` | cron `40 7 * * *` |
+| [go](go/) | Go — every line of every module | `go_files`, `go_lines`, `go_modules` | cron `0 1 17 * *` |
 | [goes_glm](goes_glm/) | GOES GLM lightning — every flash the satellite sees over the Americas | `glm_lightning` | cron `10 * * * *` |
 | [govinfo](govinfo/) | United States law, as the government publishes it | `govinfo_bill_actions`, `govinfo_bill_sponsors`, `govinfo_bill_subjects`, `govinfo_bill_summaries`, `govinfo_bill_text`, `govinfo_bills`, `govinfo_files`, `govinfo_fr_documents`, `govinfo_statutes`, `govinfo_units` | cron `0 8 * * *` |
 | [gtfs](gtfs/) | GTFS-Realtime vehicle positions — buses, trains and ferries, polled every 15 seconds | `gtfs_vehicle_positions` | continuous |
 | [gutenberg](gutenberg/) | Project Gutenberg — every ebook published since 1971, with the full text | `gutenberg_books` | cron `0 4 * * 2` |
 | [h2o](h2o/) | h2o db-benchmark — five billion-row tables that exist only to be grouped | `h2o_datasets`, `h2o_g1_1e9_1e1_0_0`, `h2o_g1_1e9_1e2_0_0`, `h2o_g1_1e9_1e2_0_1`, `h2o_g1_1e9_1e2_5_0`, `h2o_g1_1e9_2e0_0_0` | static |
+| [hackage](hackage/) | Hackage — every line of every Haskell package | `hackage_files`, `hackage_lines`, `hackage_packages` | cron `20 5 * * 6` |
 | [hackernews](hackernews/) | Hacker News — every story, comment, poll and job ever posted | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [hansard](hansard/) | Hansard — everything said in the UK's parliaments, as the official report recorded it | `hansard_files`, `hansard_speeches` | cron `0 7 * * *` |
 | [hls_crops](hls_crops/) | hls_crops — satellite imagery with the right answer attached | `hls_crops`, `hls_crops_classes` | static |
 | [hls_gapfill](hls_gapfill/) | hls_gapfill — satellite imagery with holes in it, and the answer underneath | `hls_gapfill_chips`, `hls_gapfill_cloud_masks` | static |
+| [homebrew](homebrew/) | Homebrew — 16,588 build recipes, and how often each was installed | `homebrew_analytics`, `homebrew_casks`, `homebrew_files`, `homebrew_formulae`, `homebrew_lines` | cron `40 6 * * *` |
 | [iex](iex/) | IEX — every trade on a US stock exchange, for a decade, nanosecond-stamped | `iex_days`, `iex_events`, `iex_trades` | cron `40 10 * * *` |
 | [inaturalist](inaturalist/) | iNaturalist observations — hundreds of millions of citizen-science wildlife records | `inaturalist_observations`, `inaturalist_taxa` | cron `0 7 * * 1` |
 | [ip2asn](ip2asn/) | IP to AS — three independently built mappings from address to autonomous system | `ip2asn_dbip`, `ip2asn_files`, `ip2asn_prefixes`, `ip2asn_ranges` | cron `30 6 * * *` |
@@ -258,6 +264,7 @@ this project writes to the bucket.
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh`, `ghcnh_years` | cron `0 4 * * *` |
 | [noaa_gml](noaa_gml/) | NOAA GML — the Keeling curve and the global greenhouse-gas record | `noaa_gml_annual`, `noaa_gml_daily`, `noaa_gml_files`, `noaa_gml_monthly`, `noaa_gml_weekly` | cron `25 15 * * *` |
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |
+| [npm](npm/) | npm — every line of every package | `npm_files`, `npm_lines`, `npm_packages` | cron `0 1 10 * *` |
 | [nyc_taxi](nyc_taxi/) | New York City taxi trips — every yellow, green and for-hire trip the city publishes | `nyc_taxi_fhvhv`, `nyc_taxi_green`, `nyc_taxi_trips`, `nyc_taxi_yellow`, `nyc_taxi_zones` | cron `0 8 * * *` |
 | [nypd_complaints](nypd_complaints/) | NYPD complaint data — every reported crime in New York City since 2006 | `nypd_complaints` | cron `0 6 * * 1` |
 | [oeis](oeis/) | OEIS — the Online Encyclopedia of Integer Sequences | `oeis`, `oeis_bfiles`, `oeis_bfiles_loaded`, `oeis_keywords`, `oeis_sequences` | cron `30 6 * * *` |
@@ -267,15 +274,18 @@ this project writes to the bucket.
 | [ontime](ontime/) | OnTime: US airline on-time performance | `ontime` | cron `0 2 * * *` |
 | [ookla](ookla/) | Ookla Speedtest open data — every result since 2019, aggregated into map tiles | `ookla_files`, `ookla_performance` | cron `0 9 20 1,4,7,10 *` |
 | [openalex](openalex/) | OpenAlex — the scholarly record as a graph | `openalex_abstracts`, `openalex_authors`, `openalex_authorships`, `openalex_files`, `openalex_funders`, `openalex_institutions`, `openalex_publishers`, `openalex_references`, `openalex_sources`, `openalex_topics`, `openalex_works` | cron `30 5 * * 2` |
+| [openaq](openaq/) | openaq — the world's air quality, hour by hour, since 2015 | `openaq_files`, `openaq_licenses`, `openaq_locations`, `openaq_measurements` | cron `30 9 * * *` |
 | [openintel](openintel/) | OpenINTEL — the same DNS questions asked of the whole namespace, every day since 2016 | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
 | [opsd](opsd/) | Open Power System Data — European electricity, hourly | `opsd`, `opsd_columns` | cron `40 4 * * 3` |
 | [osm](osm/) | OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100`, `osm_replication` | cron `30 3 * * *` |
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [peeringdb](peeringdb/) | PeeringDB — the address book the interconnection economy runs on | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
+| [phenocam](phenocam/) | phenocam — 116 million images from 1,170 fixed cameras, the pictures in the table | `phenocam_cameras`, `phenocam_daily_counts`, `phenocam_images` | cron `40 7 * * *` |
 | [podcastindex](podcastindex/) | Podcast Index — every podcast feed there is | `podcastindex_snapshots`, `podcasts` | cron `40 5 * * *` |
 | [pubchem](pubchem/) | PubChem — the whole of open chemistry, 125 million compounds and what is known about them | `pubchem_assays`, `pubchem_bioactivity`, `pubchem_compounds`, `pubchem_files`, `pubchem_patents`, `pubchem_references`, `pubchem_substances`, `pubchem_synonyms` | cron `15 5 * * 3` |
 | [pubmed](pubmed/) | PubMed — every citation in the biomedical literature, with its MeSH headings and references | `pubmed`, `pubmed_files`, `pubmed_references` | cron `40 6 * * *` |
 | [pwned_passwords](pwned_passwords/) | Pwned passwords — the SHA-1 of every password seen in a breach, and how often | `pwned_passwords` | cron `0 2 5 * *` |
+| [pypi](pypi/) | PyPI — every line of every Python source distribution | `pypi_files`, `pypi_lines`, `pypi_projects` | cron `0 2 3 * *` |
 | [rbn](rbn/) | Reverse Beacon Network — who was on the air, heard by whom, since 2009 | `rbn_files`, `rbn_spots` | cron `50 6 * * *` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
 | [repology](repology/) | Repology — every package in 670 repositories, and which of them are out of date | `repology_links`, `repology_maintainers`, `repology_packages`, `repology_problems`, `repology_project_cpe`, `repology_project_events`, `repology_project_releases`, `repology_projects`, `repology_repo_versions`, `repology_repositories`, `repology_repository_history`, `repology_snapshot`, `repology_statistics_history`, `repology_version_events`, `repology_vulnerable_cpes` | cron `30 6 * * *` |
@@ -284,6 +294,7 @@ this project writes to the bucket.
 | [ripe_atlas](ripe_atlas/) | RIPE Atlas — the largest active measurement network, some 13,000 probes | `atlas_anchor_measurements`, `atlas_anchors`, `atlas_connections`, `atlas_files`, `atlas_measurements`, `atlas_probes` | cron `10 11 * * *` |
 | [rir_delegations](rir_delegations/) | RIR delegated statistics — who holds every IP block and AS number, daily since 2003 | `rir_delegation_files`, `rir_delegations` | cron `40 7 * * *` |
 | [rpki](rpki/) | RPKI — which AS may originate which prefix, cryptographically, daily since 2015 | `rpki_files`, `rpki_roas` | cron `50 8 * * *` |
+| [rubygems](rubygems/) | RubyGems — every line of every gem | `rubygems_files`, `rubygems_gems`, `rubygems_lines` | cron `30 5 * * 5` |
 | [rum_archive](rum_archive/) | RUM Archive — what real browsers on real networks experienced, aggregated daily | `rum_archive_days`, `rum_archive_page_loads`, `rum_archive_resources` | cron `20 6 * * *` |
 | [sec_financials](sec_financials/) | SEC Financial Statement Data Sets — every number in every US public company's filings | `sec_financials`, `sec_financials_presentation`, `sec_financials_quarters`, `sec_financials_submissions`, `sec_financials_tags` | cron `10 7 * * 2` |
 | [sfpd_incidents](sfpd_incidents/) | SFPD incidents — San Francisco police reports, 2003 to now | `sfpd_incidents` | cron `0 9 * * *` |
