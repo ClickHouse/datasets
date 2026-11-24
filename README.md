@@ -247,7 +247,7 @@ this project writes to the bucket.
 | [metrica](metrica/) | Anonymized web analytics — the Yandex.Metrica hits and visits used in ClickHouse benchmarks | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench — an analytical benchmark over machine-generated log data | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
 | [microsoft_buildings](microsoft_buildings/) | Microsoft building footprints — ~1.4 billion buildings, as polygons | `microsoft_buildings`, `microsoft_buildings_files` | cron `40 3 * * 6` |
-| [minicrawl](minicrawl/) | Mini-crawl of the top million websites — the front page of each, fetched every day | `minicrawl`, `minicrawl_processed` | cron `30 0 * * *` |
+| [minicrawl](minicrawl/) | Mini-crawl of the top million websites — the front page of each, fetched every day | `minicrawl` | cron `30 6 * * *` |
 | [mlab](mlab/) | M-Lab — how fast the internet actually was, by country, region and AS, since 2020 | `mlab_daily_stats`, `mlab_files` | cron `0 13 * * 1` |
 | [mongodb_samples](mongodb_samples/) | MongoDB sample databases — the seven Atlas samples, as relational tables | `mongodb_samples` | static |
 | [movebank](movebank/) | Movebank animal tracking — where individual animals actually went | `movebank_events`, `movebank_studies` | cron `0 4 20 * *` |
