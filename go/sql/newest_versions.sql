@@ -24,7 +24,11 @@ SELECT Name AS name,
        Version AS version,
        VersionInfo.Ordinal AS ordinal,
        VersionInfo.IsRelease AS is_release,
-       Licenses AS licenses,
+       -- Licenses is mode=REPEATED - an ARRAY<STRING> - and `bq --format=csv` cannot render
+       -- an array. It runs the whole query first and only then fails at output time, so a
+       -- six-minute export dies with no useful message and a dry run never catches it,
+       -- because a dry run validates SQL and not rendering. Flatten it here.
+       ARRAY_TO_STRING(Licenses, ' OR ') AS licenses,
        Description AS description,
        Deprecated AS deprecated,
        UNIX_SECONDS(UpstreamPublishedAt) AS published_at
