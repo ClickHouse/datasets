@@ -243,16 +243,28 @@ phenocam_load_unit() {
         fi
     fi
 
-    # 5. days still short of the archive's count are remembered, so they are not listed daily
+    # 5. days still short of the archive's count are remembered, so they are not listed daily -
+    # but only a day whose page has nothing more to give: every image it lists is in the table,
+    # and the count is still higher. A day short because one of *our* downloads failed is not
+    # that, and remembering it would skip it until its count changed, which for a past day is
+    # never. That happened on the first run (NEON.D05.UNDE.DP1.00033 IR 2025-07-28: 1,125 of
+    # 1,126 downloaded, a connection reset, and the day filed as short).
+    for d in ${days//,/ }; do
+        printf '%s-%s\t%s\n' "$month" "$d" \
+            "$({ grep -o '/data/archive/[^"]*\.jpg' "$dir/pages/$d.html" || true; } | sort -u | wc -l)"
+    done > "$dir/listed_by_day"
     ch_query "
-        SELECT c.site, '$ir', c.date, c.src
+        SELECT c.site, '$ir', c.date, c.src, i.n
         FROM (SELECT site, date, if($ir = 1, ir_count, rgb_count) AS src FROM \`$DB\`.phenocam_daily_counts
               WHERE site = '$site' AND date IN (SELECT toDate32('$month-' || arrayJoin(splitByChar(',', '$days'))))) AS c
         LEFT JOIN (SELECT toDate32(local_time) AS date, count() AS n FROM \`$DB\`.phenocam_images
                    WHERE site = '$site' AND infrared = $ir
                      AND local_time >= toDateTime('$month-01') AND local_time < toDateTime('$month-01') + INTERVAL 1 MONTH
                    GROUP BY date) AS i USING (date)
-        WHERE i.n < c.src" > "$STATE_DIR/short.d/$unit.tsv"
+        WHERE i.n < c.src" \
+    | awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { listed[$1] = $2; next }
+                              $5 >= listed[$3] { print $1, $2, $3, $4 }' "$dir/listed_by_day" - \
+        > "$STATE_DIR/short.d/$unit.tsv"
     [ -s "$STATE_DIR/short.d/$unit.tsv" ] || rm -f "$STATE_DIR/short.d/$unit.tsv"
     log "$unit: ${rows:-0} images loaded ($listed listed, $wanted new, $(cat "$STATE_DIR/short.d/$unit.tsv" 2>/dev/null | wc -l) day(s) still short)"
     rm -rf "$dir"
