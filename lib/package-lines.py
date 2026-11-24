@@ -146,11 +146,12 @@ class Wrapper:
     through to be classified as binary like anything else.
     """
 
-    IGNORED = ("._", "PaxHeader", "@PaxHeader", "@LongLink")
+    IGNORED = ("._", "PaxHeader", "@PaxHeader", "@LongLink", "__MACOSX")
 
     @classmethod
-    def _is_metadata(cls, path):
-        return any(part.startswith(cls.IGNORED) for part in path.split("/") if part)
+    def _is_metadata(cls, name):
+        """Is this single path COMPONENT packaging metadata rather than content?"""
+        return name.startswith(cls.IGNORED)
 
     def __init__(self, components=1):
         self.enabled = components > 0
@@ -173,14 +174,18 @@ class Wrapper:
             return path
         if not self.decided:
             head, sep, _ = path.partition("/")
-            # A metadata entry with a slash in it still reveals the wrapper correctly -
-            # `Dist-1.00/._README` names the same `Dist-1.00/` a real file would. What it must
-            # not be allowed to do is conclude the OPPOSITE: `._Dist-1.00`, with no slash,
-            # would otherwise mean "this archive is flat" and stop anything being stripped.
-            if sep:
+            # What decides is the FIRST COMPONENT, and only if that component is content.
+            #
+            # `Dist-1.00/._README` names the same wrapper a real file would, so it may decide.
+            # `__MACOSX/._Dist-1.00` must not: macOS Finder's "Compress" puts its AppleDouble
+            # sidecars in a top-level `__MACOSX/` beside the real directory, so taking its
+            # first component strips `__MACOSX/` and leaves the real wrapper on every file.
+            # PyPI's gorilla-llm-0.0.1 is that archive - a zip named .tar.gz, at that.
+            # And `._Dist-1.00` with no slash must not conclude the archive is flat.
+            if sep and not self._is_metadata(head):
                 self.prefix = head + "/"
                 self.decided = True
-            elif not self._is_metadata(path):
+            elif not sep and not self._is_metadata(path):
                 self.prefix = None
                 self.decided = True
         if self.prefix and path.startswith(self.prefix):

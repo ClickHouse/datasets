@@ -21,8 +21,22 @@ assert_query "line numbers start at 1 and never exceed the rows that carry them"
         GROUP BY name, version, path
         HAVING min(line_number) != 1 OR max(line_number) > count()
         SETTINGS max_bytes_before_external_group_by = 4000000000)"
-assert_query "the wrapper directory was stripped from every path" "
-    SELECT countIf(startsWith(path, concat(name, '-', version, '/'))) = 0 FROM \`$DB\`.pypi_files"
+# This cannot be a zero, for the same reason as cpan: SDISTS THAT GENUINELY CONTAIN A
+# DIRECTORY OF THEIR OWN NAME. gigacolors-2.5.tar.gz really holds
+# gigacolors-2.5/gigacolors-2.5/gigacolors/__init__.py - the author built the sdist from one
+# directory up - and stripping one level correctly leaves one. Seven projects of 1,015,868.
+#
+# It is still worth bounding, because it is how a real extraction bug showed up: gorilla-llm
+# is a zip named .tar.gz, written by macOS Finder, whose first file is
+# `__MACOSX/._gorilla-llm-0.0.1`. Wrapper took `__MACOSX/` for the wrapper and left the real
+# prefix on everything. Fixed in lib/package-lines.py by deciding on the first COMPONENT and
+# only when that component is content; those rows clear at the next monthly reload.
+assert_query "only a handful of projects carry their own name as a directory" "
+    SELECT uniqExact(name) <= 50 FROM \`$DB\`.pypi_files
+    WHERE startsWith(path, concat(name, '-', version, '/'))"
+log "projects containing a directory of their own name: $(ch_query "
+    SELECT arrayStringConcat(arraySlice(arraySort(groupUniqArray(name)), 1, 10), ', ')
+    FROM \`$DB\`.pypi_files WHERE startsWith(path, concat(name, '-', version, '/'))")"
 assert_query "one version per project, and it is the one the index named" "
     SELECT count() = 0 FROM (
         SELECT name FROM \`$DB\`.pypi_files GROUP BY name HAVING uniqExact(version) > 1
