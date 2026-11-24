@@ -116,8 +116,11 @@ local_check() {
 # converted_content at 11.8:1. (A test range that came out at 2.9:1 was one domain serving a 357
 # MiB application/octet-stream blob as its front page, 25 of the range's 32.6 GiB.) The per-query
 # memory cap makes a runaway our failure - the next run redoes the slice - never the service's.
+#
+# Blocks are 64 rows (~14 MB of a typical page). With 1024 the unordered read still tripped the
+# cap once, on slice 27 of 512: a granule of huge pages made reading `text` ask for a 4 GiB chunk.
 cloud_copy_into() {
-    cloud_client --max_block_size 1024 --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
+    cloud_client --max_block_size "${MINICRAWL_BLOCK_ROWS:-64}" --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
         --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
         | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
              --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
