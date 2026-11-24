@@ -19,6 +19,12 @@ dataset_init
 source "$REPO_ROOT/lib/cloud-import.sh"
 ensure_prereqs clickhouse
 export CLOUD_PREFIX=ADSB
+# Both source tables carry `timestamp`, and both are fed by the same upstream pipeline as adsb.
+# The copy is 22 billion rows and takes many hours, so pin the completeness check to a
+# watermark: without one a batch landing mid-copy makes the exact-total comparison
+# unsatisfiable for ever, which is precisely how the adsb load wedged itself. The source
+# looked static over a short sample, which proves nothing - see cloud_copy for the reasoning.
+export CLOUD_WATERMARK="${CLOUD_WATERMARK:-timestamp}"
 cloud_require
 create_tables
 mkdir -p "$WORK_DIR"
