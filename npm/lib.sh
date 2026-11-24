@@ -81,13 +81,23 @@ npm_export() {
         sed -e "s/__BUCKETS__/$buckets/g" -e "s/__BUCKET__/$b/g" \
             -e "s/__SNAPSHOT__/$snapshot/g" "$DATASET_DIR/sql/newest_versions.sql" \
             | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
-                 --format=csv --max_rows=100000000 \
-            | gzip -1 > "$tmp.part" || die "the deps.dev export failed on bucket $b"
+                 --format=csv 2>"$tmp.err" --max_rows=100000000 \
+            | gzip -1 > "$tmp.part" 2>"$tmp.gzerr" || {
+            warn "bucket $b failed with status $?; bq said:"
+            tail -5 "$tmp.err" 2>/dev/null | grep -viE '^waiting on|current status' >&2 || true
+            tail -3 "$tmp.gzerr" 2>/dev/null >&2 || true
+            die "the deps.dev export failed on bucket $b"
+        }
         # LINES, not records: a `summary` or `description` field can contain newlines, and
         # bq quotes them correctly, so one record can span several lines - bucket 0 of pypi
         # was 5,016,202 lines for 1,274,235 records. This is only a non-empty check; the
         # authoritative record count comes from parse_index.py, which parses the CSV properly.
-        n="$(zcat "$tmp.part" | head -3 | wc -l)"
+        # `head -3` closes the pipe, so zcat dies of SIGPIPE - status 141, which pipefail
+        # propagates and `set -e` turns into a silent exit, AFTER a nine-minute export. The
+        # brace group swallows it. This reproduces only where SIGPIPE has its default
+        # disposition: an interactive shell often has it ignored, so the same line tested by
+        # hand passes happily and the failure looks like a mystery.
+        n="$( { zcat "$tmp.part" || true; } | head -3 | wc -l )"
         [ "$n" -gt 1 ] || die "bucket $b came back empty"
         mv "$tmp.part" "$tmp"
         log "bucket $((b + 1)) of $buckets: $(du -h "$tmp" | cut -f1) compressed"
