@@ -178,7 +178,6 @@ this project writes to the bucket.
 | [cpan](cpan/) | CPAN — every line of every Perl distribution | `cpan_distributions`, `cpan_files`, `cpan_lines` | cron `10 4 * * 3` |
 | [cran](cran/) | CRAN — every line of every R package | `cran_files`, `cran_lines`, `cran_packages` | cron `20 3 * * 1` |
 | [cricsheet](cricsheet/) | Cricsheet — ball by ball for 23,216 cricket matches, transcribed by volunteers | `cricsheet_deliveries`, `cricsheet_matches` | cron `0 5 * * *` |
-| [criteo](criteo/) | Criteo 1 TB click logs — 24 days of ad traffic, the largest public click dataset | `criteo` | static |
 | [crossref](crossref/) | Crossref — the metadata behind DOIs: every article, chapter, preprint and dataset | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
 | [cve](cve/) | cve — every CVE ever issued, and whether anyone is actually using it | `cve`, `cve_affected`, `cve_epss`, `cve_kev`, `cve_metrics`, `cve_references` | cron `25 * * * *` |
