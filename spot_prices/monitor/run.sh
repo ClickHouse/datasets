@@ -69,8 +69,13 @@ if command -v aws >/dev/null 2>&1 && aws sts get-caller-identity >/dev/null 2>&1
     assert_fresh spot_prices time '2 HOUR'
     assert_query "at least 25 AWS regions in the last day" \
         "SELECT uniqExact(region) >= 25 FROM \`$DB\`.spot_prices WHERE source = 'aws-api' AND time >= now() - INTERVAL 1 DAY"
+elif [ -n "${MARKETING_CH_HOST:-}" ]; then
+    # Without our own credentials the Cloud mirror IS the live feed (decided 2026-11-25), so the
+    # freshness question moves to it. A day of slack covers the hourly pull plus a slow night;
+    # anything older means the collector behind the mirror has stopped, as it did on 2026-01-07.
+    assert_fresh spot_prices time '1 DAY'
 else
-    log "no usable AWS credentials: the live feed is not running, so only the archive is checked"
+    log "no usable AWS credentials and no Cloud mirror: nothing is live, so only the archive is checked"
 fi
 
 monitor_finish

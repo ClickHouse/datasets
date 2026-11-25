@@ -4,7 +4,7 @@
 # mode: cron
 # schedule: */5 * * * *
 # timeout: 30m
-# Fetches prices published since the latest timestamp in the table, and once a day fills any
+# Fetches prices published since the latest timestamp in the table, and once an hour fills any
 # hole in the AWS event feed from the Cloud mirror (spot_import_cloud in lib.sh).
 #
 # Only the event feed is live. The archive half of this table stops in 2024 and is imported once
@@ -24,11 +24,11 @@ spot_fetch "$(sql_scalar "formatDateTime(toDateTime('$last'), '%FT%TZ', 'UTC')")
 # Then whatever our own collector missed and the Cloud mirror has - see spot_import_cloud. After
 # our fetch on purpose: the mirror only fills silences, so our own events must land first.
 #
-# Once a day, not every five minutes. The scan reads our whole event timeline, and the mirror is
-# a Cloud service that idles when nobody asks it anything; polling it every five minutes would
-# keep it awake around the clock for data that arrives at the pace of a day. A plan left
-# unfinished by the 30-minute timeout resumes on the very next run regardless.
+# Hourly, not every five minutes: the plan scans our event timeline and costs about half a
+# minute. Hourly because since 2026-11-17 the mirror is the feed - our own collector has no
+# credentials, and the decision (2026-11-25) was to keep importing from the mirror rather than
+# re-login. A plan left unfinished by the 30-minute timeout resumes on the very next run.
 cloud_dir="$STATE_DIR/cloud"
-if [ -s "$cloud_dir/plan" ] || [ -z "$(find "$cloud_dir/last-run" -mmin -"${SPOT_CLOUD_EVERY_MIN:-1440}" 2>/dev/null)" ]; then
+if [ -s "$cloud_dir/plan" ] || [ -z "$(find "$cloud_dir/last-run" -mmin -"${SPOT_CLOUD_EVERY_MIN:-60}" 2>/dev/null)" ]; then
     spot_import_cloud || warn "the Cloud mirror import did not finish; the next run resumes it"
 fi

@@ -8,7 +8,7 @@ so this is one of the few published, continuous price signals for raw compute.
 - Sources: the AWS `DescribeSpotPriceHistory` API, and [SpotLake](https://github.com/kmu-bigdata/spotlake)
   (Kookmin University, CC-BY-4.0) for the 2023–2024 cross-cloud archive. See
   [`LICENSE-spot-prices.txt`](LICENSE-spot-prices.txt).
-- Updates: every 5 minutes for the AWS event feed, plus a daily fill of its gaps from a second
+- Updates: every 5 minutes for the AWS event feed, plus an hourly fill of its gaps from a second
   collector's copy (see Coverage); the archive half is a one-off import.
 
 ## Tables
@@ -67,7 +67,7 @@ API returns at most 90 days, so a cold start cannot recover the gaps above.
 
 The AWS events from 2024-06-08 to 2026-01-07 come from a second collector running the same API
 loop into a ClickHouse Cloud service — the one the 2024 JSON archive came from. Over the months
-both cover, the two agree row for row. The daily update copies from it **only the windows where
+both cover, the two agree row for row. The hourly update copies from it **only the windows where
 our own collector was silent** for more than fifteen minutes, so if that collector moves forward
 it fills our outages automatically. It never copies a window our collector already covers,
 because zone names are account-local aliases and the same price change seen from two accounts

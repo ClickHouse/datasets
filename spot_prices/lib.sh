@@ -639,8 +639,18 @@ spot_cloud_plan() {
     if [ -s "$dir/checked" ]; then
         from="$(ch_query "SELECT toString(greatest(toDateTime('$cmin'), toDateTime('$(cat "$dir/checked")') - INTERVAL 1 DAY))")"
     fi
+    # The hours the mirror actually has, so that a silence of ours it cannot fill either is not
+    # planned at all. Without this, the mirror resuming after its January stop would plan every
+    # half-hour hole our own collector left in 2026-08..11 - about a thousand of them - and pay a
+    # FINAL count on the Cloud side for each, only to find nothing there.
+    local hours
+    hours="$(cloud_client --query "SELECT groupArray(h) FROM (SELECT DISTINCT toUInt32(toStartOfHour(time)) AS h
+                                   FROM \`$CLOUD_DB\`.\`$SPOT_CLOUD_TABLE\`
+                                   WHERE time >= toDateTime('$from') AND time <= toDateTime('$wm'))")" \
+        || { warn "cloud mirror: could not read its coverage"; return 1; }
+    [ "$hours" != "[]" ] || hours="[toUInt32(0)]"
     ch_query "
-        WITH gaps AS (
+        WITH $hours AS hours, gaps AS (
             SELECT t + 1 AS lo, nt - 1 AS hi FROM (
                 SELECT t, leadInFrame(t) OVER (ORDER BY t ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nt
                 FROM (
@@ -650,12 +660,14 @@ spot_cloud_plan() {
                     UNION ALL SELECT toDateTime('$from') - 1
                     UNION ALL SELECT toDateTime('$wm') + 1))
             WHERE nt > t + INTERVAL $SPOT_CLOUD_GAP_MIN MINUTE)
-        SELECT toString(greatest(lo, toDateTime(m))),
-               toString(least(hi, toDateTime(m + INTERVAL 1 MONTH) - 1))
-        FROM gaps
-        ARRAY JOIN arrayMap(i -> addMonths(toStartOfMonth(lo), i),
-                            range(toUInt32(dateDiff('month', toStartOfMonth(lo), toStartOfMonth(hi)) + 1))) AS m
-        ORDER BY 1
+        SELECT toString(w_lo), toString(w_hi) FROM (
+            SELECT greatest(lo, toDateTime(m)) AS w_lo,
+                   least(hi, toDateTime(m + INTERVAL 1 MONTH) - 1) AS w_hi
+            FROM gaps
+            ARRAY JOIN arrayMap(i -> addMonths(toStartOfMonth(lo), i),
+                                range(toUInt32(dateDiff('month', toStartOfMonth(lo), toStartOfMonth(hi)) + 1))) AS m)
+        WHERE arrayExists(h -> h + 3599 >= toUInt32(w_lo) AND h <= toUInt32(w_hi), hours)
+        ORDER BY w_lo
         FORMAT TSV" > "$dir/plan.tmp" || { rm -f "$dir/plan.tmp"; return 1; }
     printf '%s' "$wm" > "$dir/plan.wm"
     mv "$dir/plan.tmp" "$dir/plan"
