@@ -57,7 +57,11 @@ assert_query "the AWS event feed has no hour-long silence between 2024-03-10 and
         SELECT t, leadInFrame(t) OVER (ORDER BY t ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nt
         FROM (SELECT DISTINCT time AS t FROM \`$DB\`.spot_prices
               WHERE cloud = 'aws' AND source = 'aws-api'
-                AND time >= '2024-03-10 06:36:16' AND time <= '2026-01-07 05:34:20'))
+                AND time >= '2024-03-10 06:36:16' AND time <= '2026-01-07 05:34:20'
+              -- The span's own ends as sentinels: without them a lost first or last window
+              -- leaves no pair of timestamps to measure, and the check passes over it.
+              UNION ALL SELECT toDateTime('2024-03-10 06:36:16')
+              UNION ALL SELECT toDateTime('2026-01-07 05:34:20')))
     WHERE nt > t"
 
 assert_query "every ledger unit has rows in the table" "
