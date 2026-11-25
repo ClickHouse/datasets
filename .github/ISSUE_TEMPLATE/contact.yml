@@ -1,0 +1,24 @@
+name: Contact maintainers
+description: A question about a dataset, its schema, or how to query it - or anything else for the maintainers.
+title: ""
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues here are **public**. For a legal matter - copyright, licensing, or personal data in a
+        dataset - or anything you would rather not discuss in the open, email
+        **[legal@clickhouse.com](mailto:legal@clickhouse.com)** instead.
+  - type: input
+    id: dataset
+    attributes:
+      label: Dataset
+      description: The dataset this is about, if any.
+      placeholder: e.g. hits
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: If it is about a query, include the query and what you expected it to return.
+    validations:
+      required: true

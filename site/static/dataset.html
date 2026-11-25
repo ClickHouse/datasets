@@ -107,8 +107,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
   /* Sorting is always descending, and clicking the sorted column returns the tables to their
      declared order - the same rule as the dataset list. */
   let sortBy = null;
-  const issueUrl = t => 'https://github.com/ClickHouse/datasets/issues/new?template=' + t +
-    '.yml&dataset=' + encodeURIComponent(P.name);
+  /* The issue form in .github/ISSUE_TEMPLATE/contact.yml; a form field is pre-filled by its id. */
+  const contactUrl = 'https://github.com/ClickHouse/datasets/issues/new?template=contact.yml&dataset=' +
+    encodeURIComponent(P.name);
 
   function renderTables() {
     const list = P.tables.slice();
@@ -121,9 +122,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
         ' &middot; ' + D.rows(sum('rows')) + ' rows' +
         ' &middot; ' + D.bytes(sum('bytes')) + ' compressed' +
         ' &middot; ' + D.bytes(sum('bytes_uncompressed')) + ' uncompressed</span>' +
-        /* The issue forms in .github/ISSUE_TEMPLATE; a form field is pre-filled by passing its id. */
-        '<span class="issues"><a href="' + issueUrl('question') + '">Ask a question</a>' +
-        '<a href="' + issueUrl('complaint') + '">File a complaint</a></span></div>' +
+        '<span class="issues"><a href="' + contactUrl + '">Contact maintainers</a></span></div>' +
       /* Fixed layout with explicit widths: the result a `view` opens lives in a cell of this
          table, and with an auto layout that cell would stretch the table - and the page - to the
          width of the widest result. Fixed widths make the cell definite, which is also what lets
