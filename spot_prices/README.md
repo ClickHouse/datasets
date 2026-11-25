@@ -8,7 +8,8 @@ so this is one of the few published, continuous price signals for raw compute.
 - Sources: the AWS `DescribeSpotPriceHistory` API, and [SpotLake](https://github.com/kmu-bigdata/spotlake)
   (Kookmin University, CC-BY-4.0) for the 2023–2024 cross-cloud archive. See
   [`LICENSE-spot-prices.txt`](LICENSE-spot-prices.txt).
-- Updates: every 5 minutes (the AWS event feed only; the archive half is a one-off import).
+- Updates: every 5 minutes for the AWS event feed, plus an hourly fill of its gaps from a second
+  collector's copy (see Coverage); the archive half is a one-off import.
 
 ## Tables
 
@@ -45,7 +46,7 @@ id, so the two do not join. Region, instance type and time do.
 
 | Cloud | From | To | Cadence | Gaps |
 |---|---|---|---|---|
-| AWS (events) | 2014-02-16 | now | price changes | one gap, 2015-08-24 → 2016-12-04 |
+| AWS (events) | 2014-02-16 | now | price changes | 2015-08-24 → 2016-12-04; 2026-01-07 → 2026-08-16 |
 | AWS (snapshots) | 2023-01 | 2024-05 | 10 min | 2023-09 ends on the 18th; 2023-10 is missing 629 slots |
 | Azure | 2023-01 | 2024-05 | hourly | `IF` absent before 2023-02; **4.7M rows with no region, 2023-06-16 08:00→06-24 15:00** |
 | GCP | 2023-01 | 2024-05 | hourly | no zone, no interruption frequency |
@@ -63,6 +64,15 @@ events; the five years after it hold fewer between them.
 
 Only the AWS event feed is live; it needs credentials with `ec2:DescribeSpotPriceHistory` and the
 API returns at most 90 days, so a cold start cannot recover the gaps above.
+
+The AWS events from 2024-06-08 to 2026-01-07 come from a second collector running the same API
+loop into a ClickHouse Cloud service — the one the 2024 JSON archive came from. Over the months
+both cover, the two agree row for row. The hourly update copies from it **only the windows where
+our own collector was silent** for more than fifteen minutes, so if that collector moves forward
+it fills our outages automatically. It never copies a window our collector already covers,
+because zone names are account-local aliases and the same price change seen from two accounts
+would not deduplicate. Those rows are `source = 'aws-api'` like the rest; their ledger units are
+`aws-api/cloud/<from>`.
 
 The SpotLake half stops at 2024-05 because that is where the copy we were granted ends. The
 service's own demo at <https://spotlake.ddps.cloud/> caps a query at 20,000 points over one

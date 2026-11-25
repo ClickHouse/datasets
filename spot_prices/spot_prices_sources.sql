@@ -19,6 +19,7 @@ ATTACH TABLE datasets.spot_prices_sources UUID '73a6fda9-3512-5e82-92ef-f9248b5c
     cloud LowCardinality(String),
     source LowCardinality(String),
     observation LowCardinality(String),
+    -- 'clickhouse-cloud' too: the event feed's gaps copied from the Cloud mirror, one unit per window.
     format LowCardinality(String) COMMENT 'How it was stored: zip-csv-gz, tar-xz, tpxz, json',
     rows UInt64,
     bytes UInt64 COMMENT 'The archive file as it arrived',

@@ -49,6 +49,21 @@ assert_query "all three clouds are present" \
 assert_query "the AWS event history still reaches back to 2014" \
     "SELECT min(date) <= '2014-05-01' FROM \`$DB\`.spot_prices WHERE source = 'aws-api'"
 
+# The 2024-06 .. 2026-01 stretch exists only because the Cloud mirror filled it, and the mirror's
+# own longest silence there is twelve minutes. An hour without a single AWS event anywhere in it
+# means a window was lost - or a monthly unit landed short and the ledger was written anyway.
+assert_query "the AWS event feed has no hour-long silence between 2024-03-10 and 2026-01-07" "
+    SELECT max(nt - t) < 3600 FROM (
+        SELECT t, leadInFrame(t) OVER (ORDER BY t ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nt
+        FROM (SELECT DISTINCT time AS t FROM \`$DB\`.spot_prices
+              WHERE cloud = 'aws' AND source = 'aws-api'
+                AND time >= '2024-03-10 06:36:16' AND time <= '2026-01-07 05:34:20'
+              -- The span's own ends as sentinels: without them a lost first or last window
+              -- leaves no pair of timestamps to measure, and the check passes over it.
+              UNION ALL SELECT toDateTime('2024-03-10 06:36:16')
+              UNION ALL SELECT toDateTime('2026-01-07 05:34:20')))
+    WHERE nt > t"
+
 assert_query "every ledger unit has rows in the table" "
     SELECT count() = 0 FROM (
         SELECT unit, first_time, last_time FROM \`$DB\`.spot_prices_sources FINAL
@@ -58,8 +73,13 @@ if command -v aws >/dev/null 2>&1 && aws sts get-caller-identity >/dev/null 2>&1
     assert_fresh spot_prices time '2 HOUR'
     assert_query "at least 25 AWS regions in the last day" \
         "SELECT uniqExact(region) >= 25 FROM \`$DB\`.spot_prices WHERE source = 'aws-api' AND time >= now() - INTERVAL 1 DAY"
+elif [ -n "${MARKETING_CH_HOST:-}" ]; then
+    # Without our own credentials the Cloud mirror IS the live feed (decided 2026-11-25), so the
+    # freshness question moves to it. A day of slack covers the hourly pull plus a slow night;
+    # anything older means the collector behind the mirror has stopped, as it did on 2026-01-07.
+    assert_fresh spot_prices time '1 DAY'
 else
-    log "no usable AWS credentials: the live feed is not running, so only the archive is checked"
+    log "no usable AWS credentials and no Cloud mirror: nothing is live, so only the archive is checked"
 fi
 
 monitor_finish

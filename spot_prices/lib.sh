@@ -580,3 +580,157 @@ spot_sps_units() {
     done
     return 0
 }
+
+# ------------------------------------------------------------------------------------------------
+# The Cloud mirror: filling the event feed's holes from another collector's copy.
+#
+# A second collector runs the same describe-spot-price-history loop into `default.spot` on a
+# ClickHouse Cloud service (credentials in config.env as <SPOT_CLOUD_PREFIX>_CH_*). It is the
+# collector the 2024-03..06 JSON archive came from: over that window the two agree row for row,
+# 36,289,153 rows FINAL with an identical hash once its one-letter `az` is glued back onto the
+# region. Its rows are therefore loaded as what they are - source 'aws-api', observation 'event' -
+# and the ledger unit 'aws-api/cloud/<from>' is the only place their provenance is recorded.
+#
+# WHAT IS COPIED IS OUR HOLES, NOT THE MIRROR. Each run finds every silence longer than
+# SPOT_CLOUD_GAP_MIN minutes in our own AWS event timeline, plus the tail after its last event,
+# and copies only those windows. Never the windows our collector already covers, because a zone
+# NAME is an account-local alias: the same price change seen from two accounts can arrive as
+# 'us-east-1a' from one and 'us-east-1c' from the other, the whole-row ReplacingMergeTree key
+# would keep both, and every count over that window would double. Filling silences cannot
+# collide, since there is nothing of ours there to collide with.
+#
+# Fifteen minutes because the mirror's own longest silence anywhere in 2024-03..2026-01 is
+# twelve: an interval quieter than that means a collector was not running, not that the market
+# was calm. The window edges are exclusive - the events at our last second before a silence and
+# our first after it stay ours.
+#
+# Interrupting it is safe. The plan is written to disk before the first insert and a resumed
+# run executes THAT plan, not a fresh one: re-planning after a partial insert would see the
+# half-filled window as covered and lose the rest of it silently. Re-inserting a window is
+# harmless, because a row identical in every column collapses into the original on merge, and
+# the verification counts FINAL so it sees the collapsed number. The ledger is written per
+# window only after its count matches.
+SPOT_CLOUD_PREFIX="${SPOT_CLOUD_PREFIX:-MARKETING}"
+SPOT_CLOUD_TABLE="${SPOT_CLOUD_TABLE:-spot}"
+SPOT_CLOUD_GAP_MIN="${SPOT_CLOUD_GAP_MIN:-15}"
+
+# spot_cloud_configured - are the mirror's credentials present? Absent is not an error.
+spot_cloud_configured() {
+    local v
+    for v in "${SPOT_CLOUD_PREFIX}_CH_HOST" "${SPOT_CLOUD_PREFIX}_CH_USER" "${SPOT_CLOUD_PREFIX}_CH_PASSWORD"; do
+        [ -n "${!v:-}" ] || return 1
+    done
+}
+
+# spot_cloud_plan <dir> - write the windows to copy to <dir>/plan as "from<TAB>to", inclusive
+# seconds, split at month boundaries so each one is a size that verifies in seconds.
+#
+# The scan starts a day before where the previous complete run stopped (<dir>/checked), or at the
+# mirror's first event on the first run. The point just before the scan is treated as covered and
+# the point just after the mirror's last event too, so the head and the tail come out as ordinary
+# silences. A day of overlap is enough: our own collector only ever appends at "now".
+spot_cloud_plan() {
+    local dir="$1" span cmin wm from
+    span="$(cloud_client --query "SELECT concat(toString(min(time)), '|', toString(max(time))) FROM \`$CLOUD_DB\`.\`$SPOT_CLOUD_TABLE\`")" \
+        || { warn "cloud mirror: could not read its time range"; return 1; }
+    cmin="${span%|*}"; wm="${span#*|}"
+    [ "$cmin" != "1970-01-01 00:00:00" ] || { warn "cloud mirror: the source table is empty"; return 1; }
+    from="$cmin"
+    if [ -s "$dir/checked" ]; then
+        from="$(ch_query "SELECT toString(greatest(toDateTime('$cmin'), toDateTime('$(cat "$dir/checked")') - INTERVAL 1 DAY))")"
+    fi
+    # The hours the mirror actually has, so that a silence of ours it cannot fill either is not
+    # planned at all. Without this, the mirror resuming after its January stop would plan every
+    # half-hour hole our own collector left in 2026-08..11 - about a thousand of them - and pay a
+    # FINAL count on the Cloud side for each, only to find nothing there.
+    local hours
+    hours="$(cloud_client --query "SELECT groupArray(h) FROM (SELECT DISTINCT toUInt32(toStartOfHour(time)) AS h
+                                   FROM \`$CLOUD_DB\`.\`$SPOT_CLOUD_TABLE\`
+                                   WHERE time >= toDateTime('$from') AND time <= toDateTime('$wm'))")" \
+        || { warn "cloud mirror: could not read its coverage"; return 1; }
+    [ "$hours" != "[]" ] || hours="[toUInt32(0)]"
+    ch_query "
+        WITH $hours AS hours, gaps AS (
+            SELECT t + 1 AS lo, nt - 1 AS hi FROM (
+                SELECT t, leadInFrame(t) OVER (ORDER BY t ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nt
+                FROM (
+                    SELECT DISTINCT time AS t FROM \`$DB\`.spot_prices
+                    WHERE cloud = 'aws' AND source = 'aws-api'
+                      AND time >= toDateTime('$from') AND time <= toDateTime('$wm')
+                    UNION ALL SELECT toDateTime('$from') - 1
+                    UNION ALL SELECT toDateTime('$wm') + 1))
+            WHERE nt > t + INTERVAL $SPOT_CLOUD_GAP_MIN MINUTE)
+        SELECT toString(w_lo), toString(w_hi) FROM (
+            SELECT greatest(lo, toDateTime(m)) AS w_lo,
+                   least(hi, toDateTime(m + INTERVAL 1 MONTH) - 1) AS w_hi
+            FROM gaps
+            ARRAY JOIN arrayMap(i -> addMonths(toStartOfMonth(lo), i),
+                                range(toUInt32(dateDiff('month', toStartOfMonth(lo), toStartOfMonth(hi)) + 1))) AS m)
+        WHERE arrayExists(h -> h + 3599 >= toUInt32(w_lo) AND h <= toUInt32(w_hi), hours)
+        ORDER BY w_lo
+        FORMAT TSV" > "$dir/plan.tmp" || { rm -f "$dir/plan.tmp"; return 1; }
+    printf '%s' "$wm" > "$dir/plan.wm"
+    mv "$dir/plan.tmp" "$dir/plan"
+    log "cloud mirror: scanned $from .. $wm, $(wc -l < "$dir/plan") window(s) to copy"
+}
+
+# spot_cloud_window <from> <to> - copy one window and prove it landed whole.
+spot_cloud_window() {
+    local lo="$1" hi="$2" cond stats want first last got unit
+    cond="time >= toDateTime('$lo') AND time <= toDateTime('$hi')"
+    # FINAL on the source too: it is a ReplacingMergeTree with the same whole-row key, and an
+    # unmerged repeat there would otherwise be counted on its side and collapsed on ours.
+    stats="$(cloud_client --query "SELECT concat(toString(count()), '|', toString(min(time)), '|', toString(max(time)))
+                                   FROM \`$CLOUD_DB\`.\`$SPOT_CLOUD_TABLE\` FINAL WHERE $cond")" || return 1
+    want="${stats%%|*}"; last="${stats##*|}"; first="${stats#*|}"; first="${first%|*}"
+    [ -n "$want" ] || return 1
+    if [ "$want" = 0 ]; then log "cloud mirror: $lo .. $hi: the mirror has nothing there either"; return 0; fi
+
+    cloud_client --query "
+        SELECT 'aws' AS cloud, region, concat(region, az) AS zone, type AS instance_type,
+               '' AS instance_tier, product, price, toDecimal64(0, 6) AS on_demand_price,
+               toFloat32(0) AS savings_pct, toFloat32(-1) AS interruption_frequency,
+               toUInt8(0) AS placement_score, time, date,
+               'event' AS observation, 'aws-api' AS source
+        FROM \`$CLOUD_DB\`.\`$SPOT_CLOUD_TABLE\` FINAL WHERE $cond FORMAT Native" \
+        | ch --query "INSERT INTO \`$DB\`.spot_prices
+                      (cloud, region, zone, instance_type, instance_tier, product, price, on_demand_price,
+                       savings_pct, interruption_frequency, placement_score, time, date, observation, source)
+                      FORMAT Native" || { warn "cloud mirror: $lo .. $hi: the copy failed"; return 1; }
+
+    # The window is a silence in our own feed, so after the copy everything in it is the mirror's
+    # and the two counts must agree exactly.
+    got="$(ch_query "SELECT count() FROM \`$DB\`.spot_prices FINAL
+                     WHERE cloud = 'aws' AND source = 'aws-api' AND $cond")" || return 1
+    [ "$got" = "$want" ] || { warn "cloud mirror: $lo .. $hi: $got rows here against the mirror's $want"; return 1; }
+
+    unit="aws-api/cloud/$(echo "$lo" | tr ' ' 'T')"
+    ch_query "INSERT INTO \`$DB\`.spot_prices_sources
+        (unit, cloud, source, observation, format, rows, bytes, files, first_time, last_time, loaded_at)
+        VALUES ('$unit', 'aws', 'aws-api', 'event', 'clickhouse-cloud', $want, 0, 0,
+                toDateTime('$first'), toDateTime('$last'), now())" >/dev/null
+    log "cloud mirror: $unit: $(printf "%'d" "$want") rows, $first .. $last"
+}
+
+# spot_import_cloud - fill every hole the mirror can fill. Resumes an interrupted plan first.
+spot_import_cloud() {
+    spot_cloud_configured || { warn "no ${SPOT_CLOUD_PREFIX}_CH_* credentials; skipping the Cloud mirror"; return 0; }
+    # shellcheck source=../lib/cloud-import.sh
+    source "$REPO_ROOT/lib/cloud-import.sh"
+    CLOUD_PREFIX="$SPOT_CLOUD_PREFIX"
+    local dir="$STATE_DIR/cloud" lo hi
+    mkdir -p "$dir"
+    if [ -s "$dir/plan" ]; then
+        log "cloud mirror: resuming an interrupted plan, $(wc -l < "$dir/plan") window(s) left"
+    else
+        spot_cloud_plan "$dir" || return 1
+    fi
+    while [ -s "$dir/plan" ]; do
+        IFS=$'\t' read -r lo hi < "$dir/plan"
+        spot_cloud_window "$lo" "$hi" || return 1
+        sed -i 1d "$dir/plan"
+    done
+    [ ! -f "$dir/plan.wm" ] || mv "$dir/plan.wm" "$dir/checked"
+    rm -f "$dir/plan"
+    touch "$dir/last-run"
+}

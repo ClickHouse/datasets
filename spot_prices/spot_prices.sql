@@ -42,10 +42,14 @@
 -- correction for the on-demand price moving underneath. `savings_pct` is the provider's own
 -- arithmetic where it gave one, not ours.
 --
--- What is and is not covered. AWS is continuous except for ONE GAP, from 2015-08-24 to
--- 2016-12-04 - fifteen months for which no archive was available. Everything either side is
--- present, month by month, from 2014-02-16 to now. December 2020 is NOT missing, despite what
--- the shape of the yearly tars suggests.
+-- What is and is not covered. AWS events run from 2014-02-16 to now with TWO GAPS: 2015-08-24 to
+-- 2016-12-04, fifteen months for which no archive was available, and 2026-01-07 to 2026-08-16,
+-- between where the Cloud mirror stops and the furthest back the API would still answer.
+-- December 2020 is NOT missing, despite what the shape of the yearly tars suggests.
+-- 2024-06-08 to 2026-01-07 comes from a second collector running the same API loop - the one
+-- the 2024 JSON archive came from, and identical to it where both exist. It is copied only into
+-- windows where our own collector was silent, because its zone names are another account's
+-- aliases; its ledger units in spot_prices_sources are 'aws-api/cloud/<from>'.
 -- Azure and GCP exist only for 2023-01 to 2024-05, the window SpotLake published. Azure regions
 -- are SpotLake's display names ('EU North'), not Azure region ids ('northeurope').
 --
