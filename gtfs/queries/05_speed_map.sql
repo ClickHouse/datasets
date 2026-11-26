@@ -1,6 +1,6 @@
--- Where the traffic is slow: the median speed of the buses, trains and ferries through every pixel of
--- central Boston over the last 24 hours, from red (crawling) through yellow to green (over 50 km/h),
--- rendered by the server as a PNG.
+-- Where the traffic is slow: the median speed of buses, trains and ferries through central Boston
+-- over the last 24 hours. Red is crawling, yellow about 25 km/h, green 50 km/h and over, and the
+-- server renders the PNG.
 --
 --     clickhouse client --database datasets --queries-file 05_speed_map.sql > speed.png
 --
