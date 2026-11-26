@@ -126,6 +126,7 @@ ontime	transport
 ookla	network
 openalex	network,science
 openaq	climate,science,timeseries,geo
+openfoodfacts	science,text
 openintel	network
 opsd	energy
 osm	geo
