@@ -6,12 +6,20 @@
 # mode: once
 # timeout: 240h
 # Loads one MediaWiki History snapshot: every revision, page and user event of every Wikimedia wiki
-# since 2001. The files are read straight from dumps.wikimedia.org by the writer (url() decompresses
-# bzip2), so this needs little local disk. MWH_WIKIS=enwiki,dewiki loads a subset, MWH_SNAPSHOT=YYYY-MM
-# pins a snapshot, MWH_RESTART=1 discards a half-finished build.
+# since 2001. Each file is downloaded, parsed by clickhouse-local and streamed to the writer, so only
+# MWH_JOBS files are on local disk at a time. MWH_WIKIS=enwiki,dewiki loads a subset, MWH_SNAPSHOT=YYYY-MM
+# pins a snapshot, MWH_RESTART=1 discards a half-finished build, MWH_JOBS sets the parallelism.
+#
+#   populate/run.sh --unit <snapshot> <wiki> <range> <file> <bytes>   one file (what the workers run,
+#                                                                     for update/run.sh as well)
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
+if [ "${1:-}" = --unit ]; then
+    shift
+    mwh_load_file "$@"
+    exit
+fi
 ensure_prereqs clickhouse curl
 create_tables
 snap="${MWH_SNAPSHOT:-$(mwh_latest_snapshot)}"

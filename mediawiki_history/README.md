@@ -25,7 +25,7 @@ is where anything older comes from.
 | Table | Rows | Description |
 |---|---|---|
 | `mediawiki_history` | ~30 G | 78 columns: `wiki_db`, `event_entity` (revision/page/user), `event_type`, `event_timestamp`, and the `event_user_*`, `page_*`, `user_*` and `revision_*` groups, plus the `snapshot` it came from |
-| `mediawiki_history_files` | ~5 k | one row per dump file loaded: snapshot, wiki, time range, bytes, rows. Provenance for readers, and the resume state for the loader |
+| `mediawiki_history_files` | ~2.9 k | one row per dump file loaded: snapshot, wiki, time range, bytes, rows. Provenance for readers, and the resume state for the loader |
 
 `event_entity` says which kind of event a row is, and the field groups that do not apply to it are
 empty; a `revision`/`create` row is one edit. Timestamps the dump leaves empty are `1970-01-01`, and
@@ -33,9 +33,8 @@ boolean columns it leaves empty are `false`.
 
 ## Size
 
-The 2026-08 snapshot is 1,014 wikis and about 5,000 files. Compressed, `enwiki` alone is 129 GB in 309
-monthly files, `wikidatawiki` 156 GB, `commonswiki` 102 GB, `dewiki` 24 GB, `frwiki` 20 GB — the whole
-snapshot is over half a terabyte of bzip2. Loading it is a long job, so `populate` is resumable and can
+The 2026-10 snapshot is 1,008 wikis and 2,898 files, 675 GB of bzip2. Compressed, `enwiki` alone is 129 GB in 309
+monthly files, `wikidatawiki` 156 GB, `commonswiki` 102 GB, `dewiki` 24 GB, `frwiki` 20 GB (2026-08 figures). Loading it is a long job, so `populate` is resumable and can
 be scoped:
 
 ```bash
@@ -45,11 +44,15 @@ MWH_SNAPSHOT=2026-08 lib/run.sh mediawiki_history populate       # pin a snapsho
 MWH_RESTART=1 lib/run.sh mediawiki_history populate              # discard a half-finished build
 ```
 
-The writer reads the files straight from `dumps.wikimedia.org` with `url()`, which decompresses bzip2,
-so almost no local disk is needed. Progress lives in the staging tables themselves
+`MWH_JOBS` files load at once (3 by default; bzip2 decompression is about one core and 6.5 MB/s of
+input per file). Each is downloaded with a resumable `curl` and parsed by clickhouse-local, so at most
+`MWH_JOBS` files - under 4 GB - sit on local disk at a time, and a dropped connection costs a resumed
+download rather than a repair. Progress lives in the staging tables themselves
 (`mediawiki_history_files_staging` records every file already loaded), so an interrupted run picks up
-where it stopped. The data goes in before its marker, so a run killed in the middle of a file re-loads
-that one file; `MWH_RESTART=1` starts clean if that matters.
+where it stopped. A file is marked in flight while it loads; a marker the next run finds means the
+load was cut off, and its rows are deleted by key (the wiki and the file's time interval, checked
+against the insert's own row count for every file) before it is loaded again. Nothing is swapped in
+unless every listed file is recorded and the recorded row counts add up to the build table's.
 
 ## Attach
 
