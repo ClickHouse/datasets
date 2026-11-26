@@ -173,7 +173,19 @@ cloud_copy() {
         got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond")"
         [ "${got:-0}" != 0 ] || continue
         warn "$dst slice $i: $got rows left by an interrupted run, clearing before the copy starts"
-        ch_query "DELETE FROM \`$DB\`.\`$dst\` WHERE $cond" || die "$dst slice $i: could not clear the range"
+        # mutations_sync = 2 IS LOAD-BEARING. Without it the statement returns when the
+        # mutation is SUBMITTED, not when it has been applied - the server's default is 0 -
+        # and the copy phase below then re-inserts the slice while the old rows are still
+        # being removed. The result is whole-row duplicates: adsb's planes ended up with
+        # 13,213 surplus rows that way, 6,070 of them on a single date, and the per-slice
+        # count check reported the slice as SHORT while the table was over. "Serially, with
+        # nothing else running" is about submission; it was never about completion.
+        #
+        # ALTER TABLE ... DELETE rather than DELETE FROM: the lightweight form leaves a
+        # `_row_exists` column behind on every part it touches, which every later count()
+        # on a 159-billion-row table then pays for.
+        ch_query "ALTER TABLE \`$DB\`.\`$dst\` DELETE WHERE $cond SETTINGS mutations_sync = 2" \
+            || die "$dst slice $i: could not clear the range"
     done
 
     for (( i = 0; i < total; i++ )); do
