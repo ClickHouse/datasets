@@ -11,6 +11,10 @@ same timestamp. Only a (feed, vehicle_id, timestamp) not seen before is printed.
 that memory with "feed<TAB>vehicle_id<TAB>unix timestamp" lines taken from the table itself, so a
 restart does not write the current snapshot a second time.
 
+That seed covers only the last two hours of the table (run.sh), so a report older than that would
+be missing from it and be written again every cycle: feeds keep a parked vehicle's last report for
+hours. Reports older than GTFS_MAX_AGE seconds (default 5400, inside the seed window) are skipped.
+
 Columns, in order: timestamp, lat, lon, feed, vehicle_id, vehicle_label, route_id, trip_id,
 direction_id, start_date, start_time, schedule_relationship, stop_id, current_stop_sequence,
 current_status, occupancy_status, occupancy_percentage, bearing, speed. \\N is NULL.
@@ -28,6 +32,7 @@ for pair in os.environ.get("GTFS_FEEDS", "MBTA=https://cdn.mbta.com/realtime/Veh
         feeds[name.strip()] = url.strip()
 
 seen_path, seconds, interval = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+max_age = int(os.environ.get("GTFS_MAX_AGE", "5400"))
 last = {}
 with open(seen_path) as f:
     for line in f:
@@ -67,6 +72,8 @@ def poll(name, url):
             continue
         vid = v.vehicle.id or e.id
         ts = v.timestamp or feed.header.timestamp or now
+        if ts < now - max_age:
+            continue
         key = (name, vid)
         if last.get(key, -1) >= ts:
             continue

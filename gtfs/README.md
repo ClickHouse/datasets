@@ -11,7 +11,8 @@ needs no API key; add more agencies with `GTFS_FEEDS="name=url,..."` in config.e
 
 A feed is a snapshot, so a vehicle that has not reported since the previous poll appears again with the same
 timestamp; only reports with a new timestamp are stored, one row per vehicle per report. Fields a feed does
-not fill are NULL (or empty for strings) — MBTA buses report no speed, so `speed` is mostly NULL.
+not fill are NULL (or empty for strings) — MBTA buses report no speed, so `speed` is mostly NULL. Reports
+more than 90 minutes old when polled (a parked vehicle's last position, kept in the feed for hours) are skipped.
 
 ## Tables
 
