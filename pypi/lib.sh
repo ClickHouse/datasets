@@ -161,7 +161,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
     s_files="$(resume_staging pypi_files "$keys" pypi_files_staging)"
     s_projects="$(create_staging pypi_projects)"
 
-    ch_query "SELECT DISTINCT name FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") project(s) already staged"
         python3 -I -c "

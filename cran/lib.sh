@@ -90,7 +90,7 @@ cran_run() {
     # the table itself rather than from a note on this machine, so a run picked up on a different
     # box resumes correctly.
     have="$WORK_DIR/have.txt"
-    ch_query "SELECT DISTINCT package FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") package(s) already staged"
         awk -F'\t' 'NR==FNR {seen[$1]; next} !($1 in seen)' "$have" "$man" > "$todo"

@@ -70,7 +70,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
     s_files="$(resume_staging rubygems_files "$keys" rubygems_files_staging)"
     s_gems="$(create_staging rubygems_gems)"
 
-    ch_query "SELECT DISTINCT name FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") gem(s) already staged"
         python3 -c "

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # runner: inline
 # mode: once
-# timeout: 72h
+# timeout: 30d
 # disk: 200G
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init

@@ -152,7 +152,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
     s_files="$(resume_staging go_files "$keys" go_files_staging)"
     s_modules="$(create_staging go_modules)"
 
-    ch_query "SELECT DISTINCT name FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") package(s) already staged"
         python3 -I -c "

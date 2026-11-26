@@ -171,7 +171,7 @@ sys.exit(0 if abs(a - b) / max(a, b) < 0.10 else 1)
     s_files="$(resume_staging npm_files "$keys" npm_files_staging)"
     s_packages="$(create_staging npm_packages)"
 
-    ch_query "SELECT DISTINCT name FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") package(s) already staged"
         python3 -I -c "

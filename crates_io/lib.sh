@@ -89,7 +89,7 @@ for line in open(rows, encoding='utf-8'):
     s_files="$(resume_staging crates_io_files "$keys" crates_io_files_staging)"
     s_crates="$(create_staging crates_io_crates)"
 
-    ch_query "SELECT DISTINCT name FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") crate(s) already staged"
         python3 -c "

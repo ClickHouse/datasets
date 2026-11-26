@@ -583,7 +583,7 @@ replace_from_staging() {
     ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
 
-# resume_staging <table> <keys file: package<TAB>version per line>
+# resume_staging <table> <keys file: key<TAB>version per line>
 #
 # Returns the name of the staging table to use, keeping an existing one when it can be trusted.
 #
@@ -592,25 +592,42 @@ replace_from_staging() {
 # "what have I already got?" was dropped two lines earlier. Debian is 43,892 source packages and
 # a failure 800 in should not cost those 800.
 #
-# Trusted means: every (package, version) in the staging table is one the current index still
+# Trusted means: every (key, version) in the staging table is one the current index still
 # asks for. If the index has moved on - a new upload, a removal - the half-built table is mixing
 # two vintages and is thrown away rather than finished. Checked on the distinct pairs, not on
 # every row, so it costs a scan of one small column.
 resume_staging() {
-    local t="$1" keys="$2" s="${3:-$1_staging}" stale k="${3:-$1_staging}_keys"
+    local t="$1" keys="$2" s="${3:-$1_staging}" stale k="${3:-$1_staging}_keys" kc
     if table_exists "$s"; then
+        # THE KEY COLUMN IS NOT ALWAYS CALLED `package`. Only cran and debian call it that; cpan
+        # calls it `distribution` and the other six corpora call it `name`. Hardcoding `package`
+        # made the staleness query below fail with UNKNOWN_IDENTIFIER on seven of the nine
+        # datasets - and because an empty result was read as "stale", a resumed run then DROPPED
+        # the staging table it was supposed to be protecting. npm lost 16.01 billion rows and 48
+        # hours of fetching to this on 2026-11-26; they came back only because the drop was eight
+        # minutes old and UNDROP still had them. Ask the table what its key is called.
+        kc="$(ch_query "SELECT name FROM system.columns
+                        WHERE database = '$DB' AND table = '$s' AND position = 1")" \
+            || die "$s: could not read the name of its key column"
+        [ -n "$kc" ] || die "$s: could not read the name of its key column"
         # The keys go into a table of their own rather than through `input()`, which only exists
         # inside INSERT - a SELECT that uses it fails, and the empty result read as "stale" threw
         # away a staging table that was perfectly good.
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
-        ch_query "CREATE TABLE \`$DB\`.\`$k\` (package String, version String)
-                  ENGINE = MergeTree ORDER BY package SETTINGS disk = '$(dataset_disk)'"
+        ch_query "CREATE TABLE \`$DB\`.\`$k\` (\`$kc\` String, version String)
+                  ENGINE = MergeTree ORDER BY \`$kc\` SETTINGS disk = '$(dataset_disk)'"
         ch_insert_file "$k" "$keys" TabSeparated
+        # A FAILED QUERY IS NOT AN ANSWER. `stale` comes back empty both when nothing is stale and
+        # when the query could not run at all, and reading the second as the first destroys the
+        # very thing this function exists to preserve. Days of work are on the other side of this
+        # branch, so anything short of a number means stop, not drop.
         stale="$(ch_query "
-            SELECT count() FROM (SELECT DISTINCT package, version FROM \`$DB\`.\`$s\`) AS s
-            LEFT ANTI JOIN \`$DB\`.\`$k\` AS m USING (package, version)")"
+            SELECT count() FROM (SELECT DISTINCT \`$kc\`, version FROM \`$DB\`.\`$s\`) AS s
+            LEFT ANTI JOIN \`$DB\`.\`$k\` AS m USING (\`$kc\`, version)")" \
+            || die "$s: could not tell whether it is stale; refusing to drop it"
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
-        if [ -n "$stale" ] && [ "$stale" = 0 ]; then
+        [ -n "$stale" ] || die "$s: the staleness check returned nothing; refusing to drop it"
+        if [ "$stale" = 0 ]; then
             echo "$s"
             return 0
         fi
@@ -618,6 +635,46 @@ resume_staging() {
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
     fi
     create_staging "$t" "$s"
+}
+
+# stage_have <lines staging> <files staging> <have file>
+#
+# Writes the keys already staged, for a resumed run's "what have I got?" filter - and first
+# removes the rows that would make that filter lie.
+#
+# A chunk is written in two statements, lines and then files, and `have` is read from the files
+# table. A run killed between the two therefore leaves a package whose lines are staged and whose
+# files are not: the resume does not find it in `have`, fetches it again, and inserts its lines a
+# SECOND time. Nothing downstream notices, because the only completeness check is against the
+# index, and the index says nothing about how many lines a package ought to have. go was carrying
+# 353 such modules after a SIGTERM on 2026-11-26.
+#
+# Writing files first would be worse, not better: a package would then be marked done with no
+# lines at all, and silent loss is harder to find than noisy duplication. So the order stays, and
+# the orphans are cleared here, before anything reads `have`.
+stage_have() {
+    local sl="$1" sf="$2" have="$3" kc orphans
+    : > "$have"
+    table_exists "$sf" || return 0
+    kc="$(ch_query "SELECT name FROM system.columns
+                    WHERE database = '$DB' AND table = '$sf' AND position = 1")" \
+        || die "$sf: could not read the name of its key column"
+    [ -n "$kc" ] || die "$sf: could not read the name of its key column"
+    orphans="$(ch_query "
+        SELECT count() FROM (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sl\`) AS l
+        LEFT ANTI JOIN (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sf\`) AS f USING (\`$kc\`)")" \
+        || die "$sl: could not look for half-staged rows"
+    if [ "${orphans:-0}" != 0 ]; then
+        warn "$sl: $orphans key(s) staged without their file rows by an interrupted run; clearing them"
+        # mutations_sync = 2 so the re-fetch cannot start while the old rows are still going; see
+        # the same trap in lib/cloud-import.sh.
+        ch_query "ALTER TABLE \`$DB\`.\`$sl\` DELETE WHERE \`$kc\` IN (
+                      SELECT \`$kc\` FROM (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sl\`) AS l
+                      LEFT ANTI JOIN (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sf\`) AS f USING (\`$kc\`))
+                  SETTINGS mutations_sync = 2" \
+            || die "$sl: could not clear the half-staged rows"
+    fi
+    ch_query "SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sf\`" > "$have" || : > "$have"
 }
 
 # full_load <table> "<SELECT ...>" [client options]

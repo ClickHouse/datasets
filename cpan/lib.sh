@@ -75,7 +75,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
     s_files="$(resume_staging cpan_files "$work/keys.tsv")"
     s_dists="$(create_staging cpan_distributions)"
 
-    ch_query "SELECT DISTINCT distribution FROM \`$DB\`.\`$s_files\`" > "$have" 2>/dev/null || : > "$have"
+    stage_have "$s_lines" "$s_files" "$have"
     if [ -s "$have" ]; then
         log "resuming: $(grep -c . "$have") distribution(s) already staged"
         python3 -c "
