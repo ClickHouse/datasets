@@ -89,7 +89,15 @@ cloud_slice() {
     # A dropped connection loses far more than that, so the gap is still worth failing on when it
     # is large. And it is not the real guarantee: cloud_copy compares the totals exactly at the
     # end, which no amount of boundary drift can satisfy if a slice is genuinely short.
-    local slack=$(( want / 100000 + 1000 ))
+    #
+    # The 0.001% this once allowed was measured on planes_sample100 and did not survive contact
+    # with the full table, where drift reached 13,546 rows in 238,127,415 - 0.0057%. Three slices
+    # of planes failed on that and the load could not finish, while the rows themselves were fine:
+    # 205 came out 5,102 over and 206 5,225 under, and counting the two ranges together gave the
+    # source's figure exactly. 0.01% leaves about a factor of two over the worst drift measured
+    # and is still only 25,000 rows in a 250-million-row slice - far below what a lost connection
+    # costs, which is what this is here to catch.
+    local slack=$(( want / 10000 + 1000 ))
     if [ "$got" != "$want" ]; then
         local diff=$(( got > want ? got - want : want - got ))
         [ "$diff" -le "$slack" ] || { warn "$dst slice $i: copied $got rows, the source has $want"; return 1; }

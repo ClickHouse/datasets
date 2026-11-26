@@ -26,7 +26,10 @@
 # where this stays without a reason to go further.
 
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmjs.org}"
-NPM_ALL_DOCS="${NPM_ALL_DOCS:-https://replicate.npmjs.com/registry/_all_docs?limit=0}"
+# The replica's own summary. `/registry/_all_docs?limit=0` used to answer with total_rows and
+# now answers 400, which turned the cross-check below into a warning nobody reads; the root
+# document carries the same number as doc_count and is one small request.
+NPM_REGISTRY_INFO="${NPM_REGISTRY_INFO:-https://replicate.npmjs.com/}"
 NPM_UA="${NPM_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 export NPM_REGISTRY NPM_UA
 NPM_JOBS="${NPM_JOBS:-12}"
@@ -128,8 +131,8 @@ npm_run() {
     npm_export "$export" "$snapshot"
 
     # npm's own count, for the cross-check. One request.
-    registry_total="$(curl -fsS --max-time 120 -A "$NPM_UA" "$NPM_ALL_DOCS" \
-        | python3 -I -c "import json,sys; print(json.load(sys.stdin).get('total_rows', 0))" 2>/dev/null || echo 0)"
+    registry_total="$(curl -fsS --max-time 120 -A "$NPM_UA" "$NPM_REGISTRY_INFO" \
+        | python3 -I -c "import json,sys; print(json.load(sys.stdin).get('doc_count', 0))" 2>/dev/null || echo 0)"
     log "the registry reports $(printf "%'d" "${registry_total:-0}") packages"
 
     python3 -I "$DATASET_DIR/parse_index.py" "$export" --rows "$rows" --manifest "$man" >&2
