@@ -1,5 +1,5 @@
--- The MBTA network drawn from nothing but where its vehicles went in the last 24 hours, in the
--- colours of the lines, rendered by the server as a PNG.
+-- The MBTA network drawn from nothing but where its vehicles went in the last 24 hours. Every path
+-- is a line in the colour of its route's line, and the server renders the PNG.
 --
 --     clickhouse client --database datasets --queries-file 04_network_map.sql > network.png
 --
