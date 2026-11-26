@@ -129,16 +129,29 @@ mwh_file_list() {
         # Four at a time: the server answers 429 when a thousand listings arrive at once, and a wiki
         # whose listing was refused would silently contribute no files. Every wiki must yield at least
         # one file, so re-list the ones that did not until they all do.
-        xargs -a "$wikis" -P 4 -I{} bash -c 'mwh_list_wiki "$0" "$1"' "$snap" {} > "$out.tmp"
-        for pass in 1 2 3 4 5; do
-            missing="$(comm -23 "$wikis" <(cut -f1 "$out.tmp" | sort -u))"
+        # One file per wiki, written only when curl succeeded. Four listings writing into one shared
+        # output interleave - enwiki's is 20 KB, far past what a single write keeps whole - and that
+        # spliced wikimania2015wiki's line into the middle of a wikidatawiki one in the 2026-10 list.
+        local dir="$WORK_DIR/list-$snap"
+        rm -rf "$dir"; mkdir -p "$dir"
+        export MWH_LIST_DIR="$dir"
+        for pass in 0 1 2 3 4 5; do
+            missing="$(comm -23 "$wikis" <(ls "$dir" | grep '\.tsv$' | sed 's/\.tsv$//' | sort))"
             [ -n "$missing" ] || break
-            log "re-listing $(printf '%s\n' "$missing" | wc -l) wikis that did not answer (pass $pass)"
-            printf '%s\n' "$missing" | xargs -P 2 -I{} bash -c 'mwh_list_wiki "$0" "$1"' "$snap" {} >> "$out.tmp"
+            [ "$pass" = 0 ] || { log "re-listing $(printf '%s\n' "$missing" | wc -l) wikis that did not answer (pass $pass)"; sleep 30; }
+            printf '%s\n' "$missing" | xargs -P "$([ "$pass" = 0 ] && echo 4 || echo 2)" -I{} bash -c \
+                'set -o pipefail; mwh_list_wiki "$0" "$1" > "$MWH_LIST_DIR/$1.part" && [ -s "$MWH_LIST_DIR/$1.part" ] && mv "$MWH_LIST_DIR/$1.part" "$MWH_LIST_DIR/$1.tsv"' \
+                "$snap" {} || true
         done
         [ -z "$missing" ] || die "could not list: $(printf '%s\n' "$missing" | head -5 | tr '\n' ' ')"
-        sort -u "$out.tmp" > "$out" && rm -f "$out.tmp"
-        log "$snap: $(wc -l < "$out") files across $(wc -l < "$wikis") wikis"
+        cat "$dir"/*.tsv | sort -u > "$out.tmp"
+        # Every line: wiki, range, <snap>.<wiki>.<range>.tsv.bz2, a byte count. Anything else is a
+        # parsing failure, and loading around it would leave a hole nobody sees.
+        local bad
+        bad="$(awk -F'\t' -v s="$snap" 'NF != 4 || $3 != s "." $1 "." $2 ".tsv.bz2" || $4 !~ /^[0-9]+$/' "$out.tmp" | head -3)"
+        [ -z "$bad" ] || die "malformed lines in the $snap listing: $bad"
+        mv "$out.tmp" "$out"; rm -rf "$dir"
+        log "$snap: $(wc -l < "$out") files across $(wc -l < "$wikis") wikis, $(awk -F'\t' '{s += $4} END {printf "%.1f GB", s / 1e9}' "$out") of bzip2"
     fi
     cat "$out"
 }
@@ -149,49 +162,189 @@ mwh_filter() {
     else grep -E "^($(echo "$MWH_WIKIS" | tr ',' '|'))$(printf '\t')"; fi
 }
 
-# mwh_build <snapshot> <data staging> <files staging>
-# Loads every file of the snapshot that the files staging table does not record yet, so an interrupted
-# build resumes from its own table state. The data goes in first and the marker second, which means a
-# run killed mid-file re-inserts that one file; MWH_RESTART=1 drops both staging tables and starts over.
-mwh_build() {
-    local snap="$1" s="$2" sf="$3" wiki range file bytes total prev loaded=0 skipped=0
-    local -A have=()
-    while IFS=$'\t' read -r wiki range; do
-        [ -z "$wiki" ] || have["$wiki/$range"]=1
-    done < <(ch_query "SELECT wiki_db, time_range FROM \`$DB\`.\`$sf\` WHERE snapshot = '$snap' FORMAT TSV")
-    [ ${#have[@]} -eq 0 ] || log "resuming: ${#have[@]} files already loaded into the staging table"
-    prev="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
+# The build is MWH_JOBS files at a time. bzip2 decompression is the cost - about one core and
+# 6.5 MB/s of compressed input per file, measured on enwiki 2004-11 - so a serial build of the 550+ GB
+# snapshot takes over a day. Three keep the writer, which runs other backfills, from being saturated
+# and stay under dumps.wikimedia.org's limit: six concurrent downloads drew 429 for most of them.
+: "${MWH_JOBS:=3}"
 
-    while IFS=$'\t' read -r wiki range file bytes; do
-        [ -n "$file" ] || continue
-        if [ -n "${have["$wiki/$range"]:-}" ]; then skipped=$((skipped + 1)); continue; fi
-        ch_query "INSERT INTO \`$DB\`.\`$s\` $(mwh_select "url('$MWH_BASE/$snap/$wiki/$file', TSVRaw, '$MWH_STRUCT')") \
-                  SETTINGS max_insert_threads = 8, max_download_threads = 4"
-        total="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$snap" "$wiki" "$range" "$file" "$bytes" "$((total - prev))" \
-            | ch --query "INSERT INTO \`$DB\`.\`$sf\` (snapshot, wiki_db, time_range, file, bytes, rows) FORMAT TSV"
-        prev="$total"
-        loaded=$((loaded + 1))
-        [ $((loaded % 50)) -ne 0 ] || log "$loaded files loaded ($(numfmt --to=si "$total" 2>/dev/null || echo "$total") rows)"
-    done < <(mwh_file_list "$snap" | mwh_filter)
-    log "$loaded files loaded, $skipped already present, $(ch_query "SELECT count() FROM \`$DB\`.\`$s\`") rows in the staging table"
+# mwh_where <wiki> <time_range> -> the predicate that selects exactly one dump file's rows. A file is
+# one wiki over one interval of event_timestamp: all-time, a year (YYYY) or a month (YYYY-MM), and the
+# intervals of one wiki do not overlap. mwh_load_file checks this against the insert's own row count
+# for every file, so the predicate is never trusted for a deletion it has not first been proved on.
+mwh_where() {
+    local wiki="$1" range="$2"
+    case "$range" in
+        all-time)
+            echo "wiki_db = '$wiki'" ;;
+        [0-9][0-9][0-9][0-9])
+            echo "wiki_db = '$wiki' AND event_timestamp >= toDateTime('$range-01-01 00:00:00')
+                  AND event_timestamp < toDateTime('$range-01-01 00:00:00') + INTERVAL 1 YEAR" ;;
+        [0-9][0-9][0-9][0-9]-[0-9][0-9])
+            echo "wiki_db = '$wiki' AND event_timestamp >= toDateTime('$range-01 00:00:00')
+                  AND event_timestamp < toDateTime('$range-01 00:00:00') + INTERVAL 1 MONTH" ;;
+        *) die "unknown time range '$range' for $wiki" ;;
+    esac
+}
+
+# mwh_qid <snapshot> <wiki> <time_range> -> the query id of that file's insert, a pure function of the file
+mwh_qid() { echo "mwh-$1-$(printf '%s' "$2/$3" | md5sum | cut -c1-16)"; }
+
+# mwh_undo <snapshot> <wiki> <time_range> - removes whatever an unfinished load of one file left behind.
+# Killing a worker does not stop its INSERT on the server, so that is killed first, by its query id.
+mwh_undo() {
+    local qid; qid="$(mwh_qid "$1" "$2" "$3")"
+    ch_query "KILL QUERY WHERE query_id = '$qid' SYNC" >/dev/null 2>&1 || true
+    ch_query "DELETE FROM \`$DB\`.mediawiki_history_staging WHERE $(mwh_where "$2" "$3")
+              SETTINGS lightweight_deletes_sync = 2"
+}
+
+# mwh_load_file <snapshot> <wiki> <time_range> <file> <bytes>  - one dump file, run by the workers.
+# The insert goes straight into the build table. A per-file staging table moved in afterwards was
+# tried first and is ruinous on this disk: MOVE PARTITION copies the part object by object on R2, and
+# took 335 s for abwiki's 321,106 rows against 9 s for the insert. Instead the file is marked in flight
+# in $MWH_RUN_DIR/inflight before the insert and cleared after its ledger row is written; a marker found
+# by the next run (mwh_build) means the load was interrupted, and mwh_undo removes its rows by key.
+mwh_load_file() {
+    local snap="$1" wiki="$2" range="$3" file="$4" bytes="$5"
+    local attempt written counted err ok=0 tried=0 fails qid mark where dl
+    local run="${MWH_RUN_DIR:?}"
+    [ ! -e "$run/blocked" ] || return 0
+    export MWH_SNAPSHOT="$snap"
+    qid="$(mwh_qid "$snap" "$wiki" "$range")"
+    mark="$run/inflight/$qid"
+    where="$(mwh_where "$wiki" "$range")"
+    # Downloaded first, so that a dropped connection - the likely failure across 675 GB - costs a
+    # resumed download rather than an undo, which is a mutation copying every part it touches.
+    dl="$run/download/$file"
+    mkdir -p "$run/download"
+    for attempt in 1 2 3 4 5 6; do
+        curl -fsS -C - --max-time 3600 --retry 5 --retry-delay 20 -o "$dl" "$MWH_BASE/$snap/$wiki/$file" 2>/dev/null || true
+        [ "$(stat -c %s "$dl" 2>/dev/null || echo 0)" != "$bytes" ] || break
+        # A file larger than the listing said is not resumable; start it again.
+        [ "$(stat -c %s "$dl" 2>/dev/null || echo 0)" -le "$bytes" ] || rm -f "$dl"
+        sleep $((attempt * 30))
+    done
+    if [ "$(stat -c %s "$dl" 2>/dev/null || echo 0)" = "$bytes" ]; then
+        local INSERT_QUERY_ID="$qid" CH_INSERT_ARGS=(--max_insert_threads 4)
+        # In flight from here: a crash during the download leaves nothing to undo.
+        mkdir -p "$run/inflight"
+        printf '%s\t%s\t%s\n' "$snap" "$wiki" "$range" > "$mark"
+        for attempt in 1 2 3; do
+            [ "$attempt" = 1 ] || mwh_undo "$snap" "$wiki" "$range"
+            tried=1
+            if err="$(ch_insert_local mediawiki_history_staging \
+                      "$(mwh_select "file('$dl', TSVRaw, '$MWH_STRUCT')")" 2>&1)"; then
+                ok=1; break
+            fi
+            warn "$wiki $range: insert attempt $attempt failed: $(tr '\n' ' ' <<<"$err" | cut -c1-300)"
+            sleep $((attempt * 30))
+        done
+    else
+        warn "$wiki $range: could not download $file ($(stat -c %s "$dl" 2>/dev/null || echo 0) of $bytes bytes)"
+    fi
+    rm -f "$dl"
+    if [ "$ok" != 1 ]; then
+        # Nothing to undo if no insert ever started.
+        if [ "$tried" = 0 ] || mwh_undo "$snap" "$wiki" "$range"; then rm -f "$mark"; fi
+        # Consecutive failures across all workers; a success truncates the count. A run of refusals
+        # is the source blocking us, and the rest of the queue must not be burned on it.
+        echo x >> "$run/failures"; fails="$(wc -l < "$run/failures")"
+        printf '%s\t%s\n' "$wiki" "$range" >> "$run/failed.tsv"
+        if [ "$fails" -ge 8 ]; then
+            touch "$run/blocked"
+            warn "$fails consecutive files failed; stopping all workers"
+        fi
+        return 0
+    fi
+    : > "$run/failures"
+    # Two independent counts: what the server says the insert wrote, and what the predicate finds.
+    # They differ if a file holds rows outside its interval, and then mwh_undo would be wrong for it.
+    written="$(inserted_rows "$qid")"
+    counted="$(ch_query "SELECT count() FROM \`$DB\`.mediawiki_history_staging WHERE $where")"
+    if [ "$written" != "$counted" ]; then
+        printf '%s\t%s\twritten %s, counted %s\n' "$wiki" "$range" "$written" "$counted" >> "$run/failed.tsv"
+        touch "$run/blocked"
+        warn "$wiki $range: the insert wrote $written rows and its interval holds $counted; stopping (marker kept in $mark)"
+        return 0
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$snap" "$wiki" "$range" "$file" "$bytes" "$written" \
+        | ch --query "INSERT INTO \`$DB\`.mediawiki_history_files_staging (snapshot, wiki_db, time_range, file, bytes, rows) FORMAT TSV"
+    rm -f "$mark"
+}
+
+# mwh_build <snapshot>
+# Loads every file of the snapshot that mediawiki_history_files_staging does not record yet, so an
+# interrupted build resumes from its own table state, and refuses to finish unless every listed file
+# is recorded and the recorded row counts add up to the build table's.
+mwh_build() {
+    local snap="$1" t have files rows
+    local list="$WORK_DIR/todo-$snap.tsv" want="$WORK_DIR/want-$snap.tsv" done_="$WORK_DIR/done-$snap.tsv"
+    export MWH_RUN_DIR="$WORK_DIR"
+    rm -f "$WORK_DIR/blocked" "$WORK_DIR/failures" "$WORK_DIR/failed.tsv"
+    # Files whose load was interrupted: their rows come out by key before they are queued again. A
+    # marker whose file reached the ledger is the instant between the ledger insert and the rm.
+    # All of them in one DELETE: each is a mutation copying every part it touches, and on the shared
+    # writer one took eight to nine minutes for a 14-million-row table.
+    local m s w r pred="" names=""
+    for m in "$WORK_DIR"/inflight/*; do
+        [ -f "$m" ] || continue
+        IFS=$'\t' read -r s w r < "$m"
+        if [ "$(ch_query "SELECT count() FROM \`$DB\`.mediawiki_history_files_staging WHERE snapshot = '$s' AND wiki_db = '$w' AND time_range = '$r'")" = 0 ]; then
+            ch_query "KILL QUERY WHERE query_id = '$(mwh_qid "$s" "$w" "$r")' SYNC" >/dev/null 2>&1 || true
+            pred="${pred:+$pred OR }($(mwh_where "$w" "$r"))"
+            names="$names $w/$r"
+        fi
+    done
+    if [ -n "$pred" ]; then
+        log "removing the rows of interrupted loads:$names"
+        ch_query "DELETE FROM \`$DB\`.mediawiki_history_staging WHERE $pred SETTINGS lightweight_deletes_sync = 2"
+    fi
+    rm -rf "$WORK_DIR/inflight"
+    mwh_file_list "$snap" | mwh_filter > "$want"
+    [ -s "$want" ] || die "no files to load for snapshot $snap${MWH_WIKIS:+ and wikis $MWH_WIKIS}"
+    ch_query "SELECT wiki_db, time_range FROM \`$DB\`.mediawiki_history_files_staging WHERE snapshot = '$snap' FORMAT TSV" > "$done_"
+    # Largest first, so the long files do not all end up at the tail with one worker left.
+    # FILENAME, not NR == FNR: on a fresh build the ledger is empty, and NR == FNR is then true of
+    # every line of the second file, which made the whole snapshot look loaded.
+    awk -F'\t' -v done_="$done_" 'FILENAME == done_ { have[$1 "\t" $2] = 1; next } !(($1 "\t" $2) in have)' "$done_" "$want" \
+        | sort -t$'\t' -k4,4nr > "$list"
+    log "$(wc -l < "$want") files in the snapshot, $(wc -l < "$list") still to load ($(awk -F'\t' '{s += $4} END {printf "%.1f GB", s / 1e9}' "$list") of bzip2), $MWH_JOBS at a time"
+    if [ -s "$list" ]; then
+        # The workers are populate/run.sh --unit, whatever action started the build.
+        DATASETS_NO_LOCK=1 xargs -a "$list" -d '\n' -P "$MWH_JOBS" -I{} \
+            bash -c 'IFS=$'"'"'\t'"'"' read -r w r f b <<<"$1"; exec "$0" --unit "$2" "$w" "$r" "$f" "$b"' \
+            "$DATASET_DIR/populate/run.sh" {} "$snap" || true
+    fi
+    [ ! -e "$WORK_DIR/blocked" ] || die "dumps.wikimedia.org refused file after file; stopped. Rerun to resume."
+    [ ! -s "$WORK_DIR/failed.tsv" ] || die "$(wc -l < "$WORK_DIR/failed.tsv") files failed (see $WORK_DIR/failed.tsv); rerun to resume"
+    have="$(ch_query "SELECT count() FROM \`$DB\`.mediawiki_history_files_staging WHERE snapshot = '$snap'")"
+    [ "$have" -ge "$(wc -l < "$want")" ] || die "only $have of $(wc -l < "$want") files are recorded"
+    files="$(ch_query "SELECT sum(rows) FROM \`$DB\`.mediawiki_history_files_staging")"
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.mediawiki_history_staging")"
+    [ "$files" = "$rows" ] || die "the build table has $rows rows and the files table accounts for $files; MWH_RESTART=1 to rebuild"
+    log "$have files, $rows rows in the build table"
 }
 
 # mwh_load <snapshot>: builds both staging tables and swaps them in together.
 mwh_load() {
-    local snap="$1" s sf
+    local snap="$1"
     export MWH_SNAPSHOT="$snap"
     if [ "${MWH_RESTART:-0}" = 1 ]; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.mediawiki_history_staging"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.mediawiki_history_files_staging"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.mediawiki_history_staging $DROP_LIMITS"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.mediawiki_history_files_staging $DROP_LIMITS"
+        rm -rf "$WORK_DIR/inflight"   # their rows went with the table
     fi
     # Not create_staging: it drops what is there, and here the staging tables are the resume state.
     ch_query "CREATE TABLE IF NOT EXISTS \`$DB\`.mediawiki_history_staging AS \`$DB\`.mediawiki_history"
     ch_query "CREATE TABLE IF NOT EXISTS \`$DB\`.mediawiki_history_files_staging AS \`$DB\`.mediawiki_history_files"
-    s=mediawiki_history_staging; sf=mediawiki_history_files_staging
-    mwh_build "$snap" "$s" "$sf"
-    [ "$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")" != 0 ] || die "nothing was loaded"
+    # A half-built older snapshot cannot be resumed into this one.
+    if [ "$(ch_query "SELECT countIf(snapshot != '$snap') FROM \`$DB\`.mediawiki_history_files_staging")" != 0 ]; then
+        die "the staging tables hold a build of another snapshot; MWH_RESTART=1 to discard it, or MWH_SNAPSHOT to finish it"
+    fi
+    mwh_build "$snap"
+    [ "$(ch_query "SELECT count() FROM \`$DB\`.mediawiki_history_staging")" != 0 ] || die "nothing was loaded"
     log "swapping the $snap snapshot in"
-    replace_from_staging mediawiki_history "$s"
-    replace_from_staging mediawiki_history_files "$sf"
+    replace_from_staging mediawiki_history mediawiki_history_staging
+    replace_from_staging mediawiki_history_files mediawiki_history_files_staging
 }
