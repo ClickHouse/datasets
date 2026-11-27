@@ -46,6 +46,12 @@ positive, but it misses every block that serves no page.
 **Leave out failures.** `msm_failure` is a measurement that did not complete and says nothing
 either way. Shares should be taken over `NOT msm_failure`.
 
+**The flags overlap; OONI's counts do not.** A row can be `anomaly` and `confirmed` and even
+`msm_failure` at once. OONI Explorer and `ooni_daily_counts` sort each measurement into exactly
+one bucket: failure first, then confirmed, then anomaly, otherwise ok. To reproduce their
+anomaly count, use `anomaly AND NOT confirmed AND NOT msm_failure`; a plain `countIf(anomaly)`
+comes out about 10% higher.
+
 **Two sources, recorded in `source`.** OONI exported its fastpath table up to 2025-05-20 (`'export'`
 rows, 2.8 billion); the export has produced only empty files since. Every later day, and the few
 earlier days the export ends short of OONI's own count, come from api.ooni.io (`'api'` rows).

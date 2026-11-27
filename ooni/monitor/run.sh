@@ -26,9 +26,11 @@ assert_query "the table holds at least 99.5% of OONI's measurements up to 3 days
          >= 0.995 * (SELECT sum(measurement_count) FROM $C WHERE day < today() - 3)"
 
 # The verdicts are what people come for. Over the last 30 settled days, which come from the API,
-# the anomaly and confirmed counts must agree with OONI's own aggregation of the same table.
+# the anomaly and confirmed counts must agree with OONI's own aggregation of the same table. Its
+# categories are exclusive - an anomaly there is one that is neither confirmed nor a failure, a
+# confirmed one is not a failure - which matched 2026-11-25 exactly (179,586 and 15,932 of 15,933).
 assert_query "anomaly and confirmed counts of the last 30 settled days agree with OONI's within 1%" "
-    WITH (SELECT (countIf(anomaly), countIf(confirmed)) FROM $F
+    WITH (SELECT (countIf(anomaly AND NOT confirmed AND NOT msm_failure), countIf(confirmed AND NOT msm_failure)) FROM $F
           WHERE toDate(measurement_start_time) BETWEEN today() - 33 AND today() - 4) AS ours,
          (SELECT (sum(anomaly_count), sum(confirmed_count)) FROM $C
           WHERE day BETWEEN today() - 33 AND today() - 4) AS theirs

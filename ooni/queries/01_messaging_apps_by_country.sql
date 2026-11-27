@@ -7,8 +7,8 @@ SELECT
     probe_cc,
     test_name,
     count() AS measurements,
-    round(100 * countIf(anomaly) / countIf(NOT msm_failure), 1) AS anomaly_pct,
-    bar(countIf(anomaly) / countIf(NOT msm_failure), 0, 1, 30) AS chart
+    round(100 * countIf(anomaly AND NOT msm_failure) / countIf(NOT msm_failure), 1) AS anomaly_pct,
+    bar(countIf(anomaly AND NOT msm_failure) / countIf(NOT msm_failure), 0, 1, 30) AS chart
 FROM ooni_fastpath
 WHERE test_name IN ('whatsapp', 'telegram', 'signal', 'facebook_messenger')
   AND measurement_start_time >= now() - INTERVAL 1 YEAR
