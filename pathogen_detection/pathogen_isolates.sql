@@ -10,7 +10,7 @@
 -- etc. appended where the hit is not a complete gene.
 ATTACH TABLE datasets.pathogen_isolates UUID 'aad8ea75-b1bb-5a9b-beec-7480b973aada'
 (
-    organism_group LowCardinality(String) COMMENT 'The Pathogen Detection group, e.g. Salmonella, E.coli_Shigella, Klebsiella',
+    organism_group LowCardinality(String) COMMENT 'The Pathogen Detection group, e.g. Salmonella, Escherichia_coli_Shigella, Klebsiella',
     pdg String COMMENT 'The build it comes from, e.g. PDG000000002.4314',
     target_acc String COMMENT 'Pathogen Detection isolate id, PDT...',
     target_creation_date Nullable(Date32),

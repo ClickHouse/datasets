@@ -14,5 +14,5 @@ assert_min_rows chembl_activities 20000000
 assert_min_rows chembl_molecule_dictionary 2000000
 # Imatinib is CHEMBL941, an approved kinase inhibitor (max_phase 4).
 assert_query "imatinib is CHEMBL941, approved" "
-    SELECT count() = 1 AND any(max_phase) = 4 FROM \`$DB\`.chembl_molecule_dictionary WHERE chembl_id = 'CHEMBL941'"
+    SELECT count() = 1 AND toFloat64OrZero(any(max_phase)) = 4 FROM \`$DB\`.chembl_molecule_dictionary WHERE chembl_id = 'CHEMBL941'"
 monitor_finish
