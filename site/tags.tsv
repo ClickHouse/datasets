@@ -219,3 +219,10 @@ thousand_genomes	science,biology
 pan_ukb	science,biology
 mgnify	science,biology
 hospital_prices	government,finance
+nadac	government,finance
+wfp_food_prices	government,finance
+open_prices	finance
+fr_fuel_prices	government,energy,finance
+dvf	government,finance,geo
+inside_airbnb	finance,geo
+db1b	transport,finance
