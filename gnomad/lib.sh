@@ -60,7 +60,7 @@ gn_load_file() {
     log "$ds $chrom: streaming $bytes bytes"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 2000000 --min_insert_block_size_bytes 1000000000
                           --max_insert_threads 2)
-    if ! curl -fsS --retry 3 "$GN_BUCKET/$key" | pigz -dc | "$v2t" "$DATASET_DIR/schema/fields_$ds.txt" 2> "$log" \
+    if ! bio_stream "$GN_BUCKET/$key" | pigz -dc | "$v2t" "$DATASET_DIR/schema/fields_$ds.txt" 2> "$log" \
          | ch_insert_local "$s" "$(cat "$DATASET_DIR/schema/select_$ds.sql")" \
                --input-format TSV --structure "$(cat "$DATASET_DIR/schema/structure_$ds.txt")"; then
         warn "$ds $chrom: the load failed: $(tr '\n' ' ' < "$log")"

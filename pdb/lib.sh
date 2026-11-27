@@ -43,7 +43,7 @@ pdb_run() {
 
     f2t="$(bio_tool fasta2tsv)"
     s="$(create_staging pdb_chains)"
-    curl -fsS -A "$BIO_UA" "$PDB_BASE/pdb_seqres.txt.gz" | pigz -dc | "$f2t" 2> "$WORK_DIR/f2t.log" \
+    bio_stream "$PDB_BASE/pdb_seqres.txt.gz" | pigz -dc | "$f2t" 2> "$WORK_DIR/f2t.log" \
         | ch_insert_local "$s" "
             SELECT
                 upper(splitByChar('_', id)[1]) AS pdb_id,

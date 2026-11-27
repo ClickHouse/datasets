@@ -16,6 +16,7 @@ assert_query "annotations point at GO terms" "
     SELECT countIf(go_id NOT IN (SELECT id FROM \`$DB\`.go_terms)) / count() < 0.001 FROM \`$DB\`.go_annotations"
 assert_query "aspects are P, F and C" "
     SELECT countIf(aspect NOT IN ('P', 'F', 'C')) = 0 FROM \`$DB\`.go_annotations"
+# GO releases are irregular: the 2026-08-05 release was still current four months later.
 assert_query "the release is recent" "
-    SELECT max(date) >= today() - 90 FROM \`$DB\`.go_annotations"
+    SELECT max(date) >= today() - 180 FROM \`$DB\`.go_annotations"
 monitor_finish

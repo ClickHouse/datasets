@@ -99,10 +99,10 @@ nv_run() {
     log "downloading the metadata ($meta_bytes bytes) and the FASTA ($fasta_bytes bytes)"
     bio_download "$NV_META_URL" "$meta" "$meta_bytes"
     local header
-    header="$(clickhouse local --query "SELECT line FROM file('$meta', LineAsString) LIMIT 1")"
+    header="$(ch_local --query "SELECT line FROM file('$meta', LineAsString) LIMIT 1")"
     [ "$(tr -d '\r' <<<"$header")" = "$NV_META_HEADER" ] \
         || die "AllNuclMetadata.csv has a new header; the positional structure would misread it: $header"
-    meta_n="$(clickhouse local --query "SELECT count() FROM file('$meta', CSV, '$(tr -s ' \n' ' ' <<<"$NV_META_STRUCTURE")')
+    meta_n="$(ch_local --query "SELECT count() FROM file('$meta', CSV, '$(tr -s ' \n' ' ' <<<"$NV_META_STRUCTURE")')
                                         SETTINGS input_format_csv_skip_first_lines = 1")"
     log "metadata: $meta_n rows"
     [ "$meta_n" -gt 10000000 ] || die "the metadata has only $meta_n rows"

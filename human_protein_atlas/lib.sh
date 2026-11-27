@@ -36,7 +36,7 @@ hpa_run() {
     fi
 
     # Genes: one JSON object per gene in a top-level array.
-    curl -fsSL -A "$BIO_UA" "$HPA_BASE/proteinatlas.json.gz" | pigz -dc > "$WORK_DIR/proteinatlas.json" || die "no proteinatlas.json.gz"
+    bio_stream "$HPA_BASE/proteinatlas.json.gz" | pigz -dc > "$WORK_DIR/proteinatlas.json" || die "no proteinatlas.json.gz"
     s="$(create_staging hpa_genes)"
     ch_insert_local "$s" "
         SELECT
@@ -61,7 +61,7 @@ hpa_run() {
             j AS doc
         FROM file('$WORK_DIR/proteinatlas.json', JSONAsString, 'j String')" || die "the gene summary load failed"
     n="$(table_rows "$s")"
-    src="$(clickhouse local --query "SELECT count() FROM file('$WORK_DIR/proteinatlas.json', JSONAsString, 'j String')")"
+    src="$(ch_local --query "SELECT count() FROM file('$WORK_DIR/proteinatlas.json', JSONAsString, 'j String')")"
     [ "$n" = "$src" ] && [ "$n" -gt 15000 ] || die "hpa_genes: staged $n of $src genes"
     replace_from_staging hpa_genes "$s"; hpa_record hpa_genes "$released" "$src" "$n"
     rm -f "$WORK_DIR/proteinatlas.json"

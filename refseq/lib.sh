@@ -37,7 +37,7 @@ rs_load_file() {
                           --max_insert_threads 1)
     for try in 1 2 3; do
         qid="refseq-$release-$f-$try-$BASHPID"
-        if curl -fsS -A "$BIO_UA" "$RS_BASE/complete/$f" | pigz -dc | "$g2t" $GBK_KEYWORDS 2> "$WORK_DIR/$f.log" \
+        if bio_stream "$RS_BASE/complete/$f" | pigz -dc | "$g2t" $GBK_KEYWORDS 2> "$WORK_DIR/$f.log" \
              | INSERT_QUERY_ID="$qid" ch_insert_local "$t" "$(gbk_select)" --input-format TSV --structure "$GBK_STRUCTURE"; then
             rec="$(grep -oE '^gbk2tsv: [0-9]+ records' "$WORK_DIR/$f.log" | awk '{print $2}')"
             got="$(inserted_rows "$qid")"

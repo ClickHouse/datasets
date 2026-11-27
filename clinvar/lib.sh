@@ -86,13 +86,13 @@ cv_load() {
     fi
     # The header is the last '#' line before the data; submission_summary has 18 lines of
     # column documentation above it.
-    got="$(curl -fsS -A "$BIO_UA" "$url" | zcat 2>/dev/null | head -50 | grep '^#' | tail -1 | tr -d '\r')" || true
+    got="$(bio_stream "$url" | zcat 2>/dev/null | head -50 | grep '^#' | tail -1 | tr -d '\r')" || true
     [ "$got" = "$header" ] || die "$f has a new header; the positional read would misplace columns: $got"
     # Counted from the file on its own pass, independently of the insert. Cheap: a few hundred MB.
-    src_n="$(curl -fsS -A "$BIO_UA" "$url" | zcat | grep -vc '^#')" || die "could not count $f"
+    src_n="$(bio_stream "$url" | zcat | grep -vc '^#')" || die "could not count $f"
     s="$(create_staging "$t")"
     log "$t: loading $f ($src_n rows) of $(date -u -d "@$epoch" '+%F %T')"
-    curl -fsS -A "$BIO_UA" "$url" | zcat | grep -v '^#' \
+    bio_stream "$url" | zcat | grep -v '^#' \
         | ch_insert_local "$s" "$($sel)" --input-format TSVRaw --structure "$(cv_structure "$ncols")" \
         || die "the load of $f failed"
     n="$(table_rows "$s")"

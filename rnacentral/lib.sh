@@ -35,7 +35,7 @@ rc_load_sequences() {
     for kind in active inactive; do
         [ "$kind" = active ] && active=true || active=false
         log "streaming rnacentral_$kind.fasta.gz"
-        curl -fsS -A "$BIO_UA" "$RC_BASE/sequences/rnacentral_$kind.fasta.gz" | pigz -dc | "$f2t" 2> "$WORK_DIR/f2t.$kind" \
+        bio_stream "$RC_BASE/sequences/rnacentral_$kind.fasta.gz" | pigz -dc | "$f2t" 2> "$WORK_DIR/f2t.$kind" \
             | ch_insert_local "$s" "SELECT id AS urs, $active AS active, description, toUInt32(length(seq)) AS length,
                                            MD5(seq) AS sequence_md5, seq AS sequence FROM table" \
                   --input-format TSV --structure 'id String, description String, seq String' \
@@ -56,7 +56,7 @@ rc_load_xrefs() {
     s="$(create_staging rnacentral_xrefs)"
     log "streaming id_mapping.tsv.gz"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 10000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
-    curl -fsS -A "$BIO_UA" "$RC_BASE/id_mapping/id_mapping.tsv.gz" | pigz -dc \
+    bio_stream "$RC_BASE/id_mapping/id_mapping.tsv.gz" | pigz -dc \
         | ch_insert_local "$s" "SELECT urs, database, external_id, toUInt32OrZero(tax_id) AS tax_id, rna_type, gene FROM table" \
               --input-format TSVRaw --input_format_tsv_crlf_end_of_line 1 \
               --structure 'urs String, database String, external_id String, tax_id String, rna_type String, gene String' \

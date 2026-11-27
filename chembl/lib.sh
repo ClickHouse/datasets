@@ -31,12 +31,18 @@ cb_run() {
     db="$(tar -tzf "$tarball" | grep -E '\.db$' | head -1)"
     [ -f "$WORK_DIR/$db" ] || tar -xzf "$tarball" -C "$WORK_DIR" || die "could not unpack $name"
     db="$WORK_DIR/$db"
-    tables="$(clickhouse local --query "SELECT name FROM sqlite('$db', 'sqlite_master') WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")"
+    tables="$(ch_local --query "SELECT name FROM sqlite('$db', 'sqlite_master') WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")"
     for t in $tables; do
         [ -f "$DATASET_DIR/chembl_$t.sql" ] || die "ChEMBL $release has a table without a definition, $t; run chembl/gen-schema.sh"
     done
     for t in $tables; do
-        src="$(clickhouse local --query "SELECT count() FROM sqlite('$db', '$t')")"
+        src="$(ch_local --query "SELECT count() FROM sqlite('$db', '$t')")"
+        # A rerun after a failure resumes: a table this release already filled is not copied again.
+        if [ "${CB_FORCE:-0}" != 1 ] \
+           && [ "$(ch_query "SELECT count() FROM \`$DB\`.chembl_releases FINAL WHERE release = $release AND table_name = '$t' AND source_rows = $src")" -gt 0 ] \
+           && [ "$(table_rows "chembl_$t")" = "$src" ]; then
+            continue
+        fi
         s="$(create_staging "chembl_$t")"
         if [ "$src" -gt 0 ]; then
             local CH_INSERT_ARGS=(--min_insert_block_size_bytes 268435456 --max_insert_threads 1)

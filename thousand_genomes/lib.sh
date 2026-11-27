@@ -48,7 +48,7 @@ kg_file() {
     s="$(create_staging thousand_genomes_variants "thousand_genomes_variants_stage")"
     log "$f"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
-    curl -fsS -A "$BIO_UA" --retry 3 "$KG_PANEL/$f" | pigz -dc \
+    bio_stream "$KG_PANEL/$f" | pigz -dc \
         | "$v2t" "$DATASET_DIR/schema/fields_thousand_genomes_variants.txt" "$WORK_DIR/samples.$chrom.txt" 2> "$WORK_DIR/$chrom.log" \
         | ch_insert_local "$s" "$(cat "$DATASET_DIR/schema/select_thousand_genomes_variants.sql")" \
               --input-format TSV --structure "$(cat "$DATASET_DIR/schema/structure_thousand_genomes_variants.txt")" \
@@ -75,7 +75,10 @@ kg_run() {
     [ -s "$WORK_DIR/samples.txt" ] || ch_query "SELECT sample FROM \`$DB\`.thousand_genomes_samples ORDER BY sample_index" > "$WORK_DIR/samples.txt" 2>/dev/null || true
     for f in $files; do
         [ "$(ch_query "SELECT count() FROM \`$DB\`.thousand_genomes_files FINAL WHERE file = '$f'")" = 0 ] || continue
-        kg_file "$f"
+        # A long stream from the EBI FTP is sometimes corrupted in transit ("invalid deflate data"),
+        # which shows as a truncated record; each attempt restages the file from scratch.
+        ( kg_file "$f" ) || { sleep 60; ( kg_file "$f" ); } || { sleep 300; ( kg_file "$f" ); } \
+            || die "$f failed three times"
         [ "$(ch_query "SELECT count() FROM \`$DB\`.thousand_genomes_samples")" = 3202 ] || kg_samples
     done
     log "done: $(table_rows thousand_genomes_variants) variants"
