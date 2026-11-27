@@ -41,6 +41,24 @@ HP_CHARGE_COLUMNS="file_id, hospital_name, state, last_updated_on, line, record_
 
 hp_py() { python3 -I "$DATASET_DIR/$1" "${@:2}"; }
 
+# hp_ca_bundle -> path of the CA bundle curl verifies against: the system's, plus extra-roots.pem.
+#
+# GoDaddy issues certificates from a root it created in August 2025, "GoDaddy TLS Root CA - R1",
+# which Ubuntu's ca-certificates 20260816 does not carry yet. Hospital file vendors on it
+# (apps.para-hcfs.com, 285 files on 2026-11-27) fail verification with "self-signed certificate
+# in certificate chain" - a gap in our trust store, not a bad server. extra-roots.pem is that
+# root as GoDaddy publishes it (https://certs.godaddy.com/repository/gd_tls_root-r1.crt.pem,
+# SHA-256 25:CF:3D:A8:E9:B9:7A:DD:BF:92:54:3C:2B:82:52:7C:8A:4E:2C:FF:20:62:A6:48:30:40:D4:B6:4A:CE:71:9F).
+# Verification stays on; drop the file once the system bundle has the root.
+hp_ca_bundle() {
+    local b="$STATE_DIR/ca-bundle.pem" sys=/etc/ssl/certs/ca-certificates.crt
+    if [ ! -s "$b" ] || [ "$DATASET_DIR/extra-roots.pem" -nt "$b" ] || [ "$sys" -nt "$b" ]; then
+        mkdir -p "$STATE_DIR"
+        cat "$sys" "$DATASET_DIR/extra-roots.pem" > "$b.$$" && mv -f "$b.$$" "$b"
+    fi
+    echo "$b"
+}
+
 hp_run_dir() { echo "$STATE_DIR/runs/$HP_RUN_DATE"; }
 
 # hp_seeds <dir> -> writes <dir>/seeds.txt
@@ -69,7 +87,7 @@ hp_seeds() {
 # hp_crawl_one <domain> <dir> -> one status line: domain, http code, final url, error
 hp_crawl_one() {
     local d="$1" dir="$2" out
-    out="$(curl -sS -L --max-redirs 5 --connect-timeout 20 --max-time 60 --max-filesize 16777216 \
+    out="$(curl -sS -L --max-redirs 5 --connect-timeout 20 --max-time 60 --max-filesize 16777216 --cacert "$HP_CACERT" \
                -A "$HP_UA" -o "$dir/txt/$d" -w '%{http_code}\t%{url_effective}' \
                "https://$d/cms-hpt.txt" 2>"$dir/err/$d")"
     local rc=$?
@@ -90,7 +108,7 @@ hp_crawl() {
     rm -rf "$dir"; mkdir -p "$dir/txt" "$dir/err"
     hp_seeds "$dir"
     log "crawl: asking $(wc -l < "$dir/seeds.txt") websites for /cms-hpt.txt, $HP_CRAWL_JOBS at once"
-    export -f hp_crawl_one; export HP_UA
+    export -f hp_crawl_one; export HP_UA; HP_CACERT="$(hp_ca_bundle)"; export HP_CACERT
     xargs -d '\n' -P "$HP_CRAWL_JOBS" -I{} bash -c 'hp_crawl_one "$1" "$2"' _ {} "$dir" \
         < "$dir/seeds.txt" > "$dir/status.tsv"
     hp_py hpt.py parse "$HP_RUN_DATE" "$dir/txt" "$dir/status.tsv" \
@@ -219,7 +237,7 @@ hp_load_url() {
     fi
     fetched="$(date -u '+%F %T')"
     out="$(curl -sS -L --max-redirs 10 --connect-timeout 30 --max-time "$HP_FILE_TIMEOUT" \
-               --speed-limit 2000 --speed-time 600 -A "$HP_UA" ${cond[@]+"${cond[@]}"} \
+               --speed-limit 2000 --speed-time 600 --cacert "$(hp_ca_bundle)" -A "$HP_UA" ${cond[@]+"${cond[@]}"} \
                -D "$hdr" -o "$f" -w '%{http_code}\t%{size_download}\t%{time_total}' "$url" 2>"$f.err")" \
         || err="$(tr '\n\t' '  ' < "$f.err" | sed 's/^curl: //' | cut -c1-300)"
     IFS=$'\t' read -r code size secs <<<"${out:-000	0	0}"
@@ -230,7 +248,7 @@ hp_load_url() {
     if [ "$code" = 0 ] && [[ "$url" == http://* ]]; then
         err=""
         out="$(curl -sS -L --max-redirs 10 --connect-timeout 30 --max-time "$HP_FILE_TIMEOUT" \
-                   --speed-limit 2000 --speed-time 600 -A "$HP_UA" ${cond[@]+"${cond[@]}"} \
+                   --speed-limit 2000 --speed-time 600 --cacert "$(hp_ca_bundle)" -A "$HP_UA" ${cond[@]+"${cond[@]}"} \
                    -D "$hdr" -o "$f" -w '%{http_code}\t%{size_download}\t%{time_total}' "https://${url#http://}" 2>"$f.err")" \
             || err="$(tr '\n\t' '  ' < "$f.err" | sed 's/^curl: //' | cut -c1-300)"
         IFS=$'\t' read -r code size secs <<<"${out:-000	0	0}"
