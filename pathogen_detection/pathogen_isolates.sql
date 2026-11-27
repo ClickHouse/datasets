@@ -1,0 +1,87 @@
+-- Every bacterial and fungal isolate in NCBI Pathogen Detection: the foodborne, hospital and
+-- environmental pathogens that public-health laboratories sequence for outbreak surveillance -
+-- Salmonella, E. coli, Listeria, Campylobacter, Klebsiella, Acinetobacter, Candida auris and ~100
+-- more - with where and when each was collected, from what, and the antimicrobial-resistance,
+-- stress and virulence genes AMRFinderPlus found in its genome.
+--
+-- One row per isolate per organism group, from the latest SNP-pipeline build of each group
+-- (<organism>/latest_snps/AMR/*.amr.metadata.tsv). Missing values, written NULL in the source, are
+-- empty strings or NULL here. Genotypes are gene symbols, with =PARTIAL, =MISTRANSLATION, =POINT
+-- etc. appended where the hit is not a complete gene.
+ATTACH TABLE datasets.pathogen_isolates UUID 'aad8ea75-b1bb-5a9b-beec-7480b973aada'
+(
+    organism_group LowCardinality(String) COMMENT 'The Pathogen Detection group, e.g. Salmonella, E.coli_Shigella, Klebsiella',
+    pdg String COMMENT 'The build it comes from, e.g. PDG000000002.4314',
+    target_acc String COMMENT 'Pathogen Detection isolate id, PDT...',
+    target_creation_date Nullable(Date32),
+    label String,
+    biosample_acc String,
+    bioproject_acc String,
+    bioproject_center LowCardinality(String),
+    sra_run String COMMENT 'SRA run(s) the genome was assembled from',
+    sra_center LowCardinality(String),
+    sra_release_date Nullable(Date32),
+    asm_acc String COMMENT 'Assembly accession (GCA_...)',
+    asm_level LowCardinality(String),
+    asm_contig_n50 Nullable(UInt32),
+    asm_length_bp Nullable(UInt32),
+    asm_contigs Nullable(UInt32),
+    assembly_method String,
+    wgs_acc_prefix String,
+    wgs_master_acc String,
+    fullasm_id String,
+    platform LowCardinality(String),
+    library_layout LowCardinality(String),
+    scientific_name LowCardinality(String),
+    taxid Nullable(UInt32),
+    species_taxid Nullable(UInt32),
+    strain String,
+    serovar LowCardinality(String),
+    computed_types Array(String) COMMENT 'Typing computed from the genome: serotype=..., antigen_formula=..., MLST ...',
+    isolate_identifiers Array(String),
+    sample_name String,
+    collected_by String,
+    sequenced_by String,
+    collection_date String COMMENT 'As submitted: a year, a month or a day',
+    collection_year Nullable(UInt16),
+    geo_loc_name String COMMENT 'As submitted: "Country: region"',
+    country LowCardinality(String),
+    lat_lon String,
+    host LowCardinality(String),
+    host_disease String,
+    isolation_source String,
+    source_type LowCardinality(String) COMMENT 'clinical or environmental/other',
+    epi_type LowCardinality(String),
+    attribute_package LowCardinality(String),
+    ifsac_category LowCardinality(String) COMMENT 'IFSAC food category, for foodborne isolates',
+    food_origin String,
+    ontological_term String,
+    outbreak String,
+    project_name String,
+    hhs_region String,
+    fda_lab_id String,
+    pfge_primary_pattern String,
+    pfge_secondary_pattern String,
+    min_same Nullable(UInt32) COMMENT 'SNP distance to the closest isolate of the same isolation type',
+    min_diff Nullable(UInt32) COMMENT 'SNP distance to the closest isolate of the other isolation type (clinical vs environmental)',
+    number_drugs_resistant UInt16,
+    number_drugs_intermediate UInt16,
+    number_drugs_susceptible UInt16,
+    number_drugs_tested UInt16,
+    ast_phenotypes Array(String) COMMENT 'Laboratory susceptibility results, drug=R/I/S',
+    number_amr_genes UInt16,
+    number_core_amr_genes UInt16,
+    amr_genotypes Array(String) COMMENT 'All AMR elements found, including point mutations',
+    amr_genotypes_core Array(String) COMMENT 'Only the core, species-relevant AMR genes',
+    number_stress_genes UInt16,
+    stress_genotypes Array(String) COMMENT 'Biocide, metal and heat resistance genes',
+    number_virulence_genes UInt16,
+    virulence_genotypes Array(String),
+    amrfinder_version LowCardinality(String),
+    refgene_db_version LowCardinality(String),
+    amrfinder_analysis_type LowCardinality(String),
+    amrfinder_applied Bool
+)
+ENGINE = MergeTree
+ORDER BY (organism_group, target_acc)
+SETTINGS disk = 'datasets', refresh_parts_interval = 86400;
