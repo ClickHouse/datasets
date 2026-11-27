@@ -87,6 +87,12 @@ pd_load_one() {
     got="$(pd_curl -r 0-8191 "$url" | head -1 | tr -d '\r')" || true
     [ "$got" = "$header" ] || die "$g/$f: a new header; the positional read would misplace columns"
     n="$(pd_curl "$url" | tail -n +2 | grep -c .)" || n=0
+    # Small groups can have a header and nothing else (Kosakonia_oryziphila's cluster list, for
+    # one); an empty INSERT is an error, so record the zero and move on.
+    if [ "$n" = 0 ]; then
+        printf '%s\t%s\t%s\t%s\n' "$t" "$g" "$pdg" 0 >> "$WORK_DIR/snapshots.tsv"
+        return 0
+    fi
     before="$(table_rows "$s")"
     pd_curl "$url" | tail -n +2 \
         | ch_insert_local "$s" "$($sel "$g" "$pdg")" --input-format TSVRaw --structure "$(pd_structure "$ncols")" \
