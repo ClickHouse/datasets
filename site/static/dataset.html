@@ -224,7 +224,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
 
      The ATTACH statements are the ones "Get it" shows, and INTO OUTFILE picks the format and
      the compression from the file name - `.csv.zst` is zstd-compressed CSV - so FORMAT is spelled
-     out only where the name says less than wanted (CSV and TSV with a header row). The table
+     out only where the name says less than wanted (CSV and TSV with a header row). So does a
+     plain `> file` redirect, since the client looks up what its standard output is; only a real
+     pipe, which has no name, needs FORMAT. The table
      name goes into a double-quoted shell string, so it is never backquoted: a backquote there is
      command substitution. */
   function showLargeDownload(t) {
@@ -245,8 +247,11 @@ query editor and result table are the ones from the server's own Play UI.</foote
       out('arrow'),
       out('native.zst'),
       '',
-      '# To standard output, for a pipe',
-      q(from + ' FORMAT Parquet') + ' > ' + name + '.parquet',
+      '# Or redirect standard output: the client reads the name of the file it is writing to,',
+      '# so the format and the compression come from it here too',
+      q(from) + ' > ' + name + '.parquet',
+      '# A pipe has no file name, so it needs FORMAT',
+      q(from + ' FORMAT Parquet') + ' | aws s3 cp - s3://your-bucket/' + name + '.parquet',
       '',
       '# A part of it: name the columns, add a WHERE or a LIMIT',
       q(from + " WHERE ... INTO OUTFILE '" + name + "_part.parquet'"),
