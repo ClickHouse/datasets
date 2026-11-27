@@ -106,8 +106,8 @@ up_load_flatfile() {
     local s="$1" url="$2" want="$3" e2t got
     e2t="$(bio_tool embl2tsv)"
     log "streaming $url ($want entries expected)"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 20000000 --min_insert_block_size_bytes 2000000000
-                          --max_insert_threads 4)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 2000000 --min_insert_block_size_bytes 268435456
+                          --max_insert_threads 1)
     up_stream "$url" | "$e2t" $UP_CODES 2> "$WORK_DIR/embl2tsv.log" \
         | ch_insert_local "$s" "$(up_proteins_select)" --input-format TSV --structure "$UP_STRUCTURE" \
         || die "the load of $url failed: $(cat "$WORK_DIR/embl2tsv.log")"
@@ -140,7 +140,7 @@ up_load_idmapping() {
     for i in $(seq 1 22); do cols="$cols${cols:+, }c$i String"; done
     s="$(create_staging uniprot_idmapping)"
     log "streaming idmapping_selected.tab.gz"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 50000000 --min_insert_block_size_bytes 2000000000)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
     up_stream "$UP_BASE/knowledgebase/idmapping/idmapping_selected.tab.gz" \
         | ch_insert_local "$s" "
             SELECT
@@ -176,8 +176,8 @@ up_load_uniref() {
     local s n f2t level want total=0 got
     f2t="$(bio_tool fasta2tsv)"
     s="$(create_staging uniref_clusters)"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 20000000 --min_insert_block_size_bytes 2000000000
-                          --max_insert_threads 4)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 2000000 --min_insert_block_size_bytes 268435456
+                          --max_insert_threads 1)
     for level in 50 90 100; do
         want="$(eval echo "\$UP_UNIREF${level}_N")"
         log "streaming uniref$level.fasta.gz ($want clusters expected)"

@@ -24,7 +24,10 @@ pd_groups() {
 
 # pd_file <group> <subdir> <suffix> -> the file name in latest_snps/<subdir>/
 pd_file() {
-    pd_curl "$PD_BASE/$1/latest_snps/$2/" 2>/dev/null | grep -oE "PDG[0-9]+\.[0-9]+\.$3" | sort -u | head -1
+    # Some groups have no AMR or no Clusters directory; that is an empty answer, not an error -
+    # under set -e a grep that matches nothing would otherwise end the whole run in silence.
+    { pd_curl "$PD_BASE/$1/latest_snps/$2/" 2>/dev/null || true; } \
+        | { grep -oE "PDG[0-9]+\.[0-9]+\.$3" || true; } | sort -u | head -1
 }
 
 # NULL -> '', and the two list shapes: "a,b,c" (one quoted list) and "k=v","k=w" (quoted items).
@@ -84,6 +87,12 @@ pd_load_one() {
     got="$(pd_curl -r 0-8191 "$url" | head -1 | tr -d '\r')" || true
     [ "$got" = "$header" ] || die "$g/$f: a new header; the positional read would misplace columns"
     n="$(pd_curl "$url" | tail -n +2 | grep -c .)" || n=0
+    # Small groups can have a header and nothing else (Kosakonia_oryziphila's cluster list, for
+    # one); an empty INSERT is an error, so record the zero and move on.
+    if [ "$n" = 0 ]; then
+        printf '%s\t%s\t%s\t%s\n' "$t" "$g" "$pdg" 0 >> "$WORK_DIR/snapshots.tsv"
+        return 0
+    fi
     before="$(table_rows "$s")"
     pd_curl "$url" | tail -n +2 \
         | ch_insert_local "$s" "$($sel "$g" "$pdg")" --input-format TSVRaw --structure "$(pd_structure "$ncols")" \

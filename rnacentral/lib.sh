@@ -31,7 +31,7 @@ rc_load_sequences() {
     local s f2t kind active rec n active_n
     f2t="$(bio_tool fasta2tsv)"
     s="$(create_staging rnacentral_sequences)"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 50000000 --min_insert_block_size_bytes 2000000000)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
     for kind in active inactive; do
         [ "$kind" = active ] && active=true || active=false
         log "streaming rnacentral_$kind.fasta.gz"
@@ -55,7 +55,7 @@ rc_load_xrefs() {
     local s n
     s="$(create_staging rnacentral_xrefs)"
     log "streaming id_mapping.tsv.gz"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 100000000 --min_insert_block_size_bytes 2000000000)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 10000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
     curl -fsS -A "$BIO_UA" "$RC_BASE/id_mapping/id_mapping.tsv.gz" | pigz -dc \
         | ch_insert_local "$s" "SELECT urs, database, external_id, toUInt32OrZero(tax_id) AS tax_id, rna_type, gene FROM table" \
               --input-format TSVRaw --input_format_tsv_crlf_end_of_line 1 \
