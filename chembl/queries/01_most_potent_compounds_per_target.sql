@@ -4,7 +4,7 @@ SELECT
     t.pref_name AS target,
     uniqExact(a.molregno) AS compounds,
     count() AS ic50_measurements,
-    min(a.standard_value) AS best_ic50_nm
+    min(toFloat64OrNull(a.standard_value)) AS best_ic50_nm
 FROM datasets.chembl_activities AS a
 INNER JOIN datasets.chembl_assays AS s ON s.assay_id = a.assay_id
 INNER JOIN datasets.chembl_target_dictionary AS t ON t.tid = s.tid
