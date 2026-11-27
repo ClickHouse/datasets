@@ -65,6 +65,22 @@ ip_matches() {
     if [ -n "$(ch_query "SELECT release FROM \`$DB\`.interpro_files FINAL WHERE release != '$release' LIMIT 1")" ]; then
         die "interpro_matches holds another release; loading $release needs the table emptied first (not automated)"
     fi
+    # The ledger row is written after the append, so a run killed between the two leaves one file in
+    # interpro_matches but not in interpro_files. The append only happens after the row count was
+    # checked, so that file is complete: record it rather than load it twice. Files load one at a
+    # time, so there is at most one; any other difference stops the load.
+    local excess orphan
+    excess="$(ch_query "SELECT toInt64((SELECT count() FROM \`$DB\`.interpro_matches)) - toInt64((SELECT sum(rows) FROM \`$DB\`.interpro_files FINAL WHERE release = '$release'))")"
+    if [ "$excess" != 0 ]; then
+        orphan="$(while IFS=$'\t' read -r _ f rows; do
+                      [ "$(ch_query "SELECT count() FROM \`$DB\`.interpro_files FINAL WHERE release = '$release' AND file = '$f'")" = 0 ] || continue
+                      echo "$f $rows"; break
+                  done <<<"$manifest")"
+        [ -n "$orphan" ] && [ "${orphan#* }" = "$excess" ] \
+            || die "interpro_matches has $excess rows more than interpro_files accounts for, and the next file ($orphan) does not explain them"
+        warn "${orphan% *} was appended by an interrupted run but not recorded; recording it"
+        ch_query "INSERT INTO \`$DB\`.interpro_files VALUES ('$release', '${orphan% *}', $excess, now())"
+    fi
     while IFS=$'\t' read -r _ f rows; do
         [ "$(ch_query "SELECT count() FROM \`$DB\`.interpro_files FINAL WHERE release = '$release' AND file = '$f'")" = 0 ] || continue
         s="$(create_staging interpro_matches "interpro_matches_stage")"

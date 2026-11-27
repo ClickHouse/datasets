@@ -67,6 +67,7 @@ bl_volume() {
     n="$(table_rows "$s")"
     [ "$n" = "$n_info" ] || die "$vol: staged $n entries, blastdbcmd -info says $n_info"
     [ "$(ch_query "SELECT countIf(empty(accessions)) FROM \`$DB\`.\`$s\`")" = 0 ] || die "$vol: entries without deflines - the OID numbering is off"
+    bio_clear_unit blast_sequences "db = '$db' AND volume = '$vol'"
     append_from_staging blast_sequences "$s"
     ch_query "INSERT INTO \`$DB\`.blast_volumes VALUES ('$db', '$vol', toDateTime($updated), $n, now())"
     log "$vol: $n entries"
