@@ -154,7 +154,9 @@ wfp_run() {
         ln "$f" "$src/cur/$name"
     done < "$res"
     # Old versions: anything not linked from cur/ now.
-    find "$src" -path "$src/cur" -prune -o -type f -links 1 -print -delete >/dev/null
+    # No -prune: with -delete GNU find ignores it, warns, and exits 1, which set -e turns into a
+    # failed load. Not needed either - cur/ holds second links, so its files never have -links 1.
+    find "$src" -type f -links 1 -delete
     find "$src" -mindepth 1 -type d -empty -delete
 
     if [ "$changed" = 0 ] && [ "$force" != 1 ] && \
