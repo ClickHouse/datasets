@@ -75,7 +75,10 @@ kg_run() {
     [ -s "$WORK_DIR/samples.txt" ] || ch_query "SELECT sample FROM \`$DB\`.thousand_genomes_samples ORDER BY sample_index" > "$WORK_DIR/samples.txt" 2>/dev/null || true
     for f in $files; do
         [ "$(ch_query "SELECT count() FROM \`$DB\`.thousand_genomes_files FINAL WHERE file = '$f'")" = 0 ] || continue
-        kg_file "$f"
+        # A long stream from the EBI FTP is sometimes corrupted in transit ("invalid deflate data"),
+        # which shows as a truncated record; each attempt restages the file from scratch.
+        ( kg_file "$f" ) || { sleep 60; ( kg_file "$f" ); } || { sleep 300; ( kg_file "$f" ); } \
+            || die "$f failed three times"
         [ "$(ch_query "SELECT count() FROM \`$DB\`.thousand_genomes_samples")" = 3202 ] || kg_samples
     done
     log "done: $(table_rows thousand_genomes_variants) variants"
