@@ -97,7 +97,12 @@ if [ "$(stat -c %s "$SRC" 2>/dev/null || echo 0)" != "$SIZE" ]; then
         r2_download "$RAW_KEY" "$SRC"
     else
         log "fetching $FILE from $MERKLEMAP_SOURCE"
+        # That host takes only the forwarded SSH agent of an interactive login, so a load under
+        # systemd or cron is refused - and would retry for ever. Five attempts, then say what to do.
+        tries=0
         until rsync -a --partial --timeout=300 -e "ssh -o BatchMode=yes" "$MERKLEMAP_SOURCE" "$SRC"; do
+            tries=$((tries + 1))
+            [ "$tries" -lt 5 ] || die "cannot fetch $MERKLEMAP_SOURCE; copy it to $SRC from a login with SSH access, then re-run"
             warn "rsync failed; retrying in 60 s"; sleep 60
         done
     fi
