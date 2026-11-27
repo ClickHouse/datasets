@@ -98,16 +98,28 @@ load_slice() {
     log "slice $i/$N: done, $(printf "%'d" "$(cut -f1 <<<"$got")") rows"
 }
 
-# Repair, serially and before anything writes.
-pending=()
+# Repair, before anything writes, and in ONE statement. A lightweight DELETE is a mutation over
+# every part that overlaps its range, and on this disk rewriting a part costs a CopyObject per
+# file (~0.3 s each, ~250 files); once merges have mixed the slices, every range overlaps most of
+# the table's parts. Fifteen separate DELETEs after the 2026-11-27 interruption would each have
+# walked the same few hundred parts; one DELETE over the union walks them once.
+pending=(); dirty=()
 for (( i = 0; i < N; i++ )); do
     [ ! -e "$marks/$i" ] || continue
     pending+=("$i")
     got="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $(slice_cond "$i")")"
     [ "${got:-0}" != 0 ] || continue
     warn "slice $i: $got rows left by an interrupted run, clearing before the copy starts"
-    ch_query "DELETE FROM \`$DB\`.minicrawl WHERE $(slice_cond "$i")" || die "slice $i: could not clear the range"
+    dirty+=("($(slice_cond "$i"))")
 done
+if [ ${#dirty[@]} -gt 0 ]; then
+    union="$(printf '%s OR ' "${dirty[@]}")"; union="${union% OR }"
+    log "clearing ${#dirty[@]} interrupted slices in one DELETE"
+    ch_query "DELETE FROM \`$DB\`.minicrawl WHERE $union" --max_execution_time 0 \
+        || die "could not clear the interrupted slices"
+    left="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $union")"
+    [ "$left" = 0 ] || die "$left rows of interrupted slices are still there after the DELETE"
+fi
 
 # MINICRAWL_ONLY=<i> loads that one slice and stops: a smoke test of the whole path on 1/N of the data.
 if [ -n "${MINICRAWL_ONLY:-}" ]; then
