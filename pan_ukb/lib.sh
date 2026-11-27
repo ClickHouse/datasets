@@ -35,7 +35,7 @@ pu_stats_sql() {
 
 pu_manifest() {
     local s n names
-    curl -fsS -A "$BIO_UA" "$PU_BASE/sumstats_release/phenotype_manifest.tsv.bgz" | pigz -dc > "$WORK_DIR/manifest.tsv" \
+    bio_stream "$PU_BASE/sumstats_release/phenotype_manifest.tsv.bgz" | pigz -dc > "$WORK_DIR/manifest.tsv" \
         || die "no manifest"
     # Every column into a Map, keyed by the header's names.
     names="$(head -1 "$WORK_DIR/manifest.tsv" | tr '\t' '\n' | sed "s/'/''/g; s/^/'/; s/\$/'/" | paste -sd, -)"
@@ -67,7 +67,7 @@ pu_file() {
     # The header is checked inside the stream: awk passes the data lines on, counts them, and exits
     # 3 on a header it does not know - one read of the 2 GB file, not two. (awk runs END after
     # exit, so the count is only written when the header matched.)
-    if ! curl -fsS -A "$BIO_UA" --retry 3 "$PU_BASE/$f" | pigz -dc \
+    if ! bio_stream "$PU_BASE/$f" | pigz -dc \
          | awk -v h="$PU_HEADER" -v out="$WORK_DIR/$ph.lines" \
                'NR == 1 { if ($0 != h) { bad = 1; exit 3 } next } { print; n++ } END { if (!bad) print n + 0 > out }' \
          | INSERT_QUERY_ID="$qid" ch_insert_local pan_ukb_sumstats "

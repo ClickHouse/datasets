@@ -36,7 +36,7 @@ hpa_run() {
     fi
 
     # Genes: one JSON object per gene in a top-level array.
-    curl -fsSL -A "$BIO_UA" "$HPA_BASE/proteinatlas.json.gz" | pigz -dc > "$WORK_DIR/proteinatlas.json" || die "no proteinatlas.json.gz"
+    bio_stream "$HPA_BASE/proteinatlas.json.gz" | pigz -dc > "$WORK_DIR/proteinatlas.json" || die "no proteinatlas.json.gz"
     s="$(create_staging hpa_genes)"
     ch_insert_local "$s" "
         SELECT

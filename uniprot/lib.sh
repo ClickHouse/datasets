@@ -44,7 +44,7 @@ up_record() { # <table> <source rows> <rows>
 
 # up_stream <url> -> decompressed bytes on stdout. One connection, as the FTP asks; --fail and
 # pipefail turn a dropped transfer into a failed load rather than a short one.
-up_stream() { curl -fsS -A "$BIO_UA" --retry 3 "$1" | pigz -dc; }
+up_stream() { bio_stream "$1" | pigz -dc; }
 
 UP_CODES="ID AC DT DE GN OS OG OC OX OH R CC DR PE KW FT SQ"
 UP_STRUCTURE='ID String, AC String, DT String, DE String, GN String, OS String, OG String, OC String, OX String, OH String, R String, CC String, DR String, PE String, KW String, FT String, SQ String, seq String'

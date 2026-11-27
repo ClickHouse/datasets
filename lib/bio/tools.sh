@@ -26,6 +26,11 @@ bio_tool() {
 # to use no more than three connections at a time.
 BIO_UA="ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets; milovidov@clickhouse.com)"
 
+# bio_stream <url> -> the body of <url> on stdout, resumed with HTTP Range when the connection drops.
+# Use it instead of curl for any stream that takes more than a few minutes: curl --retry cannot
+# resume into a pipe, so a dropped connection ends the load or corrupts the stream (lib/bio/rangecat.py).
+bio_stream() { RANGECAT_UA="$BIO_UA" python3 -I "$REPO_ROOT/lib/bio/rangecat.py" "$1"; }
+
 # bio_head <url> -> "<last-modified epoch>\t<bytes>"; dies if the URL does not answer.
 bio_head() {
     local h lm len

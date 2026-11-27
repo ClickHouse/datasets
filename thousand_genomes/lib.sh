@@ -48,7 +48,7 @@ kg_file() {
     s="$(create_staging thousand_genomes_variants "thousand_genomes_variants_stage")"
     log "$f"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
-    curl -fsS -A "$BIO_UA" --retry 3 "$KG_PANEL/$f" | pigz -dc \
+    bio_stream "$KG_PANEL/$f" | pigz -dc \
         | "$v2t" "$DATASET_DIR/schema/fields_thousand_genomes_variants.txt" "$WORK_DIR/samples.$chrom.txt" 2> "$WORK_DIR/$chrom.log" \
         | ch_insert_local "$s" "$(cat "$DATASET_DIR/schema/select_thousand_genomes_variants.sql")" \
               --input-format TSV --structure "$(cat "$DATASET_DIR/schema/structure_thousand_genomes_variants.txt")" \

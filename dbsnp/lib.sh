@@ -91,7 +91,7 @@ ds_load() {
     # what the OvercommitTracker killed twice on 2026-11-27.
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456
                           --max_insert_threads 1)
-    curl -fsS -A "$BIO_UA" "$url" | pigz -dc | "$v2t" "$DATASET_DIR/fields.txt" 2> "$WORK_DIR/$asm.vcf2tsv" \
+    bio_stream "$url" | pigz -dc | "$v2t" "$DATASET_DIR/fields.txt" 2> "$WORK_DIR/$asm.vcf2tsv" \
         | ch_insert_local "$s" "$(ds_select "$asm")" --input-format TSV --structure "$(ds_structure)" \
         || die "$asm: the load failed: $(cat "$WORK_DIR/$asm.vcf2tsv")"
     rec="$(grep -oE '^vcf2tsv: [0-9]+ records' "$WORK_DIR/$asm.vcf2tsv" | awk '{print $2}')"

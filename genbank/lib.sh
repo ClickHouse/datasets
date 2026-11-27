@@ -47,7 +47,7 @@ gb_load_file() {
                           --max_insert_threads 1)
     for try in 1 2 3; do
         qid="genbank-$release-$f-$try-$BASHPID"
-        if curl -fsS -A "$BIO_UA" "$GB_BASE/$f" | pigz -dc | "$g2t" $GBK_KEYWORDS 2> "$WORK_DIR/$f.log" \
+        if bio_stream "$GB_BASE/$f" | pigz -dc | "$g2t" $GBK_KEYWORDS 2> "$WORK_DIR/$f.log" \
              | INSERT_QUERY_ID="$qid" ch_insert_local genbank_records "$(gbk_select)" \
                    --input-format TSV --structure "$GBK_STRUCTURE"; then
             got="$(inserted_rows "$qid")"
