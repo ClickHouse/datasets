@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# runner: inline
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+dataset_init
+
+F="\`$DB\`.ooni_fastpath"
+C="\`$DB\`.ooni_daily_counts"
+L="\`$DB\`.ooni_loads"
+
+assert_min_rows ooni_fastpath 3700000000
+assert_min_rows ooni_raw_index 2700000000
+assert_min_rows ooni_test_lists 30000
+assert_min_rows ooni_daily_counts 4500
+
+# Against OONI's own count, day by day, and measured from the table rather than from the ledger
+# the loader plans with. A total, a date range or a share per country is satisfied by a fraction
+# of the data; this is not. Days younger than three are still collecting late uploads.
+assert_query "every day settled for 3 days holds at least 99% of OONI's count for it" "
+    SELECT countIf(n < 0.99 * c.measurement_count) = 0
+    FROM $C AS c
+    LEFT JOIN (SELECT toDate(measurement_start_time) AS day, count() AS n FROM $F
+               WHERE measurement_start_time >= '2012-01-01' GROUP BY day) AS t ON t.day = c.day
+    WHERE c.day < today() - 3 AND c.measurement_count > 0"
+assert_query "the table holds at least 99.5% of OONI's measurements up to 3 days ago" "
+    SELECT (SELECT count() FROM $F WHERE toDate(measurement_start_time) < today() - 3)
+         >= 0.995 * (SELECT sum(measurement_count) FROM $C WHERE day < today() - 3)"
+
+# The verdicts are what people come for. Over the last 30 settled days, which come from the API,
+# the anomaly and confirmed counts must agree with OONI's own aggregation of the same table. Its
+# categories are exclusive - an anomaly there is one that is neither confirmed nor a failure, a
+# confirmed one is not a failure - which matched 2026-11-25 exactly (179,586 and 15,932 of 15,933).
+assert_query "anomaly and confirmed counts of the last 30 settled days agree with OONI's within 1%" "
+    WITH (SELECT (countIf(anomaly AND NOT confirmed AND NOT msm_failure), countIf(confirmed AND NOT msm_failure)) FROM $F
+          WHERE toDate(measurement_start_time) BETWEEN today() - 33 AND today() - 4) AS ours,
+         (SELECT (sum(anomaly_count), sum(confirmed_count)) FROM $C
+          WHERE day BETWEEN today() - 33 AND today() - 4) AS theirs
+    SELECT abs(ours.1 - theirs.1) <= 0.01 * theirs.1 AND abs(ours.2 - theirs.2) <= 0.01 * theirs.2"
+
+# API days are inserted with an anti-join, so a measurement is never there twice - unless that
+# went wrong, or the export overlaps an API day it should not.
+assert_query "no measurement twice in the last 60 days" "
+    SELECT count() = uniqExact(measurement_uid) FROM $F
+    WHERE toDate(measurement_start_time) >= today() - 60"
+
+assert_query "measurements at most 2 days old" "
+    SELECT max(measurement_start_time) >= now() - INTERVAL 2 DAY FROM $F
+    WHERE toDate(measurement_start_time) BETWEEN today() - 7 AND today()"
+
+# Every non-empty export file is in the ledger. OONI's export is finished history, so this only
+# changes if OONI starts exporting again - which would be worth knowing.
+assert_query "every non-empty fastpath export file and all 28 index shards are loaded" "
+    SELECT (SELECT count() FROM s3('https://ooni-data-eu-fra.s3.eu-central-1.amazonaws.com/clickhouse_export/csv/fastpath_*.csv.zstd', NOSIGN, One) WHERE _size >= 1024)
+         = (SELECT count() FROM $L FINAL WHERE kind = 'fastpath_export')
+       AND (SELECT count() FROM $L FINAL WHERE kind = 'raw_index') >= 28"
+assert_query "the raw index holds what its 28 files did" "
+    SELECT (SELECT uniqExact(measurement_uid) FROM \`$DB\`.ooni_raw_index)
+         >= 0.999 * (SELECT sum(rows) FROM $L FINAL WHERE kind = 'raw_index')"
+
+assert_query "the core tests are all present in the last week" "
+    SELECT hasAll(groupUniqArray(test_name), ['web_connectivity', 'telegram', 'whatsapp', 'signal', 'tor', 'dnscheck'])
+    FROM $F WHERE toDate(measurement_start_time) >= today() - 7"
+monitor_finish

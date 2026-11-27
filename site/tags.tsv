@@ -125,6 +125,7 @@ one_billion_row_challenge	benchmark
 one_trillion_row_challenge	benchmark
 ontime	transport
 ookla	network
+ooni	network,security,timeseries
 openalex	network,science
 openaq	climate,science,timeseries,geo
 openfoodfacts	science,text
