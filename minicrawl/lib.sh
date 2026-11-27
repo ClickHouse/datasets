@@ -117,10 +117,21 @@ local_check() {
 # MiB application/octet-stream blob as its front page, 25 of the range's 32.6 GiB.) The per-query
 # memory cap makes a runaway our failure - the next run redoes the slice - never the service's.
 #
-# Blocks are 64 rows (~14 MB of a typical page). With 1024 the unordered read still tripped the
-# cap once, on slice 27 of 512: a granule of huge pages made reading `text` ask for a 4 GiB chunk.
+# Blocks start at 64 rows (~14 MB of a typical page) and shrink eightfold on every new attempt at
+# the same range: 64, 8, 1. No one size fits. 1024 tripped the cap on slice 27 (reading `text`
+# asked for a 4 GiB chunk), and 64 still tripped it on slice 120, where pages run to hundreds of
+# MB and 64 of them made reading converted_content ask for 2 GiB. One row is at most 357 MiB, so
+# the last step always fits, and ordinary ranges never leave the fast path. The attempts are
+# counted per condition in the state dir, so a re-run picks up where the last one failed.
 cloud_copy_into() {
-    cloud_client --max_block_size "${MINICRAWL_BLOCK_ROWS:-64}" --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
+    local key n rows
+    key="$(printf '%s' "$2" | cksum | cut -d' ' -f1)"
+    mkdir -p "$STATE_DIR/copy-attempts"
+    n="$(cat "$STATE_DIR/copy-attempts/$key" 2>/dev/null || echo 0)"
+    echo $(( n + 1 )) > "$STATE_DIR/copy-attempts/$key"
+    rows=$(( ${MINICRAWL_BLOCK_ROWS:-64} >> (3 * n) )); [ "$rows" -ge 1 ] || rows=1
+    [ "$n" = 0 ] || log "attempt $(( n + 1 )) at this range: $rows-row blocks"
+    cloud_client --max_block_size "$rows" --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
         --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
         | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
              --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
