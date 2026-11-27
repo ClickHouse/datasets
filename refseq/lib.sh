@@ -33,8 +33,8 @@ rs_files() {
 rs_load_file() {
     local f="$1" t="$2" release="$3" qid rec got try g2t
     g2t="$(bio_tool gbk2tsv)"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 1000000000
-                          --max_insert_threads 2)
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 268435456
+                          --max_insert_threads 1)
     for try in 1 2 3; do
         qid="refseq-$release-$f-$try-$BASHPID"
         if curl -fsS -A "$BIO_UA" "$RS_BASE/complete/$f" | pigz -dc | "$g2t" $GBK_KEYWORDS 2> "$WORK_DIR/$f.log" \

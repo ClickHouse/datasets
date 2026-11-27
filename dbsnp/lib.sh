@@ -87,8 +87,10 @@ ds_load() {
     v2t="$(bio_tool vcf2tsv)"
     s="$(create_staging dbsnp_variants "dbsnp_variants_stage_$asm")"
     log "$asm: streaming build $build, $bytes bytes"
-    local CH_INSERT_ARGS=(--min_insert_block_size_rows 50000000 --min_insert_block_size_bytes 2000000000
-                          --max_insert_threads 4)
+    # Small blocks: the writer's memory is shared, and 50 M-row blocks x 4 threads (5.7 GiB) were
+    # what the OvercommitTracker killed twice on 2026-11-27.
+    local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456
+                          --max_insert_threads 1)
     curl -fsS -A "$BIO_UA" "$url" | pigz -dc | "$v2t" "$DATASET_DIR/fields.txt" 2> "$WORK_DIR/$asm.vcf2tsv" \
         | ch_insert_local "$s" "$(ds_select "$asm")" --input-format TSV --structure "$(ds_structure)" \
         || die "$asm: the load failed: $(cat "$WORK_DIR/$asm.vcf2tsv")"
