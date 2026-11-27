@@ -245,10 +245,19 @@ offimg_load_unit() {
             warn "$u: $got of $files files downloaded and the bucket is refusing; stopping"
             touch "$work/blocked"; rm -rf "$dir"; return 1
         fi
-        if [ $((got * 100)) -lt $((files * 99)) ]; then
+        # A 404 is a file the index lists and the bucket has since deleted: final, not a failure
+        # to retry. Without this, a unit whose remaining files are all deleted ones failed on
+        # every run (46 such units on 2026-11-27), so no run could ever finish with zero failed
+        # units and the index was never recorded as loaded. Anything else missing - timeouts,
+        # resets, 5xx - is still a failure, and the unit is retried by the next run.
+        local gone
+        gone="$(grep -c 'error: 404' "$dir/files.err" || true)"
+        if [ $((got + gone)) -lt "$files" ] && [ $((got * 100)) -lt $((files * 99)) ]; then
             warn "$u: only $got of $files files downloaded: $(grep -o 'error: [0-9]*' "$dir/files.err" | sort | uniq -c | tr '\n' ' ')"
             rm -rf "$dir"; return 1
         fi
+        [ "$gone" = 0 ] || log "$u: $gone file(s) listed in the index are gone from the bucket"
+        if [ "$got" = 0 ]; then rm -rf "$dir"; return 0; fi
     fi
 
     # 3. metadata from the products table
