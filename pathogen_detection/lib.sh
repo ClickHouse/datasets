@@ -24,7 +24,10 @@ pd_groups() {
 
 # pd_file <group> <subdir> <suffix> -> the file name in latest_snps/<subdir>/
 pd_file() {
-    pd_curl "$PD_BASE/$1/latest_snps/$2/" 2>/dev/null | grep -oE "PDG[0-9]+\.[0-9]+\.$3" | sort -u | head -1
+    # Some groups have no AMR or no Clusters directory; that is an empty answer, not an error -
+    # under set -e a grep that matches nothing would otherwise end the whole run in silence.
+    { pd_curl "$PD_BASE/$1/latest_snps/$2/" 2>/dev/null || true; } \
+        | { grep -oE "PDG[0-9]+\.[0-9]+\.$3" || true; } | sort -u | head -1
 }
 
 # NULL -> '', and the two list shapes: "a,b,c" (one quoted list) and "k=v","k=w" (quoted items).

@@ -34,7 +34,7 @@ ch_query "
         ifNull(atlas_version, '') AS atlas_version,
         arrayFilter(x -> x != '', splitByChar(',', ifNull(sequence_dbs, ''))) AS sequence_dbs
     FROM url('$META', Parquet)
-    SETTINGS max_insert_threads = 4, min_insert_block_size_rows = 100000000, min_insert_block_size_bytes = 2000000000"
+    SETTINGS max_insert_threads = 2, min_insert_block_size_rows = 10000000, min_insert_block_size_bytes = 1000000000"
 n="$(table_rows "$s")"
 [ "$n" = "$src_n" ] || die "esm_atlas_structures: staged $n of $src_n rows; not swapping"
 replace_from_staging esm_atlas_structures "$s"

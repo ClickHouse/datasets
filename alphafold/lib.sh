@@ -58,7 +58,8 @@ SELECT
     toFloat32OrZero(fractionPlddtVeryHigh) AS fraction_plddt_very_high,
     sequence
 FROM url('$AF_BASE/$f', CSV, '$structure')
-SETTINGS input_format_csv_skip_first_lines = 1, max_download_threads = 4
+SETTINGS input_format_csv_skip_first_lines = 1, max_download_threads = 4,
+         http_connection_timeout = 60, http_receive_timeout = 600, http_max_tries = 20
 EOF
 }
 

@@ -17,7 +17,9 @@ it — so that agreement and disagreement between laboratories can be measured, 
 | `clinvar_submissions` | 6.9 M | one row per submitted interpretation (SCV) |
 | `clinvar_snapshots` | one per load | which weekly file each load came from |
 
-Positions are 1-based. Join to gnomAD on the VCF-style allele:
+Positions are 1-based. Variants in the pseudoautosomal regions are listed twice, on X and on Y
+(4,914 alleles on 2026-11-23), and OMIM repeats a few submission accessions, both as ClinVar
+publishes them. Join to gnomAD on the VCF-style allele:
 `concat('chr', chromosome) = chrom AND position_vcf = pos AND ref_vcf = ref AND alt_vcf = alt`
 (`queries/04`). `rs_id` joins to dbSNP; `variation_id` joins the two tables here and builds the
 ClinVar URL, `https://www.ncbi.nlm.nih.gov/clinvar/variation/<variation_id>/`.
