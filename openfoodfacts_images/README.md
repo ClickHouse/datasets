@@ -66,9 +66,9 @@ The OCR is Open Food Facts' own derived data, published with the images.
 
 ## How it is loaded
 
-A unit of work is a range of barcodes: a three-digit prefix, or a run of six-digit prefixes of
+A unit of work is a range of barcodes: a three-digit prefix, or a run of nine-digit prefixes of
 about 20,000 images where three digits would be too many (every short code pads into `000`).
-That gives 1,301 units. For each one, the loader asks the table what it already has, downloads
+That gives 1,349 units of at most ~22 k images (~15 GB). For each one, the loader asks the table what it already has, downloads
 the rest with parallel `curl`, builds the rows in `clickhouse-local` (originals streamed, the
 small files joined beside them), and inserts once under a query id derived from what it loads.
 The parts are removable by name if the insert fails, and its written row count is checked

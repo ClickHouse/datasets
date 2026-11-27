@@ -54,33 +54,38 @@ offimg_index() {
     #
     # A unit is a range of codes, named "<lo>-<hi>": a code belongs to it when it is >= lo and
     # starts with something <= hi. A three-digit prefix small enough is one unit ("213-213").
-    # A bigger one is cut into runs of consecutive six-digit prefixes of about OFFIMG_UNIT_MAX
-    # images each ("000000-000123"): a unit per six-digit prefix was 53,983 units, most of them a
-    # handful of images, which is 54 k inserts and as many parts.
+    # A bigger one is cut into runs of consecutive nine-digit prefixes (the first three path
+    # components) of about OFFIMG_UNIT_MAX images each ("000002071-000002388"). A unit per
+    # six-digit prefix was 53,983 units, most of them a handful of images. Packing six-digit
+    # prefixes was the first fix and was wrong: one six-digit prefix can be enormous - every
+    # 8-digit barcode pads to 00000xxxxxxxx, and '000002' alone is 273 k images, 180 GB - and a
+    # group takes a prefix whole when it starts below the limit, so units came out at 180 GB and
+    # six of them in flight nearly filled the disk. The largest nine-digit prefix is 6.6 k images,
+    # so a unit can overshoot OFFIMG_UNIT_MAX by at most that.
     ch_local --query "
         WITH splitByChar('/', key) AS p,
              extract(p[-1], '^([0-9]+)[.](400[.]jpg|jpg|json[.]gz)\$') AS imgid
         SELECT u.unit, k.code, k.imgid, k.file
         FROM (
-            SELECT p[2] AS p3, p[2] || p[3] AS p6, arrayStringConcat(arraySlice(p, 2, length(p) - 2)) AS code,
+            SELECT p[2] AS p3, p[2] || p[3] || p[4] AS p9, arrayStringConcat(arraySlice(p, 2, length(p) - 2)) AS code,
                    imgid, p[-1] AS file
             FROM file('$dir/data_keys.gz', LineAsString, 'key String')
             WHERE length(p) = 6 AND p[1] = 'data' AND imgid != ''
         ) AS k
         INNER JOIN (
-            SELECT p3, p6,
+            SELECT p3, p9,
                    if(sum(c) OVER (PARTITION BY p3) <= $OFFIMG_UNIT_MAX * 3,
                       p3 || '-' || p3,
-                      min(p6) OVER w || '-' || max(p6) OVER w) AS unit
+                      min(p9) OVER w || '-' || max(p9) OVER w) AS unit
             FROM (
-                SELECT p3, p6, c, intDiv(sum(c) OVER (PARTITION BY p3 ORDER BY p6) - c, $OFFIMG_UNIT_MAX * 3) AS g
-                FROM (SELECT p[2] AS p3, p[2] || p[3] AS p6, count() AS c
+                SELECT p3, p9, c, intDiv(sum(c) OVER (PARTITION BY p3 ORDER BY p9) - c, $OFFIMG_UNIT_MAX * 3) AS g
+                FROM (SELECT p[2] AS p3, p[2] || p[3] || p[4] AS p9, count() AS c
                       FROM file('$dir/data_keys.gz', LineAsString, 'key String')
                       WHERE length(p) = 6 AND p[1] = 'data' AND imgid != ''
-                      GROUP BY p3, p6)
+                      GROUP BY p3, p9)
             )
             WINDOW w AS (PARTITION BY p3, g)
-        ) AS u USING (p3, p6)
+        ) AS u USING (p3, p9)
         ORDER BY u.unit, k.code, toUInt32(k.imgid), k.file
         FORMAT TSV" \
     | awk -F'\t' -v d="$dir/units" '
@@ -205,6 +210,16 @@ offimg_load_unit() {
     dir="$work/work/$u"
     [ ! -e "$work/blocked" ] || return 1
     rm -rf "$dir"; mkdir -p "$dir/files"
+
+    # A unit is up to ~15 GB on local disk until it is inserted, and this machine runs other
+    # backfills. Wait for room rather than fail: a failure here would be instant for every unit
+    # left in the queue, and the run would end having marked them all failed.
+    local free waited=0
+    while free="$(df --output=avail -BG "$dir" | tail -1 | tr -dc 0-9)"; [ "$free" -lt "${OFFIMG_MIN_FREE_GB:-150}" ]; do
+        [ "$waited" -gt 0 ] || warn "$u: only ${free} GB free on the work disk; waiting for ${OFFIMG_MIN_FREE_GB:-150}"
+        [ "$waited" -lt 21600 ] || { warn "$u: waited six hours for disk space; giving up on this unit"; rm -rf "$dir"; return 1; }
+        sleep 60; waited=$((waited + 60))
+    done
 
     # 1. what the table has for this prefix, and so what is wanted
     ch_query "SELECT code, imgid FROM \`$DB\`.openfoodfacts_images WHERE $(offimg_range code "$u") FORMAT TSV" \
