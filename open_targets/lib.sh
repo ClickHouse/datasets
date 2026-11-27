@@ -33,7 +33,12 @@ ot_run() {
         fi
         parts="$(curl -fsS -A "$BIO_UA" "$base/$ds/" | grep -oE 'href="[^"]+\.parquet"' | cut -d'"' -f2 | paste -sd, -)"
         [ -n "$parts" ] || die "$ds: no Parquet parts in release $release"
-        url="url('$base/$ds/{$parts}', Parquet)"
+        # Braces only around a list: url() expands {a,b} but sends a lone {a} literally (a 404 for
+        # biosample, the one dataset in one part).
+        case "$parts" in
+            *,*) url="url('$base/$ds/{$parts}', Parquet)" ;;
+            *)   url="url('$base/$ds/$parts', Parquet)" ;;
+        esac
         src="$(ch_query "SELECT count() FROM $url SETTINGS $OT_HTTP")" || die "$ds: could not count"
         s="$(create_staging "ot_$ds")"
         log "ot_$ds: $src rows from $(tr ',' '\n' <<<"$parts" | grep -c .) parts"
