@@ -28,7 +28,7 @@ rc_have() { [ "$(ch_query "SELECT count() FROM \`$DB\`.rnacentral_releases FINAL
 
 rc_load_sequences() {
     rc_have rnacentral_sequences && [ "${RC_FORCE:-0}" != 1 ] && { log "sequences: release $RC_RELEASE is loaded"; return 0; }
-    local s f2t kind active rec n active_n
+    local s f2t kind active rec n all_n=0
     f2t="$(bio_tool fasta2tsv)"
     s="$(create_staging rnacentral_sequences)"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
@@ -42,10 +42,14 @@ rc_load_sequences() {
             || die "the $kind sequences failed: $(cat "$WORK_DIR/f2t.$kind")"
         rec="$(grep -oE '^fasta2tsv: [0-9]+ records' "$WORK_DIR/f2t.$kind" | awk '{print $2}')"
         log "$kind: $rec sequences"
-        [ "$kind" = active ] && active_n="$rec"
+        all_n=$((all_n + rec))
     done
-    [ "$active_n" = "$RC_SEQS" ] || die "the active FASTA has $active_n sequences, the release notes say $RC_SEQS"
+    # The release notes' "unique RNA sequences" counts active and inactive together, and not
+    # exactly: release 28 says 61,026,481, the two files hold 48,053,536 + 12,972,932 = 61,026,468.
+    [ "$(( (all_n > RC_SEQS ? all_n - RC_SEQS : RC_SEQS - all_n) * 10000 / RC_SEQS ))" -lt 1 ] \
+        || die "the FASTA files have $all_n sequences, the release notes say $RC_SEQS"
     n="$(table_rows "$s")"
+    [ "$n" = "$all_n" ] || die "staged $n of the $all_n sequences parsed"
     replace_from_staging rnacentral_sequences "$s"
     ch_query "INSERT INTO \`$DB\`.rnacentral_releases VALUES ('rnacentral_sequences', $RC_RELEASE, $RC_SEQS, $n, now())"
 }
