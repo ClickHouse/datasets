@@ -55,7 +55,7 @@ static void put_escaped(const char *s, size_t n) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2) { fprintf(stderr, "usage: vcf2tsv fields.txt < file.vcf\n"); return 2; }
+    if (argc != 2 && argc != 3) { fprintf(stderr, "usage: vcf2tsv fields.txt [samples-out.txt] < file.vcf\n"); return 2; }
     FILE *ff = fopen(argv[1], "r");
     if (!ff) { perror(argv[1]); return 2; }
     char *line = NULL;
@@ -82,9 +82,25 @@ int main(int argc, char **argv) {
     char *isflag = calloc(nfields, 1);
     unsigned long long records = 0, with_unknown = 0, lineno = 0;
 
+    // Genotype mode (a second argument): the sample names go to that file, and every record gets
+    // three more columns - the 0-based indexes of the samples whose first allele is not the
+    // reference, of those whose second allele is not, and of those with a missing call - each a
+    // comma-separated list. A sparse form: most samples carry the reference at most sites.
+    FILE *samples_out = NULL;
+    if (argc == 3) { samples_out = fopen(argv[2], "w"); if (!samples_out) { perror(argv[2]); return 2; } }
+    char *gtbuf[3] = {0}; size_t gtcap[3] = {0}, gtn[3];
+
     while ((len = getline(&line, &cap, stdin)) != -1) {
         lineno++;
-        if (len > 0 && line[0] == '#') continue;
+        if (len > 0 && line[0] == '#') {
+            if (samples_out && len > 6 && memcmp(line, "#CHROM", 6) == 0) {
+                char *q = line; int col_i = 0;
+                for (char *tok = strtok(q, "\t\r\n"); tok; tok = strtok(NULL, "\t\r\n"), col_i++)
+                    if (col_i >= 9) fprintf(samples_out, "%s\n", tok);
+                fclose(samples_out); samples_out = (FILE *)1;
+            }
+            continue;
+        }
         while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = 0;
         if (len == 0) continue;
         // The first eight tab-separated columns.
@@ -95,7 +111,7 @@ int main(int argc, char **argv) {
         while (c < 8 && (p = strchr(p, '\t'))) { *p++ = 0; col[c++] = p; }
         if (c < 8) { fprintf(stderr, "vcf2tsv: line %llu has %d columns, a VCF has at least 8\n", lineno, c); return 3; }
         char *t = strchr(col[7], '\t');
-        if (t) *t = 0;  // sample columns, if any
+        if (t) *t++ = 0;  // FORMAT and the sample columns, if any, follow INFO
         for (int i = 0; i < 7; i++) { put_escaped(col[i], strlen(col[i])); putchar_unlocked('\t'); }
 
         memset(val, 0, nfields * sizeof(char *));
@@ -123,6 +139,33 @@ int main(int argc, char **argv) {
             if (val[i]) put_escaped(val[i], vlen[i]);
             else if (isflag[i]) putchar_unlocked('1');
             if (i + 1 < nfields) putchar_unlocked('\t');
+        }
+        if (argc == 3) {
+            if (!t || strncmp(t, "GT", 2) != 0) { fprintf(stderr, "vcf2tsv: line %llu has no leading GT in FORMAT\n", lineno); return 3; }
+            char *smp = strchr(t, '\t');
+            gtn[0] = gtn[1] = gtn[2] = 0;
+            unsigned idx_s = 0;
+            while (smp) {
+                smp++;
+                // GT is the sample field up to ':' or tab: a|b, a/b, or a single allele (haploid).
+                char *a = smp, *sep = NULL, *end = smp;
+                while (*end && *end != '\t' && *end != ':') { if (*end == '|' || *end == '/') sep = end; end++; }
+                char buf[24]; int nb = snprintf(buf, sizeof buf, "%u,", idx_s);
+                int missing = (*a == '.') || (sep && sep[1] == '.');
+                int alt1 = !missing && *a != '0';
+                int alt2 = !missing && sep && sep[1] != '0';
+                int which[3] = {alt1, alt2, missing};
+                for (int w = 0; w < 3; w++) if (which[w]) {
+                    if (gtn[w] + nb + 1 > gtcap[w]) { gtcap[w] = (gtn[w] + nb + 1) * 2; gtbuf[w] = realloc(gtbuf[w], gtcap[w]); }
+                    memcpy(gtbuf[w] + gtn[w], buf, nb); gtn[w] += nb;
+                }
+                idx_s++;
+                smp = strchr(end, '\t');
+            }
+            for (int w = 0; w < 3; w++) {
+                putchar_unlocked('\t');
+                if (gtn[w]) fwrite_unlocked(gtbuf[w], 1, gtn[w] - 1, stdout);   // without the last comma
+            }
         }
         putchar_unlocked('\n');
         records++;

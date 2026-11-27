@@ -57,7 +57,9 @@ go_load_annotations() {
     s="$(create_staging go_annotations)"
     for u in $urls; do
         f="${u##*/}"
-        curl -fsSL -A "$BIO_UA" "$u" | pigz -dc | grep -v '^!' > "$WORK_DIR/gaf.tsv" || die "could not fetch $u"
+        # A GAF can hold nothing but its header comments (CLAL4-mod, 2026-07); grep then matches
+        # nothing, which under pipefail would read as a failed download.
+        curl -fsSL -A "$BIO_UA" "$u" | pigz -dc | { grep -v '^!' || true; } > "$WORK_DIR/gaf.tsv" || die "could not fetch $u"
         src="$(grep -c . "$WORK_DIR/gaf.tsv" || true)"
         [ "$src" -gt 0 ] || continue
         ch_insert_local "$s" "
