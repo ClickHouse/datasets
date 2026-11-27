@@ -1,0 +1,40 @@
+Inside Airbnb data
+==================
+
+Source:   Inside Airbnb, http://insideairbnb.com - a project of the Housing Justice Data Lab.
+Files:    https://data.insideairbnb.com/<area>/<snapshot date>/data/{listings,calendar,reviews}.csv.gz
+Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+          https://creativecommons.org/licenses/by/4.0/
+Terms:    https://insideairbnb.com/data-policies/ (read 2026-11-27)
+
+From the data policies page, 2026-11-27:
+
+  "Inside Airbnb's publicly downloadable datasets are currently made available under the
+  Creative Commons Attribution 4.0 International (CC BY 4.0) licence."
+
+  "If you redistribute or publish licensed data, including modified datasets or other material,
+  you must comply with the applicable licence conditions, including any required attribution,
+  licence notice and indication of modifications."
+
+  A credit or citation should identify Inside Airbnb as the data provider, identify the location
+  and data collection date(s) used where relevant, and include a link to Inside Airbnb or the
+  relevant dataset. Attribution does not imply that Inside Airbnb or Housing Justice Data Lab
+  endorses the findings, interpretations or conclusions of those using the data. Please describe
+  the data as publicly available data, not simply as "free data".
+
+The same page's community guidelines also ask: "Do not republish the data. We think this site
+provides the best context for the data." That is a request alongside the licence, not a licence
+term; it is recorded here so that anyone using this copy sees it.
+
+Modifications made by this collection (the indication of changes CC BY 4.0 requires):
+
+  - Each file is loaded as rows tagged with the area and snapshot date of the URL it came from.
+  - Listings: 33 columns are parsed into types (dates, numbers, booleans; prices with "$" and
+    thousands separators removed). The complete original row is kept unmodified as a JSON object
+    in `record`.
+  - Calendar: `available` t/f becomes a boolean; prices are parsed as above; empty values are NULL.
+  - Reviews: a review repeated by several snapshots is kept once, from the newest snapshot.
+  - Nothing is added from any other source, and no row is altered beyond parsing.
+
+Attribution for this dataset: "Inside Airbnb (http://insideairbnb.com), CC BY 4.0", with the
+area(s) and snapshot date(s) used.
