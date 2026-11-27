@@ -163,8 +163,12 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
   commercial use" on the same page). The live page now 404s; the licence line is in the
   2024-11-10 Wayback capture of `merklemap.com/dns-records-database`. Non-commercial rules it out
   of this collection on the same grounds as GADM, and the ShareAlike term would reach further
-  than the dataset itself. Dropped 2026-11-20 without loading. Revisit only with a commercial
-  licence in hand.
+  than the dataset itself. Dropped 2026-11-20 without loading.
+
+  **Added 2026-11-27 as [`merklemap`](../merklemap/)**, after the collection's policy changed:
+  non-commercial data may be catalogued and redistributed under its own terms, with the licence
+  shipped beside it (as `ooni` and `criteo` are). The download now needs a MerkleMap sign-in, so
+  the loader reads the copy mirrored to `raw/merklemap/`.
 
 ## Recommendation
 

@@ -33,6 +33,7 @@ cpan	software,code
 cran	software,code,science
 crates_io	software,code
 cricsheet	sport
+criteo	logs
 crossref	science
 crux	network
 cve	security,software
@@ -97,6 +98,7 @@ mawi	network
 mbta_gtfs	transport,geo,government
 mediawiki_history	web
 menus	text
+merklemap	network,security
 metrica	benchmark
 mgbench	benchmark
 microsoft_buildings	geo,network
