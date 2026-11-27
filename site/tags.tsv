@@ -150,6 +150,7 @@ rir_delegations	network
 rpki	network,security
 rubygems	software,code
 rum_archive	network
+satellite_scenes	geo,science,images,climate
 sec_financials	finance
 sfpd_incidents	government
 small_graphs	science,math
