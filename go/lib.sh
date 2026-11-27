@@ -55,7 +55,14 @@ go_export() {
     local buckets="$GO_EXPORT_BUCKETS"
     if [ -s "$out" ]; then
         age=$(( ($(date +%s) - $(stat -c %Y "$out")) / 3600 ))
-        if [ "$age" -lt "${GO_EXPORT_MAX_AGE_HOURS:-72}" ]; then
+        # An export is identified by the snapshot it was taken from, not by its age. A load that
+        # runs for days is pinned to one snapshot (see pin_snapshot), so re-running the same
+        # twelve BigQuery queries every 72 hours buys a byte-identical file and bills for it.
+        if [ -s "$out.snapshot" ] && [ "$(cat "$out.snapshot")" = "$snapshot" ]; then
+            log "reusing the deps.dev export of $snapshot, taken ${age}h ago"
+            return 0
+        fi
+        if [ ! -s "$out.snapshot" ] && [ "$age" -lt "${GO_EXPORT_MAX_AGE_HOURS:-72}" ]; then
             log "reusing the deps.dev export from ${age}h ago"
             return 0
         fi
@@ -101,6 +108,8 @@ go_export() {
     done
     mv "$out.part" "$out"
     rm -rf "$out.buckets"
+    # Which snapshot this file is of, so a later run can tell "still current" from "merely young".
+    printf '%s' "$snapshot" > "$out.snapshot"
     log "export complete: $(du -h "$out" | cut -f1) compressed"
 }
 
@@ -116,6 +125,7 @@ go_run() {
 
     snapshot="$(go_latest_snapshot)"
     [ -n "$snapshot" ] || die "could not read the deps.dev snapshot list"
+    snapshot="$(pin_snapshot "$WORK_DIR/snapshot" go_lines_staging "$snapshot")"
     log "deps.dev snapshot: $snapshot"
     go_export "$export" "$snapshot"
 
@@ -215,6 +225,10 @@ sys.exit(0 if int(sys.argv[1]) / max(int(sys.argv[2]), 1) < float(sys.argv[3]) e
             FROM \`$DB\`.\`$s_files\` GROUP BY name, version
         ) AS f ON f.name = p.name AND f.version = p.version
         FORMAT JSONEachRow" < "$rows"
+
+    # The load is over, so the snapshot is no longer pinned: the next run takes whatever
+    # deps.dev publishes next. See pin_snapshot.
+    rm -f "$WORK_DIR/snapshot"
 
     replace_from_staging go_lines "$s_lines"
     replace_from_staging go_files "$s_files"

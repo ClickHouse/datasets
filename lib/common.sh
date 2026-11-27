@@ -637,6 +637,39 @@ resume_staging() {
     create_staging "$t" "$s"
 }
 
+# pin_snapshot <pin file> <staging table> <the latest snapshot>
+#
+# Holds a weekly index still for as long as a load is using it, and prints the one to use.
+#
+# deps.dev publishes a new snapshot every Monday, and the index is also the resume key: a run
+# picks up where it left off by asking which of the index's (key, version) pairs it has already
+# staged, and resume_staging throws the staging table away when it holds pairs the index no
+# longer lists. So on the morning a new snapshot appears, a load in progress does not continue
+# against the new index - it starts again from nothing.
+#
+# npm needs about five days and go about ten. Against a seven-day index neither can ever finish:
+# go would be reset every Monday for as long as it ran. Pinning costs the load being a few days
+# behind the registry at the moment it lands, which the next scheduled run corrects, and that is
+# the cheaper of the two.
+#
+# The pin lives and dies with the staging table, so a load that has finished - or one that has
+# not started - always takes the newest snapshot.
+pin_snapshot() {
+    local f="$1" staging="$2" latest="$3" pinned
+    if [ -s "$f" ] && table_exists "$staging"; then
+        pinned="$(cat "$f")"
+        if [ -n "$pinned" ]; then
+            [ "$pinned" = "$latest" ] \
+                || warn "deps.dev has moved on to $latest; staying on $pinned until the load in progress finishes"
+            printf '%s' "$pinned"
+            return 0
+        fi
+    fi
+    mkdir -p "$(dirname "$f")"
+    printf '%s' "$latest" > "$f"
+    printf '%s' "$latest"
+}
+
 # stage_have <lines staging> <files staging> <have file>
 #
 # Writes the keys already staged, for a resumed run's "what have I got?" filter - and first
