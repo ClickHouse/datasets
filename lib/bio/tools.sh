@@ -31,6 +31,19 @@ BIO_UA="ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets; milovi
 # resume into a pipe, so a dropped connection ends the load or corrupts the stream (lib/bio/rangecat.py).
 bio_stream() { RANGECAT_UA="$BIO_UA" python3 -I "$REPO_ROOT/lib/bio/rangecat.py" "$1"; }
 
+# bio_clear_unit <table> <condition> - delete the rows of one unit before appending it again.
+# For loaders that append a unit from staging and write its ledger row afterwards: a run killed
+# between the two leaves the unit in the table but not in the ledger, and the next run appends it a
+# second time (gnomAD chr19, 2026-11-27). Use it only when the unit leads the sort key, so that the
+# count is a primary-key lookup and the normal case - nothing there - costs nothing.
+bio_clear_unit() {
+    local n
+    n="$(ch_query "SELECT count() FROM \`$DB\`.\`$1\` WHERE $2")" || die "could not count $1 WHERE $2"
+    [ "$n" = 0 ] && return 0
+    warn "$1: $n rows WHERE $2 are already there but not in the ledger (an interrupted run); deleting them"
+    ch_query "DELETE FROM \`$DB\`.\`$1\` WHERE $2 SETTINGS mutations_sync = 2" || die "could not delete $1 WHERE $2"
+}
+
 # bio_head <url> -> "<last-modified epoch>\t<bytes>"; dies if the URL does not answer.
 bio_head() {
     local h lm len

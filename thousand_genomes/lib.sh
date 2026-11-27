@@ -63,6 +63,7 @@ kg_file() {
     else
         cp "$WORK_DIR/samples.$chrom.txt" "$WORK_DIR/samples.txt"
     fi
+    bio_clear_unit thousand_genomes_variants "chrom = '$chrom'"
     append_from_staging thousand_genomes_variants "$s"
     ch_query "INSERT INTO \`$DB\`.thousand_genomes_files VALUES ('$f', '$chrom', $rec, now())"
 }

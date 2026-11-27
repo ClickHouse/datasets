@@ -75,6 +75,7 @@ gn_load_file() {
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS" || true
         return 1
     fi
+    bio_clear_unit "gnomad_$ds" "chrom = '$chrom'"
     append_from_staging "gnomad_$ds" "$s"
     ch_query "INSERT INTO \`$DB\`.gnomad_files VALUES ('$ds', '$(cut -d/ -f2 <<<"$key")', '$key', '$chrom', $bytes, $rec, now())"
     log "$ds $chrom: $rec variants"
