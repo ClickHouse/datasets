@@ -75,17 +75,30 @@ af_run() {
         log "every metadata file is already loaded"; return 0
     fi
 
+    # Each file goes into a staging table of its own and is moved into the combined one only when
+    # complete. ftp.ebi.ac.uk is slow (~1 MB/s a connection here) and drops connections - the first
+    # load lost atbc to "SSL handshake timed out" twenty minutes in - so a file is retried on its
+    # own rather than taking the 95 GB gdm file down with it.
     s="$(create_staging alphafold_models)"
     rows_file="$WORK_DIR/rows.tsv"; : > "$rows_file"
+    local fs try
     while IFS=$'\t' read -r f epoch bytes; do
         header="$(curl -fsS -r 0-4095 "$AF_BASE/$f" | head -1 | tr -d '\r')" || true
-        local before; before="$(table_rows "$s")"
-        log "$f: $bytes bytes"
-        ch_query "INSERT INTO \`$DB\`.\`$s\` $(af_select "$f" "$header")" \
-            --max_insert_threads 4 --min_insert_block_size_rows 20000000 --min_insert_block_size_bytes 2000000000 \
-            || die "the load of $f failed"
-        n=$(( $(table_rows "$s") - before ))
+        fs="alphafold_models_stage_${f%%_*}"
+        for try in 1 2 3; do
+            create_staging alphafold_models "$fs" >/dev/null
+            log "$f: $bytes bytes (attempt $try)"
+            if ch_query "INSERT INTO \`$DB\`.\`$fs\` $(af_select "$f" "$header")" \
+                   --max_insert_threads 4 --min_insert_block_size_rows 20000000 --min_insert_block_size_bytes 1000000000; then
+                break
+            fi
+            warn "$f: attempt $try failed"
+            [ "$try" -lt 3 ] || die "the load of $f failed three times"
+            sleep 300
+        done
+        n="$(table_rows "$fs")"
         [ "$n" -gt 0 ] || die "$f loaded no rows"
+        append_from_staging "$s" "$fs"
         log "$f: $n models"
         printf '%s\t%s\t%s\t%s\n' "$f" "$epoch" "$bytes" "$n" >> "$rows_file"
         total=$((total + n))

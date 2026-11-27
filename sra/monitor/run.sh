@@ -23,7 +23,10 @@ assert_query "sra_accessions: loaded within ten days" "
     SELECT max(source_modified) >= now() - INTERVAL 10 DAY FROM \`$DB\`.sra_snapshots FINAL WHERE table_name = 'sra_accessions'"
 
 assert_unique sra_runs acc
-assert_unique sra_accessions accession
+# Not unique in the source: SRA_Accessions.tab lists 11 of its 165 M accessions twice (2026-11-26),
+# e.g. a sample under two submissions, or a suppressed run on two lines. Kept as published.
+assert_query "sra_accessions: accessions repeat only where the source repeats them" "
+    SELECT count() - uniqExact(accession) < 1000 FROM \`$DB\`.sra_accessions"
 
 # Run accessions come from the three INSDC partners and nothing else.
 assert_query "run accessions are SRR, ERR or DRR" "
@@ -34,7 +37,7 @@ assert_query "accession types are the six SRA object types" "
 # The accession list is read positionally. Columns shifted by one would put dates in `status`
 # and types in `received`; these catch that.
 assert_query "statuses are the four SRA statuses" "
-    SELECT countIf(status NOT IN ('live', 'suppressed', 'unpublished', 'withdrawn', 'replaced')) = 0
+    SELECT countIf(status NOT IN ('live', 'suppressed', 'unpublished', 'withdrawn')) = 0
     FROM \`$DB\`.sra_accessions"
 assert_query "receipt dates were parsed" "
     SELECT countIf(received IS NULL) / count() < 0.001 FROM \`$DB\`.sra_accessions"

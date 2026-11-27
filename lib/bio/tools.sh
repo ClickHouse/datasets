@@ -13,8 +13,11 @@ bio_tool() {
     if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
         mkdir -p "$dir"
         command -v cc >/dev/null || apt_install gcc
-        cc -O2 -Wall -o "$bin.tmp.$$" "$src" || die "could not build $src"
-        mv "$bin.tmp.$$" "$bin"
+        # $BASHPID, not $$: in a background worker $$ is still the parent's pid, and four workers
+        # building at once into one temporary name raced each other (gnomad, 2026-11-27). Loaders
+        # that run workers should call bio_tool once before starting them anyway.
+        cc -O2 -Wall -o "$bin.tmp.$BASHPID" "$src" || die "could not build $src"
+        mv -f "$bin.tmp.$BASHPID" "$bin"
     fi
     echo "$bin"
 }
