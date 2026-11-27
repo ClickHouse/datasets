@@ -122,7 +122,8 @@ pd_run() {
     [ "$n" -gt 1000000 ] || die "only $n isolates staged"
     replace_from_staging pathogen_isolates "$si"
     replace_from_staging pathogen_clusters "$sc"
-    ch_query "INSERT INTO \`$DB\`.pathogen_snapshots SELECT c1, c2, c3, toUInt64(c4), now() FROM input('c1 String, c2 String, c3 String, c4 String') FORMAT TSV" \
+    # ch, not ch_query: ch_query reads stdin from /dev/null.
+    ch --query "INSERT INTO \`$DB\`.pathogen_snapshots SELECT c1, c2, c3, toUInt64(c4), now() FROM input('c1 String, c2 String, c3 String, c4 String') FORMAT TSV" \
         < "$WORK_DIR/snapshots.tsv"
     log "done: $n isolates, $(table_rows pathogen_clusters) clustered"
 }

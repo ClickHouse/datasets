@@ -12,7 +12,7 @@ assert_query "the newest load's rows add up to the table" "
 assert_query "loaded within a week" "
     SELECT max(loaded_at) >= now() - INTERVAL 7 DAY FROM \`$DB\`.pathogen_snapshots FINAL"
 assert_query "the big groups are all here" "
-    SELECT countIf(organism_group IN ('Salmonella', 'E.coli_Shigella', 'Campylobacter', 'Listeria', 'Klebsiella')) = 5
+    SELECT countIf(organism_group IN ('Salmonella', 'Escherichia_coli_Shigella', 'Campylobacter', 'Listeria', 'Klebsiella')) = 5
     FROM (SELECT DISTINCT organism_group FROM \`$DB\`.pathogen_isolates)"
 assert_unique pathogen_isolates "organism_group, target_acc"
 # Positional read: a shifted column would put dates where ids are. Isolate ids are PDT..., and
