@@ -15,7 +15,7 @@ ATTACH TABLE datasets.mta_bus_routes UUID '59a99fbb-a396-5ba8-84e9-5bad82dd080f'
     direction_id LowCardinality(String),
     direction LowCardinality(String),
     shape_id String,
-    vertices UInt32,
+    vertices UInt32 COMMENT 'Points of the MTA shape; the published geometry is simplified and usually has fewer',
     shape_length Float64 COMMENT 'Feet',
     min_longitude Float64,
     min_latitude Float64,
