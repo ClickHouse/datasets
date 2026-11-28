@@ -96,6 +96,7 @@ lodes	transport
 london_smart_meters	energy
 mawi	network
 mbta_gtfs	transport,geo,government
+mta	transport,government
 mediawiki_history	web
 menus	text
 merklemap	network,security
