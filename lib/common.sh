@@ -631,18 +631,22 @@ resume_staging() {
             echo "$s"
             return 0
         fi
-        # A HANDFUL OF STALE PAIRS IS NOT A DIFFERENT VINTAGE. This used to throw the staging
-        # table away the moment one pair did not match, and on 2026-11-28 that cost npm 22
-        # billion staged rows and two days of fetching because FIVE packages of 4,631,914 had
-        # moved - the deps.dev export is not quite reproducible even at a fixed snapshot. The
-        # drop is for a half-built table mixing two vintages, which is what a large share means;
-        # a few pairs just means a few packages have moved on, and the answer to those is to
-        # remove their rows, not everything else's.
+        # STALE PAIRS ARE NOT WORTH A RESTART. This used to throw the staging table away the
+        # moment one pair did not match, and on 2026-11-28 that cost npm 22 billion staged rows
+        # and two days of fetching because FIVE packages of 4,631,914 had moved - the deps.dev
+        # export is not quite reproducible even at a fixed snapshot.
+        #
+        # These corpora are allowed to drift (the user's call, 2026-11-28: "we can accept some
+        # quality drift"). A week of npm churn is a few per cent of the index, so a line drawn
+        # anywhere near it turns an ordinary snapshot rollover into a restart of a five-day
+        # load. The rows the index has dropped are removed and the rest is kept; the wholesale
+        # drop is left for the case it was written for, a staging table that is simply not of
+        # this corpus at all.
         indexed="$(grep -c . "$keys" || true)"
         if [ "${indexed:-0}" -gt 0 ] && python3 -I -c "
 import sys
 sys.exit(0 if int(sys.argv[1]) <= float(sys.argv[3]) * int(sys.argv[2]) else 1)
-" "$stale" "$indexed" "${STAGING_MAX_STALE_SHARE:-0.01}"; then
+" "$stale" "$indexed" "${STAGING_MAX_STALE_SHARE:-0.25}"; then
             warn "$s holds $stale of $indexed package(s) the current index no longer lists; dropping those rows and keeping the rest"
             # Synchronously, so the re-fetch cannot overlap the removal; see lib/cloud-import.sh.
             ch_query "ALTER TABLE \`$DB\`.\`$s\` DELETE WHERE (\`$kc\`, version) IN (

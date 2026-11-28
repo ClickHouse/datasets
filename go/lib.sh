@@ -206,10 +206,19 @@ for line in open(sys.argv[2], encoding='utf-8'):
     log "$(printf "%'d" "$empty") of $(printf "%'d" "$total") modules produced no rows"
     # deps.dev's snapshot is up to a week old, so packages unpublished since will 404, and an
     # empty tarball is legal. The bound is a share rather than a count at this scale.
+    #
+    # Go's share is LARGE and that is the ecosystem, not a fault here. A module path is a VCS
+    # location, so every repository that has been deleted, renamed or made private since the
+    # snapshot is gone, and the index carries a long tail that was never meant to last - one
+    # chunk of 2,000 was 1,989 ephemeral localhost tunnels (*.lhr.life). Measured over the first
+    # 393 chunks of the 2026-11-23 snapshot: 131,169 of 786,000, or 16.7%. The 5% this started
+    # with would have let the load run its full ten days and then refuse to swap at the very
+    # end. 35% leaves room for a worse tail while still catching the failure this guards against,
+    # which is the proxy refusing us wholesale and the share going to nearly 100%.
     python3 -I -c "
 import sys
 sys.exit(0 if int(sys.argv[1]) / max(int(sys.argv[2]), 1) < float(sys.argv[3]) else 1)
-" "$empty" "$total" "${GO_MAX_EMPTY_SHARE:-0.05}" \
+" "$empty" "$total" "${GO_MAX_EMPTY_SHARE:-0.35}" \
         || die "$empty of $total packages produced nothing; the load is short, refusing to swap"
 
     log "building the module table from what was read"
