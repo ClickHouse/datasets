@@ -56,12 +56,13 @@ bl_volume() {
         if [ -n "$(find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -print -quit)" ]; then
             rm -rf "$shared"; mkdir -p "$shared"
             find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -exec mv -t "$shared" {} +
-        elif [ ! -e "$shared/$db.nal" ]; then
+        elif [ ! -e "$shared/$db.nal" ] && [ ! -e "$shared/$db.pal" ]; then
             rm -rf "$shared"; mkdir -p "$shared"
             bio_stream "${url%.[0-9][0-9].tar.gz}.00.tar.gz" | tar -xz -C "$shared" --exclude="$db.00.*" \
                 || die "$vol: could not fetch the database-wide files from $db.00"
         fi
-        [ -e "$shared/$db.nal" ] || die "$vol: $db.00 had no $db.nal"
+        # The alias is .nal for a nucleotide database and .pal for a protein one.
+        [ -e "$shared/$db.nal" ] || [ -e "$shared/$db.pal" ] || die "$vol: $db.00 had no $db.nal or $db.pal"
         for f in "$shared"/*; do ln -sf "$f" "$dir/"; done
     fi
     n_info="$(blastdbcmd -db "$dir/$vol" -info | grep -oE '^\s*[0-9,]+ sequences' | tr -dc 0-9)"
