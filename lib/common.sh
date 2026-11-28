@@ -838,6 +838,19 @@ inserted_rows() {
 # ch_insert_file <table> <file> <format> [client options...]   streams a file as-is into the writer
 ch_insert_file() {
     local table="$1" file="$2" format="$3"; shift 3
+    # NOTHING IS NOT AN ERROR. ClickHouse answers an empty input with "No data to insert" (code
+    # 108), and under `set -e` that kills the loader outright. go died on it after two hours: a
+    # chunk of 2,000 modules in which 1,989 were dead localhost-tunnel hostnames - *.lhr.life and
+    # friends, ephemeral dev tunnels published to the module proxy and long gone - so the fetch
+    # produced no files and no lines, and staging nothing at all is the correct outcome.
+    #
+    # This does not weaken any completeness check. Every corpus here measures what it got against
+    # the index it asked for, at the end, and refuses to swap when too much is missing; a chunk
+    # that yields nothing is counted there, where it means something.
+    if [ ! -s "$file" ]; then
+        log "$table: nothing to insert from $(basename "$file")"
+        return 0
+    fi
     ch "$@" --query "INSERT INTO \`$DB\`.\`$table\` FORMAT $format" < "$file"
 }
 
