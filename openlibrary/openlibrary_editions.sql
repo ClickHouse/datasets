@@ -11,7 +11,7 @@
 -- that are not columns (table_of_contents, contributors' roles, weight, dimensions, classifications,
 -- links...). Query it with JSONExtract*.
 --
--- The fields are free text entered by people and by forty bulk imports over eighteen years, and
+-- The fields are free text entered by people and by many bulk imports over eighteen years, and
 -- read like it: `publish_date` is whatever the source said ('1997', 'February 27, 1997',
 -- '[c1985]'), so `publish_year` is the first plausible four-digit year in it, NULL when there is
 -- none. ISBNs are as entered - mostly without hyphens, occasionally with.

@@ -45,8 +45,11 @@ assert_unique openlibrary_wikidata qid
 
 # The typed columns are lifted out of doc, and JSONExtract fills a renamed or reshaped field with
 # defaults without a word. Each floor is well under what the 2026-10-31 dump gave.
-assert_query "edition keys are /books/ keys" "
-    SELECT countIf(NOT startsWith(key, '/books/OL')) = 0 FROM \`$DB\`.openlibrary_editions"
+# A handful of records are keyed otherwise - 8 in the 2026-10-31 dump: seven by Internet Archive
+# identifier (/books/ia:cihm_87923) and one stray /books/volume. A change of key format would be
+# millions, so the bound is loose.
+assert_query "edition keys are /books/OL...M keys" "
+    SELECT countIf(NOT match(key, '^/books/OL[0-9]+M\$')) <= 20 FROM \`$DB\`.openlibrary_editions"
 assert_query "editions have titles" "
     SELECT countIf(title != '') / count() > 0.99 FROM \`$DB\`.openlibrary_editions"
 assert_query "editions belong to works" "

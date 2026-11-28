@@ -81,6 +81,7 @@ h2o	benchmark,synthetic
 hackage	software,code
 hackernews	web
 hansard	government,text
+hathitrust	text
 hls_crops	images
 hls_gapfill	images
 homebrew	software,code
@@ -95,6 +96,7 @@ kontur_population	geo
 laion_400m	images,vector
 laion_5b_100m	images,vector
 lichess	sport
+loc_marc	text,government
 lodes	transport
 london_smart_meters	energy
 mangabaka	media
@@ -138,6 +140,7 @@ openaq	climate,science,timeseries,geo
 openfoodfacts	science,text
 openfoodfacts_images	science,images,text
 openintel	network,osint
+openlibrary	text
 opsd	energy
 osm	geo
 overture	geo
