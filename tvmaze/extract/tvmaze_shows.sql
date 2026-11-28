@@ -1,0 +1,33 @@
+-- One row per live show. Columns in the order of tvmaze_shows.sql; the loader checks the names.
+SELECT
+    id,
+    JSONExtractString(show, 'url') AS url,
+    JSONExtractString(show, 'name') AS name,
+    JSONExtractString(show, 'type') AS type,
+    JSONExtractString(show, 'language') AS language,
+    JSONExtract(show, 'genres', 'Array(String)') AS genres,
+    JSONExtractString(show, 'status') AS status,
+    JSONExtract(show, 'runtime', 'Nullable(UInt16)') AS runtime,
+    JSONExtract(show, 'averageRuntime', 'Nullable(UInt16)') AS average_runtime,
+    toDate32OrNull(JSONExtractString(show, 'premiered')) AS premiered,
+    toDate32OrNull(JSONExtractString(show, 'ended')) AS ended,
+    JSONExtractString(show, 'officialSite') AS official_site,
+    JSONExtractString(show, 'schedule', 'time') AS schedule_time,
+    JSONExtract(show, 'schedule', 'days', 'Array(String)') AS schedule_days,
+    JSONExtract(show, 'rating', 'average', 'Nullable(Float32)') AS rating,
+    JSONExtract(show, 'weight', 'UInt8') AS weight,
+    JSONExtract(show, 'network', 'id', 'Nullable(UInt32)') AS network_id,
+    JSONExtract(show, 'webChannel', 'id', 'Nullable(UInt32)') AS web_channel_id,
+    if(network_id IS NOT NULL, JSONExtractString(show, 'network', 'country', 'code'),
+                               JSONExtractString(show, 'webChannel', 'country', 'code')) AS country_code,
+    JSONExtractString(show, 'dvdCountry', 'code') AS dvd_country_code,
+    JSONExtractString(show, 'externals', 'imdb') AS imdb,
+    JSONExtract(show, 'externals', 'thetvdb', 'Nullable(UInt32)') AS thetvdb,
+    JSONExtract(show, 'externals', 'tvrage', 'Nullable(UInt32)') AS tvrage,
+    JSONExtractString(show, 'image', 'medium') AS image_medium,
+    JSONExtractString(show, 'image', 'original') AS image_original,
+    JSONExtractString(show, 'summary') AS summary,
+    -- Not `AS episodes`: that is the name of the source column, and an alias would shadow it.
+    JSONLength(episodes) AS episode_count,
+    updated
+FROM tvmaze_show_json FINAL
