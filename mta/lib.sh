@@ -260,6 +260,18 @@ mta_record_sources() {
 
 mta_staging_name() { echo "${1}_u_${2//-/_}_${3//-/}"; }
 
+# mta_unit_count <table> <id> <month>: the rows the source has for one unit now.
+mta_unit_count() {
+    local t="$1" id="$2" m="$3" tc next args=()
+    tc="$(mta_table_time "$t")"
+    if [ "$tc" != - ]; then
+        next="$(sql_scalar "toDate('$m') + INTERVAL 1 MONTH")"
+        args+=(--data-urlencode "\$where=\`$tc\` >= '${m}T00:00:00' AND \`$tc\` < '${next}T00:00:00'")
+    fi
+    mta_curl "$MTA_SODA/resource/$id.json" --max-time 1800 --data-urlencode '$select=count(*) AS n' ${args[@]+"${args[@]}"} \
+        | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["n"])'
+}
+
 # mta_load_unit <table> <id> <month> <rows> <rowsUpdatedAt>
 mta_load_unit() {
     local t="$1" id="$2" m="$3" want="$4" updated="$5" tc fields s file next where select structure header got have i n e name type
@@ -273,7 +285,9 @@ mta_load_unit() {
         args+=(--data-urlencode "\$where=\`$tc\` >= '${m}T00:00:00' AND \`$tc\` < '${next}T00:00:00'")
     fi
     log "$t: fetching $id ${m/1970-01-01/(whole)}, $want rows"
-    mta_curl "$MTA_SODA/resource/$id.csv" "${args[@]}" -o "$file" || { rm -f "$file"; die "$t: $id $m: download failed"; }
+    # A month of bus schedules is 2-3 GB of CSV; a failed unit must not leave it behind.
+    trap "rc=\$?; rm -f '$file'; [ \$rc -eq 0 ] || log \"exited with code \$rc\"" EXIT
+    mta_curl "$MTA_SODA/resource/$id.csv" "${args[@]}" -o "$file" || die "$t: $id $m: download failed"
     header="$(head -1 "$file" | tr -d '"\r')"
     [ "$header" = "$fields" ] || die "$t: $id $m: the CSV header [$header] is not the columns asked for [$fields]"
 
@@ -299,8 +313,17 @@ mta_load_unit() {
         || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "$t: $id $m: insert failed"; }
     got="$(table_rows "$s")"
     if [ "$got" != "$want" ]; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-        die "$t: $id $m: staged $got rows, the source counts $want"
+        # A live dataset can move between the survey and the fetch, which in a backfill is hours.
+        # What was fetched stands if the source now agrees with it; the ledger then differs from the
+        # survey, so mta_record_sources leaves the dataset to be surveyed again next run.
+        local now
+        now="$(mta_unit_count "$t" "$id" "$m")"
+        if [ "$got" = "$now" ]; then
+            warn "$t: $id $m: the source moved from $want to $now rows since the survey; loading the $now fetched"
+        else
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+            die "$t: $id $m: staged $got rows, the source counts $want (surveyed) and $now (now)"
+        fi
     fi
     if [ "$tc" = - ]; then
         replace_from_staging "$t" "$s"

@@ -81,6 +81,10 @@ shapes they all refer to. About 3.3 billion rows.
   holds different captures of one file, the loader takes the one most captures agree on and checks the bytes
   against its digest — one capture of 2014-10-18 is cut off at 1 MB.
 - **Schedules** are the timetables planned for each date as of their schedule pick, not what ran.
+- **Service alerts** come from two datasets with different conventions: until March 2020 an alert has a
+  `status_id` and the agencies are `Subway` and `Bus`; from April 2020 it has `alert_id`, `event_id` and
+  `update_number`, and the agencies are `NYCT Subway`, `NYCT Bus`, `LIRR`, `MNR` and `BT`. The MTA publishes
+  them about three months in arrears.
 - **Left out.** The MTA publishes about 205 datasets on data.ny.gov. The rest are monthly performance
   indicators, workforce, capital programme, finance and paratransit tables, mostly a few thousand rows each,
   plus the 2014-2022 turnstile copies (the original files are loaded instead) and `vxuj-8kew`, the wide form of

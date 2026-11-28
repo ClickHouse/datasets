@@ -14,8 +14,8 @@ assert_query "subway hourly ridership reaches the last 30 days" "SELECT max(tran
 assert_query "bus hourly ridership reaches the last 30 days" "SELECT max(transit_timestamp) >= now() - INTERVAL 30 DAY FROM \`$DB\`.mta_bus_hourly_ridership"
 assert_query "congestion zone entries reach the last 30 days" "SELECT max(toll_date) >= today() - 30 FROM \`$DB\`.mta_congestion_zone_entries"
 assert_query "daily ridership reaches the last 14 days" "SELECT max(date) >= today() - 14 FROM \`$DB\`.mta_daily_ridership"
-assert_query "service alerts reach the last 30 days" "SELECT max(date) >= now() - INTERVAL 30 DAY FROM \`$DB\`.mta_service_alerts"
-# Monthly series, published a month or two after the month.
+assert_query "service alerts reach the last 180 days" "SELECT max(date) >= now() - INTERVAL 180 DAY FROM \`$DB\`.mta_service_alerts"
+# Monthly series, published a month or two after the month; alerts lag about three months.
 assert_query "origin-destination estimates reach the last 120 days" "SELECT max(timestamp) >= now() - INTERVAL 120 DAY FROM \`$DB\`.mta_subway_od_ridership"
 assert_query "bus segment speeds reach the last 120 days" "SELECT max(timestamp) >= now() - INTERVAL 120 DAY FROM \`$DB\`.mta_bus_segment_speeds"
 
