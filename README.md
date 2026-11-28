@@ -227,6 +227,7 @@ this project writes to the bucket.
 | [hackage](hackage/) | Hackage — every line of every Haskell package | `hackage_files`, `hackage_lines`, `hackage_packages` | cron `20 5 * * 6` |
 | [hackernews](hackernews/) | Hacker News — every story, comment, poll and job ever posted | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
 | [hansard](hansard/) | Hansard — everything said in the UK's parliaments, as the official report recorded it | `hansard_files`, `hansard_speeches` | cron `0 7 * * *` |
+| [hathitrust](hathitrust/) | HathiTrust — 19.8 million scanned library volumes and whether each may be read | `hathitrust_snapshots`, `hathitrust_volumes` | cron `40 8 * * *` |
 | [hls_crops](hls_crops/) | hls_crops — satellite imagery with the right answer attached | `hls_crops`, `hls_crops_classes` | static |
 | [hls_gapfill](hls_gapfill/) | hls_gapfill — satellite imagery with holes in it, and the answer underneath | `hls_gapfill_chips`, `hls_gapfill_cloud_masks` | static |
 | [homebrew](homebrew/) | Homebrew — 16,588 build recipes, and how often each was installed | `homebrew_analytics`, `homebrew_casks`, `homebrew_files`, `homebrew_formulae`, `homebrew_lines` | cron `40 6 * * *` |
@@ -241,6 +242,7 @@ this project writes to the bucket.
 | [laion_400m](laion_400m/) | LAION-400M — 400 million image-text pairs with CLIP embeddings of both | `laion_400m` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) — image-text pairs with 768-dimension CLIP embeddings | `laion_5b_100m` | static |
 | [lichess](lichess/) | Lichess — every rated game played since 2013, around eight billion of them | `lichess_games` | cron `0 7 8 * *` |
+| [loc_marc](loc_marc/) | Library of Congress MARC records — the 2016 catalogue, name and subject authorities, and classification | `loc_marc_authorities`, `loc_marc_bibliographic`, `loc_marc_classification`, `loc_marc_files` | static |
 | [lodes](lodes/) | LODES — every commute in America, 2002 to 2023 | `lodes_files`, `lodes_od`, `lodes_rac`, `lodes_wac`, `lodes_xwalk` | cron `10 8 * * 2` |
 | [london_smart_meters](london_smart_meters/) | Low Carbon London — 167 million half hours of what London households actually did | `london_smart_meters`, `london_smart_meters_files`, `london_smart_meters_tariff` | cron `15 6 * * 1` |
 | [mawi](mawi/) | MAWI — twenty-seven years of the same measurement on one Japanese backbone link | `mawi_files`, `mawi_packet_sizes`, `mawi_protocols`, `mawi_traces` | cron `50 12 * * *` |
@@ -281,6 +283,7 @@ this project writes to the bucket.
 | [openalex](openalex/) | OpenAlex — the scholarly record as a graph | `openalex_abstracts`, `openalex_authors`, `openalex_authorships`, `openalex_files`, `openalex_funders`, `openalex_institutions`, `openalex_publishers`, `openalex_references`, `openalex_sources`, `openalex_topics`, `openalex_works` | cron `30 5 * * 2` |
 | [openaq](openaq/) | openaq — the world's air quality, hour by hour, since 2015 | `openaq_files`, `openaq_licenses`, `openaq_locations`, `openaq_measurements` | cron `30 9 * * *` |
 | [openintel](openintel/) | OpenINTEL — the same DNS questions asked of the whole namespace, every day since 2016 | `openintel_as_top_lists`, `openintel_cctld_domains`, `openintel_fdns`, `openintel_loads`, `openintel_prefix_top_lists`, `openintel_rir_rdns`, `openintel_rir_whois` | cron `40 5 * * *` |
+| [openlibrary](openlibrary/) | Open Library — every edition, work and author in the Internet Archive's open catalogue of books | `openlibrary_authors`, `openlibrary_covers`, `openlibrary_deletes`, `openlibrary_editions`, `openlibrary_lists`, `openlibrary_other`, `openlibrary_ratings`, `openlibrary_reading_log`, `openlibrary_redirects`, `openlibrary_snapshots`, `openlibrary_wikidata`, `openlibrary_works` | cron `20 7 * * *` |
 | [opsd](opsd/) | Open Power System Data — European electricity, hourly | `opsd`, `opsd_columns` | cron `40 4 * * 3` |
 | [osm](osm/) | OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100`, `osm_replication` | cron `30 3 * * *` |
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
