@@ -295,14 +295,26 @@ iab_load_unit() {
     gzip -t "$f" 2>/dev/null || { warn "$area $date $kind: corrupt gzip"; rm -rf "$dir"; return 1; }
 
     # The header, read with Python's csv module rather than `zcat | head -1`, which is SIGPIPE
-    # under pipefail (clickhouse-loader-traps).
+    # under pipefail (clickhouse-loader-traps). The first character says whether any data row
+    # follows: a header-only listings file (china/beijing/beijing 2024-12-27) gives the listings
+    # check's schema inference nothing to read, it fails with CANNOT_EXTRACT_TABLE_STRUCTURE, and
+    # that stopped the whole backfill on 2026-11-28. Such a file is recorded as empty below.
     header="$(python3 -c '
 import csv, gzip, json, sys
 with gzip.open(sys.argv[1], "rt", encoding="utf-8-sig", errors="replace", newline="") as fh:
-    print(json.dumps(next(csv.reader(fh), [])))' "$f")" || { warn "$area $date $kind: unreadable header"; rm -rf "$dir"; exit 255; }
+    r = csv.reader(fh)
+    h = next(r, [])
+    print(("1" if next(r, None) is not None else "0") + json.dumps(h))' "$f")" || { warn "$area $date $kind: unreadable header"; rm -rf "$dir"; exit 255; }
+    has_rows="${header:0:1}"; header="${header:1}"
     for c in $(iab_required "$kind"); do
         grep -q "\"$c\"" <<<"$header" || { warn "$area $date $kind: no column '$c' in $header"; rm -rf "$dir"; exit 255; }
     done
+
+    if [ "$has_rows" = 0 ]; then
+        iab_ledger "$area" "$date" "$kind" "$url" empty "$(stat -c %s "$f")" 0 "$header" "$qid"
+        log "$area $date $kind: the file has a header and no rows; recorded as empty"
+        rm -rf "$dir"; return 0
+    fi
 
     read -r src bad < <(ch_local "${IAB_LOCAL_ARGS[@]}" --query "$(iab_check_select "$kind" "$f")" --output-format TSV) \
         || { warn "$area $date $kind: could not read the file"; rm -rf "$dir"; exit 255; }

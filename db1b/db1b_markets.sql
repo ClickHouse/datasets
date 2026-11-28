@@ -53,7 +53,7 @@ ATTACH TABLE datasets.db1b_markets UUID 'a1c245b1-78a1-5d99-9496-25df022eacf8'
     op_carrier LowCardinality(String) COMMENT 'Operating carrier; -- when it changes within the market',
     bulk_fare Bool,
     passengers UInt32,
-    mkt_fare Decimal(9, 2) COMMENT 'Prorated fare per passenger for this market, US dollars',
+    mkt_fare Decimal(18, 2) COMMENT 'Prorated fare per passenger for this market, US dollars',
     mkt_distance UInt32 COMMENT 'Distance of the market including connections, miles',
     mkt_distance_group UInt8,
     mkt_miles_flown UInt32,
