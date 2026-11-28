@@ -10,13 +10,14 @@ assert_query "the history starts on 2016-01-22" \
     "SELECT min(min_date) = '2016-01-22' FROM \`$DB\`.clickpy_pypi_downloads_max_min"
 assert_fresh clickpy_pypi_downloads_per_day date '4 DAY'
 
-# The duplicate and the hole detector. A unit moves its aggregates in before its raw rows, so both
-# sides are written by the same unit and measured independently: a unit moved twice, or moved
-# into one and not the other, makes these unequal.
+# The duplicate and the hole detector. Every unit inserts into the daily table and into the raw
+# table separately, each insert checked by range: a unit inserted twice, or into one and not the
+# other, makes the first of these unequal. The totals are rebuilt from the daily table after every
+# update, so the second says whether that rebuild has caught up.
+assert_query "clickpy_pypi has exactly as many rows as clickpy_pypi_downloads_per_day sums to" \
+    "SELECT (SELECT count() FROM \`$DB\`.clickpy_pypi) = (SELECT sum(count) FROM \`$DB\`.clickpy_pypi_downloads_per_day)"
 assert_query "clickpy_pypi has exactly as many rows as clickpy_pypi_downloads sums to" \
     "SELECT (SELECT count() FROM \`$DB\`.clickpy_pypi) = (SELECT sum(count) FROM \`$DB\`.clickpy_pypi_downloads)"
-assert_query "clickpy_pypi has exactly as many rows as clickpy_pypi_downloads_per_month sums to" \
-    "SELECT (SELECT count() FROM \`$DB\`.clickpy_pypi) = (SELECT sum(count) FROM \`$DB\`.clickpy_pypi_downloads_per_month)"
 assert_query "no day is missing in the last 90 days held" "
     SELECT uniqExact(date) = dateDiff('day', min(date), max(date)) + 1
     FROM \`$DB\`.clickpy_pypi_downloads_per_day

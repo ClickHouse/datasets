@@ -3,7 +3,7 @@
 # mode: cron
 # schedule: 0 9 * * *
 # timeout: 22h
-# Copies the days ClickPy has loaded since the last run, each split into project ranges and moved in whole with its aggregates, and replaces projects, countries and the repository links.
+# Copies the days ClickPy has loaded since the last run, each split into project ranges loaded like populate's units, rebuilds the totals, and replaces projects, countries and the repository links.
 #
 # A day is taken once it is two days old. ClickPy loads the previous day from ~02:10 UTC through a
 # queue of Parquet files, and nothing at the source says when the last file of a day is in; two
@@ -22,9 +22,10 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 cloud_require
 create_tables
+cp_prepare
 
 TARGET="${CLICKPY_UNIT_ROWS:-2000000000}"
-PAR="${CLICKPY_PARALLEL:-4}"
+PAR="${CLICKPY_PARALLEL:-3}"
 
 populated="$(state_get populated)"
 [ -n "$populated" ] || die "populate has not finished; the update starts after it"
@@ -71,4 +72,5 @@ changed="$(join -t $'\t' -a 1 -e 0 -o 0,1.2,2.2 <(echo "$src") <(echo "$ours") |
 state_set changed_days "$changed"
 [ -z "$changed" ] || warn "days that changed at the source after they were copied: $(tr '\n' ';' <<<"$changed")"
 
+cp_rebuild_totals
 cp_refresh_small

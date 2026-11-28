@@ -1,0 +1,407 @@
+# USAspending.gov award data: every federal contract and assistance transaction since FY2001.
+#
+# https://files.usaspending.gov/award_data_archive/ - USAspending.gov is run by the Treasury's
+# Bureau of the Fiscal Service under the DATA Act; its data are works of the US Government and
+# public domain (17 U.S.C. 105), and its code is CC0. No credentials, no registration.
+#
+# The archive is an S3 bucket behind files.usaspending.gov that answers a ListBucket request:
+# 4,855 objects on 2026-11-28, 97 GB, paginated a thousand at a time. For each fiscal year from
+# 2007 to the current one and each award type (Contracts, Assistance) there is one
+# FY<year>_All_<type>_Full_<YYYYMMDD>.zip of every transaction with an action date in that year,
+# split into CSVs of a million rows; beside them are the same files split by agency
+# (FY<year>_<agency>_<type>_Full_...), which are subsets and are not read, and a delta per agency
+# and type (FY(All)_..._Delta_...), the changes since the previous generation, which are not
+# needed because every generation is complete. 42 _All_ full files, 48 GB of zips, 365 GB of CSV,
+# about 245 million rows.
+#
+# USAspending regenerates the whole archive about once a month - every file of the 2026-11-28
+# listing carries 20261106 - so a new generation replaces every fiscal year at once, and the
+# loader rebuilds both tables from it. For each kind it fills a build table one fiscal year at a
+# time: the year's zip is downloaded, each CSV member streamed through clickhouse-local into a
+# staging table of the year's own, the count checked against USAspending's API, and the year
+# moved into the build table (append_from_staging) and recorded `staged` in usaspending_files.
+# When every year is in, the build table replaces the table readers see (replace_from_staging)
+# and the ledger rows are written again as `live`. Interrupted, it resumes at the first year
+# without a ledger row; a year that reached the build table but not the ledger is recognised by
+# its rows (action_date_fiscal_year leads nothing, but a count on it is cheap) and recorded rather
+# than loaded twice. A new generation appearing in the middle of a build discards the build.
+#
+# Fiscal years 2001-2006 are not in the archive. USAspending holds them - its search API says
+# "for data going back to 2000-10-01, use ... the Custom Award Download" - and the bulk_download
+# API generates them on request: a POST queues a job, a status URL reports progress and the row
+# count, and the zip appears under files.usaspending.gov/generated_downloads/ with the same 297 and
+# 116 columns in the same order. Those years are requested once, cached in $STATE_DIR (and
+# mirrored to raw/usaspending/ when R2 is configured, because generated downloads expire), and
+# requested again when the cached copy is older than USASPENDING_EARLY_MAX_AGE_DAYS.
+#
+# Traps, each handled below:
+#   - A download can end early and look complete. curl exited 0 on 853 MB of a 1,225 MB zip and on
+#     1,073 MB of 3,232 MB; every zip is now checked against the size in the listing and resumed
+#     until it matches.
+#   - The CSVs inside are not named after the zip: FY2008_All_Contracts_Full_20261106.zip holds
+#     FY2008_All_Contracts_Full_20261107_1.csv to _5.csv. Members are listed, not guessed.
+#   - Every CSV member has its own header line, which is compared, name for name, with the table
+#     definition (lower-cased, '-' as '_') before the member is read by position.
+#   - Amounts are sometimes in scientific notation (1.2E7, 2.265732673437E10); toDecimal64OrNull
+#     reads those exactly. Dates reach 9008-09-22 and 1008-09-10 (typos kept as filed, Date32).
+#   - Every conversion that fails on a non-empty value stops the load rather than becoming a NULL,
+#     and every row must carry the fiscal year of the file it came from.
+
+USASPENDING_LISTING="${USASPENDING_LISTING:-https://files.usaspending.gov/award_data_archive/}"
+USASPENDING_API="${USASPENDING_API:-https://api.usaspending.gov/api/v2}"
+USASPENDING_UA="${USASPENDING_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
+USASPENDING_FIRST_FY="${USASPENDING_FIRST_FY:-2001}"
+USASPENDING_ARCHIVE_FIRST_FY="${USASPENDING_ARCHIVE_FIRST_FY:-2007}"
+USASPENDING_EARLY_MAX_AGE_DAYS="${USASPENDING_EARLY_MAX_AGE_DAYS:-90}"
+# One kind at a time by default; 2 builds contracts and assistance side by side. Each is a single
+# stream of inserts into a wide table, so two is the most the shared writer should see from here.
+USASPENDING_JOBS="${USASPENDING_JOBS:-1}"
+# Wide rows (2 KB of CSV each): a 256 MB block is ~130,000 rows, and one insert thread keeps the
+# writer's memory for this load to a few blocks.
+USASPENDING_INSERT_ARGS=(--max_insert_threads=1 --min_insert_block_size_rows=1000000 --min_insert_block_size_bytes=268435456)
+
+usaspending_award_types() {
+    case "$1" in
+        contracts)  echo '"A","B","C","D","IDV_A","IDV_B","IDV_B_A","IDV_B_B","IDV_B_C","IDV_C","IDV_D","IDV_E"' ;;
+        assistance) echo '"02","03","04","05","06","07","08","09","10","11","-1"' ;;
+        *) die "unknown kind $1" ;;
+    esac
+}
+usaspending_current_fy() { date -u +'%Y %m' | awk '{print $1 + ($2 >= 10)}'; }
+
+# usaspending_listing -> "<key>\t<size>" for every object in the archive. Dies on an empty or
+# short listing: a blocked listing would otherwise look like an archive with nothing new in it.
+usaspending_listing() {
+    local marker="" page="$WORK_DIR/listing.xml" n=0
+    : > "$WORK_DIR/listing.tsv"
+    while :; do
+        curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" -o "$page" \
+            "$USASPENDING_LISTING?marker=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$marker")" \
+            || die "could not list $USASPENDING_LISTING"
+        marker="$(python3 -I - "$page" "$WORK_DIR/listing.tsv" <<'PY'
+import sys, xml.etree.ElementTree as ET
+ns = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
+root = ET.parse(sys.argv[1]).getroot()
+keys = [(c.find("s:Key", ns).text, c.find("s:Size", ns).text) for c in root.findall("s:Contents", ns)]
+with open(sys.argv[2], "a") as out:
+    for k, s in keys:
+        out.write("%s\t%s\n" % (k, s))
+if root.find("s:IsTruncated", ns).text == "true" and keys:
+    print(keys[-1][0])
+PY
+)" || die "the archive listing is not an S3 ListBucketResult"
+        n=$((n + 1))
+        [ -n "$marker" ] || break
+        [ "$n" -lt 100 ] || die "the archive listing did not end after 100 pages"
+    done
+    [ "$(wc -l < "$WORK_DIR/listing.tsv")" -ge 1000 ] \
+        || die "the archive listing has only $(wc -l < "$WORK_DIR/listing.tsv") objects"
+    cat "$WORK_DIR/listing.tsv"
+}
+
+# usaspending_generation <listing> -> "<YYYYMMDD>" when every closed fiscal year of both kinds is
+# there in one generation, empty while USAspending is part way through publishing a new one. The
+# fiscal year in progress is loaded when the generation has it and not required: the first
+# generation after 1 October may not have the new year yet.
+usaspending_generation() {
+    local cur; cur="$(usaspending_current_fy)"
+    python3 -I - "$1" "$USASPENDING_ARCHIVE_FIRST_FY" "$cur" <<'PY'
+import collections, re, sys
+first, cur = int(sys.argv[2]), int(sys.argv[3])
+have = collections.defaultdict(set)
+for line in open(sys.argv[1]):
+    m = re.fullmatch(r"FY(\d{4})_All_(Contracts|Assistance)_Full_(\d{8})\.zip", line.split("\t")[0])
+    if m:
+        have[m.group(3)].add((int(m.group(1)), m.group(2)))
+want = {(y, k) for y in range(first, cur) for k in ("Contracts", "Assistance")}
+complete = sorted(g for g, s in have.items() if want <= s)
+print(complete[-1] if complete else "")
+PY
+}
+
+# usaspending_columns <kind> -> the table's column names, in order, from its .sql
+usaspending_columns() {
+    sed -n -E 's/^    `?([a-z0-9_]+)`? .*/\1/p' "$DATASET_DIR/usaspending_$1.sql"
+}
+
+# usaspending_check_header <zip> <member> <kind> - dies unless the member's header is the table's
+usaspending_check_header() {
+    local got want
+    got="$(python3 -I -c '
+import sys, zipfile
+line = zipfile.ZipFile(sys.argv[1]).open(sys.argv[2]).readline().decode("utf-8").rstrip("\r\n")
+print("\n".join(c.lower().replace("-", "_") for c in line.split(",")))' "$1" "$2")" \
+        || die "$2: could not read its header"
+    want="$(usaspending_columns "$3")"
+    [ "$got" = "$want" ] || die "$2: the header is not the one usaspending_$3.sql expects:
+$(diff <(echo "$want") <(echo "$got") | head -20)"
+}
+
+# usaspending_select <kind> <fiscal year> -> the SELECT for clickhouse-local over stdin (table
+# `table`, every column a String named c1..cN), generated from the table definition: the type of
+# each column decides its conversion, so the two cannot drift apart.
+usaspending_select() {
+    python3 -I - "$DATASET_DIR/usaspending_$1.sql" "$2" <<'PY'
+import re, sys
+cols = []
+for line in open(sys.argv[1]):
+    m = re.match(r"^    `?([a-z0-9_]+)`? (.+?)(?: COMMENT '.*')?,?$", line.rstrip("\n"))
+    if m:
+        cols.append((m.group(1), m.group(2)))
+fy = int(sys.argv[2])
+
+def checked(value, bad, what):
+    # The value, but the whole insert fails if `bad` holds for any row.
+    return "tupleElement((%s, throwIf(%s, '%s')), 1)" % (value, bad, what.replace("'", ""))
+
+out = []
+for i, (name, typ) in enumerate(cols, 1):
+    c = "c%d" % i
+    if typ in ("String", "LowCardinality(String)"):
+        e = c
+    elif typ == "Bool":
+        e = checked("%s = 't'" % c, "%s NOT IN ('t', 'f', '')" % c, name + " is not t/f")
+    elif typ == "UInt16" and name == "action_date_fiscal_year":
+        e = checked("toUInt16OrZero(%s)" % c, "%s != '%d'" % (c, fy), "a row of another fiscal year than %d" % fy)
+    elif typ == "Nullable(UInt32)":
+        e = checked("toUInt32OrNull(%s)" % c, "%s != '' AND toUInt32OrNull(%s) IS NULL" % (c, c), name + " is not a count")
+    elif typ.startswith("Nullable(Decimal(") or typ.startswith("Decimal("):
+        p, s = map(int, re.search(r"Decimal\((\d+), (\d+)\)", typ).groups())
+        f = "toDecimal64OrNull" if p > 9 else "toDecimal32OrNull"
+        v = "%s(%s, %d)" % (f, c, s)
+        if not typ.startswith("Nullable"):
+            v = "ifNull(%s, 0)" % v
+        e = checked(v, "%s != '' AND %s(%s, %d) IS NULL" % (c, f, c, s), name + " is not a number")
+    elif typ in ("Date32", "Nullable(Date32)"):
+        v = "toDate32OrNull(substring(%s, 1, 10))" % c
+        bad = "%s != '' AND %s IS NULL" % (c, v)
+        if typ == "Date32":
+            v, bad = "assumeNotNull(%s)" % v, "%s IS NULL" % v
+        e = checked(v, bad, name + " is not a date")
+    elif typ.startswith("Nullable(DateTime64("):
+        v = "parseDateTime64BestEffortOrNull(%s, 6, 'UTC')" % c
+        e = checked(v, "%s != '' AND %s IS NULL" % (c, v), name + " is not a timestamp")
+    else:
+        sys.exit("no conversion for %s %s" % (name, typ))
+    out.append("    %s AS `%s`" % (e, name))
+print("SELECT\n" + ",\n".join(out) + "\nFROM table")
+PY
+}
+usaspending_structure() {
+    local n; n="$(usaspending_columns "$1" | wc -l)"
+    seq 1 "$n" | sed 's/.*/c& String/' | paste -sd, -
+}
+
+# usaspending_download <url> <dest> <size> - resumes until the file is exactly <size> bytes
+usaspending_download() {
+    local url="$1" dest="$2" size="$3" try have
+    for try in 1 2 3 4 5 6 7 8 9 10; do
+        curl -sS -C - --max-time 7200 -A "$USASPENDING_UA" -o "$dest" "$url" 2>/dev/null || true
+        have="$(stat -c %s "$dest" 2>/dev/null || echo 0)"
+        [ "$have" != "$size" ] || return 0
+        if [ "$have" -gt "$size" ]; then rm -f "$dest"; fi
+        warn "$(basename "$dest"): $have of $size bytes after attempt $try; resuming"
+        sleep $((try * 30))
+    done
+    touch "$WORK_DIR/blocked"
+    die "$(basename "$dest"): could not download it whole ($have of $size bytes)"
+}
+
+# usaspending_api_count <kind> <fiscal year> -> USAspending's own transaction count, or empty
+# where the API will not count (before FY2008: "start_date falls before the earliest available
+# search date of 2007-10-01").
+usaspending_api_count() {
+    local kind="$1" fy="$2"
+    [ "$fy" -ge 2008 ] || return 0
+    curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" \
+        -H 'Content-Type: application/json' -X POST "$USASPENDING_API/download/count/" \
+        -d "{\"filters\":{\"time_period\":[{\"start_date\":\"$((fy - 1))-10-01\",\"end_date\":\"$fy-09-30\"}],\"award_type_codes\":[$(usaspending_award_types "$kind")]}}" \
+        | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["calculated_transaction_count"])' \
+        || die "could not ask the API how many $kind transactions FY$fy has"
+}
+
+# usaspending_early_zip <kind> <fiscal year> -> path of a custom download of that fiscal year,
+# cached, prints "<path>\t<rows the API reported>"
+usaspending_early_zip() {
+    local kind="$1" fy="$2" dir req status file url rows state size t0 key
+    dir="$STATE_DIR/early"; mkdir -p "$dir"
+    local cached; cached="$(find "$dir" -name "FY${fy}_${kind}_*.zip" -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS" | sort | tail -1)"
+    if [ -n "$cached" ] && [ -s "$cached.rows" ]; then
+        printf '%s\t%s\n' "$cached" "$(cat "$cached.rows")"
+        return 0
+    fi
+    log "FY$fy $kind: asking USAspending to generate a custom download"
+    req="$(curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" \
+        -H 'Content-Type: application/json' -X POST "$USASPENDING_API/bulk_download/awards/" \
+        -d "{\"filters\":{\"prime_award_types\":[$(usaspending_award_types "$kind")],\"date_type\":\"action_date\",\"date_range\":{\"start_date\":\"$((fy - 1))-10-01\",\"end_date\":\"$fy-09-30\"},\"agencies\":[{\"type\":\"awarding\",\"tier\":\"toptier\",\"name\":\"All\"}]},\"file_format\":\"csv\"}")" \
+        || die "FY$fy $kind: the bulk_download request failed"
+    file="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["file_name"])' "$req")" \
+        || die "FY$fy $kind: unexpected answer to the bulk_download request: $(head -c 300 <<<"$req")"
+    t0="$(date +%s)"
+    while :; do
+        sleep 60
+        status="$(curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" \
+                  "$USASPENDING_API/download/status?file_name=$file")" || die "FY$fy $kind: the status request failed"
+        state="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["status"])' "$status")"
+        case "$state" in
+            finished) break ;;
+            failed) die "FY$fy $kind: USAspending could not generate the download: $(head -c 300 <<<"$status")" ;;
+        esac
+        [ $(( $(date +%s) - t0 )) -lt $((12 * 3600)) ] || die "FY$fy $kind: the download was not ready after 12 hours"
+    done
+    url="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["file_url"])' "$status")"
+    rows="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["total_rows"])' "$status")"
+    size="$(curl -fsSI -A "$USASPENDING_UA" "$url" | tr -d '\r' | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' | tail -1)"
+    [ -n "$size" ] || die "FY$fy $kind: no size for $url"
+    local dest="$dir/FY${fy}_${kind}_$(date -u +%Y%m%d).zip"
+    usaspending_download "$url" "$dest.part" "$size"
+    mv -f "$dest.part" "$dest"
+    echo "$rows" > "$dest.rows"
+    find "$dir" -name "FY${fy}_${kind}_*.zip*" ! -name "$(basename "$dest")*" -delete
+    key="$(r2_raw_prefix "early/$(basename "$dest")")"
+    r2_upload "$dest" "$key" || warn "could not mirror $(basename "$dest") to $key"
+    printf '%s\t%s\n' "$dest" "$rows"
+}
+
+# usaspending_load_zip <kind> <fiscal year> <zip> <stage> <query id prefix> -> rows inserted
+usaspending_load_zip() {
+    local kind="$1" fy="$2" zip="$3" stage="$4" qp="$5" member n=0 rows total=0 sel struct members
+    # Read by ch_insert_local, which sees this function's locals.
+    local -a CH_INSERT_ARGS=("${USASPENDING_INSERT_ARGS[@]}")
+    sel="$(usaspending_select "$kind" "$fy")" || die "could not build the SELECT for $kind"
+    struct="$(usaspending_structure "$kind")"
+    mapfile -t members < <(unzip -Z1 "$zip" | grep -E '\.csv$')
+    for member in ${members[@]+"${members[@]}"}; do
+        n=$((n + 1))
+        usaspending_check_header "$zip" "$member" "$kind"
+        if ! unzip -p "$zip" "$member" \
+            | INSERT_QUERY_ID="$qp-$n" ch_insert_local "$stage" "$sel" \
+                --input-format CSV --structure "$struct" --input_format_csv_skip_first_lines=1 \
+                --max_memory_usage 8000000000; then
+            die "FY$fy $kind: the insert of $member failed"
+        fi
+        rows="$(inserted_rows "$qp-$n")"
+        [ "${rows:-0}" -gt 0 ] || die "FY$fy $kind: $member inserted nothing"
+        total=$((total + rows))
+        log "FY$fy $kind: $member $(printf "%'d" "$rows") rows"
+    done
+    [ "$n" -gt 0 ] || die "FY$fy $kind: $(basename "$zip") holds no CSV"
+    echo "$total $n"
+}
+
+# usaspending_build_kind <kind> <generation> - fills the build table year by year, then swaps
+usaspending_build_kind() {
+    local kind="$1" gen="$2" t="usaspending_$1" build="usaspending_$1_build" gd cur fy file size zip
+    local stage rows ncsv api staged have early api_rows tag
+    gd="${gen:0:4}-${gen:4:2}-${gen:6:2}"
+    cur="$(usaspending_current_fy)"
+    tag="$(tr 'a-z' 'A-Z' <<<"${kind:0:1}")${kind:1}"
+    # A build table of another generation is thrown away; its years would mix two snapshots.
+    if table_exists "$build" && [ "$(cat "$STATE_DIR/build-$kind" 2>/dev/null)" != "$gen" ]; then
+        log "$build holds generation $(cat "$STATE_DIR/build-$kind" 2>/dev/null || echo unknown); starting $gen afresh"
+        ch_query "DROP TABLE \`$DB\`.\`$build\` $DROP_LIMITS"
+    fi
+    if ! table_exists "$build"; then
+        ch_query "CREATE TABLE \`$DB\`.\`$build\` AS \`$DB\`.\`$t\`"
+        echo "$gen" > "$STATE_DIR/build-$kind"
+    fi
+    for ((fy = USASPENDING_FIRST_FY; fy <= cur; fy++)); do
+        staged="$(ch_query "SELECT count() FROM \`$DB\`.usaspending_files FINAL
+                            WHERE generation = '$gd' AND kind = '$kind' AND fiscal_year = $fy AND status = 'staged'")"
+        [ "$staged" = 0 ] || continue
+        # Moved into the build table by a run that died before writing the ledger: record it.
+        have="$(ch_query "SELECT count() FROM \`$DB\`.\`$build\` WHERE action_date_fiscal_year = $fy")"
+        if [ "$have" != 0 ]; then
+            warn "FY$fy $kind: $have rows are in $build without a ledger row; recording them"
+            ch_query "INSERT INTO \`$DB\`.usaspending_files (generation, kind, fiscal_year, file, zip_bytes, csv_files, rows, api_count, status, updated_at)
+                      VALUES ('$gd', '$kind', $fy, '(recovered)', 0, 0, $have, NULL, 'staged', now())"
+            continue
+        fi
+        stage="$(create_staging "$t" "${t}_fy$fy")"
+        api_rows=""
+        if [ "$fy" -lt "$USASPENDING_ARCHIVE_FIRST_FY" ]; then
+            local early_out
+            early_out="$(usaspending_early_zip "$kind" "$fy")" || die "FY$fy $kind: no custom download"
+            IFS=$'\t' read -r zip api_rows <<<"$early_out"
+            file="$(basename "$zip")"; size="$(stat -c %s "$zip")"
+        else
+            file="FY${fy}_All_${tag}_Full_$gen.zip"
+            size="$(awk -F'\t' -v k="$file" '$1 == k {print $2}' "$WORK_DIR/listing.tsv")"
+            if [ -z "$size" ] && [ "$fy" = "$cur" ]; then
+                log "FY$fy $kind: not in generation $gen yet"
+                ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"
+                continue
+            fi
+            [ -n "$size" ] || die "$file is not in the listing"
+            zip="$WORK_DIR/$file"
+            log "FY$fy $kind: downloading $file ($(numfmt --to=iec "$size"))"
+            usaspending_download "$USASPENDING_LISTING$file" "$zip" "$size"
+        fi
+        local load_out
+        load_out="$(usaspending_load_zip "$kind" "$fy" "$zip" "$stage" "usaspending-$kind-$gen-$fy-$(date -u +%s)")" \
+            || die "FY$fy $kind: the load failed"
+        read -r rows ncsv <<<"$load_out"
+        [ "$fy" -lt "$USASPENDING_ARCHIVE_FIRST_FY" ] || rm -f "$zip"
+        [ "$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\`")" = "$rows" ] \
+            || die "FY$fy $kind: $stage does not hold the $rows rows that were inserted"
+        if [ -n "$api_rows" ]; then api="$api_rows"
+        else api="$(usaspending_api_count "$kind" "$fy")" || die "FY$fy $kind: no count from the API"
+        fi
+        # The archive is a snapshot and the API is live: a closed year differs by the corrections of
+        # the weeks between them (99 in 4.5 million for FY2008 contracts), the current year by
+        # everything reported since. Closed years have to agree to within half a per cent.
+        if [ -n "$api" ] && [ "$fy" -lt "$cur" ]; then
+            python3 -I -c 'import sys; r, a = int(sys.argv[1]), int(sys.argv[2]); sys.exit(0 if abs(r - a) <= max(1000, a * 0.005) else 1)' "$rows" "$api" \
+                || die "FY$fy $kind: loaded $rows rows but USAspending counts $api"
+        fi
+        append_from_staging "$build" "$stage"
+        ch_query "INSERT INTO \`$DB\`.usaspending_files (generation, kind, fiscal_year, file, zip_bytes, csv_files, rows, api_count, status, updated_at)
+                  VALUES ('$gd', '$kind', $fy, '$file', $size, $ncsv, $rows, ${api:-NULL}, 'staged', now())"
+        log "FY$fy $kind: $(printf "%'d" "$rows") rows staged (USAspending counts ${api:-n/a})"
+    done
+    # Every year is in; the build must hold exactly what the ledger says it does.
+    rows="$(ch_query "SELECT sum(rows) FROM \`$DB\`.usaspending_files FINAL WHERE generation = '$gd' AND kind = '$kind'")"
+    have="$(ch_query "SELECT count() FROM \`$DB\`.\`$build\`")"
+    [ "$rows" = "$have" ] || die "$build holds $have rows and the ledger $rows; not swapping"
+    # A smoke test that started later than FY2001 has built part of the table; swapping it in would
+    # replace the whole table with that part.
+    if [ "$USASPENDING_FIRST_FY" != 2001 ]; then
+        log "$build: FY$USASPENDING_FIRST_FY onwards staged for the smoke test; not swapping a partial table in"
+        return 0
+    fi
+    replace_from_staging "$t" "$build" "${USASPENDING_REPLACE_MODE:-copy}"
+    rm -f "$STATE_DIR/build-$kind"
+    ch_query "INSERT INTO \`$DB\`.usaspending_files (generation, kind, fiscal_year, file, zip_bytes, csv_files, rows, api_count, status, updated_at)
+              SELECT generation, kind, fiscal_year, file, zip_bytes, csv_files, rows, api_count, 'live', now()
+              FROM \`$DB\`.usaspending_files FINAL WHERE generation = '$gd' AND kind = '$kind'"
+    log "$t: generation $gen live, $(printf "%'d" "$have") rows"
+}
+
+# usaspending_run [force] - build any kind whose live generation is not the newest complete one
+usaspending_run() {
+    local force="${1:-0}" gen gd kind live pids=() rc=0
+    rm -f "$WORK_DIR/blocked"
+    usaspending_listing > /dev/null
+    gen="$(usaspending_generation "$WORK_DIR/listing.tsv")"
+    if [ -z "$gen" ]; then
+        log "no generation of the archive is complete yet (USAspending is publishing one); trying again later"
+        return 0
+    fi
+    gd="${gen:0:4}-${gen:4:2}-${gen:6:2}"
+    log "archive generation $gen"
+    for kind in ${USASPENDING_KINDS:-contracts assistance}; do
+        live="$(ch_query "SELECT count() FROM \`$DB\`.usaspending_files FINAL
+                          WHERE generation = '$gd' AND kind = '$kind' AND status = 'live'")"
+        if [ "$live" != 0 ] && [ "$force" != 1 ]; then
+            log "$kind: generation $gen is already live"
+            continue
+        fi
+        if [ "$USASPENDING_JOBS" -gt 1 ]; then
+            usaspending_build_kind "$kind" "$gen" & pids+=($!)
+        else
+            usaspending_build_kind "$kind" "$gen"
+        fi
+    done
+    for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || rc=1; done
+    [ "$rc" = 0 ] || die "a build failed; see above"
+}

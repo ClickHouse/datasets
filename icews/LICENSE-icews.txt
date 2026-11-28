@@ -1,0 +1,41 @@
+Licence and terms of the two datasets in icews/, copied verbatim from their Harvard Dataverse
+records on 2026-11-28. The wording and capitals are the records' own; only the line breaks are
+reflowed.
+
+================================================================================================
+icews_events - ICEWS Coded Event Data
+https://doi.org/10.7910/DVN/28075  (Harvard Dataverse, version 37.0, released 2023-05-01)
+Authors: Boschee, Elizabeth; Lautenschlager, Jennifer; et al. (BBN Technologies). Producer:
+Leidos, Inc.
+================================================================================================
+
+Terms of use (the record names no licence):
+
+This dataset is made available with limited information on how it can be used. You may wish to
+communicate with the Contact(s) specified before use.
+
+Restrictions:
+
+RESTRICTIONS ON USE:  THESE MATERIALS ARE SUBJECT TO COPYRIGHT PROTECTION AND MAY ONLY BE USED
+AND COPIED FOR RESEARCH AND EDUCATIONAL PURPOSES.  THE MATERIALS MAY NOT BE USED OR COPIED FOR
+ANY COMMERCIAL PURPOSES. © 2015 Lockheed Martin Corporation and BBN-Raytheon.  All rights
+reserved.
+
+Disclaimer:
+
+DISCLAIMER: THE MATERIALS ARE PROVIDED ON AN AS-IS BASIS, WITH NO WARRANTIES OR GUARANTIES OF ANY
+KIND.  THE OWNERS WILL NOT BE LIABLE FOR ANY DAMAGES ARISING FROM YOUR USE OF THE MATERIALS.  ALL
+USE OF THE MATERIALS IS ENTIRELY AT YOUR OWN RISK.
+
+The ICEWS data in this collection is redistributed under exactly these terms: for research and
+educational purposes only, not for any commercial purpose.
+
+================================================================================================
+polecat_events - POLECAT Weekly Data
+https://doi.org/10.7910/DVN/AJGVIT  (Harvard Dataverse, version 62.0, released 2024-08-16)
+Authors: Scarborough, Grace I., Benjamin E. Bagozzi, Andreas Beger, John Berrie, Andrew
+Halterman, Philip A. Schrodt, Jevon Spivey (Leidos).
+================================================================================================
+
+License: CC0 1.0
+http://creativecommons.org/publicdomain/zero/1.0
