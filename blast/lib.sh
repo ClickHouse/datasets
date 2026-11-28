@@ -44,7 +44,26 @@ bl_volume() {
     local db="$1" mol="$2" url="$3" updated="$4" vol dir n_info s n
     vol="$(basename "$url" .tar.gz)"
     dir="$BL_SCRATCH/$vol"; rm -rf "$dir"; mkdir -p "$dir"
-    curl -fsS -A "$BIO_UA" --retry 3 "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
+    bio_stream "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
+    # A multi-volume database (<db>.00, <db>.01, ...) ships its database-wide files - the alias,
+    # the v5 LMDB indexes (.ndb .nos .not .ntf .nto) and the taxonomy database - in volume .00 only,
+    # and a later volume opened without them fails with "Database memory map file error". They are
+    # kept aside from .00 (fetched again if a resumed run starts later) and linked into every volume.
+    # Opened this way a volume still numbers its OIDs from 0, and its taxids line up (checked on
+    # Betacoronavirus.01 against the organism in each title).
+    if [ "$vol" != "$db" ]; then
+        local shared="$BL_SCRATCH/shared-$db" f
+        if [ -n "$(find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -print -quit)" ]; then
+            rm -rf "$shared"; mkdir -p "$shared"
+            find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -exec mv -t "$shared" {} +
+        elif [ ! -e "$shared/$db.nal" ]; then
+            rm -rf "$shared"; mkdir -p "$shared"
+            bio_stream "${url%.[0-9][0-9].tar.gz}.00.tar.gz" | tar -xz -C "$shared" --exclude="$db.00.*" \
+                || die "$vol: could not fetch the database-wide files from $db.00"
+        fi
+        [ -e "$shared/$db.nal" ] || die "$vol: $db.00 had no $db.nal"
+        for f in "$shared"/*; do ln -sf "$f" "$dir/"; done
+    fi
     n_info="$(blastdbcmd -db "$dir/$vol" -info | grep -oE '^\s*[0-9,]+ sequences' | tr -dc 0-9)"
     [ -n "$n_info" ] || die "$vol: blastdbcmd -info gave no sequence count"
     blastdbcmd -db "$dir/$vol" -entry all -outfmt $'%o\t%a\t%T\t%t' > "$dir/deflines.tsv" || die "$vol: defline dump failed"
