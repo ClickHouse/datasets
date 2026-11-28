@@ -35,8 +35,11 @@ assert_query "the latest crawl is less than 40 days old" "
 assert_query "every file listed by the latest crawl was fetched" "
     WITH (SELECT max(run_date) FROM \`$DB\`.hospital_prices_domains) AS d
     SELECT (SELECT uniqExact(url) FROM \`$DB\`.hospital_prices_fetches WHERE run_date = d)
-         >= 0.99 * (SELECT uniqExact(mrf_url) FROM \`$DB\`.hospital_prices_locations
-                    WHERE run_date = d AND match(mrf_url, '^https?://[^\\\\s]+\$'))"
+         >= (SELECT uniqExact(u) FROM (
+                 SELECT replaceAll(trimBoth(mrf_url), ' ', '%20') AS u FROM \`$DB\`.hospital_prices_locations
+                 WHERE run_date = d) WHERE match(u, '^https?://[^\\\\s]+\$'))"
+# The same expression as HP_URL_SQL in lib.sh: a URL the loader would queue. Exact, not 99%: the
+# 1% slack once hid 20 files whose links had spaces in them.
 # And most of them answered. 84% of HEAD requests got a 200 on 2026-11-27, 11% a 404 - links the
 # hospitals never fixed - and the rest bot walls and timeouts. Under 70% is us, not them.
 assert_query "at least 70% of the latest run's files were fetched" "

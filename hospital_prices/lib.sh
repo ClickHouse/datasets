@@ -130,10 +130,16 @@ hp_crawl() {
 }
 
 # hp_urls -> the run's distinct mrf-urls, from the table (so a resumed run needs no crawl files)
+#
+# Spaces are encoded rather than refused: hospitals write links like
+# ".../Alice Peck Day Memorial_standardcharges.csv" into their cms-hpt.txt, and 20 of the
+# 2026-11-27 crawl's files were skipped for it until this did. The fetch row carries the encoded
+# form; HP_URL_SQL is the one expression for it, shared with the monitor.
+HP_URL_SQL="replaceAll(trimBoth(mrf_url), ' ', '%20')"
 hp_urls() {
     ch_query "
-        SELECT DISTINCT mrf_url FROM \`$DB\`.hospital_prices_locations
-        WHERE run_date = '$HP_RUN_DATE' AND match(mrf_url, '^https?://[^\\\\s]+\$')
+        SELECT DISTINCT $HP_URL_SQL AS u FROM \`$DB\`.hospital_prices_locations
+        WHERE run_date = '$HP_RUN_DATE' AND match(u, '^https?://[^\\\\s]+\$')
         ORDER BY 1 FORMAT TSVRaw"
 }
 
