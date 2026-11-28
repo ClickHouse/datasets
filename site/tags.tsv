@@ -24,6 +24,7 @@ chronicling_america	text,news
 cia_readingroom	government,text
 cisco_umbrella	network
 clickhouse_git	software,code
+clickpy	software,web
 coffeeshop	benchmark
 commons	images,web
 companies	finance
