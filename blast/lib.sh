@@ -45,31 +45,40 @@ bl_volume() {
     vol="$(basename "$url" .tar.gz)"
     dir="$BL_SCRATCH/$vol"; rm -rf "$dir"; mkdir -p "$dir"
     bio_stream "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
-    # A multi-volume database (<db>.00, <db>.01, ...) ships its database-wide files - the alias,
-    # the v5 LMDB indexes (.ndb .nos .not .ntf .nto) and the taxonomy database - in volume .00 only,
-    # and a later volume opened without them fails with "Database memory map file error". They are
-    # kept aside from .00 (fetched again if a resumed run starts later) and linked into every volume.
-    # Opened this way a volume still numbers its OIDs from 0, and its taxids line up (checked on
+    # The volume's own files are named after the one .nin/.pin in it - usually <vol>, but not always:
+    # human_genome.01 holds GCF_000001405.39_top_level.01.*. Everything else in the archive belongs to
+    # the whole database: a multi-volume database ships its alias, its v5 LMDB indexes (.ndb .nos .not
+    # .ntf .nto) and the taxonomy database in volume .00 only, and a v5 volume opened without them
+    # fails with "Database memory map file error". Those files are collected per database and linked
+    # into every volume; if a resumed run starts after .00, they are fetched from .00 again. Opened
+    # this way a volume still numbers its OIDs from 0 and its taxids line up (checked on
     # Betacoronavirus.01 against the organism in each title).
+    local inner shared="$BL_SCRATCH/shared-$db" f
+    inner="$(find "$dir" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
+    [ -n "$inner" ] && [ "$(grep -c . <<<"$inner")" = 1 ] || die "$vol: expected one .nin or .pin, found: $(tr '\n' ' ' <<<"$inner")"
+    inner="${inner%.?in}"
     if [ "$vol" != "$db" ]; then
-        local shared="$BL_SCRATCH/shared-$db" f
-        if [ -n "$(find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -print -quit)" ]; then
-            rm -rf "$shared"; mkdir -p "$shared"
-            find "$dir" -maxdepth 1 -type f ! -name "$vol.*" -exec mv -t "$shared" {} +
-        elif [ ! -e "$shared/$db.nal" ] && [ ! -e "$shared/$db.pal" ]; then
-            rm -rf "$shared"; mkdir -p "$shared"
-            bio_stream "${url%.[0-9][0-9].tar.gz}.00.tar.gz" | tar -xz -C "$shared" --exclude="$db.00.*" \
+        mkdir -p "$shared"
+        find "$dir" -maxdepth 1 -type f ! -name "$inner.*" -exec mv -f -t "$shared" {} +
+        for f in "$shared"/*; do [ -e "$f" ] && ln -sf "$f" "$dir/"; done
+        if ! blastdbcmd -db "$dir/$inner" -info >/dev/null 2>&1; then
+            [ -z "$(find "$shared" -maxdepth 1 -name '*.[np]al' -print -quit)" ] \
+                || die "$vol: blastdbcmd cannot open it, even with the database-wide files"
+            local tmp="$BL_SCRATCH/shared-$db.00"
+            rm -rf "$tmp"; mkdir -p "$tmp"
+            bio_stream "${url%.[0-9][0-9].tar.gz}.00.tar.gz" | tar -xz -C "$tmp" \
                 || die "$vol: could not fetch the database-wide files from $db.00"
+            find "$tmp" -maxdepth 1 -type f ! -name '*.00.*' -exec mv -f -t "$shared" {} +
+            rm -rf "$tmp"
+            for f in "$shared"/*; do ln -sf "$f" "$dir/"; done
+            blastdbcmd -db "$dir/$inner" -info >/dev/null || die "$vol: blastdbcmd cannot open it with $db.00's database-wide files"
         fi
-        # The alias is .nal for a nucleotide database and .pal for a protein one.
-        [ -e "$shared/$db.nal" ] || [ -e "$shared/$db.pal" ] || die "$vol: $db.00 had no $db.nal or $db.pal"
-        for f in "$shared"/*; do ln -sf "$f" "$dir/"; done
     fi
-    n_info="$(blastdbcmd -db "$dir/$vol" -info | grep -oE '^\s*[0-9,]+ sequences' | tr -dc 0-9)"
+    n_info="$(blastdbcmd -db "$dir/$inner" -info | grep -oE '^\s*[0-9,]+ sequences' | tr -dc 0-9)"
     [ -n "$n_info" ] || die "$vol: blastdbcmd -info gave no sequence count"
-    blastdbcmd -db "$dir/$vol" -entry all -outfmt $'%o\t%a\t%T\t%t' > "$dir/deflines.tsv" || die "$vol: defline dump failed"
-    blastdbcmd -db "$dir/$vol" -entry all -outfmt '%f' | "$(bio_tool fasta2tsv)" 2>/dev/null > "$dir/seqs.tsv" || die "$vol: sequence dump failed"
-    rm -f "$dir/$vol".*          # the database files; the dumps are what is read now
+    blastdbcmd -db "$dir/$inner" -entry all -outfmt $'%o\t%a\t%T\t%t' > "$dir/deflines.tsv" || die "$vol: defline dump failed"
+    blastdbcmd -db "$dir/$inner" -entry all -outfmt '%f' | "$(bio_tool fasta2tsv)" 2>/dev/null > "$dir/seqs.tsv" || die "$vol: sequence dump failed"
+    rm -f "$dir/$inner".*        # the database files; the dumps are what is read now
     s="$(create_staging blast_sequences "blast_sequences_stage")"
     local CH_INSERT_ARGS=(--min_insert_block_size_bytes 268435456 --max_insert_threads 1)
     # Record k of the FASTA is OID k: numbered by an ordered, single-threaded read.
