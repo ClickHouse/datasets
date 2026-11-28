@@ -597,7 +597,7 @@ replace_from_staging() {
 # two vintages and is thrown away rather than finished. Checked on the distinct pairs, not on
 # every row, so it costs a scan of one small column.
 resume_staging() {
-    local t="$1" keys="$2" s="${3:-$1_staging}" stale k="${3:-$1_staging}_keys" kc
+    local t="$1" keys="$2" s="${3:-$1_staging}" stale k="${3:-$1_staging}_keys" kc indexed
     if table_exists "$s"; then
         # THE KEY COLUMN IS NOT ALWAYS CALLED `package`. Only cran and debian call it that; cpan
         # calls it `distribution` and the other six corpora call it `name`. Hardcoding `package`
@@ -625,13 +625,38 @@ resume_staging() {
             SELECT count() FROM (SELECT DISTINCT \`$kc\`, version FROM \`$DB\`.\`$s\`) AS s
             LEFT ANTI JOIN \`$DB\`.\`$k\` AS m USING (\`$kc\`, version)")" \
             || die "$s: could not tell whether it is stale; refusing to drop it"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
         [ -n "$stale" ] || die "$s: the staleness check returned nothing; refusing to drop it"
         if [ "$stale" = 0 ]; then
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
             echo "$s"
             return 0
         fi
-        warn "$s holds $stale package(s) the current index no longer lists; starting it fresh"
+        # A HANDFUL OF STALE PAIRS IS NOT A DIFFERENT VINTAGE. This used to throw the staging
+        # table away the moment one pair did not match, and on 2026-11-28 that cost npm 22
+        # billion staged rows and two days of fetching because FIVE packages of 4,631,914 had
+        # moved - the deps.dev export is not quite reproducible even at a fixed snapshot. The
+        # drop is for a half-built table mixing two vintages, which is what a large share means;
+        # a few pairs just means a few packages have moved on, and the answer to those is to
+        # remove their rows, not everything else's.
+        indexed="$(grep -c . "$keys" || true)"
+        if [ "${indexed:-0}" -gt 0 ] && python3 -I -c "
+import sys
+sys.exit(0 if int(sys.argv[1]) <= float(sys.argv[3]) * int(sys.argv[2]) else 1)
+" "$stale" "$indexed" "${STAGING_MAX_STALE_SHARE:-0.01}"; then
+            warn "$s holds $stale of $indexed package(s) the current index no longer lists; dropping those rows and keeping the rest"
+            # Synchronously, so the re-fetch cannot overlap the removal; see lib/cloud-import.sh.
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` DELETE WHERE (\`$kc\`, version) IN (
+                          SELECT \`$kc\`, version
+                          FROM (SELECT DISTINCT \`$kc\`, version FROM \`$DB\`.\`$s\`) AS d
+                          LEFT ANTI JOIN \`$DB\`.\`$k\` AS m USING (\`$kc\`, version))
+                      SETTINGS mutations_sync = 2" \
+                || die "$s: could not remove the rows the index no longer lists"
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
+            echo "$s"
+            return 0
+        fi
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$k\`"
+        warn "$s holds $stale of $indexed package(s) the current index no longer lists; starting it fresh"
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
     fi
     create_staging "$t" "$s"
