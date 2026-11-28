@@ -80,7 +80,7 @@ vndb_load_tsv() {
         log "$t: $(printf "%'d" "$n") rows"
     fi
     ch_query "INSERT INTO \`$DB\`.vndb_snapshot (dump, table, rows, sha1, swapped)
-              VALUES ('$dump', '$t', $want, '$sha', $swapped)"
+              VALUES ('$dump', '$t', $want, '$sha', $swapped)" < /dev/null
 }
 
 # vndb_votes_tsv <out tsv> -> "<rows>\t<sha1>"
@@ -120,10 +120,12 @@ vndb_run() {
     rm -rf "$dir"
     [ "$(wc -l < "$WORK_DIR/counts.tsv")" = "$(( n_tables - 1 ))" ] || die "the conversion skipped tables"
 
-    while IFS=$'\t' read -r t rows sha; do
+    # The list on descriptor 3, not stdin: a client started inside the loop inherits stdin, and an
+    # INSERT that finds data there reads it - the rest of the list, silently.
+    while IFS=$'\t' read -r -u 3 t rows sha; do
         vndb_load_tsv "vndb_$t" "$out/$t.tsv" "$rows" "$sha" "$dump"
         rm -f "$out/$t.tsv"
-    done < "$WORK_DIR/counts.tsv"
+    done 3< "$WORK_DIR/counts.tsv"
 
     vndb_votes_tsv "$out/votes.tsv" > "$WORK_DIR/votes.count" || die "could not convert the votes"
     IFS=$'\t' read -r rows sha < "$WORK_DIR/votes.count"
