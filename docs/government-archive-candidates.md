@@ -144,8 +144,11 @@ no OAI-PMH endpoint despite `/oai` answering 200 with the site's own JavaScript,
 alone, which is the same objection that rules out UK Discovery and EUR-Lex below, and the
 same standard this collection already applies to OEIS and OpenINTEL.
 
-**USAspending stays out** for the reason first given: the download page is a JavaScript
-application and the file index 404s.
+**USAspending stayed out** at the time because the download page is a JavaScript application
+and the file index 404'd. **Reversed 2026-11-28:** `files.usaspending.gov/award_data_archive/`
+answers an ordinary S3 ListBucket (4,855 objects, 97 GB; the 404 was `database_download/`
+without a file name), and the `usaspending` dataset now loads the full-year contract and
+assistance files from it - see docs/osint-dataset-candidates.md.
 
 **Two of the seven are still loading, and both loaders had the same flaw.** A download that
 the source refuses is a failure for that unit, and both runs treated the next unit as an

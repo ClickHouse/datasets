@@ -1,8 +1,8 @@
 # Subject tags for the website, one line per dataset. Edited by hand; site/populate reads it.
 # dataset	tags
 acs_pums	government
-adsb	transport,geo
-ais	transport,geo
+adsb	transport,geo,osint
+ais	transport,geo,osint
 amazon_reviews	reviews,text
 amplab	benchmark,synthetic
 anime_offline_database	media
@@ -19,17 +19,17 @@ bls	government,finance,timeseries
 bluesky	web
 bluesky_car	web
 caida	network
-celestrak	astronomy
-cell_towers	geo
+celestrak	astronomy,osint
+cell_towers	geo,osint
 census2012	security
 chronicling_america	text,news
-cia_readingroom	government,text
+cia_readingroom	government,text,osint
 cisco_umbrella	network
 clickhouse_git	software,code
 clickpy	software,web
 coffeeshop	benchmark,synthetic
 commons	images,web
-companies	finance
+companies	finance,osint
 courtlistener	government,text
 covid19	government
 cpan	software,code
@@ -51,14 +51,14 @@ energy_charts	energy
 enron	text
 environmental_sensors	climate,timeseries
 epc	energy
-epstein_files	government,text
+epstein_files	government,text,osint
 eubucco	geo
 eurosat	images
 eurostat	government,finance,timeseries
 f1db	sport,transport
 faostat	government,science,timeseries
 fcc_amateur	government
-fec	government,finance
+fec	government,finance,osint
 flickr	images,geo
 fourchan_pol	text,web
 fourplebs	text,web
@@ -66,7 +66,7 @@ foursquare_places	geo
 frb	government,finance,timeseries
 gaia	astronomy
 gbif	science
-gdelt	news,text
+gdelt	news,text,osint
 gentoo	software,code
 geonames	geo
 github_api	software
@@ -81,6 +81,7 @@ h2o	benchmark,synthetic
 hackage	software,code
 hackernews	web
 hansard	government,text
+hathitrust	text
 hls_crops	images
 hls_gapfill	images
 homebrew	software,code
@@ -95,6 +96,7 @@ kontur_population	geo
 laion_400m	images,vector
 laion_5b_100m	images,vector
 lichess	sport
+loc_marc	text,government
 lodes	transport
 london_smart_meters	energy
 mangabaka	media
@@ -103,7 +105,7 @@ mbta_gtfs	transport,geo,government
 mta	transport,government
 mediawiki_history	web
 menus	text
-merklemap	network,security
+merklemap	network,security,osint
 metrica	benchmark,synthetic
 mgbench	benchmark
 microsoft_buildings	geo,network
@@ -137,7 +139,8 @@ openalex	network,science
 openaq	climate,science,timeseries,geo
 openfoodfacts	science,text
 openfoodfacts_images	science,images,text
-openintel	network
+openintel	network,osint
+openlibrary	text
 opsd	energy
 osm	geo
 overture	geo
@@ -152,7 +155,7 @@ rbn	radio,timeseries
 redset	benchmark
 repology	software,security
 retrosheet	sport
-reversedns	network
+reversedns	network,osint
 ripe_atlas	network
 rir_delegations	network
 rpki	network,security
@@ -243,3 +246,21 @@ kexp	music,radio,timeseries
 radio_browser	radio,web
 third_eye	news,text,media
 tvmaze	media
+opensanctions	government,finance,security,osint
+gleif	finance,government,osint
+icij_offshore_leaks	finance,text,osint
+tor_metrics	network,security,osint
+common_crawl_index	web,network,osint
+ucdp	government,geo,science,security,osint
+icews	text,geo,security,osint
+open_policing	government,transport,osint
+usaspending	government,finance,osint
+fara	government,osint
+senate_lda	government,finance,osint
+bitcoin	finance,security,osint
+ethereum	finance,security,osint
+sec_edgar	finance,government,osint
+uspto_patents	government,text,science,finance,osint
+companies_house	government,finance,osint
+nppes	government,science,osint
+faa_aircraft_registry	transport,government,osint

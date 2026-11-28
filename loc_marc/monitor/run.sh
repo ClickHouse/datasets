@@ -30,16 +30,22 @@ assert_query "008 was read at the right offsets" "
     FROM \`$DB\`.loc_marc_bibliographic WHERE collection = 'BooksAll'"
 assert_query "books carry ISBNs" "
     SELECT countIf(notEmpty(isbn)) / count() > 0.2 FROM \`$DB\`.loc_marc_bibliographic WHERE collection = 'BooksAll'"
+# control_number is 001 with the padding stripped. Eleven Maps records end their 001 with a stray
+# subfield delimiter (0x1F), which the parser strips as whitespace and `fields` keeps as sent.
 assert_query "the main columns agree with the record" "
-    SELECT countIf(trimBoth(arrayFirst(f -> f.tag = '001', fields).subfields[1].value) != control_number) = 0
+    SELECT countIf(trimBoth(replaceAll(arrayFirst(f -> f.tag = '001', fields).subfields[1].value, '\\x1F', ''))
+                   != control_number) = 0
     FROM \`$DB\`.loc_marc_bibliographic WHERE collection = 'Maps'"
 assert_query "the 2016 snapshot ends in 2016" "
     SELECT max(latest_transaction) BETWEEN '2016-01-01' AND '2017-12-31' FROM \`$DB\`.loc_marc_bibliographic"
 assert_query "authorities have headings" "
     SELECT countIf(heading != '') / count() > 0.99 FROM \`$DB\`.loc_marc_authorities WHERE record_status NOT IN ('d', 's', 'x')"
-assert_query "Mark Twain is a name authority with Clemens as a variant" "
-    SELECT count() >= 1 FROM \`$DB\`.loc_marc_authorities
-    WHERE collection = 'Names' AND heading LIKE 'Twain, Mark%' AND arrayExists(x -> x LIKE 'Clemens, Samuel%', see_from)"
+# LC gives a pseudonym its own heading and links the real name as a 5XX "see also", so Clemens is
+# in see_also, and the Cyrillic, Hebrew and Chinese forms of Twain are in see_from.
+assert_query "Mark Twain is a name authority, linked to Clemens, with variants in other scripts" "
+    SELECT count() = 1 FROM \`$DB\`.loc_marc_authorities
+    WHERE collection = 'Names' AND heading = 'Twain, Mark, 1835-1910'
+      AND has(see_also, 'Clemens, Samuel Langhorne, 1835-1910') AND has(see_from, 'Твен, Марк, 1835-1910')"
 assert_query "classification records have class numbers" "
     SELECT countIf(class_number != '') / count() > 0.9 FROM \`$DB\`.loc_marc_classification"
 
