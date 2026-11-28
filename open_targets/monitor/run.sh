@@ -14,5 +14,5 @@ assert_query "excluded datasets stay excluded" "
     SELECT count() = 0 FROM system.tables WHERE database = '$DB' AND name = 'ot_evidence_cancer_gene_census'"
 # TP53 (ENSG00000141510) is among the targets most strongly associated with cancer.
 assert_query "TP53 is strongly associated with cancer" "
-    SELECT max(score) > 0.8 FROM \`$DB\`.ot_association_overall_indirect WHERE targetId = 'ENSG00000141510'"
+    SELECT max(associationScore) > 0.8 FROM \`$DB\`.ot_association_overall_indirect WHERE targetId = 'ENSG00000141510'"
 monitor_finish
