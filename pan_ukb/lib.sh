@@ -18,6 +18,8 @@ source "$REPO_ROOT/lib/bio/tools.sh"
 PU_BASE="${PU_BASE:-https://pan-ukb-us-east-1.s3.amazonaws.com}"
 PU_JOBS="${PU_JOBS:-2}"
 PU_HEADER=$'chr\tpos\tref\talt\taf_meta_hq\tbeta_meta_hq\tse_meta_hq\tneglog10_pval_meta_hq\tneglog10_pval_heterogeneity_hq\taf_meta\tbeta_meta\tse_meta\tneglog10_pval_meta\tneglog10_pval_heterogeneity\taf_AFR\taf_AMR\taf_CSA\taf_EAS\taf_EUR\taf_MID\tbeta_AFR\tbeta_AMR\tbeta_CSA\tbeta_EAS\tbeta_EUR\tbeta_MID\tse_AFR\tse_AMR\tse_CSA\tse_EAS\tse_EUR\tse_MID\tneglog10_pval_AFR\tneglog10_pval_AMR\tneglog10_pval_CSA\tneglog10_pval_EAS\tneglog10_pval_EUR\tneglog10_pval_MID\tlow_confidence_AFR\tlow_confidence_AMR\tlow_confidence_CSA\tlow_confidence_EAS\tlow_confidence_EUR\tlow_confidence_MID'
+# Binary traits add allele frequencies among cases and controls; a file has those its groups have.
+PU_HEADER="$PU_HEADER"$'\taf_cases_meta_hq\taf_controls_meta_hq\taf_cases_meta\taf_controls_meta\taf_cases_AFR\taf_cases_AMR\taf_cases_CSA\taf_cases_EAS\taf_cases_EUR\taf_cases_MID\taf_controls_AFR\taf_controls_AMR\taf_controls_CSA\taf_controls_EAS\taf_controls_EUR\taf_controls_MID'
 
 # pu_stats_sql <header> - the statistics columns of one file, by position, each aliased with its
 # header name. A file has only the columns its phenotype has: no _hq meta-analysis, or no column for

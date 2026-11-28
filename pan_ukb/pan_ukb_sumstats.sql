@@ -25,7 +25,12 @@ ATTACH TABLE datasets.pan_ukb_sumstats UUID '5010ee99-b109-5e33-ab45-0b04717a3d8
     neglog10_pval_AFR Nullable(Float32), neglog10_pval_AMR Nullable(Float32), neglog10_pval_CSA Nullable(Float32),
     neglog10_pval_EAS Nullable(Float32), neglog10_pval_EUR Nullable(Float32), neglog10_pval_MID Nullable(Float32),
     low_confidence_AFR Nullable(Bool), low_confidence_AMR Nullable(Bool), low_confidence_CSA Nullable(Bool),
-    low_confidence_EAS Nullable(Bool), low_confidence_EUR Nullable(Bool), low_confidence_MID Nullable(Bool)
+    low_confidence_EAS Nullable(Bool), low_confidence_EUR Nullable(Bool), low_confidence_MID Nullable(Bool),
+    -- Binary traits only: allele frequency among cases and among controls.
+    af_cases_meta_hq Nullable(Float32), af_controls_meta_hq Nullable(Float32),
+    af_cases_meta Nullable(Float32), af_controls_meta Nullable(Float32),
+    af_cases_AFR Nullable(Float32), af_cases_AMR Nullable(Float32), af_cases_CSA Nullable(Float32), af_cases_EAS Nullable(Float32), af_cases_EUR Nullable(Float32), af_cases_MID Nullable(Float32),
+    af_controls_AFR Nullable(Float32), af_controls_AMR Nullable(Float32), af_controls_CSA Nullable(Float32), af_controls_EAS Nullable(Float32), af_controls_EUR Nullable(Float32), af_controls_MID Nullable(Float32)
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (phenotype, chrom, pos, ref, alt)
