@@ -40,7 +40,7 @@ plan="$STATE_DIR/units.tsv"
 if [ ! -s "$plan" ]; then
     log "planning units of about $(printf "%'d" "$TARGET") rows from the source's per-day counts"
     tmp="$WORK_DIR/plan"; mkdir -p "$tmp"
-    cp_cloud --max_threads 8 --query "
+    CLICKPY_CLOUD_THREADS=8 cp_cloud --query "
         SELECT hex(project), sum(count) FROM \`$CLOUD_DB\`.pypi_downloads_per_day
         WHERE date <= '$cutoff' GROUP BY project ORDER BY project FORMAT TSV" > "$tmp/projects.tsv" \
         || die "could not read the per-project counts"
@@ -49,7 +49,7 @@ if [ ! -s "$plan" ]; then
     big="$(awk -F'\t' '$1 == "BIG" { printf "%s%s", (n++ ? "," : ""), "unhex('\''" $2 "'\'')" }' "$tmp/packed.tsv")"
     : > "$tmp/split.tsv"
     if [ -n "$big" ]; then
-        cp_cloud --max_threads 8 --query "
+        CLICKPY_CLOUD_THREADS=8 cp_cloud --query "
             SELECT hex(project), date, sum(count) FROM \`$CLOUD_DB\`.pypi_downloads_per_day
             WHERE project IN ($big) AND date <= '$cutoff' GROUP BY project, date ORDER BY project, date FORMAT TSV" \
             | cp_split_big "$TARGET" | cp_bound - "$cutoff" > "$tmp/split.tsv" \
@@ -74,7 +74,7 @@ cp_refresh_small
 log "$(wc -l < "$plan") units, $(find "$STATE_DIR/units.done.d" -name 'p*' 2>/dev/null | wc -l) done, $PAR at a time"
 cp_run_units "$plan" "$PAR" p || die "not every unit is done; re-run to continue"
 
-want="$(cp_cloud --max_threads 8 --query "SELECT count() FROM \`$CLOUD_DB\`.pypi WHERE date <= '$cutoff'")" || die "could not count the source"
+want="$(CLICKPY_CLOUD_THREADS=8 cp_cloud --query "SELECT count() FROM \`$CLOUD_DB\`.pypi WHERE date <= '$cutoff'")" || die "could not count the source"
 got="$(ch_query "SELECT count() FROM \`$DB\`.clickpy_pypi WHERE date <= '$cutoff'")"
 [ "$got" = "$want" ] || die "clickpy_pypi has $got rows up to $cutoff, the source $want"
 state_set populated "$cutoff"
