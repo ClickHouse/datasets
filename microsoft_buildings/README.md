@@ -6,8 +6,10 @@ a point.
 
 - Source: [GlobalMLBuildingFootprints](https://github.com/microsoft/GlobalMLBuildingFootprints) —
   30,344 gzipped files, 117 GB compressed, indexed by one `dataset-links.csv`. No credentials.
-- Coverage: 225 regions worldwide; release `2026-02-03`
-- Updates: weekly check, which is normally a no-op
+- Coverage: 225 regions worldwide; loaded release `2026-02-03`, newest published `2026-11-12`
+  (30,108 files, 1,397,219,933 buildings, ~114 GB)
+- Updates: weekly check. A new release fails the check with the command that moves to it; see
+  [Moving to a new release](#moving-to-a-new-release)
 - License: [ODbL](https://opendatacommons.org/licenses/odbl/)
 
 ## Tables
@@ -77,6 +79,40 @@ they appear to parse, since a line with no comma is one field, and you get a tab
 
 A release is refused rather than mixed: Microsoft reissues the whole collection instead of
 patching it, so two releases in one table would stack two vintages of the same city.
+
+## Moving to a new release
+
+```
+MSB_UPGRADE=1 microsoft_buildings/update/run.sh     # ~a day; rerun the same command after a failure
+```
+
+This builds the new release in `microsoft_buildings_next` and `microsoft_buildings_files_next`
+beside the current one, which stays readable throughout. Those tables survive between runs, so a
+failure costs only the files that failed. A staged build of an older release than the index now
+names is dropped and started over. Once every file in the index is staged and the row counts
+reconcile, both tables are swapped in with `replace_from_staging`, which first merges the
+staging table into one part, as the live table is. Then publish. With `MSB_ONLY` or `MSB_LIMIT`
+set, the build is staged but never swapped in.
+
+Without `MSB_UPGRADE=1`, a run that finds a new release exits with an error instead of starting
+a 120 GB reload unasked.
+
+**There is no stable URL for the latest release.** Microsoft has moved the hosting twice, to
+`minedbuildings.z5.web` on 2024-11-07 and to `bfppub.blob` on 2026-07-24. Each time the old
+`dataset-links.csv` stayed where it was, frozen. Polling the frozen one is how this table
+reported "every file is already loaded" every week from July to November 2026 while three
+releases went by. On the new host every release has its own dated index, so the loader reads
+the newest index URL out of the README's changelog. It fails if the changelog announces a
+release newer than any index the README links to, which is what the next move will look like.
+`MSB_INDEX=<url>` overrides the discovery.
+
+Two parser changes came with the 2026-11-12 release:
+
+- Unmeasured `height` and `confidence` are now JSON `null` rather than -1. Both spellings are
+  read as NULL. `JSONExtractFloat` turns a null into 0, which would have made every unmeasured
+  building 0 m tall.
+- The new file URLs are `<date>/global-buildings.geojsonl/...`, without the old
+  `global-buildings/<date>/` prefix the release date used to be read from.
 
 ## See also
 
