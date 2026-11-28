@@ -5,6 +5,8 @@ adsb	transport,geo
 ais	transport,geo
 amazon_reviews	reviews,text
 amplab	benchmark,synthetic
+anime_offline_database	media
+ao3	media
 arch	software,code
 arxiv	science
 asos	climate
@@ -95,6 +97,7 @@ laion_5b_100m	images,vector
 lichess	sport
 lodes	transport
 london_smart_meters	energy
+mangabaka	media
 mawi	network
 mbta_gtfs	transport,geo,government
 mta	transport,government
@@ -190,6 +193,7 @@ us_wind_turbines	climate
 usa_structures	geo
 usenet	web,text
 usgs_earthquakes	geo,science,timeseries
+vndb	media
 wikidata	text,web
 wikipedia	text,web
 wikipedia_edits	web
