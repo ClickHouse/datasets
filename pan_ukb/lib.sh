@@ -19,17 +19,21 @@ PU_BASE="${PU_BASE:-https://pan-ukb-us-east-1.s3.amazonaws.com}"
 PU_JOBS="${PU_JOBS:-2}"
 PU_HEADER=$'chr\tpos\tref\talt\taf_meta_hq\tbeta_meta_hq\tse_meta_hq\tneglog10_pval_meta_hq\tneglog10_pval_heterogeneity_hq\taf_meta\tbeta_meta\tse_meta\tneglog10_pval_meta\tneglog10_pval_heterogeneity\taf_AFR\taf_AMR\taf_CSA\taf_EAS\taf_EUR\taf_MID\tbeta_AFR\tbeta_AMR\tbeta_CSA\tbeta_EAS\tbeta_EUR\tbeta_MID\tse_AFR\tse_AMR\tse_CSA\tse_EAS\tse_EUR\tse_MID\tneglog10_pval_AFR\tneglog10_pval_AMR\tneglog10_pval_CSA\tneglog10_pval_EAS\tneglog10_pval_EUR\tneglog10_pval_MID\tlow_confidence_AFR\tlow_confidence_AMR\tlow_confidence_CSA\tlow_confidence_EAS\tlow_confidence_EUR\tlow_confidence_MID'
 
-# c5..c38 are numbers and c39..c44 booleans, each aliased with its header name: the insert is
-# FORMAT Native, which matches columns by NAME, and an unaliased expression would be dropped in
-# silence (see the loader traps).
+# pu_stats_sql <header> - the statistics columns of one file, by position, each aliased with its
+# header name. A file has only the columns its phenotype has: no _hq meta-analysis, or no column for
+# an ancestry group with too few cases (biomarkers-30820 has 34 of the 44). The insert is FORMAT
+# Native, which matches columns by NAME, so a column a file lacks is NULL, and an unaliased
+# expression would be dropped in silence (see the loader traps).
 pu_stats_sql() {
     local i=0 name out=""
     while IFS= read -r name; do
         i=$((i + 1))
         [ "$i" -ge 5 ] || continue
-        if [ "$i" -le 38 ]; then out="$out, toFloat32OrNull(c$i) AS \`$name\`"
-        else out="$out, if(c$i = 'NA', NULL, c$i = 'true') AS \`$name\`"; fi
-    done < <(tr '\t' '\n' <<<"$PU_HEADER")
+        case "$name" in
+            low_confidence_*) out="$out, if(c$i = 'NA', NULL, c$i = 'true') AS \`$name\`" ;;
+            *)                out="$out, toFloat32OrNull(c$i) AS \`$name\`" ;;
+        esac
+    done < <(tr '\t' '\n' <<<"$1")
     echo "${out#, }"
 }
 
@@ -60,19 +64,25 @@ pu_manifest() {
 }
 
 pu_file() {
-    local ph="$1" bytes="$2" f qid got lines
+    local ph="$1" bytes="$2" f qid got lines hdr ncol
     f="sumstats_flat_files/$ph.tsv.bgz"
+    # The header first, from the first bgzip blocks: it decides which columns this file has.
+    hdr="$(curl -fsS -A "$BIO_UA" -r 0-1048575 "$PU_BASE/$f" | pigz -dc 2>/dev/null | head -1)" || true
+    [ "$(cut -f1-4 <<<"$hdr")" = $'chr\tpos\tref\talt' ] || { warn "$ph: unexpected header: ${hdr:0:120}"; return 1; }
+    [ -z "$(comm -23 <(tr '\t' '\n' <<<"$hdr" | sort) <(tr '\t' '\n' <<<"$PU_HEADER" | sort))" ] \
+        || { warn "$ph: columns the table does not have: $(comm -23 <(tr '\t' '\n' <<<"$hdr" | sort) <(tr '\t' '\n' <<<"$PU_HEADER" | sort) | tr '\n' ' ')"; return 1; }
+    ncol="$(tr '\t' '\n' <<<"$hdr" | grep -c .)"
     local CH_INSERT_ARGS=(--min_insert_block_size_rows 5000000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
     qid="pan_ukb-$ph-$BASHPID-$RANDOM"
     # The header is checked inside the stream: awk passes the data lines on, counts them, and exits
     # 3 on a header it does not know - one read of the 2 GB file, not two. (awk runs END after
     # exit, so the count is only written when the header matched.)
     if ! bio_stream "$PU_BASE/$f" | pigz -dc \
-         | awk -v h="$PU_HEADER" -v out="$WORK_DIR/$ph.lines" \
+         | awk -v h="$hdr" -v out="$WORK_DIR/$ph.lines" \
                'NR == 1 { if ($0 != h) { bad = 1; exit 3 } next } { print; n++ } END { if (!bad) print n + 0 > out }' \
          | INSERT_QUERY_ID="$qid" ch_insert_local pan_ukb_sumstats "
-             SELECT '$ph' AS phenotype, c1 AS chrom, toUInt32(c2) AS pos, c3 AS ref, c4 AS alt, $PU_STATS
-             FROM table" --input-format TSVRaw --structure "$(seq 1 44 | sed 's/^/c/; s/$/ String/' | paste -sd, -)"; then
+             SELECT '$ph' AS phenotype, c1 AS chrom, toUInt32(c2) AS pos, c3 AS ref, c4 AS alt, $(pu_stats_sql "$hdr")
+             FROM table" --input-format TSVRaw --structure "$(seq 1 "$ncol" | sed 's/^/c/; s/$/ String/' | paste -sd, -)"; then
         warn "$ph: the load failed"; return 1
     fi
     lines="$(cat "$WORK_DIR/$ph.lines" 2>/dev/null)"; rm -f "$WORK_DIR/$ph.lines"
@@ -84,7 +94,6 @@ pu_file() {
 
 pu_run() {
     local pending ph bytes failed=0
-    PU_STATS="$(pu_stats_sql)"
     pu_manifest
     pending="$(ch_query "
         SELECT p.phenotype, toUInt64OrZero(p.fields['size_in_bytes'])
