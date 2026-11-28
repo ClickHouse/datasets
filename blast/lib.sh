@@ -20,6 +20,17 @@ source "$REPO_ROOT/lib/bio/tools.sh"
 BL_BASE="${BL_BASE:-https://ftp.ncbi.nlm.nih.gov/blast/db}"
 BL_SKIP="${BL_SKIP:-core_nt nt_euk nt_prok nt_viruses nt_others clustered_nr}"
 BL_SCRATCH="${BL_SCRATCH:-/dev/shm/datasets-blast}"
+BL_SHARED="${BL_SHARED:-$WORK_DIR}"      # a multi-volume database's database-wide files: on disk
+
+# bl_room <url> - dies unless the disk under $BL_SHARED has four times the archive's compressed size
+# free: nr's first volume is 52.8 GB compressed and holds the whole database's indexes.
+bl_room() {
+    local len free
+    len="$(curl -fsSI --max-time 120 -A "$BIO_UA" "$1" | tr -d '\r' | awk 'tolower($1) == "content-length:" {print $2}' | tail -1)"
+    [ -n "$len" ] || die "no Content-Length for $1"
+    free="$(df -B1 --output=avail "$BL_SHARED" | tail -1 | tr -d ' ')"
+    [ "$free" -gt $((len * 4)) ] || die "$(basename "$1"): $((len >> 30)) GiB compressed, and only $((free >> 30)) GiB free under $BL_SHARED"
+}
 
 # bl_catalogue -> loads blast_databases; prints "<db>\t<molecule>" for every database
 bl_catalogue() {
@@ -44,34 +55,56 @@ bl_volume() {
     local db="$1" mol="$2" url="$3" updated="$4" vol dir n_info s n
     vol="$(basename "$url" .tar.gz)"
     dir="$BL_SCRATCH/$vol"; rm -rf "$dir"; mkdir -p "$dir"
-    bio_stream "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
     # The volume's own files are named after the one .nin/.pin in it - usually <vol>, but not always:
     # human_genome.01 holds GCF_000001405.39_top_level.01.*. Everything else in the archive belongs to
     # the whole database: a multi-volume database ships its alias, its v5 LMDB indexes (.ndb .nos .not
-    # .ntf .nto) and the taxonomy database in volume .00 only, and a v5 volume opened without them
-    # fails with "Database memory map file error". Those files are collected per database and linked
-    # into every volume; if a resumed run starts after .00, they are fetched from .00 again. Opened
-    # this way a volume still numbers its OIDs from 0 and its taxids line up (checked on
-    # Betacoronavirus.01 against the organism in each title).
-    local inner shared="$BL_SCRATCH/shared-$db" f
+    # .ntf .nto) and the taxonomy database in its first volume only, and a v5 volume opened without
+    # them fails with "Database memory map file error". Those files are collected per database and
+    # linked into every volume; if a resumed run starts after the first volume, they are fetched from
+    # it again. Opened this way a volume still numbers its OIDs from 0 and its taxids line up (checked
+    # on Betacoronavirus.01 against the organism in each title).
+    #
+    # The database-wide files live on disk, not in $BL_SCRATCH: nr's first volume is 52.8 GB
+    # compressed, and unpacking it into /dev/shm hit the tmpfs quota. So a first volume is unpacked
+    # on disk and its own files moved to $BL_SCRATCH afterwards.
+    local inner shared="$BL_SHARED/shared-$db" f first="" unpack own sfx
+    if [ "$vol" != "$db" ]; then
+        sfx="${vol##*.}"; first="${vol%.*}.$(printf '%0*d' "${#sfx}" 0)"   # <db>.00, or nr.000
+        mkdir -p "$shared"
+    fi
+    if [ -n "$first" ] && [ "$vol" = "$first" ]; then
+        bl_room "$url"
+        unpack="$shared.unpack"; rm -rf "$unpack"; mkdir -p "$unpack"
+        bio_stream "$url" | tar -xz -C "$unpack" || { rm -rf "$unpack" "$dir"; die "$vol: download failed"; }
+        # The volume's own files (one .nin/.pin and its siblings) to $BL_SCRATCH, the rest to $shared.
+
+        own="$(find "$unpack" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
+        [ "$(grep -c . <<<"$own")" = 1 ] || die "$vol: expected one .nin or .pin, found: $(tr '\n' ' ' <<<"$own")"
+        find "$unpack" -maxdepth 1 -type f -name "${own%.?in}.*" -exec mv -t "$dir" {} +
+        find "$unpack" -maxdepth 1 -type f -exec mv -f -t "$shared" {} +
+        rmdir "$unpack"
+    else
+        bio_stream "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
+    fi
     inner="$(find "$dir" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
     [ -n "$inner" ] && [ "$(grep -c . <<<"$inner")" = 1 ] || die "$vol: expected one .nin or .pin, found: $(tr '\n' ' ' <<<"$inner")"
     inner="${inner%.?in}"
-    if [ "$vol" != "$db" ]; then
-        mkdir -p "$shared"
+    if [ -n "$first" ]; then
         find "$dir" -maxdepth 1 -type f ! -name "$inner.*" -exec mv -f -t "$shared" {} +
         for f in "$shared"/*; do [ -e "$f" ] && ln -sf "$f" "$dir/"; done
         if ! blastdbcmd -db "$dir/$inner" -info >/dev/null 2>&1; then
             [ -z "$(find "$shared" -maxdepth 1 -name '*.[np]al' -print -quit)" ] \
                 || die "$vol: blastdbcmd cannot open it, even with the database-wide files"
-            local tmp="$BL_SCRATCH/shared-$db.00"
-            rm -rf "$tmp"; mkdir -p "$tmp"
-            bio_stream "${url%.[0-9][0-9].tar.gz}.00.tar.gz" | tar -xz -C "$tmp" \
-                || die "$vol: could not fetch the database-wide files from $db.00"
-            find "$tmp" -maxdepth 1 -type f ! -name '*.00.*' -exec mv -f -t "$shared" {} +
-            rm -rf "$tmp"
+            bl_room "${url%/*}/$first.tar.gz"
+            unpack="$shared.unpack"; rm -rf "$unpack"; mkdir -p "$unpack"
+            bio_stream "${url%/*}/$first.tar.gz" | tar -xz -C "$unpack" \
+                || die "$vol: could not fetch the database-wide files from $first"
+            own="$(find "$unpack" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
+            [ -z "$own" ] || find "$unpack" -maxdepth 1 -type f -name "${own%.?in}.*" -delete
+            find "$unpack" -maxdepth 1 -type f -exec mv -f -t "$shared" {} +
+            rm -rf "$unpack"
             for f in "$shared"/*; do ln -sf "$f" "$dir/"; done
-            blastdbcmd -db "$dir/$inner" -info >/dev/null || die "$vol: blastdbcmd cannot open it with $db.00's database-wide files"
+            blastdbcmd -db "$dir/$inner" -info >/dev/null || die "$vol: blastdbcmd cannot open it with $first's database-wide files"
         fi
     fi
     n_info="$(blastdbcmd -db "$dir/$inner" -info | grep -oE '^\s*[0-9,]+ sequences' | tr -dc 0-9)"
@@ -119,6 +152,7 @@ bl_run() {
             [ "$(ch_query "SELECT count() FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND volume = '$(basename "$url" .tar.gz)'")" = 0 ] || continue
             bl_volume "$db" "$mol" "$url" "$updated"
         done
+        rm -rf "$BL_SHARED/shared-$db"
     done <<<"$cat"
     rm -rf "$BL_SCRATCH"
     log "done"
