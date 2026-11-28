@@ -11,6 +11,7 @@ time.
   exports of its STAC API (`pcstacitems/items/<collection>.parquet/`), one file per month
 - Coverage: global; Landsat from 1982, Sentinel-1 from 2014, Sentinel-2 from 2015
 - Updates: weekly, on Tuesday morning after Planetary Computer's Monday export
+- Size: 62,142,621 scenes in 19.7 GiB (2026-11-28); Sentinel-2 is 15.0 GiB of it
 - License: per collection, see [Licence and attribution](#licence-and-attribution); all of it is
   free to use and redistribute with attribution
 
@@ -18,7 +19,7 @@ time.
 
 | Table | Rows | Description |
 |---|---|---|
-| `satellite_scenes_sentinel2_l2a` | 45,212,674 | one Sentinel-2 granule: a 110 km MGRS tile at one overpass, 10 m optical, surface reflectance |
+| `satellite_scenes_sentinel2_l2a` | 45,212,701 | one Sentinel-2 granule: a 110 km MGRS tile at one overpass, 10 m optical, surface reflectance |
 | `satellite_scenes_landsat_c2_l2` | 10,075,430 | one Landsat scene: a ~185 km WRS-2 frame, 30 m optical and thermal, surface reflectance and temperature |
 | `satellite_scenes_sentinel1_grd` | 3,844,166 | one Sentinel-1 radar slice, as ESA distributes it (Ground Range Detected) |
 | `satellite_scenes_sentinel1_rtc` | 3,010,324 | the same radar, terrain corrected onto a 10 m UTM grid |
@@ -122,7 +123,8 @@ Every Parquet file is described before it is read and only the columns it has ar
 missing one becoming NULL or an empty array rather than a plausible zero. Two quirks of the
 source survive into the tables: early Sentinel-1A scenes give the international designator
 as `0000-000A`, and twelve stripmap slices of 2014-06-15, from before Sentinel-1A reached its
-operational orbit, have relative orbit 5087. One is smoothed over: Sentinel-1 `platform` is
+operational orbit, have relative orbit 5087. And neither Sentinel-1 table holds a Sentinel-1A scene after
+2026-06-29, while 1C and 1D continue. One is smoothed over: Sentinel-1 `platform` is
 upper-cased, because the source switched from `SENTINEL-1A` to `sentinel-1a` during 2025.
 
 ## Licence and attribution
@@ -142,7 +144,7 @@ The catalogs come from Microsoft Planetary Computer; please credit it as well.
 | CelesTrak orbital elements (the pass prediction) | [`celestrak`](../celestrak/) |
 | GeoNames places (the place search) | [`geonames`](../geonames/) |
 | OpenStreetMap, via Photon and Nominatim (the geocoder) | [`osm`](../osm/) holds the nodes |
-| Element 84 Earth Search, `sentinel-2-c1-l2a` (its fallback Sentinel-2 search) | not added: the same Sentinel-2 scenes in ESA's Collection-1 reprocessing, and Earth Search has no bulk export - it would mean paging its search API through ~45,212,674 items |
+| Element 84 Earth Search, `sentinel-2-c1-l2a` (its fallback Sentinel-2 search) | not added: the same Sentinel-2 scenes in ESA's Collection-1 reprocessing, and Earth Search has no bulk export - it would mean paging its search API through ~45 million items |
 | NASA GIBS daily mosaics (VIIRS, MODIS, GOES, Himawari) | not added: tiled JPEG/PNG imagery, not a catalog; see below |
 | EUMETSAT Meteosat frames (EUMETView WMS) | not added: rendered images served on request, not an archive |
 
