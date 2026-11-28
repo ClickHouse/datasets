@@ -1,7 +1,9 @@
 -- The works with the most editions: the books printed, reprinted and translated the most.
 --
 -- An edition names its work in `works`. The count is of editions Open Library has records for,
--- which favours books in the big library catalogues it imported from.
+-- which favours books in the big library catalogues it imported from. The list is also honest about
+-- what the catalogue has taken in from booksellers' feeds: print-on-demand notebooks, planners and
+-- puzzle books, each a 'work' with thousands of near-identical editions, sit among the classics.
 SELECT
     w.title,
     e.editions,

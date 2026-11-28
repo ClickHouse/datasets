@@ -85,6 +85,6 @@ fewer than 95% of the volumes already in the table, and swaps.
 
 ## Example queries
 
-`queries/` has the share of each publication year that is open to read — the 1929 copyright line
-is plain to see — the libraries that contributed most and how much of each is open, how the
-copyright review changed what can be read, and how many times the most-scanned books were scanned.
+`queries/` has the share of each publication year that is open to read — 99.9% of 1930,
+30% of 1931, the US copyright line in 2026 — the libraries that contributed most and how much of each is open, how the
+copyright review changed what can be read, and the books scanned at the most libraries.

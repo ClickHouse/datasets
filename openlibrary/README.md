@@ -1,6 +1,6 @@
 # Open Library — every edition, work and author in the open catalogue of books
 
-@EDITIONS@ editions of @WORKS@ works by @AUTHORS@ authors: the whole of
+56,900,885 editions of 41,731,960 works by 15,474,645 authors: the whole of
 [Open Library](https://openlibrary.org/), the Internet Archive's project to have "one web page for
 every book ever published". Each edition has its ISBNs, publisher, date, page count, language,
 subjects and cover, and links to its work and its authors; each author links to Wikidata, VIAF,
@@ -49,9 +49,9 @@ owners' public profile names, as on the site.
 
 | Table | Rows | Description |
 |---|---|---|
-| `openlibrary_editions` | @EDITIONS@ | a published form of a book: ISBN, publisher, date, pages |
-| `openlibrary_works` | @WORKS@ | the book as an abstract thing; editions point to it |
-| `openlibrary_authors` | @AUTHORS@ | people and organisations credited with a work |
+| `openlibrary_editions` | 56,900,885 | a published form of a book: ISBN, publisher, date, pages |
+| `openlibrary_works` | 41,731,960 | the book as an abstract thing; editions point to it |
+| `openlibrary_authors` | 15,474,645 | people and organisations credited with a work |
 | `openlibrary_redirects` | 1,831,554 | records merged into another, and where they now point |
 | `openlibrary_deletes` | 3,772,730 | records deleted |
 | `openlibrary_lists` | 272,921 | readers' lists |
@@ -62,7 +62,7 @@ owners' public profile names, as on the site.
 | `openlibrary_wikidata` | 169,128 | the Wikidata entities authors are linked to, as Open Library fetched them |
 | `openlibrary_snapshots` | one per file per load | which dump each table came from |
 
-(As of the 2026-10-31 dump.)
+(As of the 2026-10-31 dump.) 24.2 GiB compressed, 17.2 GiB of it editions — most of that `doc`.
 
 ## Two layers: columns and `doc`
 
@@ -98,6 +98,9 @@ are arrays of keys, and `languages` is MARC codes (`eng`) rather than `/language
   `openlibrary_redirects` (follow `location`, possibly more than once) or `openlibrary_deletes`.
 - **ISBNs are as entered.** Mostly digits only; a few carry hyphens or an X check digit in lower
   case. Normalise before joining to another catalogue.
+- **The Wikidata entities are in the REST API's shape**, not the classic dump's: `statements`
+  rather than `claims`, `value.content` rather than `mainsnak.datavalue.value`. A date of birth is
+  `JSONExtractString(doc, 'statements', 'P569', 1, 'value', 'content', 'time')`.
 - **Readers' activity is a small, self-selected sample.** The reading log and ratings come from
   Open Library's users since 2017–2018, and the Want to Read shelf dominates (10.9 of 13.2 million
   entries). They show what this community wants to read, not what the world reads.
