@@ -16,8 +16,8 @@
 # belongs to exactly one unit whatever they got wrong, and each unit is checked against the raw
 # table's own count.
 #
-# Units are staged and moved whole (lib.sh, cp_load_unit), so an interrupted run leaves nothing
-# half-loaded and simply runs again. CLICKPY_ONLY=<n> loads unit n of the plan and stops: the
+# Units are staged locally, verified, then inserted with deduplication tokens (lib.sh, cp_load_unit),
+# so an interrupted run simply runs again. CLICKPY_ONLY=<n> loads unit n of the plan and stops: the
 # whole path on one unit, for a smoke test.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
@@ -25,9 +25,10 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 cloud_require
 create_tables
+cp_prepare
 
 TARGET="${CLICKPY_UNIT_ROWS:-2000000000}"
-PAR="${CLICKPY_PARALLEL:-4}"
+PAR="${CLICKPY_PARALLEL:-3}"
 
 cutoff="$(state_get cutoff)"
 if [ -z "$cutoff" ]; then
@@ -69,7 +70,8 @@ if [ -n "${CLICKPY_ONLY:-}" ]; then
     exit 0
 fi
 
-cp_refresh_small
+# Already there after an earlier run of this; update refreshes it every day.
+[ "$(table_rows clickpy_projects)" != 0 ] || cp_refresh_small
 
 log "$(wc -l < "$plan") units, $(find "$STATE_DIR/units.done.d" -name 'p*' 2>/dev/null | wc -l) done, $PAR at a time"
 cp_run_units "$plan" "$PAR" p || die "not every unit is done; re-run to continue"
@@ -77,5 +79,6 @@ cp_run_units "$plan" "$PAR" p || die "not every unit is done; re-run to continue
 want="$(CLICKPY_CLOUD_THREADS=8 cp_cloud --query "SELECT count() FROM \`$CLOUD_DB\`.pypi WHERE date <= '$cutoff'")" || die "could not count the source"
 got="$(ch_query "SELECT count() FROM \`$DB\`.clickpy_pypi WHERE date <= '$cutoff'")"
 [ "$got" = "$want" ] || die "clickpy_pypi has $got rows up to $cutoff, the source $want"
+cp_rebuild_totals
 state_set populated "$cutoff"
 log "done: $(printf "%'d" "$got") downloads up to $cutoff, the same count as the source"

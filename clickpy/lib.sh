@@ -28,15 +28,14 @@ cp_cloud() {
 }
 
 # The aggregates, as <table>|<built from>|<SELECT list>|<GROUP BY>. Each is ClickPy's materialized
-# view of the same name; see the table's .sql. They are built from the staged raw rows of a unit,
-# never copied from the source, because the source's aggregates do not agree with its own raw
-# table: for clickhouse-connect up to 2026-11-26 every one of them was 33,272 to 61,608 downloads
-# off the raw count of 415 M, each by a different amount.
+# view of the same name; see the table's .sql. They are built here, never copied from the source,
+# because the source's aggregates do not agree with its own raw table: for clickhouse-connect up to
+# 2026-11-26 every one of them was 33,272 to 61,608 downloads off the raw count of 415 M, each by a
+# different amount.
 #
-# Only the finest of each family reads the raw rows (`raw`); the rest are sums over one of those,
-# which hold about 1% as many rows. Same numbers, a third of the scans: on a 254 M-row unit the
-# fourteen raw GROUP BYs took ~50 s between them. Order matters - a table is built before anything
-# that is built from it.
+# CP_AGGS have a date column and are built per unit, from the unit's staged raw rows. Only the
+# finest of each family reads the raw rows (`raw`); the rest are sums over one of those, which hold
+# about 1% as many rows. Order matters - a table is built before anything built from it.
 CP_AGGS=(
     "clickpy_pypi_downloads_per_day_by_version_by_installer_by_type_by_country|raw|project, version, date, installer, type, country_code, count() AS count|project, version, date, installer, type, country_code"
     "clickpy_pypi_downloads_per_day_by_version_by_python_by_country|raw|date, project, version, python_minor, country_code, count() AS count|date, project, version, python_minor, country_code"
@@ -48,8 +47,15 @@ CP_AGGS=(
     "clickpy_pypi_downloads_per_day_by_version_by_file_type|clickpy_pypi_downloads_per_day_by_version_by_installer_by_type_by_country|date, project, version, type, sum(count) AS count|date, project, version, type"
     "clickpy_pypi_downloads_per_day_by_version|clickpy_pypi_downloads_per_day_by_version_by_installer_by_type|date, project, version, sum(count) AS count|date, project, version"
     "clickpy_pypi_downloads_per_day|clickpy_pypi_downloads_per_day_by_version|date, project, sum(count) AS count|date, project"
-    "clickpy_pypi_downloads_by_version|clickpy_pypi_downloads_per_day_by_version|project, version, sum(count) AS count|project, version"
+)
+
+# CP_TOTALS have no date, so a unit's share of them cannot be told apart - a project split into
+# date ranges adds to the same row from several units - and an insert of it could be neither
+# verified nor repaired by range. They are rebuilt whole from the finished daily tables instead, at
+# the end of populate and after every update (cp_rebuild_totals).
+CP_TOTALS=(
     "clickpy_pypi_downloads|clickpy_pypi_downloads_per_day|project, sum(count) AS count|project"
+    "clickpy_pypi_downloads_by_version|clickpy_pypi_downloads_per_day_by_version|project, version, sum(count) AS count|project, version"
     "clickpy_pypi_downloads_per_month|clickpy_pypi_downloads_per_day|toStartOfMonth(date) AS month, project, sum(count) AS count|month, project"
     "clickpy_pypi_downloads_max_min|clickpy_pypi_downloads_per_day|project, max(date) AS max_date, min(date) AS min_date|project"
 )
@@ -108,96 +114,158 @@ cp_bound() {
         if ($3 == "-") $3 = D0; if ($4 == "-") $4 = D1; print }'
 }
 
-# cp_tables -> every table a unit writes, raw first; cp_stage <table> <id> -> its staging table
+# cp_tables -> every table a unit writes, raw first; cp_stage <table> <id> -> its stage's name
 cp_tables() { echo clickpy_pypi; local a; for a in "${CP_AGGS[@]}"; do echo "${a%%|*}"; done; }
-cp_stage() { printf '%s_stage_%s' "$1" "$2"; }
+CP_WORK_DB="${CLICKPY_WORK_DB:-clickpy_work}"
+cp_stage() { printf '%s_%s' "$1" "$2"; }
+cp_key() { ch_query "SELECT sorting_key FROM system.tables WHERE database = '$DB' AND name = '$1'"; }
+table_exists_in() { [ "$(ch_query "EXISTS TABLE \`$1\`.\`$2\`")" = 1 ]; }
 
-table_parts() { ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$1' AND active"; }
+# cp_prepare: once per run. The work database holds the per-unit stages, on the writer's local
+# disk; the dataset's tables get a deduplication window, which is what makes the insert phase of a
+# unit safe to repeat (see cp_load_unit). Both idempotent. The window is a writer-side setting: the
+# .sql files readers attach do not carry it and do not need it.
+cp_prepare() {
+    local t
+    ch_query "CREATE DATABASE IF NOT EXISTS \`$CP_WORK_DB\`"
+    for t in $(cp_tables); do
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000"
+    done
+}
+
+# Every insert of a unit into a table of the dataset is one INSERT ... SELECT with these settings
+# and a token naming the unit and the table. A block is a part, committed or not as a whole, and the
+# server remembers the token of each committed block (block n is <token>_<n>), so the same INSERT run
+# again skips the blocks already in and adds the rest. That holds only if the blocks come out the
+# same every time: one reading thread, a read in sort order, blocks cut by row count alone, and
+# stages whose parts never merge (rows with equal keys come out in the order of their parts).
+# Measured on the writer 2026-11-28: 300 M rows in 270 parts, the insert killed after 10 blocks and
+# run again - exactly 300 M distinct rows; a third run added nothing. Also checked on the R2 disk.
+CP_INSERT_SETTINGS="max_threads = 1, max_insert_threads = 1, max_block_size = 65536, optimize_read_in_order = 1,
+    min_insert_block_size_rows = ${CLICKPY_PART_ROWS:-8388608}, min_insert_block_size_bytes = 0"
 
 # cp_load_unit <id> <lo> <hi> <from> <to>
 #
-# One unit, all or nothing, in two phases separated by a mark, and the state of a unit lives in its
-# staging tables rather than in a ledger written after the fact (see the memory of six datasets
-# that duplicated that way):
+# One unit, in two phases separated by a mark.
 #
-#   copy:  the raw rows go into clickpy_pypi_stage_<id>, the count is checked against the source,
-#          the stage is compacted, every aggregate is built from it into its own stage and checked
-#          against the raw count. Then the unit is marked VERIFIED. A failure anywhere here leaves
-#          nothing but staging tables, which the next attempt drops.
-#   move:  each stage that still has parts is moved into its table and dropped; then the unit is
-#          marked DONE. A stage that has already been moved is empty, and a MOVE of a one-part
-#          partition is atomic, so a move interrupted at any point resumes without a duplicate.
+#   copy:   the raw rows come out of the source into a stage in the work database, on the writer's
+#           local disk, and are counted against the source; every aggregate of CP_AGGS is built
+#           from them into a stage of its own and checked to sum to the raw count. Then the unit is
+#           marked VERIFIED. Nothing of the dataset is touched, so a failure here costs only the
+#           stages, which the next attempt drops.
+#   insert: each stage goes into its table with one deduplicated INSERT (CP_INSERT_SETTINGS),
+#           aggregates first and raw rows last; the table's rows in the unit's range are then
+#           counted against the stage and the table is marked. An insert broken off is simply run
+#           again and adds only what is missing. When all are in, the unit is marked DONE and its
+#           stages are dropped.
 #
-# A unit not marked done whose range already has rows in clickpy_pypi stops the load: that is a
-# lost state directory or two runs at once, and copying again would double the range.
+# The stages are local because the dataset's disk is R2, and on R2 everything a stage needs is
+# slow: on 2026-11-28 a unit of 863 M rows staged there spent 10 min in OPTIMIZE, 5-6 min on each
+# GROUP BY, 15-28 s on each CREATE TABLE and 2-3 min on each of fifteen one-part MOVE PARTITIONs -
+# 1 h 45 min in all, against seconds for the same aggregates on the local disk.
+#
+# A unit not verified whose range already has rows in clickpy_pypi stops the load: a lost state
+# directory or two runs at once, and copying it again would double the range.
 cp_load_unit() {
     local id="$1" lo="$2" hi="$3" dlo="$4" dhi="$5"
-    local done_mark="$STATE_DIR/units.done.d/$id" ok_mark="$STATE_DIR/units.verified.d/$id"
-    local cond raw want got t s spec sel grp have
-    mkdir -p "$STATE_DIR/units.done.d" "$STATE_DIR/units.verified.d"
-    [ ! -e "$done_mark" ] || return 0
+    local done_dir="$STATE_DIR/units.done.d" ok_dir="$STATE_DIR/units.verified.d" in_dir="$STATE_DIR/units.inserted.d"
+    local cond raw want got t s spec sel grp have from key
+    mkdir -p "$done_dir" "$ok_dir" "$in_dir"
+    [ ! -e "$done_dir/$id" ] || return 0
     cond="$(cp_cond "$lo" "$hi" "$dlo" "$dhi")"
     raw="$(cp_stage clickpy_pypi "$id")"
 
-    if [ ! -e "$ok_mark" ]; then
+    if [ ! -e "$ok_dir/$id" ]; then
         have="$(ch_query "SELECT count() FROM \`$DB\`.clickpy_pypi WHERE $cond")" || return 1
-        [ "$have" = 0 ] || die "unit $id ($cond): clickpy_pypi already has $have rows in a range not marked done - a lost state dir or a second run; refusing to copy it again"
-        for t in $(cp_tables); do ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$(cp_stage "$t" "$id")\` $DROP_LIMITS"; done
+        [ "$have" = 0 ] || die "unit $id ($cond): clickpy_pypi already has $have rows in a range not marked verified - a lost state dir or a second run; refusing to copy it again"
+        for t in $(cp_tables); do ch_query "DROP TABLE IF EXISTS \`$CP_WORK_DB\`.\`$(cp_stage "$t" "$id")\`"; done
 
         want="$(cp_cloud --query "SELECT count() FROM \`$CLOUD_DB\`.pypi WHERE $cond")" || return 1
         [ -n "$want" ] || return 1
-        if [ "$want" = 0 ]; then touch "$done_mark"; return 0; fi
+        if [ "$want" = 0 ]; then touch "$done_dir/$id"; return 0; fi
 
-        create_staging clickpy_pypi "$raw" >/dev/null
-        # One insert thread squashing 1 GiB blocks: a row is ~90 bytes of Native, so about 12 M
-        # rows a part and ~150 parts for a 2 B-row unit, merged into one by compact_staging.
+        # Plain MergeTree in the dataset table's order, on the local disk, and never merged: the
+        # two merge limits of one byte keep every part as it was inserted, which the insert needs.
+        for t in $(cp_tables); do
+            key="$(cp_key "$t")"; [ -n "$key" ] || { warn "no sorting key for $t"; return 1; }
+            ch_query "CREATE TABLE \`$CP_WORK_DB\`.\`$(cp_stage "$t" "$id")\` ENGINE = MergeTree ORDER BY ($key)
+                      SETTINGS disk = 'default', max_bytes_to_merge_at_max_space_in_pool = 1, max_bytes_to_merge_at_min_space_in_pool = 1
+                      EMPTY AS SELECT * FROM \`$DB\`.\`$t\`" || return 1
+        done
+
         cp_cloud --query "SELECT * FROM \`$CLOUD_DB\`.pypi WHERE $cond FORMAT Native" \
             | ch --max_insert_threads "${CLICKPY_INSERT_THREADS:-1}" --min_insert_block_size_rows 0 \
                  --min_insert_block_size_bytes "${CLICKPY_INSERT_BLOCK_BYTES:-1073741824}" \
-                 --query "INSERT INTO \`$DB\`.\`$raw\` FORMAT Native" \
+                 --query "INSERT INTO \`$CP_WORK_DB\`.\`$raw\` FORMAT Native" \
             || { warn "unit $id: the copy failed"; return 1; }
-        got="$(table_rows "$raw")"
+        got="$(ch_query "SELECT count() FROM \`$CP_WORK_DB\`.\`$raw\`")"
         [ "$got" = "$want" ] || { warn "unit $id: copied $got rows, the source has $want"; return 1; }
-        compact_staging "$raw"
 
-        # In order where it applies: the raw stage is one part sorted by (project, date, version,
-        # ...), and the GROUP BYs over it cover a prefix of that, so aggregating holds one group's
-        # worth of state rather than a hash table of the unit.
-        local from
         for spec in "${CP_AGGS[@]}"; do
             IFS='|' read -r t from sel grp <<<"$spec"
             [ "$from" = raw ] && from="$raw" || from="$(cp_stage "$from" "$id")"
             s="$(cp_stage "$t" "$id")"
-            create_staging "$t" "$s" >/dev/null
-            ch_query "INSERT INTO \`$DB\`.\`$s\` SELECT $sel FROM \`$DB\`.\`$from\` GROUP BY $grp
+            ch_query "INSERT INTO \`$CP_WORK_DB\`.\`$s\` SELECT $sel FROM \`$CP_WORK_DB\`.\`$from\` GROUP BY $grp
                       SETTINGS optimize_aggregation_in_order = 1, max_threads = 8" \
                 || { warn "unit $id: building $t failed"; return 1; }
-            if [ "$t" = clickpy_pypi_downloads_max_min ]; then
-                have="$(ch_query "SELECT (SELECT count() FROM \`$DB\`.\`$s\`) = (SELECT uniqExact(project) FROM \`$DB\`.\`$raw\`)")"
-                [ "$have" = 1 ] || { warn "unit $id: $t does not have one row per project"; return 1; }
-            else
-                have="$(ch_query "SELECT sum(count) FROM \`$DB\`.\`$s\`")"
-                [ "$have" = "$got" ] || { warn "unit $id: $t sums to $have, the raw rows are $got"; return 1; }
-            fi
+            have="$(ch_query "SELECT sum(count) FROM \`$CP_WORK_DB\`.\`$s\`")"
+            [ "$have" = "$got" ] || { warn "unit $id: $t sums to $have, the raw rows are $got"; return 1; }
         done
-        # Compacted after all are built, because the later ones read the earlier ones' stages.
-        for spec in "${CP_AGGS[@]}"; do compact_staging "$(cp_stage "${spec%%|*}" "$id")"; done
-        touch "$ok_mark"
+        for t in $(cp_tables); do rm -f "${in_dir:?}/${id:?}.$t"; done
+        printf '%s\n' "$got" > "$ok_dir/$id"
     fi
 
-    # Aggregates first and the raw rows last, so that while a unit is half moved the aggregates
-    # are what is ahead, never the table they are checked against.
+    got="$(cat "$ok_dir/$id")"
     for t in $(cp_tables | tail -n +2) clickpy_pypi; do
+        [ ! -e "$in_dir/$id.$t" ] || continue
         s="$(cp_stage "$t" "$id")"
-        table_exists "$s" || continue
-        if [ "$(table_parts "$s")" != 0 ]; then
-            append_from_staging "$t" "$s"
+        table_exists_in "$CP_WORK_DB" "$s" \
+            || die "unit $id: verified, but its stage $CP_WORK_DB.$s is gone; $t may hold part of the unit - repair by hand"
+        key="$(cp_key "$t")"
+        ch_query "INSERT INTO \`$DB\`.\`$t\` SELECT * FROM \`$CP_WORK_DB\`.\`$s\` ORDER BY $key
+                  SETTINGS $CP_INSERT_SETTINGS, insert_deduplication_token = 'clickpy:$id:$t'" \
+            || { warn "unit $id: inserting into $t failed; the next attempt adds what is missing"; return 1; }
+        if [ "$t" = clickpy_pypi ]; then
+            have="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")"
         else
-            ch_query "DROP TABLE \`$DB\`.\`$s\`"
+            have="$(ch_query "SELECT sum(count) FROM \`$DB\`.\`$t\` WHERE $cond")"
         fi
+        [ "$have" = "$got" ] || die "unit $id: $t holds $have in the unit's range after the insert, the stage $got - repair by hand"
+        touch "$in_dir/$id.$t"
     done
-    touch "$done_mark"
-    rm -f "$ok_mark"
+    touch "$done_dir/$id"
+    rm -f "${ok_dir:?}/${id:?}"
+    # Not SYNC: on the busy writer a synchronous drop of a local stage waited 1-4 minutes each,
+    # longer than the unit's whole insert phase. The name is free at once either way.
+    for t in $(cp_tables); do
+        rm -f "${in_dir:?}/${id:?}.$t"
+        ch_query "DROP TABLE IF EXISTS \`$CP_WORK_DB\`.\`$(cp_stage "$t" "$id")\`"
+    done
+}
+
+# cp_rebuild_totals: CP_TOTALS, rebuilt whole from the daily tables and swapped in. The daily table
+# is checked against the raw table first - its sum is the number of rows clickpy_pypi must hold -
+# so the totals are never built from a daily table that is short or doubled.
+cp_rebuild_totals() {
+    local raw_rows day_rows spec t from sel grp have
+    raw_rows="$(table_rows clickpy_pypi)"
+    day_rows="$(ch_query "SELECT sum(count) FROM \`$DB\`.clickpy_pypi_downloads_per_day")"
+    [ "$day_rows" = "$raw_rows" ] || die "clickpy_pypi_downloads_per_day sums to $day_rows, clickpy_pypi holds $raw_rows; not rebuilding the totals from it"
+    for spec in "${CP_TOTALS[@]}"; do
+        IFS='|' read -r t from sel grp <<<"$spec"
+        create_staging "$t" >/dev/null
+        ch_query "INSERT INTO \`$DB\`.\`${t}_staging\` SELECT $sel FROM \`$DB\`.\`$from\` GROUP BY $grp
+                  SETTINGS max_threads = 8" || die "rebuilding $t failed"
+        if [ "$t" = clickpy_pypi_downloads_max_min ]; then
+            have="$(ch_query "SELECT (SELECT count() FROM \`$DB\`.\`${t}_staging\`) = (SELECT count() FROM \`$DB\`.clickpy_pypi_downloads)")"
+            [ "$have" = 1 ] || die "$t: not one row per project of clickpy_pypi_downloads"
+        else
+            have="$(ch_query "SELECT sum(count) FROM \`$DB\`.\`${t}_staging\`")"
+            [ "$have" = "$raw_rows" ] || die "$t sums to $have, clickpy_pypi holds $raw_rows"
+        fi
+        replace_from_staging "$t"
+        log "$t rebuilt: $(printf "%'d" "$(table_rows "$t")") rows"
+    done
 }
 
 # cp_load_unit_retrying <id> <lo> <hi> <from> <to>

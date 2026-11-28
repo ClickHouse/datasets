@@ -51,7 +51,7 @@ have been merged yet.
 
 - **The aggregates agree with the raw table, exactly.** They are built here from the raw rows with
   ClickPy's own GROUP BYs, unit by unit as the rows arrive, and each is checked to sum to the raw
-  count before it goes in. ClickPy's are fed by materialized views and have drifted: for
+  count before it goes in and again in place. ClickPy's are fed by materialized views and have drifted: for
   `clickhouse-connect` up to 2026-11-26, every one of its ten daily aggregates was 33,272 to 61,608
   downloads off the raw count of 415 M, each by a different amount.
 - `clickpy_pypi_downloads_per_day_by_version_by_installer_by_type` has `type` in its sort key.
@@ -80,13 +80,20 @@ have been merged yet.
 ## Loading
 
 `populate/run.sh` pins a cutoff (two days before its first run, 2026-11-26) and copies everything
-up to it in about 1,900 units of ~2 billion rows: ranges of projects, and date ranges of the
-projects too big for one (boto3 alone is 78 billion rows). Each unit is staged, counted against the
-source, compacted, aggregated, checked again and moved in whole, so an interrupted run leaves
-nothing half-loaded. Expect about a week: a ZSTD stream out of Cloud decompresses at ~2.6 M
-rows/s here, and that, not the insert, bounds a unit. `update/run.sh` takes the days after the
-cutoff the same way, and recounts the newest seven days at the source each night to catch a day
-that changed after it was copied.
+up to it in 2,394 units of up to ~2 billion rows: ranges of projects, and date ranges of the 355
+projects too big for one (boto3 alone is 78 billion rows). Each unit is staged on the writer's
+local disk, counted against the source, aggregated and checked there, and then inserted into each
+table with a deduplication token, so an insert broken off can simply be run again; each table's
+rows in the unit's range are counted against the stage before the unit is marked done. The four
+tables without a date (`clickpy_pypi_downloads`, `_by_version`, `_per_month`, `_max_min`) are
+rebuilt whole from the daily tables at the end and after every update. `update/run.sh` takes the
+days after the cutoff the same way, and recounts the newest seven days at the source each night to
+catch a day that changed after it was copied.
+
+Staging on R2 instead, as the first version did, cost 1 h 45 min for an 863 M-row unit - OPTIMIZE,
+GROUP BYs, CREATE TABLEs and fifteen MOVE PARTITIONs, each slow on object storage. Locally a
+254 M-row unit is about two minutes of copy and a minute and a half of insert. Expect one to two
+weeks at three units at a time: a ZSTD stream out of Cloud decompresses at ~2.6 M rows/s here.
 
 The source is ClickPy's production service, which serves the site and runs at its memory limit;
 reads are capped at 4 threads and 4 GB, and the service kills them now and then for reasons of its
@@ -95,7 +102,7 @@ own, so units are retried.
 | Variable | Default | |
 |---|---|---|
 | `CLICKPY_CH_HOST`, `_USER`, `_PASSWORD` | | The Cloud service; `SELECT` on `pypi.*` |
-| `CLICKPY_PARALLEL` | 4 | Units at a time |
+| `CLICKPY_PARALLEL` | 3 | Units at a time; each holds ~4 GiB of writer memory at its peak |
 | `CLICKPY_UNIT_ROWS` | 2000000000 | Rows per unit (planned once; changing it later has no effect) |
 | `CLICKPY_WIRE` | zstd | `lz4` doubles a stream's speed and multiplies the egress by 3.7 (~34 TiB against ~9 TiB) |
 | `CLICKPY_ONLY` | | Load just this unit of the plan, for a smoke test |
