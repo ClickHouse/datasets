@@ -221,8 +221,9 @@ db1b_select() {
             u64) expr="toUInt64(c$i)" ;;
             u8|u16|u32) expr="to${conv/u/UInt}(toFloat64(c$i))" ;;
             b)   expr="CAST(toFloat64(c$i) != 0 AS Bool)" ;;
-            d2)  expr="toDecimal32(c$i, 2)" ;;
-            d4)  expr="toDecimal32(c$i, 4)" ;;
+            # Decimal64: a 2018 Q4 ticket is $12,977,000, past what Decimal(9, 2) holds.
+            d2)  expr="toDecimal64(c$i, 2)" ;;
+            d4)  expr="toDecimal64(c$i, 4)" ;;
             *)   die "unknown conversion $conv for $name" ;;
         esac
         sel+="    $expr AS $col,"$'\n'
