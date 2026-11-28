@@ -41,9 +41,9 @@ assert_query "cross-references were parsed" "
 
 # p53, the most cited protein there is.
 assert_query "P04637 is human p53 with its 393 residues" "
-    SELECT entry_name = 'P53_HUMAN' AND gene = 'TP53' AND tax_id = 9606 AND length = 393
+    SELECT toUInt8(entry_name = 'P53_HUMAN' AND gene = 'TP53' AND tax_id = 9606 AND length = 393
        AND startsWith(sequence, 'MEEPQSDPSV') AND reviewed AND protein_existence = 1
-       AND has(arrayMap(x -> x.database, cross_references), 'PDB') AND length(pubmed_ids) > 100
+       AND has(arrayMap(x -> x.database, cross_references), 'PDB') AND length(pubmed_ids) > 100)
     FROM \`$DB\`.uniprot_proteins WHERE accession = 'P04637'"
 assert_query "p53's UniRef clusters are in uniref_clusters" "
     SELECT count() = 3 FROM \`$DB\`.uniref_clusters
