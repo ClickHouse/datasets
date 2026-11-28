@@ -17,8 +17,10 @@ assert_unique alphafold_models model_id
 assert_query "confidence is on the 0-100 scale" "
     SELECT min(mean_plddt) >= 0 AND max(mean_plddt) <= 100 AND avg(mean_plddt) BETWEEN 50 AND 90
     FROM \`$DB\`.alphafold_models"
+# Some providers round each fraction to two decimals (VR3D: 0.06 + 0.23 + 0.72 = 1.01), so three of
+# them can exceed 1 by up to 0.015.
 assert_query "the pLDDT fractions are fractions" "
-    SELECT countIf(fraction_plddt_low + fraction_plddt_confident + fraction_plddt_very_high > 1.01) = 0
+    SELECT countIf(fraction_plddt_low + fraction_plddt_confident + fraction_plddt_very_high > 1.015) = 0
     FROM \`$DB\`.alphafold_models"
 assert_query "the modelled range matches the sequence" "
     SELECT countIf(sequence_end - sequence_start + 1 != length(sequence)) / count() < 0.001
