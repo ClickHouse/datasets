@@ -32,7 +32,9 @@ ds_select() {
     cat <<EOF
 SELECT
     '$asm' AS assembly,
-    if(startsWith(contig, 'NC_0000'),
+    -- NC_000001-NC_000024 are the nuclear chromosomes; the mitochondrion is NC_012920 (rCRS),
+    -- outside that prefix (2026-11-28: its 9,229 variants had an empty chrom).
+    if(startsWith(contig, 'NC_0000') OR startsWith(contig, 'NC_012920.'),
        multiIf(n = 23, 'X', n = 24, 'Y', n = 12920, 'MT', toString(n)), '') AS chrom,
     toUInt32(pos) AS pos,
     toUInt64OrZero($(ds_f RS)) AS rs,
