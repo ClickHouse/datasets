@@ -1,0 +1,364 @@
+facility	1	comm_city	city
+facility	2	comm_state	state
+facility	3	eeo_rpt_ind	ind
+facility	4	fac_address1	address
+facility	5	fac_address2	address
+facility	6	fac_callsign	callsign
+facility	7	fac_channel	int
+facility	8	fac_city	city
+facility	9	fac_country	country
+facility	10	fac_frequency	float()
+facility	11	fac_service	char(2)
+facility	12	fac_state	state
+facility	13	fac_status_date	datetime
+facility	14	fac_type	varchar(3)
+facility	15	facility_id	int, NOT NULL
+facility	16	lic_expiration_date	datetime
+facility	17	fac_status	varchar(5)
+facility	18	fac_zip1	char(5)
+facility	19	fac_zip2	char(4)
+facility	20	station_type	char(1)
+facility	21	assoc_facility_id	int
+facility	22	callsign_eff_date	datetime
+facility	23	tsid_ntsc	int
+facility	24	tsid_dtv	int
+facility	25	digital_status	char(1)
+facility	26	sat_tv	char(1)
+facility	27	network_affil	varchar(100)
+facility	28	nielsen_dma	varchar(60)
+facility	29	tv_virtual_channel	int
+facility	30	last_change_date	datetime
+application	1	app_arn	arn
+application	2	app_service	char(2), NOT NULL
+application	3	application_id	int, NOT NULL
+application	4	facility_id	int, NOT NULL
+application	5	file_prefix	file_prefix
+application	6	comm_city	city
+application	7	comm_state	state
+application	8	fac_frequency	float()
+application	9	station_channel	int
+application	10	fac_callsign	callsign
+application	11	general_app_service	varchar(2)
+application	12	app_type	varchar(4)
+application	13	paper_filed_ind	char(1)
+application	14	dtv_type	varchar(8)
+application	15	frn	varchar(10)
+application	16	shortform_app_arn	varchar(12)
+application	17	shortform_file_prefix	varchar(10)
+application	18	corresp_ind	char(1)
+application	19	assoc_facility_id	int
+application	20	network_affil	varchar(100)
+application	21	sat_tv_ind	char(1)
+application	22	comm_county	char(20)
+application	23	comm_zip1	char(5)
+application	24	comm_zip2	char(4)
+application	25	app_code	varchar(10)
+application	26	last_change_date	datetime
+app_tracking	1	application_id	int, NOT NULL
+app_tracking	2	app_status_date	datetime
+app_tracking	3	cutoff_date	datetime
+app_tracking	4	cutoff_type	char(1)
+app_tracking	5	cp_exp_date	datetime
+app_tracking	6	app_status	varchar(5)
+app_tracking	7	dtv_checklist	varchar(1)
+app_tracking	8	amendment_stamped_date	datetime
+app_tracking	9	accepted_date	datetime
+app_tracking	10	tolling_code	char(1)
+app_tracking	11	last_change_date	datetime
+call_sign_history	1	begin_date	datetime
+call_sign_history	2	callsign	callsign
+call_sign_history	3	callsign_hist_id	int
+call_sign_history	4	callsign_seq_id	tinyint, NOT NULL
+call_sign_history	5	facility_id	int, NOT NULL
+call_sign_history	6	last_change_date	datetime
+frn_history	1	frn_history_id	int, NOT NULL
+frn_history	2	facility_id	int, NOT NULL
+frn_history	3	frn	varchar(10), NOT NULL
+frn_history	4	application_id	int
+frn_history	5	date_inserted	datetime
+frn_history	6	valid_ind	char(1)
+fm_eng_data	1	ant_input_pwr	float()
+fm_eng_data	2	ant_max_pwr_gain	float()
+fm_eng_data	3	ant_polarization	char(1)
+fm_eng_data	4	ant_rotation	float()
+fm_eng_data	5	antenna_id	int
+fm_eng_data	6	antenna_type	char(1)
+fm_eng_data	7	application_id	int, NOT NULL
+fm_eng_data	8	asd_service	char(2)
+fm_eng_data	9	asrn_na_ind	ind
+fm_eng_data	10	asrn	int
+fm_eng_data	11	avg_horiz_pwr_gain	float()
+fm_eng_data	12	biased_lat	float()
+fm_eng_data	13	biased_long	float()
+fm_eng_data	14	border_code	char(1)
+fm_eng_data	15	border_dist	float()
+fm_eng_data	16	docket_num	varchar(20)
+fm_eng_data	17	effective_erp	float()
+fm_eng_data	18	elev_amsl	float()
+fm_eng_data	19	elev_bldg_ag	float()
+fm_eng_data	20	eng_record_type	char(1)
+fm_eng_data	21	facility_id	int, NOT NULL
+fm_eng_data	22	fm_dom_status	varchar(6)
+fm_eng_data	23	gain_area	float()
+fm_eng_data	24	haat_horiz_rc_mtr	float()
+fm_eng_data	25	haat_vert_rc_mtr	float()
+fm_eng_data	26	hag_horiz_rc_mtr	float()
+fm_eng_data	27	hag_overall_mtr	float()
+fm_eng_data	28	hag_vert_rc_mtr	float()
+fm_eng_data	29	horiz_bt_erp	float()
+fm_eng_data	30	horiz_erp	float()
+fm_eng_data	31	lat_deg	int
+fm_eng_data	32	lat_dir	char(1)
+fm_eng_data	33	lat_min	int
+fm_eng_data	34	lat_sec	float()
+fm_eng_data	35	lon_deg	int
+fm_eng_data	36	lon_dir	char(1)
+fm_eng_data	37	lon_min	int
+fm_eng_data	38	lon_sec	float()
+fm_eng_data	39	loss_area	float()
+fm_eng_data	40	max_ant_pwr_gain	float()
+fm_eng_data	41	max_haat	float()
+fm_eng_data	42	max_horiz_erp	float()
+fm_eng_data	43	max_vert_erp	float()
+fm_eng_data	44	multiplexor_loss	float()
+fm_eng_data	45	power_output_vis_kw	float()
+fm_eng_data	46	predict_coverage_area	float()
+fm_eng_data	47	predict_pop	int
+fm_eng_data	48	rcamsl_horiz_mtr	float()
+fm_eng_data	49	rcamsl_vert_mtr	float()
+fm_eng_data	50	station_class	varchar(2)
+fm_eng_data	51	terrain_data_src	char(1)
+fm_eng_data	52	vert_bt_erp	float()
+fm_eng_data	53	vert_erp	float()
+fm_eng_data	54	num_sections	int
+fm_eng_data	55	present_area	float()
+fm_eng_data	56	percent_change	float()
+fm_eng_data	57	spacing	float()
+fm_eng_data	58	terrain_data_src_other	varchar(255)
+fm_eng_data	59	trans_power_output	float()
+fm_eng_data	60	mainkey	char(16)
+fm_eng_data	61	lat_whole_secs	int
+fm_eng_data	62	lon_whole_secs	int
+fm_eng_data	63	station_channel	int
+fm_eng_data	64	lic_ant_make	varchar(3)
+fm_eng_data	65	lic_ant_model_num	varchar(60)
+fm_eng_data	66	min_horiz_erp	float()
+fm_eng_data	67	haat_horiz_calc_ind	char(1)
+fm_eng_data	68	erp_w	int
+fm_eng_data	69	trans_power_output_w	int
+fm_eng_data	70	market_group_num	varchar(7)
+fm_eng_data	71	last_change_date	datetime
+tv_eng_data	1	ant_input_pwr	float(18)
+tv_eng_data	2	ant_max_pwr_gain	float(18)
+tv_eng_data	3	ant_polarization	char(1)
+tv_eng_data	4	antenna_id	int
+tv_eng_data	5	antenna_type	char(1)
+tv_eng_data	6	application_id	int, NOT NULL
+tv_eng_data	7	asrn_na_ind	varchar(1)
+tv_eng_data	8	asrn	int
+tv_eng_data	9	aural_freq	float(18)
+tv_eng_data	10	avg_horiz_pwr_gain	float(18)
+tv_eng_data	11	biased_lat	float(18)
+tv_eng_data	12	biased_long	float(18)
+tv_eng_data	13	border_code	char(1)
+tv_eng_data	14	carrier_freq	float(18)
+tv_eng_data	15	docket_num	varchar(20)
+tv_eng_data	16	effective_erp	float(18)
+tv_eng_data	17	electrical_deg	float(18)
+tv_eng_data	18	elev_amsl	float(18)
+tv_eng_data	19	elev_bldg_ag	float(18)
+tv_eng_data	20	eng_record_type	char(1)
+tv_eng_data	21	fac_zone	varchar(3)
+tv_eng_data	22	facility_id	int, NOT NULL
+tv_eng_data	23	freq_offset	char(1)
+tv_eng_data	24	gain_area	float(18)
+tv_eng_data	25	haat_rc_mtr	float(18)
+tv_eng_data	26	hag_overall_mtr	float(18)
+tv_eng_data	27	hag_rc_mtr	float(18)
+tv_eng_data	28	horiz_bt_erp	float(18)
+tv_eng_data	29	lat_deg	int
+tv_eng_data	30	lat_dir	char(1)
+tv_eng_data	31	lat_min	int
+tv_eng_data	32	lat_sec	float(18)
+tv_eng_data	33	lon_deg	int
+tv_eng_data	34	lon_dir	char(1)
+tv_eng_data	35	lon_min	int
+tv_eng_data	36	lon_sec	float(18)
+tv_eng_data	37	loss_area	float(18)
+tv_eng_data	38	max_ant_pwr_gain	float(18)
+tv_eng_data	39	max_erp_dbk	float(18)
+tv_eng_data	40	max_erp_kw	float(18)
+tv_eng_data	41	max_haat	float(18)
+tv_eng_data	42	mechanical_deg	float(18)
+tv_eng_data	43	multiplexor_loss	float(18)
+tv_eng_data	44	power_output_vis_dbk	float(18)
+tv_eng_data	45	power_output_vis_kw	float(18)
+tv_eng_data	46	predict_coverage_area	float(18)
+tv_eng_data	47	predict_pop	int
+tv_eng_data	48	terrain_data_src_other	varchar(255)
+tv_eng_data	49	terrain_data_src	char(3)
+tv_eng_data	50	tilt_towards_azimuth	float(18)
+tv_eng_data	51	true_deg	float(18)
+tv_eng_data	52	tv_dom_status	varchar(6)
+tv_eng_data	53	upperband_freq	float(18)
+tv_eng_data	54	vert_bt_erp	float(18)
+tv_eng_data	55	visual_freq	float(18)
+tv_eng_data	56	vsd_service	char(2)
+tv_eng_data	57	rcamsl_horiz_mtr	float(18)
+tv_eng_data	58	ant_rotation	float(18)
+tv_eng_data	59	input_trans_line	float(18)
+tv_eng_data	60	max_erp_to_hor	float(18)
+tv_eng_data	61	trans_line_loss	float(18)
+tv_eng_data	62	lottery_group	int
+tv_eng_data	63	analog_channel	int
+tv_eng_data	64	lat_whole_secs	int
+tv_eng_data	65	lon_whole_secs	int
+tv_eng_data	66	max_erp_any_angle	float(18)
+tv_eng_data	67	station_channel	int
+tv_eng_data	68	lic_ant_make	varchar(3)
+tv_eng_data	69	lic_ant_model_num	varchar(60)
+tv_eng_data	70	dt_emission_mask	char(1)
+tv_eng_data	71	site_number	tinyint, NOT NULL
+tv_eng_data	72	elevation_antenna_id	int
+tv_eng_data	73	last_change_date	datetime
+am_eng_data	1	ant_monitor	name
+am_eng_data	2	application_id	int, NOT NULL
+am_eng_data	3	broadcast_schedule	char(1)
+am_eng_data	4	encl_fence_dist	float()
+am_eng_data	5	facility_id	int, NOT NULL
+am_eng_data	6	sampl_sys_ind	ind
+am_eng_data	7	station_class	char(1)
+am_eng_data	8	time_zone	char(1)
+am_eng_data	9	region_2_class	char(1)
+am_eng_data	10	am_dom_status	char(1)
+am_eng_data	11	old_station_class	char(2)
+am_eng_data	12	specified_hours	varchar(255)
+am_eng_data	13	feed_circ_other	varchar(255)
+am_eng_data	14	feed_circ_type	varchar(2)
+am_eng_data	15	last_update_date	datetime
+am_ant_sys	1	ant_mode	char(3)
+am_ant_sys	2	ant_sys_id	int, NOT NULL
+am_ant_sys	3	application_id	int, NOT NULL
+am_ant_sys	4	aug_count	tinyint
+am_ant_sys	5	bad_data_switch	char(1)
+am_ant_sys	6	domestic_pattern	char(1)
+am_ant_sys	7	dummy_data_switch	char(1)
+am_ant_sys	8	efficiency_restricted	float()
+am_ant_sys	9	efficiency_theoretical	float()
+am_ant_sys	10	feed_circ_other	varchar(255)
+am_ant_sys	11	feed_circ_type	char(2)
+am_ant_sys	12	hours_operation	char(1), NOT NULL
+am_ant_sys	13	lat_deg	int
+am_ant_sys	14	lat_dir	char(1)
+am_ant_sys	15	lat_min	int
+am_ant_sys	16	lat_sec	float()
+am_ant_sys	17	lon_deg	int
+am_ant_sys	18	lon_dir	char(1)
+am_ant_sys	19	lon_min	int
+am_ant_sys	20	lon_sec	float()
+am_ant_sys	21	q_factor	float()
+am_ant_sys	22	q_factor_custom_ind	ind
+am_ant_sys	23	power	float()
+am_ant_sys	24	rms_augmented	float()
+am_ant_sys	25	rms_standard	float()
+am_ant_sys	26	rms_theoretical	float()
+am_ant_sys	27	tower_count	tinyint
+am_ant_sys	28	eng_record_type	char(1)
+am_ant_sys	29	biased_lat	float()
+am_ant_sys	30	biased_long	float()
+am_ant_sys	31	mainkey	char(16)
+am_ant_sys	32	am_dom_status	char(1)
+am_ant_sys	33	lat_whole_secs	int
+am_ant_sys	34	lon_whole_secs	int
+am_ant_sys	35	ant_dir_ind	char(1)
+am_ant_sys	36	grandfathered_ind	char(1)
+am_ant_sys	37	specified_hrs_range	varchar(25)
+am_ant_sys	38	augmented_ind	char(1)
+am_ant_sys	39	last_change_date	datetime
+am_towers	1	ant_sys_id	int, NOT NULL
+am_towers	2	asrn_id	int
+am_towers	3	elec_hgt_deg	float()
+am_towers	4	field_ratio	float()
+am_towers	5	hag_no_obst	float()
+am_towers	6	hgt_overall_mtr	float()
+am_towers	7	hgt_rad_ab	float()
+am_towers	8	hgt_radiator_mtr	float()
+am_towers	9	orientation_deg	float()
+am_towers	10	phasing_deg	float()
+am_towers	11	rad_hgt_deg	float()
+am_towers	12	spacing_deg	float()
+am_towers	13	top_loaded_switch	char(1)
+am_towers	14	topload_a	float()
+am_towers	15	topload_b	float()
+am_towers	16	topload_c	float()
+am_towers	17	topload_d	float()
+am_towers	18	tower_num	tinyint, NOT NULL
+am_towers	19	tower_pl_codes	varchar(40)
+am_towers	20	tower_ref_switch	char(1)
+am_towers	21	asrn_na_ind	ind
+am_towers	22	topload_apparent_hgt	float()
+am_towers	23	faa_notified_ind	ind
+am_towers	24	tower_type	char(1)
+am_towers	25	last_update_date	datetime
+am_augs	1	ant_sys_id	int, NOT NULL
+am_augs	2	aug_id	tinyint, NOT NULL
+am_augs	3	azimuth_deg	float()
+am_augs	4	radiation_aug	float()
+am_augs	5	span_deg	float()
+am_augs	6	last_change_date	datetime
+ant_make	1	antenna_id	int, NOT NULL
+ant_make	2	ant_make	char(3), NOT NULL
+ant_make	3	ant_model_num	char(60), NOT NULL
+ant_make	4	app_service	char(2), NOT NULL
+ant_make	5	standard_ind	char(1)
+ant_make	6	last_change_date	datetime
+ant_pattern	1	antenna_id	int, NOT NULL
+ant_pattern	2	azimuth	float(), NOT NULL
+ant_pattern	3	field_value	float(), NOT NULL
+ant_pattern	4	additional_az_num	smallint
+ant_pattern	5	last_change_date	datetime
+int_translator	1	application_id	int, NOT NULL
+int_translator	2	delivery_method	char(1)
+int_translator	3	prim_callsign	callsign
+int_translator	4	prim_comm_city	city
+int_translator	5	prim_comm_state	state
+int_translator	6	prim_sta_out_channel	int
+int_translator	7	primary_via	varchar(13)
+int_translator	8	scnd_comm_city	city
+int_translator	9	scnd_comm_state	state
+int_translator	10	third_comm_city	city
+int_translator	11	third_comm_state	state
+int_translator	12	trans_input_channel	int
+int_translator	13	prim_facility_id	int
+int_translator	14	last_change_date	datetime
+ownership_report	1	application_id	int, NOT NULL
+ownership_report	2	accurate_date	datetime
+ownership_report	3	non_attributable_ind	char(1)
+ownership_report	4	attributable_ind	char(1)
+ownership_report	5	related_ind	char(1)
+ownership_report	6	exemption_ind	char(1)
+ownership_report	7	owner_type	varchar(5)
+ownership_report	8	entity_control_ind	char(1)
+ownership_report	9	separate_form_ind	char(1)
+ownership_report	10	attrib_exemption_ind	char(1)
+ownership_report	11	capitalization_na	char(1)
+ownership_report	12	contract_info_na	char(1)
+ownership_report	13	individuals_related_ind	char(1)
+ownership_report	14	lic_frn	varchar(10)
+ownership_report	15	lic_name	varchar(60)
+ownership_report	16	org_chart_na	char(1)
+ownership_report	17	respondent_nature_flg	char(3)
+ownership_report	18	resp_interests_na	char(1)
+ownership_report	19	last_update_date	datetime
+ownership_group	1	ownership_group_id	int, NOT NULL
+ownership_group	2	main_application_id	int, NOT NULL
+ownership_group	3	fac_callsign	varchar(12)
+ownership_group	4	facility_id	int, NOT NULL
+ownership_group	5	fac_service	varchar(2)
+ownership_group	6	comm_city	varchar(20)
+ownership_group	7	comm_state	varchar(2)
+ownership_group	8	fac_service_o	varchar(2)
+ownership_group	9	app_arn	varchar(12)
+ownership_group	10	file_prefix	char(10)
+ownership_group	11	order_number	smallint
+ownership_group	12	last_update_date	datetime

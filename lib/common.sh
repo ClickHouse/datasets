@@ -120,7 +120,9 @@ aws_creds_fresh() {
 ################################################################################
 
 # dataset_disk <dataset>            name of the writer's disk for a dataset (its own name)
-dataset_disk() { echo "${1:-$DATASET}"; }
+#   DATASETS_DISK_OVERRIDE=default, with CLICKHOUSE_DATABASE=<scratch db>, runs a loader end to end
+#   on the writer before its R2 disk is installed - for testing a new dataset, never for a real load.
+dataset_disk() { echo "${DATASETS_DISK_OVERRIDE:-${1:-$DATASET}}"; }
 # dataset_prefix <dataset>          bucket prefix holding that dataset's tables
 dataset_prefix() { echo "data/${1:-$DATASET}/"; }
 # public_disk <prefix>              inline, anonymous, read-only disk function for a bucket prefix

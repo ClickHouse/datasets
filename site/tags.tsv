@@ -239,6 +239,13 @@ fr_fuel_prices	government,energy,finance
 dvf	government,finance,geo
 inside_airbnb	finance,geo
 db1b	transport,finance
+abc_radio	music,radio,timeseries
+fcc_broadcast	government,radio
+gdelt_tv	news,text,media
+kexp	music,radio,timeseries
+radio_browser	radio,web
+third_eye	news,text,media
+tvmaze	media
 opensanctions	government,finance,security,osint
 gleif	finance,government,osint
 icij_offshore_leaks	finance,text,osint
