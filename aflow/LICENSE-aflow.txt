@@ -1,0 +1,28 @@
+The AFLOW data in this dataset is distributed under AFLOW's own terms, reproduced here as AFLOW
+states them. They are not a Creative Commons licence and they do not mention redistribution.
+
+From the AFLUX API's help (https://aflow.org/API/aflux/?help(general) and ?help(v1.0)), retrieved
+2026-11-29:
+
+    LICENSE.  The data included within the aflow.org repository is free for
+    scientific, academic and non-commercial purposes.  Any other use is
+    prohibited.
+
+AFLOW asks that use of its data be acknowledged by citing:
+
+    S. Curtarolo, W. Setyawan, S. Wang, J. Xue, K. Yang, R.H. Taylor, L.J. Nelson, G.L.W. Hart,
+    S. Sanvito, M. Buongiorno-Nardelli, N. Mingo, O. Levy, "AFLOWLIB.ORG: A distributed materials
+    properties repository from high-throughput ab initio calculations", Comput. Mater. Sci. 58,
+    227-235 (2012).
+
+    F. Rose, C. Toher, E. Gossett, C. Oses, M. Buongiorno Nardelli, M. Fornari, S. Curtarolo,
+    "AFLUX: The LUX materials search API for the AFLOW data repositories", Comput. Mater. Sci. 137,
+    362-370 (2017).
+
+    R.H. Taylor, F. Rose, C. Toher, O. Levy, K. Yang, M. Buongiorno Nardelli, S. Curtarolo,
+    "A RESTful API for exchanging materials data in the AFLOWLIB.org consortium", Comput. Mater.
+    Sci. 93, 178-192 (2014).
+
+The ClickHouse collection carries this data as a redistribution for the same non-commercial,
+scientific and academic purposes, and makes no other use of it. Anyone using it is bound by the
+terms above.
