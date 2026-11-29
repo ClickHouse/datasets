@@ -20,7 +20,8 @@ ATTACH TABLE datasets.payer_prices_files UUID '41620ed8-b765-548f-b797-5717bba3d
     etag String,
     last_modified Nullable(DateTime),
     http_status UInt16 COMMENT 'Of the HEAD request; 0 when the size came from the listing',
-    size_source LowCardinality(String) COMMENT 'listing or head'
+    size_source LowCardinality(String) COMMENT 'listing or head',
+    download_url String COMMENT 'A URL that downloads it: for a signed link, one of its signed forms (it expires, for Anthem after about a month)'
 )
 ENGINE = MergeTree
 ORDER BY (source, edition, file_key)

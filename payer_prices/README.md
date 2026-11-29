@@ -59,10 +59,58 @@ Every edition is a full snapshot. A copy of every document as downloaded is kept
 The rule requires the files to be public and free to access without conditions; no insurer page
 we read states a licence or restricts reuse. They are published here as facts.
 
-## The next phases
+## The rates (phase 2)
 
-The rate files are tens of terabytes of gzipped JSON a month per large insurer (43× larger
-uncompressed) and need a compiled streaming parser and a fleet of machines; they will be added as
-`payer_prices_rates` (one row per negotiated price) and `payer_prices_providers` (the provider
-groups — every NPI and TIN — a price applies to), edition by edition, starting with the small
-insurers. The plan is in the pull request that added this dataset.
+The in-network rate files themselves, loaded edition by edition, one row per negotiated price:
+
+| Table | One row per |
+|---|---|
+| `payer_prices_rate_files` | rate file loaded per source and edition — its header, size, hash and row counts |
+| `payer_prices_items` | `in_network` element: a billing code, its name, and the arrangement it is negotiated under |
+| `payer_prices_rates` | negotiated price: the item, the provider groups it applies to, the rate and its terms |
+| `payer_prices_providers` | provider group: its NPIs and the TIN they bill under |
+
+Loaded now: **Centene and Cigna**, every in-network file of every edition. The others are a
+matter of capacity, not of code — the same loader takes any source in `PP_RATE_SOURCES`:
+HCSC's files are about 0.6 TB a month gzipped, Aetna's 14 TB, UnitedHealthcare's 97 TB, and a row
+here costs about 7.6 bytes compressed (measured on Cigna's 480 million). The large insurers need
+a fleet of machines and are the next phase.
+
+The files are read by `tic2tsv.c`, a streaming parser in C compiled on first use: no file is held
+whole, a 1.75 GB download that is 41 GB of JSON loads in about six minutes, and it keeps what the
+CMS schema does not name in `extra` rather than dropping it.
+
+**What a price costs, across insurers.** Find the items by code, then their rates through the
+primary key:
+
+```sql
+SELECT f.source, f.file_name, i.name, r.negotiated_type, r.negotiated_rate, r.billing_class
+FROM payer_prices_rates AS r
+INNER JOIN payer_prices_items AS i USING (file_id, item)
+INNER JOIN payer_prices_rate_files AS f USING (file_id)
+WHERE (r.file_id, r.item) IN (
+    SELECT file_id, item FROM payer_prices_items
+    WHERE billing_code_type = 'CPT' AND billing_code = '99213')
+LIMIT 100;
+```
+
+**Per provider.** A price is stored once for all the providers it covers. To see it per NPI,
+expand its provider groups:
+
+```sql
+SELECT r.negotiated_rate, p.tin_value, npi
+FROM payer_prices_rates AS r
+ARRAY JOIN r.provider_groups AS gid
+INNER JOIN payer_prices_providers AS p ON p.file_id = r.file_id AND p.provider_group_id = gid
+ARRAY JOIN p.npi AS npi
+WHERE r.file_id = <file_id> AND r.item = <item>;
+```
+
+Things to know:
+
+- **`negotiated_type` says what `negotiated_rate` is**: dollars for `negotiated`, `fee schedule` and
+  `derived`, a percentage of billed charges for `percentage`, a daily amount for `per diem`.
+- **Some insurers write the same rate many times.** UnitedHealthcare's files for different
+  employers differ only in their header; each is loaded as a file of that edition.
+- **A provider reference can point elsewhere.** A few insurers put the provider groups in separate
+  files; those references have `location` set and no NPIs, and the files are not fetched yet.

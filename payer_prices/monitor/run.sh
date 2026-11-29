@@ -45,4 +45,27 @@ assert_query "most files have a size" "
 assert_query "plans have an id" "
     SELECT countIf(plan_id = '') / count() < 0.05 FROM \`$DB\`.payer_prices_plans WHERE edition >= today() - 45"
 
+# Phase 2, the rate files. The ledger row is written only after the rows are counted, so a file
+# whose rows disagree with its ledger is one loaded twice, or deleted half way.
+assert_query "every rate file's price count matches its rows" "
+    SELECT count() = 0 FROM (
+        SELECT f.file_id, f.prices, r.n
+        FROM \`$DB\`.payer_prices_rate_files AS f
+        LEFT JOIN (SELECT file_id, count() AS n FROM \`$DB\`.payer_prices_rates GROUP BY file_id) AS r USING file_id
+        WHERE f.prices != r.n)"
+assert_query "no rates belong to a file the ledger does not have" "
+    SELECT count() = 0 FROM \`$DB\`.payer_prices_rates
+    WHERE file_id NOT IN (SELECT file_id FROM \`$DB\`.payer_prices_rate_files)"
+# Every in-network file of the latest edition of the sources loaded by default is loaded, a few
+# days after the edition appears: Centene's 33 files take a minute, Cigna's 121 about an hour.
+for s in centene cigna; do
+    assert_query "$s: every in-network file of an edition older than 3 days is loaded" "
+        WITH (SELECT max(edition) FROM \`$DB\`.payer_prices_indexes WHERE source = '$s') AS e
+        SELECT e > today() - 3 OR (
+            SELECT count() FROM \`$DB\`.payer_prices_files WHERE source = '$s' AND edition = e AND file_type = 'in_network')
+          = (SELECT count() FROM \`$DB\`.payer_prices_rate_files WHERE source = '$s' AND edition = e)"
+done
+assert_query "few rate files failed to parse" "
+    SELECT countIf(error != '') / greatest(count(), 1) < 0.02 FROM \`$DB\`.payer_prices_rate_files"
+
 monitor_finish

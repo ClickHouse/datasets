@@ -357,10 +357,10 @@ def files(source, edition, toc_tsv, listing_tsv, out, threads='16', signed_tsv='
         for k in keys:
             if k in listed:
                 n, t, size = listed[k]
-                vals = [k, n, t, str(refs.get(k, 0)), size, '', '\\N', '0', 'listing']
+                vals = [k, n, t, str(refs.get(k, 0)), size, '', '\\N', '0', 'listing', k]
             else:
                 status, size, etag, lm = results[k]
-                vals = [k, name[k], ftype[k], str(refs[k]), size or '\\N', etag, lm or '\\N', str(status), 'head']
+                vals = [k, name[k], ftype[k], str(refs[k]), size or '\\N', etag, lm or '\\N', str(status), 'head', sample[k]]
             o.write('\t'.join([source, edition] + [v if v in ('\\N',) else tsv(v) for v in vals]) + '\n')
     print(f'{len(keys)} files, {len(todo)} sized by HEAD', file=sys.stderr)
 
