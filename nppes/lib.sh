@@ -39,6 +39,12 @@ NPPES_UA="${NPPES_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 # is shared with every other load).
 NPPES_INSERT_ARGS=(--min_insert_block_size_rows 500000 --min_insert_block_size_bytes 268435456 --max_insert_threads 1)
 
+# ch_insert_local reads CH_INSERT_ARGS, and it has to be set as an array statement: bash cannot pass
+# an array as a per-command prefix (`CH_INSERT_ARGS=(...) cmd`), which arrives as the literal string
+# "(--min_insert...)" and failed the first writer run on 2026-11-29 with a ClickHouse syntax error.
+# Every insert in this dataset wants the same settings.
+CH_INSERT_ARGS=("${NPPES_INSERT_ARGS[@]}")
+
 # The four files of a bundle: <kind> <columns> <table>
 NPPES_KINDS="npidata 330 nppes_providers
 othername 4 nppes_other_names
@@ -389,7 +395,7 @@ nppes_run() {
         ch_local --query "$(nppes_count_select "$list" "$kind")" --output-format TSV > "$WORK_DIR/count-$kind.tsv" \
             || die "$kind: could not count the source rows"
         staging="$(create_staging "$table")"
-        CH_INSERT_ARGS=("${NPPES_INSERT_ARGS[@]}") ch_insert_local "$staging" "$(nppes_select "$list" "$kind")" \
+        ch_insert_local "$staging" "$(nppes_select "$list" "$kind")" \
             || die "$table: the load failed"
         rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staging\`")"
         # Every file's surviving rows, from the staged table, beside what each file held.
