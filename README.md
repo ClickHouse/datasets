@@ -350,6 +350,7 @@ this project writes to the bucket.
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [pan_ukb](pan_ukb/) | Pan-UK Biobank — GWAS of 7,221 traits across six ancestry groups | `pan_ukb_files`, `pan_ukb_phenotypes`, `pan_ukb_sumstats` | static |
 | [pathogen_detection](pathogen_detection/) | NCBI Pathogen Detection — 3 million sequenced pathogen isolates and their resistance genes | `pathogen_clusters`, `pathogen_isolates`, `pathogen_snapshots` | cron `0 14 * * 1,4` |
+| [payer_prices](payer_prices/) | payer_prices — what US health insurers have agreed to pay, starting with the map of it | `payer_prices_files`, `payer_prices_indexes`, `payer_prices_plans`, `payer_prices_toc` | cron `30 6 * * *` |
 | [pdb](pdb/) | Protein Data Bank — every experimentally determined 3D structure | `pdb_chains`, `pdb_entries` | cron `0 6 * * 0` |
 | [peeringdb](peeringdb/) | PeeringDB — the address book the interconnection economy runs on | `peeringdb_campuses`, `peeringdb_carrier_facilities`, `peeringdb_carriers`, `peeringdb_facilities`, `peeringdb_files`, `peeringdb_ix_facilities`, `peeringdb_ix_prefixes`, `peeringdb_ixlans`, `peeringdb_ixps`, `peeringdb_net_facilities`, `peeringdb_net_ixlans`, `peeringdb_networks`, `peeringdb_organizations` | cron `35 10 * * *` |
 | [phenocam](phenocam/) | phenocam — 116 million images from 1,170 fixed cameras, the pictures in the table | `phenocam_cameras`, `phenocam_daily_counts`, `phenocam_images` | cron `40 7 * * *` |
@@ -382,6 +383,7 @@ this project writes to the bucket.
 | [small_graphs](small_graphs/) | Small graphs — every graph on up to eleven vertices, all 1,031,291,298 of them | `small_graph_counts`, `small_graph_files`, `small_graphs` | static |
 | [snowset](snowset/) | Snowset — Snowflake query statistics | `snowset_queries`, `snowset_query_seconds` | static |
 | [soccer](soccer/) | Soccer match events — open event data for professional football matches | `soccer_competitions`, `soccer_events`, `soccer_matches`, `soccer_players`, `soccer_tags`, `soccer_teams` | cron `0 6 1 * *` |
+| [somafm](somafm/) | SomaFM — nine days of playlists, every channel | `somafm_channels`, `somafm_plays` | static |
 | [spot_prices](spot_prices/) | Spot instance prices — what a discarded server-hour cost on AWS, Azure and GCP since 2014 | `spot_placement_scores`, `spot_prices`, `spot_prices_sources` | cron `*/5 * * * *` |
 | [sra](sra/) | Sequence Read Archive — what the world has sequenced | `sra_accessions`, `sra_runs`, `sra_snapshots` | cron `0 10 * * *` |
 | [ssb_sf1](ssb_sf1/) | Star Schema Benchmark at scale factor 1 | `ssb_sf1_customer`, `ssb_sf1_date`, `ssb_sf1_lineorder`, `ssb_sf1_lineorder_flat`, `ssb_sf1_part`, `ssb_sf1_supplier` | static |
