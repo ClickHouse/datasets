@@ -153,7 +153,9 @@ omat24_load_archive() {
 
     export OMAT24_SPLIT="$split" OMAT24_SUBSET="$subset"
     set +e
-    curl -fsS -A "$OMAT24_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 "$url" \
+    # HTTP/1.1: over HTTP/2 the CDN reset a multi-gigabyte stream mid-transfer (curl 92,
+    # PROTOCOL_ERROR), and a broken stream costs a re-download from byte zero.
+    curl -fsS --http1.1 -A "$OMAT24_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 "$url" \
         | pigz -dc \
         | python3 -E -P "$DATASET_DIR/stream.py" --workdir "$work" --done "$work/done" --batch-bytes "${OMAT24_BATCH_BYTES:-2147483648}" \
             ${OMAT24_MAX_FILES:+--max-files "$OMAT24_MAX_FILES"} \
@@ -185,13 +187,24 @@ omat24_run() {
         BEGIN { n = split(only, o, ","); for (i = 1; i <= n; i++) want[o[i]] = 1 }
         (only == "" || ($2 in want)) && (sp == "" || $1 == sp)')"
     [ -n "$list" ] || die "no tarballs selected"
-    # Smallest first, so that the validation files are in and checkable early.
-    printf '%s\n' "$list" | sort -k4,4n | DATASETS_NO_LOCK=1 xargs -P "$jobs" -L 1 "$SCRIPT_PATH" --unit \
-        || warn "at least one tarball failed; see above"
-    local missing
-    missing="$(printf '%s\n' "$list" | while read -r split subset _ _; do
-        [ "$(ch_query "SELECT count() FROM \`$DB\`.omat24_archives FINAL WHERE split = '$split' AND subset = '$subset'")" != 0 ] || echo "$split/$subset"
-    done)"
+    # Up to OMAT24_PASSES passes, each over the tarballs not yet recorded in omat24_archives. The
+    # CDN breaks off a long download now and then (an HTTP/2 PROTOCOL_ERROR, a short gzip stream:
+    # four of eleven train tarballs on the first production run, 2026-11-29), and a tarball resumes
+    # by skipping the files already loaded, so another pass is the cure. A pass over only the
+    # pending ones, because a complete tarball would otherwise be streamed through again.
+    local pending="$list" missing pass passes="${OMAT24_PASSES:-3}"
+    for ((pass = 1; pass <= passes; pass++)); do
+        # Smallest first, so that the validation files are in and checkable early.
+        printf '%s\n' "$pending" | sort -k4,4n | DATASETS_NO_LOCK=1 xargs -P "$jobs" -L 1 "$SCRIPT_PATH" --unit \
+            || warn "at least one tarball failed in pass $pass of $passes; see above"
+        pending="$(printf '%s\n' "$list" | while read -r split subset path size; do
+            [ "$(ch_query "SELECT count() FROM \`$DB\`.omat24_archives FINAL WHERE split = '$split' AND subset = '$subset'")" != 0 ] \
+                || echo "$split $subset $path $size"
+        done)"
+        [ -n "$pending" ] && [ -z "${OMAT24_MAX_FILES:-}" ] || break
+        [ "$pass" = "$passes" ] || log "pass $pass left $(grep -c . <<<"$pending") tarball(s) incomplete; resuming them"
+    done
+    missing="$(awk '{print $1 "/" $2}' <<<"$pending")"
     [ -z "$missing" ] || [ -n "${OMAT24_MAX_FILES:-}" ] || die "not complete: $(echo $missing)"
     log "done"
 }

@@ -138,7 +138,8 @@ oc_load_archive() {
     local decompress=(cat)
     [ "$comp" = gzip ] && decompress=(pigz -dc)
     set +e
-    curl -fsS -A "$OC_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 -r "$offset-" "$url" \
+    # HTTP/1.1: over HTTP/2 the CDN reset multi-gigabyte omat24 streams mid-transfer (curl 92).
+    curl -fsS --http1.1 -A "$OC_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 -r "$offset-" "$url" \
         | "${decompress[@]}" \
         | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
             --base-offset "$offset" --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
@@ -219,11 +220,22 @@ oc_run() {
         printf '%s %s %s %s %s %s %s\n' "$(curl -fsSI -A "$OC_UA" "$OC_BASE/$path" | awk 'tolower($1) == "content-length:" {gsub("\r", ""); print $2}')" \
             "$project" "$source" "$split" "$kind" "$comp" "$path"
     done <<<"$list" | sort -n | cut -d' ' -f2-)"
-    printf '%s\n' "$sized" | DATASETS_NO_LOCK=1 xargs -P "$jobs" -L 1 "$SCRIPT_PATH" --unit \
-        || warn "at least one archive failed; see above"
-    missing="$(while read -r _ source _; do
-        [ "$(ch_query "SELECT count() FROM \`$DB\`.open_catalyst_archives FINAL WHERE source = '$source'")" != 0 ] || echo "$source"
-    done <<<"$list")"
+    # Up to OC_PASSES passes, each over the archives not yet recorded in open_catalyst_archives:
+    # the CDN breaks off a long download now and then (omat24 lost four of eleven tarballs to it on
+    # 2026-11-29), and every archive resumes, so another pass is the cure. Only the pending ones,
+    # because a complete archive would otherwise be streamed through again.
+    local pending="$sized" pass passes="${OC_PASSES:-3}"
+    for ((pass = 1; pass <= passes; pass++)); do
+        printf '%s\n' "$pending" | DATASETS_NO_LOCK=1 xargs -P "$jobs" -L 1 "$SCRIPT_PATH" --unit \
+            || warn "at least one archive failed in pass $pass of $passes; see above"
+        pending="$(while read -r project source rest; do
+            [ "$(ch_query "SELECT count() FROM \`$DB\`.open_catalyst_archives FINAL WHERE source = '$source'")" != 0 ] \
+                || echo "$project $source $rest"
+        done <<<"$sized")"
+        [ -n "$pending" ] && [ -z "${OC_MAX_MEMBERS:-}" ] || break
+        [ "$pass" = "$passes" ] || log "pass $pass left $(grep -c . <<<"$pending") archive(s) incomplete; resuming them"
+    done
+    missing="$(awk '{print $2}' <<<"$pending")"
     [ -z "$missing" ] || [ -n "${OC_MAX_MEMBERS:-}" ] || die "not complete: $(echo $missing)"
     log "done"
 }
