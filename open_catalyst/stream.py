@@ -375,7 +375,10 @@ def main():
                 batch = open(os.path.join(a.workdir, 'batch-%05d.tsv' % seq), 'w')
             batch.write(text)
             bf += frames
-            bm += 1
+            # Only members with frames: insert-batch checks this against uniqExact(member) of what
+            # it staged, and an empty member leaves no row behind (the same trap omat24 hit).
+            if frames:
+                bm += 1
             bb += len(text)
             stats['members'] += 1
             stats['frames'] += frames

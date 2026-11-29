@@ -105,7 +105,11 @@ def load_member(name, path):
     if expect is not None and expect != n:
         raise SystemExit('stream.py: %s has %d rows, nextid says %d' % (name, n, expect))
     batch_rows += n
-    batch_files += 1
+    # Only files with rows: insert-batch.sh checks this against uniqExact(source_file) of what it
+    # staged, and an empty LMDB (the train tarballs have some; the val ones the smoke test used do
+    # not) leaves no source_file behind. Counting it failed every batch that held one.
+    if n:
+        batch_files += 1
     return n
 
 tf = tarfile.open(fileobj=sys.stdin.buffer, mode='r|')
