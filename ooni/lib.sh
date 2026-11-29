@@ -211,12 +211,13 @@ ooni_load_export() {
 # 3. Days from the API
 ################################################################################
 
-# ooni_plan_api_days: day<TAB>expected for every day to fetch. A day's holding is the larger of
-# what an API load left there (both sources, counted after the load) and what the export files
-# held for it - never a scan of ooni_fastpath itself.
+# ooni_plan_api_days: day<TAB>expected for every day to fetch. A day's holding is the largest of
+# what an API load left there (both sources, counted after the load), the rows the API returned
+# for it (which can exceed the measurements where OONI's table holds duplicates - see
+# ooni_load_api_day) and what the export files held for it - never a scan of ooni_fastpath itself.
 ooni_plan_api_days() {
     ch_query "
-        WITH api AS (SELECT day, max(day_rows) AS api_rows, max(loaded_at) AS last
+        WITH api AS (SELECT day, max(day_rows) AS api_rows, max(source_rows) AS api_returned, max(loaded_at) AS last
                      FROM \`$DB\`.ooni_loads FINAL WHERE kind = 'api_day' GROUP BY day),
              exp AS (SELECT day, sum(rows) AS export_rows
                      FROM \`$DB\`.ooni_loads FINAL WHERE kind = 'export_day' GROUP BY day)
@@ -225,7 +226,7 @@ ooni_plan_api_days() {
         LEFT JOIN api ON api.day = c.day
         LEFT JOIN exp ON exp.day = c.day
         WHERE c.day < today() AND c.measurement_count > 0
-          AND greatest(api.api_rows, exp.export_rows) < c.measurement_count
+          AND greatest(api.api_rows, api.api_returned, exp.export_rows) < c.measurement_count
               * if(c.day >= today() - $OONI_SETTLE_DAYS, 0.999, $OONI_DAY_COMPLETE)
           AND NOT (api.last > '1970-01-02' AND toDate(api.last) >= c.day + $OONI_SETTLE_DAYS)
         ORDER BY c.day
@@ -251,7 +252,7 @@ ooni_api_get() {
 
 # ooni_load_api_day <day> <expected>
 ooni_load_api_day() {
-    local day="$1" expected="$2" next dir url page=0 n stage got uniq before after
+    local day="$1" expected="$2" next dir url page=0 n returned=0 stage got uniq before after
     [ ! -e "$WORK_DIR/stop" ] || return 0
     next="$(date_add "$day" '1 DAY')"
     dir="$WORK_DIR/api/$day"; rm -rf "$dir"; mkdir -p "$dir"
@@ -264,6 +265,7 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 r = d["results"]
 print(len(r), (d["metadata"].get("next_url") or "") if r else "")' "$dir/page-$(printf %05d "$page").json")
+        returned=$((returned + n))
         [ "$n" -gt 0 ] || rm -f "$dir/page-$(printf %05d "$page").json"
         # Cannot happen unless the cursor goes round in circles; a day is ~20 pages.
         [ "$page" -lt 1000 ] || { warn "api/$day: 1000 pages and no end"; rm -rf "$dir"; ooni_fail "api/$day"; return 1; }
@@ -296,11 +298,19 @@ print(len(r), (d["metadata"].get("next_url") or "") if r else "")' "$dir/page-$(
             warn "api/$day: parse failed"; ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; ooni_fail "api/$day"; return 1
         fi
     fi
-    read -r got uniq < <(ch_query "SELECT countIf(toDate(measurement_start_time) = '$day'), uniqExactIf(measurement_uid, toDate(measurement_start_time) = '$day') FROM \`$DB\`.\`$stage\` FORMAT TSV")
-    # The API pages through the same table /aggregation counts. Far short of it is a cursor or a
-    # server going wrong mid-day, not late uploads.
-    if [ "$uniq" -lt "$(( expected * 95 / 100 ))" ]; then
-        warn "api/$day: the API returned $uniq measurements of the $expected it counts"
+    # Rows as the API returned them, counted off the pages: the staging table cannot say, because
+    # a ReplacingMergeTree collapses equal keys within each inserted block. The last page can hold
+    # a few rows stamped 00:00:00 the next day; they are left out of the table, not out of this.
+    got="$returned"
+    uniq="$(ch_query "SELECT uniqExactIf(measurement_uid, toDate(measurement_start_time) = '$day') FROM \`$DB\`.\`$stage\`")"
+    # The API pages through the same table /aggregation counts, so the rows it returns - not the
+    # distinct measurements - are what to hold against that count. They differ where OONI's own
+    # table holds a measurement more than once: on 2026-04-23, after an overnight outage, the
+    # backlog was processed about three times over and 17:00-18:00 UTC listed 315,341 rows for
+    # 109,898 measurements, so the day had 1,673,057 measurements for a count of 1,872,154. One row
+    # per measurement is kept. Far short in rows is a cursor or a server going wrong mid-day.
+    if [ "$got" -lt "$(( expected * 95 / 100 ))" ]; then
+        warn "api/$day: the API returned $got rows of the $expected it counts"
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"; rm -rf "$dir"; ooni_fail "api/$day"; return 1
     fi
     before="$(ch_query "SELECT count() FROM \`$DB\`.ooni_fastpath WHERE toDate(measurement_start_time) = '$day'")"
@@ -317,8 +327,8 @@ print(len(r), (d["metadata"].get("next_url") or "") if r else "")' "$dir/page-$(
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"
     rm -rf "$dir"
     ch_query "INSERT INTO \`$DB\`.ooni_loads (unit, kind, day, rows, source_rows, expected, day_rows)
-              VALUES ('api/$day', 'api_day', '$day', $((after - before)), $uniq, $expected, $after)"
-    log "api/$day: $((after - before)) new of $uniq returned, $after held, OONI counts $expected"
+              VALUES ('api/$day', 'api_day', '$day', $((after - before)), $got, $expected, $after)"
+    log "api/$day: $((after - before)) new of $uniq returned ($((got - uniq)) duplicate rows), $after held, OONI counts $expected"
 }
 
 ################################################################################
