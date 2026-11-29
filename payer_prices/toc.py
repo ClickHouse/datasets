@@ -184,11 +184,23 @@ def plan_row(prefix, p):
     return prefix + '\t' + '\t'.join(tsv(p.get(k)) for k in PLAN_KEYS) + '\t' + extra + '\n'
 
 
+# Query parameters that make a link a signed, expiring one: CloudFront (Anthem, Cigna), S3, Azure SAS.
+_signed = re.compile(r'(?i)[?&](signature|x-amz-signature|x-amz-credential|sig|key-pair-id|expires)=')
+# One signed link per file, for the HEAD that sizes it - the link without its signature is refused.
+SIGNED_SAMPLE = {}
+
+
 def file_row(prefix, file_type, f):
+    """A signed link is stored as its key only: its signature is a temporary access token, ~470
+    random bytes on every one of Anthem's references, worthless after a month and incompressible.
+    The documents as published, signatures and all, are kept in the raw archive."""
     if not isinstance(f, dict):
         f = {'location': f}
     loc = text(f.get('location'))
     key = url_key(loc)
+    if _signed.search(loc):
+        SIGNED_SAMPLE.setdefault(key, loc)
+        loc = ''
     name = key.rstrip('/').rsplit('/', 1)[-1]
     return prefix + '\t' + '\t'.join([file_type, tsv(f.get('description')), tsv(loc), tsv(key), tsv(name)]) + '\n'
 
@@ -304,9 +316,10 @@ def head(url):
     return 0, '', '', ''
 
 
-def files(source, edition, toc_tsv, listing_tsv, out, threads='16'):
+def files(source, edition, toc_tsv, listing_tsv, out, threads='16', signed_tsv='-'):
     # toc.tsv columns: source, edition, index_id, structure, file_type, description, file_url,
-    # file_key, file_name - escaped for TabSeparated, so unescaped here before use.
+    # file_key, file_name - escaped for TabSeparated, so unescaped here before use. file_url is
+    # empty for a signed link; signed_tsv has one usable link for each of those.
     refs, sample, ftype, name = {}, {}, {}, {}
     with open(toc_tsv) as f:
         for line in f:
@@ -315,9 +328,15 @@ def files(source, edition, toc_tsv, listing_tsv, out, threads='16'):
                 continue
             key = untsv(p[7])
             refs[key] = refs.get(key, 0) + 1
-            sample.setdefault(key, untsv(p[6]))
+            if key not in sample:
+                sample[key] = untsv(p[6]) or key
             ftype.setdefault(key, p[4])
             name.setdefault(key, untsv(p[8]))
+    if signed_tsv != '-' and os.path.exists(signed_tsv):
+        with open(signed_tsv) as f:
+            for line in f:
+                k, u = line.rstrip('\n').split('\t', 1)
+                sample[k] = u
     listed = {}
     if listing_tsv != '-' and os.path.exists(listing_tsv):
         with open(listing_tsv) as f:
@@ -342,16 +361,20 @@ def files(source, edition, toc_tsv, listing_tsv, out, threads='16'):
     print(f'{len(keys)} files, {len(todo)} sized by HEAD', file=sys.stderr)
 
 
-def parse_many(source, edition, docs_tsv, raw_key, toc_out, plans_out, idx_out):
+def parse_many(source, edition, docs_tsv, raw_key, toc_out, plans_out, idx_out, signed_out):
     """parse, for every line of docs_tsv: url, member, local path, fetched_at. UnitedHealthcare
-    has 68,757 index documents an edition; one process for all of them, not one each."""
+    has 68,757 index documents an edition; one process for all of them, not one each. signed_out
+    gets one signed link per file whose links are signed (key<TAB>link), for sizing it."""
     n = 0
     with open(docs_tsv) as f:
         for line in f:
             url, member, path, fetched = line.rstrip('\n').split('\t')
             parse(source, edition, url, member, path, fetched, raw_key, toc_out, plans_out, idx_out)
             n += 1
-    print(f'{n} documents', file=sys.stderr)
+    with open(signed_out, 'w') as o:
+        for k, u in SIGNED_SAMPLE.items():
+            o.write(k + '\t' + u + '\n')
+    print(f'{n} documents, {len(SIGNED_SAMPLE)} files with signed links', file=sys.stderr)
 
 
 def main():

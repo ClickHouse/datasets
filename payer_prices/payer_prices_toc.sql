@@ -19,7 +19,7 @@
 -- not just changes: plans move between files, files are renamed, and Anthem keeps only the
 -- current month online, so what is not captured that month is gone.
 --
--- file_url is the location as published, with any signature: Anthem's and Cigna's links are
+-- file_url is the location as published, except that a signed link is left empty: Anthem's and Cigna's links are
 -- signed CloudFront URLs, Anthem's expire after about a month. file_key is the same URL without its
 -- query string, which is what identifies a file; the same file_name on several of Anthem's state
 -- hosts is one object.
@@ -31,7 +31,7 @@ ATTACH TABLE datasets.payer_prices_toc UUID 'd018844f-ff34-55d7-a6dc-1b917bc4503
     structure UInt32 COMMENT '1-based position of the reporting structure in the index; payer_prices_plans.structure',
     file_type LowCardinality(String) COMMENT 'in_network or allowed_amount',
     description String COMMENT 'The file''s description in the index, if any',
-    file_url String COMMENT 'location as published, signature included',
+    file_url String COMMENT 'location as published; empty when the link is signed (Anthem, Cigna) - its signature expires and is in the raw archive',
     file_key String COMMENT 'location without its query string: the file''s identity',
     file_name String COMMENT 'The last path segment of file_key'
 )

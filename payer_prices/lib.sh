@@ -190,13 +190,13 @@ pp_collect() {
     done
 
     : > "$dir/toc.tsv"; : > "$dir/plans.tsv"; : > "$dir/indexes.jsonl"
-    pp_py parse-many "$source" "$edition" "$dir/parse.tsv" "$raw" "$dir/toc.tsv" "$dir/plans.tsv" "$dir/indexes.jsonl" \
+    pp_py parse-many "$source" "$edition" "$dir/parse.tsv" "$raw" "$dir/toc.tsv" "$dir/plans.tsv" "$dir/indexes.jsonl" "$dir/signed.tsv" \
         || { warn "$source: parsing failed"; return 1; }
     local bad
     bad="$(python3 -I -c 'import json,sys; print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["error"]))' "$dir/indexes.jsonl")"
     [ "$bad" = 0 ] || warn "$source $edition: $bad document(s) could not be read to the end; recorded with their error"
     pp_py files "$source" "$edition" "$dir/toc.tsv" "$( [ -s "$dir/listing.tsv" ] && echo "$dir/listing.tsv" || echo - )" \
-        "$dir/files.tsv" "$PP_HEAD_JOBS" || { warn "$source: sizing the files failed"; return 1; }
+        "$dir/files.tsv" "$PP_HEAD_JOBS" "$dir/signed.tsv" || { warn "$source: sizing the files failed"; return 1; }
 
     # The documents as downloaded, one archive per unit, before anything is recorded.
     if r2_configured; then
