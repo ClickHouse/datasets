@@ -35,10 +35,13 @@ assert_query "AFLOW, OQMD and the Materials Project are all present in size" "
 assert_query "all 64 first characters of entry_id are present, none under 150 k" "
     SELECT count() = 64 AND min(c) > 150000
     FROM (SELECT substring(entry_id, 1, 1) AS s, count() AS c FROM $T GROUP BY s)"
-# Units: lattice parameters are in angstrom (not metres) and gaps in eV (not joules).
+# Units: lattice parameters are in angstrom (not metres) and gaps in eV (not joules). A quantile,
+# not the max: NOMAD itself holds a few absurd gaps - ten `exciting` entries of one upload at 193
+# to 385 eV on 2026-11-29 (WR9cheV6SXwQbS9e4kOZm6dSdtoY is one), against a 99.9th percentile of
+# 7.6 eV. A wrong unit conversion would move the quantile by orders of magnitude.
 assert_query "lattice parameters are in angstrom and band gaps in eV" "
     SELECT medianIf(a, a > 0) BETWEEN 2 AND 30
-       AND maxIf(arrayMax(band_gaps), notEmpty(band_gaps)) BETWEEN 5 AND 100 FROM $T"
+       AND quantileIf(0.999)(arrayMax(band_gaps), notEmpty(band_gaps)) BETWEEN 3 AND 30 FROM $T"
 # An AFLOW ternary, published 2019-12-02: NbSrY2 in R3m (160).
 assert_query "_-J7kbg-kpZPm4LY9bMGMWTt15qd is AFLOW's NbSrY2 in R3m" "
     SELECT count() = 1 AND any(formula_hill) = 'NbSrY2' AND any(space_group_number) = 160
