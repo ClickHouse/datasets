@@ -16,7 +16,7 @@ ATTACH TABLE datasets.ooni_loads UUID 'ecfbb056-62e9-5cf9-b66e-85c4765f5155'
     day Date COMMENT 'For export_day and api_day; 1970-01-01 otherwise',
     file_size UInt64 COMMENT 'Bytes of the export file; 0 for api_day',
     rows UInt64 COMMENT 'Rows this load inserted',
-    source_rows UInt64 COMMENT 'For api_day: rows the API returned for the day',
+    source_rows UInt64 COMMENT 'For api_day: rows the API returned for the day - more than the measurements where OONI''s table holds one twice',
     expected UInt64 COMMENT 'For api_day: the day''s measurement_count in ooni_daily_counts at the time',
     day_rows UInt64 COMMENT 'For api_day: rows ooni_fastpath held for the day afterwards, from both sources',
     loaded_at DateTime DEFAULT now()
