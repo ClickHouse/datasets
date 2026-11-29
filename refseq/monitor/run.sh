@@ -7,18 +7,26 @@ dataset_init
 # total length per molecule type. Fetched each time, for the release the tables hold.
 STATS="$(curl -fsS "https://ftp.ncbi.nlm.nih.gov/refseq/release/release-statistics/" \
          | grep -oE 'RefSeq-release[0-9]+\.[0-9]+\.stats\.txt' | sort -u | tail -1)"
-S="$(curl -fsS "https://ftp.ncbi.nlm.nih.gov/refseq/release/release-statistics/$STATS" | awk '/^Directory: complete/{p=1} p' | head -12)"
-want() { awk -v k="$1" -F'\t' '$2 == k":" || $2 == k {print $(NF-1) "\t" $NF}' <<<"$S" | head -1; }
-check() { # <table> <stats label> [<extra records: the WGS masters, which have no length>]
-    local w n l extra="${3:-0}"
+S="$(curl -fsS "https://ftp.ncbi.nlm.nih.gov/refseq/release/release-statistics/$STATS" | awk '/^Directory: complete/{p=1} p && n++ < 12')"
+# (awk stops by itself: a head that closes the pipe early kills the script with SIGPIPE, exit 141.)
+want() { awk -v k="$1" -F'\t' '$2 == k":" || $2 == k {print $(NF-1) "\t" $NF; exit}' <<<"$S"; }
+# WGS master records (NZ_ABCD00000000) summarise a whole-genome-shotgun project; RefSeq's statistics
+# count them on a line of their own and leave them out of the totals, though their LOCUS line states
+# the project's length (484,775 masters, 2.1 T bp in release 238).
+MASTER="match(accession, '^[A-Z]{2}_[A-Z]{4,6}0{8,9}(\\.[0-9]+)?\$')"
+check() { # <table> <stats label> [<condition>]
+    local w n l cond="${3:-1}"
     w="$(want "$2")"; n="${w%%$'\t'*}"; l="${w##*$'\t'}"
     if [ -z "$n" ]; then monitor_fail "$1: no '$2' line in $STATS"; return; fi
-    assert_query "$1: $n records (+$extra) and $l bases/residues, as $STATS states" "
-        SELECT uniqExact(accession) = $n + $extra AND sum(length) = $l
-        FROM (SELECT accession, any(length) AS length FROM \`$DB\`.$1 GROUP BY accession)"
+    # count() and sum() over FINAL rather than uniqExact(): 514 M accessions do not fit the
+    # per-query memory limit, and FINAL merges duplicate rows while streaming.
+    assert_query "$1: $n records and $l bases/residues, as $STATS states" "
+        SELECT count() = $n AND sum(length) = $l FROM \`$DB\`.$1 FINAL WHERE $cond"
 }
+check refseq_genomic Genomic "NOT $MASTER"
 wgs="$(want 'Wgs master')"
-check refseq_genomic Genomic "${wgs%%$'\t'*}"
+assert_query "refseq_genomic: ${wgs%%$'\t'*} WGS master records, as $STATS states" "
+    SELECT count() = ${wgs%%$'\t'*} FROM \`$DB\`.refseq_genomic FINAL WHERE $MASTER"
 check refseq_rna RNA
 check refseq_protein Protein
 
