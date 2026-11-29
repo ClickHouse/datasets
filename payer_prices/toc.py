@@ -301,6 +301,10 @@ def uhc(blobs_json, urls_out, listing_out):
 
 
 def head(url):
+    # An index entry with no location at all is a fact about the index (HCSC Illinois has one,
+    # 2026-11) and is kept as a file with no size; there is nothing to ask.
+    if not re.match(r'^https?://', url or '', re.I):
+        return 0, '', '', ''
     req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': UA})
     for attempt in range(3):
         try:
