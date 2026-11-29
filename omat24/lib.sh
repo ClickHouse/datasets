@@ -149,23 +149,46 @@ omat24_load_archive() {
     done
     ch_query "SELECT DISTINCT source_file FROM \`$DB\`.omat24 WHERE split = '$split' AND subset = '$subset'" > "$work/done"
     have="$(grep -c . "$work/done" || true)"
-    log "$split/$subset: $have files already loaded, streaming $url ($((len / 1000000)) MB)"
+    log "$split/$subset: $have files already loaded; fetching $url ($((len / 1000000)) MB)"
+
+    # DOWNLOAD FIRST, THEN READ. This used to stream curl straight into the parser, and on the first
+    # production run (2026-11-29) the CDN broke off one long stream every ten minutes or so - an
+    # HTTP/2 PROTOCOL_ERROR, or a body that simply ended early - which cost five train tarballs in
+    # under half an hour. A gzip stream cannot be resumed in the middle, so every break meant
+    # downloading the tarball again from byte zero, and a tarball bigger than about ten minutes of
+    # transfer could never finish. Here the file is fetched with byte-range resume beside the work
+    # directory (which is wiped on each attempt, the download is not), and deleted once the
+    # tarball is recorded complete. The sidecar holds the size and date the partial file belongs
+    # to, so a re-released tarball does not get its new bytes appended to the old ones.
+    local tgz="$WORK_DIR/$tag.tar.gz" size tries=0
+    if [ "$(cat "$tgz.src" 2>/dev/null)" != "$len $mod" ]; then
+        rm -f "$tgz"
+        printf '%s\n' "$len $mod" > "$tgz.src"
+    fi
+    while :; do
+        size="$(stat -c %s "$tgz" 2>/dev/null || echo 0)"
+        [ "$size" -lt "$len" ] || break
+        tries=$((tries + 1))
+        [ "$tries" -le "${OMAT24_DOWNLOAD_TRIES:-50}" ] \
+            || die "$split/$subset: the download is stuck at $size of $len bytes after $((tries - 1)) attempts"
+        [ "$tries" = 1 ] || { log "$split/$subset: the download broke off at $size of $len bytes; resuming"; sleep 15; }
+        curl -fsS --http1.1 -A "$OMAT24_UA" -C - --speed-limit 1000000 --speed-time 300 -o "$tgz" "$url" || true
+    done
+    [ "$size" = "$len" ] || die "$split/$subset: downloaded $size bytes, the server said $len"
 
     export OMAT24_SPLIT="$split" OMAT24_SUBSET="$subset"
     set +e
-    # HTTP/1.1: over HTTP/2 the CDN reset a multi-gigabyte stream mid-transfer (curl 92,
-    # PROTOCOL_ERROR), and a broken stream costs a re-download from byte zero.
-    curl -fsS --http1.1 -A "$OMAT24_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 "$url" \
-        | pigz -dc \
+    pigz -dc "$tgz" \
         | python3 -E -P "$DATASET_DIR/stream.py" --workdir "$work" --done "$work/done" --batch-bytes "${OMAT24_BATCH_BYTES:-2147483648}" \
             ${OMAT24_MAX_FILES:+--max-files "$OMAT24_MAX_FILES"} \
             --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
     local st=("${PIPESTATUS[@]}")
     set -e
-    # With --max-files python stops early and curl/pigz die of SIGPIPE; that is the smoke test.
-    if [ "${st[2]}" != 0 ]; then die "$split/$subset: stream.py failed (exit ${st[2]})"; fi
-    if [ -z "${OMAT24_MAX_FILES:-}" ] && { [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ]; }; then
-        die "$split/$subset: the download broke off (curl ${st[0]}, pigz ${st[1]}); rerun to resume"
+    # With --max-files python stops early and pigz dies of SIGPIPE; that is the smoke test.
+    if [ "${st[1]}" != 0 ]; then die "$split/$subset: stream.py failed (exit ${st[1]})"; fi
+    if [ -z "${OMAT24_MAX_FILES:-}" ] && [ "${st[0]}" != 0 ]; then
+        rm -f "$tgz" "$tgz.src"
+        die "$split/$subset: the downloaded tarball does not decompress (pigz ${st[0]}); deleted it, rerun to fetch it again"
     fi
     stats="$(cat "$work/stats")"
     log "$split/$subset: $stats"
@@ -176,7 +199,7 @@ omat24_load_archive() {
     [ "$rows" = "$expect" ] || die "$split/$subset: $rows rows in the table, the README says $expect"
     ch_query "INSERT INTO \`$DB\`.omat24_archives VALUES ('$split', '$subset', '$url', $len, '$mod', $files, $rows, now())"
     log "$split/$subset: complete, $rows rows from $files files"
-    rm -rf "$work"
+    rm -rf "$work" "$tgz" "$tgz.src"
 }
 
 # Every tarball, OMAT24_JOBS at a time (default 2: the rows are wide and the writer's memory is

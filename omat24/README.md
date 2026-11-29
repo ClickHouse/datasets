@@ -103,13 +103,15 @@ LMDB database whose values are **zlib-compressed JSON** of an ASE DB row — not
 numpy encoding in any file read so far — so nothing of the fairchem or ASE stack is needed: the
 Python `lmdb` module opens the file, `zlib` unpacks the value, and ClickHouse parses the JSON.
 
-`stream.py` reads a tarball straight off the download, copies one LMDB file at a time to the
-working directory (LMDB needs random access), and writes batches of about 2 GB that a background
-thread hands to `insert-batch.sh`; each batch goes through its own staging table and is checked
-against the rows the stream sent before it is moved in. What is already loaded is decided from
-`omat24` itself, by file, so a rerun after any failure carries on where it stopped and never loads
-a file twice. A gzip stream cannot be entered in the middle, so a resumed tarball is downloaded
-again from the start (the largest is 34 GB) with the loaded files skipped as they pass.
+Each tarball is first downloaded to local disk with byte-range resume (the largest is 34 GB, two
+at a time), because the CDN breaks off long transfers every few minutes and a gzip stream cannot be
+entered in the middle: reading straight off the network, as the first version did, lost five
+tarballs in half an hour on the first production run. `stream.py` then reads the local tarball,
+copies one LMDB file at a time to the working directory (LMDB needs random access), and writes
+batches of about 2 GB that a background thread hands to `insert-batch.sh`; each batch goes through
+its own staging table and is checked against the rows the stream sent before it is moved in. What
+is already loaded is decided from `omat24` itself, by file, so a rerun after any failure carries on
+where it stopped and never loads a file twice. The tarball is deleted once it is recorded complete.
 
 Expected full load: download-bound, two tarballs at a time at the ~50 MB/s one connection to
 `dl.fbaipublicfiles.com` gets, so about an hour of transfer and two to four hours in all.
