@@ -30,6 +30,12 @@ CH_BASE="${CH_BASE:-https://download.companieshouse.gov.uk}"
 CH_UA="${CH_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 CH_INSERT_ARGS_DEFAULT=(--min_insert_block_size_rows 1000000 --min_insert_block_size_bytes 536870912 --max_insert_threads 1)
 
+# ch_insert_local reads CH_INSERT_ARGS, and it has to be set as an array statement: bash cannot pass
+# an array as a per-command prefix (`CH_INSERT_ARGS=(...) cmd`), which arrives as the literal string
+# "(--min_insert...)" and failed the first writer run on 2026-11-29 with a ClickHouse syntax error.
+# Every insert in this dataset wants the same settings.
+CH_INSERT_ARGS=("${CH_INSERT_ARGS_DEFAULT[@]}")
+
 # ch_page <page> - a page of the download site. The site answers a "Service Unavailable" page
 # with HTTP 200 while it is down (seen for most of 2026-11-28 on en_output.html), so the page is
 # returned as it is and the caller decides from its links whether it is the real one.
@@ -296,13 +302,13 @@ ch_psc_run() {
     [ "$n_other" = 0 ] || die "psc: $n_other records of a kind this loader does not know; look at data.kind"
 
     staging="$(create_staging companies_house_psc)"
-    CH_INSERT_ARGS=("${CH_INSERT_ARGS_DEFAULT[@]}") ch_insert_local "$staging" "$(ch_psc_select "$src" "$snap")" \
+    ch_insert_local "$staging" "$(ch_psc_select "$src" "$snap")" \
         || die "psc: the load failed"
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staging\`")"
     [ "$rows" = "$t_psc" ] || die "psc: staged $rows of the $t_psc PSC records the file states"
 
     staging="$(create_staging companies_house_psc_statements)"
-    CH_INSERT_ARGS=("${CH_INSERT_ARGS_DEFAULT[@]}") ch_insert_local "$staging" "$(ch_psc_statements_select "$src" "$snap")" \
+    ch_insert_local "$staging" "$(ch_psc_statements_select "$src" "$snap")" \
         || die "psc: the statements load failed"
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staging\`")"
     [ "$rows" = "$((t_st + t_ex))" ] || die "psc: staged $rows of the $((t_st + t_ex)) statements and exemptions the file states"
@@ -344,7 +350,7 @@ ch_company_run() {
     [ "$blank" = 0 ] || log "companies: skipping $blank blank line(s)"
 
     staging="$(create_staging companies_house_companies)"
-    CH_INSERT_ARGS=("${CH_INSERT_ARGS_DEFAULT[@]}") ch_insert_local "$staging" "$(ch_company_select "$WORK_DIR/src/x/$member" "$snap")" \
+    ch_insert_local "$staging" "$(ch_company_select "$WORK_DIR/src/x/$member" "$snap")" \
         || die "companies: the load failed"
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staging\`")"
     [ "$rows" = "$lines" ] || die "companies: staged $rows of the $lines rows in the file"
