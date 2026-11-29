@@ -133,16 +133,16 @@ cp_prepare() {
     done
 }
 
-# Every insert of a unit into a table of the dataset is one INSERT ... SELECT with these settings
-# and a token naming the unit and the table. A block is a part, committed or not as a whole, and the
-# server remembers the token of each committed block (block n is <token>_<n>), so the same INSERT run
-# again skips the blocks already in and adds the rest. That holds only if the blocks come out the
-# same every time: one reading thread, a read in sort order, blocks cut by row count alone, and
-# stages whose parts never merge (rows with equal keys come out in the order of their parts).
-# Measured on the writer 2026-11-28: 300 M rows in 270 parts, the insert killed after 10 blocks and
-# run again - exactly 300 M distinct rows; a third run added nothing. Also checked on the R2 disk.
-CP_INSERT_SETTINGS="max_threads = 1, max_insert_threads = 1, max_block_size = 65536, optimize_read_in_order = 1,
-    min_insert_block_size_rows = ${CLICKPY_PART_ROWS:-8388608}, min_insert_block_size_bytes = 0"
+# Every insert of a unit into a table of the dataset is an INSERT ... SELECT carrying a token that
+# names the unit, the table and (for the raw rows) the slice. A block is a part, committed or not as
+# a whole, and the server remembers the token of each committed block (block n is <token>_<n>), so
+# the same INSERT run again skips the blocks already in and adds the rest. That holds only if the
+# blocks come out the same every time: one reading thread, a read in sort order, blocks cut by row
+# count alone, and stages whose parts never merge (rows with equal keys come out in the order of
+# their parts). Measured on the writer 2026-11-28: 300 M rows in 270 parts, the insert killed after
+# 10 blocks and run again - exactly 300 M distinct rows; a third run added nothing. Also checked on
+# the R2 disk. CLICKPY_PART_ROWS and CLICKPY_SLICE_PART_ROWS cut the blocks, so changing either
+# while a unit is half inserted would make its retry duplicate rows.
 
 # cp_load_unit <id> <lo> <hi> <from> <to>
 #
@@ -153,11 +153,11 @@ CP_INSERT_SETTINGS="max_threads = 1, max_insert_threads = 1, max_block_size = 65
 #           from them into a stage of its own and checked to sum to the raw count. Then the unit is
 #           marked VERIFIED. Nothing of the dataset is touched, so a failure here costs only the
 #           stages, which the next attempt drops.
-#   insert: each stage goes into its table with one deduplicated INSERT (CP_INSERT_SETTINGS),
-#           aggregates first and raw rows last; the table's rows in the unit's range are then
-#           counted against the stage and the table is marked. An insert broken off is simply run
-#           again and adds only what is missing. When all are in, the unit is marked DONE and its
-#           stages are dropped.
+#   insert: each aggregate stage goes into its table with one deduplicated INSERT, and the raw stage
+#           with CLICKPY_SLICES of them over fixed ranges, all side by side; each table's rows in the
+#           unit's range are then counted against the stage and the table is marked. An insert
+#           broken off is simply run again and adds only what is missing. When all are in, the unit
+#           is marked DONE and its stages are dropped.
 #
 # The stages are local because the dataset's disk is R2, and on R2 everything a stage needs is
 # slow: on 2026-11-28 a unit of 863 M rows staged there spent 10 min in OPTIMIZE, 5-6 min on each
@@ -212,19 +212,70 @@ cp_load_unit() {
             [ "$have" = "$got" ] || { warn "unit $id: $t sums to $have, the raw rows are $got"; return 1; }
         done
         for t in $(cp_tables); do rm -f "${in_dir:?}/${id:?}.$t"; done
-        printf '%s\n' "$got" > "$ok_dir/$id"
+        # The raw rows go in as CLICKPY_SLICES inserts side by side, each a range of the stage's
+        # (project, date) cut at equal row counts. The cut points are taken once, here, and kept in
+        # the verified mark beside the row count, so a retry cuts exactly where the first run did.
+        local n_sl="${CLICKPY_SLICES:-4}"
+        {
+            printf '%s\n' "$got"
+            [ "$n_sl" -le 1 ] || ch_query "
+                SELECT hex(project), date FROM (
+                    SELECT project, date, rowNumberInAllBlocks() AS r
+                    FROM (SELECT project, date FROM \`$CP_WORK_DB\`.\`$raw\` ORDER BY project, date))
+                WHERE r IN (SELECT intDiv($got * number, $n_sl) FROM numbers(1, $n_sl - 1))
+                ORDER BY project, date FORMAT TSV"
+        } > "$ok_dir/$id.tmp" || { warn "unit $id: could not cut the raw rows into slices"; return 1; }
+        mv "$ok_dir/$id.tmp" "$ok_dir/$id"
     fi
 
-    got="$(cat "$ok_dir/$id")"
-    for t in $(cp_tables | tail -n +2) clickpy_pypi; do
+    got="$(head -1 "$ok_dir/$id")"
+    local jobs_list=() b=() k
+    mapfile -t b < <(tail -n +2 "$ok_dir/$id")
+    for t in $(cp_tables); do
         [ ! -e "$in_dir/$id.$t" ] || continue
         s="$(cp_stage "$t" "$id")"
         table_exists_in "$CP_WORK_DB" "$s" \
             || die "unit $id: verified, but its stage $CP_WORK_DB.$s is gone; $t may hold part of the unit - repair by hand"
-        key="$(cp_key "$t")"
-        ch_query "INSERT INTO \`$DB\`.\`$t\` SELECT * FROM \`$CP_WORK_DB\`.\`$s\` ORDER BY $key
-                  SETTINGS $CP_INSERT_SETTINGS, insert_deduplication_token = 'clickpy:$id:$t'" \
-            || { warn "unit $id: inserting into $t failed; the next attempt adds what is missing"; return 1; }
+        if [ "$t" != clickpy_pypi ] || [ ${#b[@]} -eq 0 ]; then
+            # One insert for the table, as it always was: a mark with no cut points was written
+            # before the slices existed, and its unit may be half inserted under this token.
+            jobs_list+=("$t||clickpy:$id:$t|${CLICKPY_PART_ROWS:-8388608}")
+        else
+            for (( k = 0; k <= ${#b[@]}; k++ )); do
+                local c=""
+                [ "$k" = 0 ] || c="(project, date) >= (unhex('${b[k-1]%%$'\t'*}'), toDate('${b[k-1]#*$'\t'}'))"
+                [ "$k" = ${#b[@]} ] || c="${c:+$c AND }(project, date) < (unhex('${b[k]%%$'\t'*}'), toDate('${b[k]#*$'\t'}'))"
+                jobs_list+=("$t|$c|clickpy:$id:$t:$k|${CLICKPY_SLICE_PART_ROWS:-4194304}")
+            done
+        fi
+    done
+
+    # Side by side, at most CLICKPY_INSERT_PARALLEL at a time. One insert into R2 runs at ~0.54 M
+    # rows/s whatever the machine has spare - unit p19 on 2026-11-29: 31 min for 1.0 B raw rows,
+    # then 16 min for the ten aggregates one after another, against 6.4 min to copy it from Cloud
+    # - so the insert phase is many single-threaded inserts at once, each still deterministic.
+    # Waited for by PID, not with `wait -n`: that reaps any child of the shell, and a caller's
+    # unrelated background job ending badly would read as a failed insert.
+    local spec_j where token rows failed=0 pids=() p alive
+    for spec_j in "${jobs_list[@]}"; do
+        IFS='|' read -r t where token rows <<<"$spec_j"
+        while :; do
+            alive=0; for p in "${pids[@]}"; do ! kill -0 "$p" 2>/dev/null || alive=$((alive + 1)); done
+            [ "$alive" -ge "${CLICKPY_INSERT_PARALLEL:-4}" ] || break
+            sleep 2
+        done
+        s="$(cp_stage "$t" "$id")"; key="$(cp_key "$t")"
+        ch_query "INSERT INTO \`$DB\`.\`$t\` SELECT * FROM \`$CP_WORK_DB\`.\`$s\` ${where:+WHERE $where} ORDER BY $key
+                  SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 65536, optimize_read_in_order = 1,
+                           min_insert_block_size_rows = $rows, min_insert_block_size_bytes = 0,
+                           insert_deduplication_token = '$token'" </dev/null &
+        pids+=("$!")
+    done
+    for p in "${pids[@]}"; do wait "$p" || failed=1; done
+    [ "$failed" = 0 ] || { warn "unit $id: an insert failed; the next attempt adds what is missing"; return 1; }
+
+    for t in $(cp_tables); do
+        [ ! -e "$in_dir/$id.$t" ] || continue
         if [ "$t" = clickpy_pypi ]; then
             have="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")"
         else
