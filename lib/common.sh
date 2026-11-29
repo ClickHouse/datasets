@@ -193,6 +193,10 @@ dataset_init() {
             monitor)     acquire_lock monitor ;;
             pagecounts)  acquire_lock pagecounts ;;
             images)      acquire_lock images ;;
+            # payer_prices/rates loads the insurers' rate files - hours to days - while the daily
+            # update collects their indexes, which must not wait: Anthem keeps only the current
+            # month online. Different tables, its own lock.
+            rates)       acquire_lock rates ;;
             *)           acquire_lock write ;;
         esac
     else

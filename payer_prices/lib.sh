@@ -232,9 +232,165 @@ pp_insert() {
 
 pp_run() {
     local s failed=0
+    # Added 2026-11-29, after the table was first created: the rate loader needs a URL that
+    # downloads each file, and for a signed link that is not file_key.
+    ch_query "ALTER TABLE \`$DB\`.payer_prices_files ADD COLUMN IF NOT EXISTS download_url String" >/dev/null
     for s in $PP_SOURCES; do
         pp_collect "$s" || failed=$((failed + 1))
     done
     [ "$failed" = 0 ] || die "$failed source(s) failed; the rest are recorded (rerun to retry)"
     log "done"
+}
+
+# ----------------------------------------------------------------------------------------------
+# Phase 2: the in-network rate files themselves.
+#
+# tic2tsv (C, compiled on first use) streams one file - curl | gzip -dcf | tic2tsv - into three
+# concurrent INSERTs through named pipes, so a file of hundreds of gigabytes of JSON never touches
+# the disk. A unit is one file of one source's edition; payer_prices_rate_files is the ledger,
+# written last. The rows of a unit that died are found by file_id, which leads every sort key, and
+# deleted before it is loaded again - not dropped by part name, because a big file takes long
+# enough for its first parts to be merged away before it fails.
+#
+# Every in-network file of a source's latest edition is loaded: each edition is a full snapshot.
+# PP_RATE_SOURCES chooses the sources; the large insurers need a fleet and are not on by default.
+
+PP_RATE_SOURCES="${PP_RATE_SOURCES:-centene cigna}"
+PP_RATE_JOBS="${PP_RATE_JOBS:-2}"   # files at once: three inserts each, on a writer whose memory every session shares
+
+pp_tic2tsv() {
+    local bin="$WORK_DIR/tic2tsv" src="$DATASET_DIR/tic2tsv.c"
+    if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
+        gcc -O2 -o "$bin.$$" "$src" && mv -f "$bin.$$" "$bin" || die "could not compile tic2tsv"
+    fi
+    echo "$bin"
+}
+
+pp_file_id() {
+    python3 -I -c 'import hashlib,sys; print(int.from_bytes(hashlib.sha256("\0".join(sys.argv[1:4]).encode()).digest()[:8], "big"))' "$1" "$2" "$3"
+}
+
+pp_rate_undo() {
+    local fid="$1" tbl
+    for tbl in payer_prices_items payer_prices_rates payer_prices_providers; do
+        if [ "$(ch_query "SELECT count() FROM \`$DB\`.$tbl WHERE file_id = $fid")" != 0 ]; then
+            ch_query "DELETE FROM \`$DB\`.$tbl WHERE file_id = $fid" || warn "could not delete file $fid from $tbl"
+        fi
+    done
+}
+
+# pp_rate_file <source> <edition> <file_key> - one unit
+pp_rate_file() {
+    local source="$1" edition="$2" key="$3" fid url dir bin t0 t1 st i1 i2 i3
+    fid="$(pp_file_id "$source" "$edition" "$key")"
+    if [ "$(ch_query "SELECT count() FROM \`$DB\`.payer_prices_rate_files WHERE source = '$source' AND edition = '$edition' AND file_key = {k:String}" --param_k="$key")" != 0 ]; then
+        return 0
+    fi
+    url="$(ch_query "SELECT any(if(download_url != '', download_url, file_key)) FROM \`$DB\`.payer_prices_files WHERE source = '$source' AND edition = '$edition' AND file_key = {k:String}" --param_k="$key")"
+    [ -n "$url" ] || { warn "$key: not in payer_prices_files"; return 1; }
+    pp_rate_undo "$fid"
+    bin="$(pp_tic2tsv)"
+    dir="$WORK_DIR/rates/$fid"
+    rm -rf "$dir"; mkdir -p "$dir"
+    mkfifo "$dir/items" "$dir/rates" "$dir/providers"
+    local ins=(--max_insert_threads 1 --min_insert_block_size_rows 1048576 --min_insert_block_size_bytes 268435456)
+    ch "${ins[@]}" --query "INSERT INTO \`$DB\`.payer_prices_items FORMAT TabSeparated" < "$dir/items" 2>"$dir/items.err" & local p1=$!
+    ch "${ins[@]}" --query "INSERT INTO \`$DB\`.payer_prices_rates FORMAT TabSeparated" < "$dir/rates" 2>"$dir/rates.err" & local p2=$!
+    ch "${ins[@]}" --query "INSERT INTO \`$DB\`.payer_prices_providers FORMAT TabSeparated" < "$dir/providers" 2>"$dir/providers.err" & local p3=$!
+    t0="$(date +%s)"
+    set +e
+    curl -fsSL --retry 4 --retry-delay 10 --connect-timeout 30 --speed-limit 10000 --speed-time 600 -A "$PP_UA" "$url" \
+        | python3 -I -c '
+import hashlib, sys
+h = hashlib.sha256(); n = 0
+out = sys.stdout.buffer
+for chunk in iter(lambda: sys.stdin.buffer.read(1 << 20), b""):
+    h.update(chunk); n += len(chunk); out.write(chunk)
+out.flush()
+open(sys.argv[1], "w").write(f"{h.hexdigest()} {n}\n")' "$dir/digest" \
+        | gzip -dcf \
+        | "$bin" "$fid" "$dir/items" "$dir/rates" "$dir/providers" "$dir/summary.json" 2>"$dir/parse.err"
+    st=("${PIPESTATUS[@]}")
+    wait $p1; i1=$?; wait $p2; i2=$?; wait $p3; i3=$?
+    set -e
+    t1="$(date +%s)"
+    # curl, the digest or gzip failing is a download that did not complete: ours to retry.
+    if [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ] || { [ "${st[2]}" != 0 ] && [ "${st[3]}" != 3 ]; }; then
+        warn "$key: the stream broke (curl ${st[0]}, digest ${st[1]}, gzip ${st[2]}, tic2tsv ${st[3]}): $(tail -c 300 "$dir/parse.err" | tr "\n" " ") $(cat "$dir"/*.err 2>/dev/null | grep -o "Code: [0-9]*[^(]*" | head -n 1); will retry next run"
+        pp_rate_undo "$fid"; rm -rf "$dir"; return 1
+    fi
+    if [ "${st[3]}" != 0 ] && [ "${st[3]}" != 3 ]; then
+        warn "$key: tic2tsv failed (exit ${st[3]}): $(tail -c 300 "$dir/parse.err")"
+        pp_rate_undo "$fid"; rm -rf "$dir"; return 1
+    fi
+    local want_i want_r want_p
+    read -r want_i want_r want_p < <(python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["items"], m["prices"], m["provider_groups"])' "$dir/summary.json")
+    # An insert that received nothing fails with "No data to insert"; that is only an error when
+    # the parser wrote rows for it.
+    if { [ "$i1" != 0 ] && [ "$want_i" != 0 ]; } || { [ "$i2" != 0 ] && [ "$want_r" != 0 ]; } || { [ "$i3" != 0 ] && [ "$want_p" != 0 ]; }; then
+        warn "$key: an insert failed: $(cat "$dir"/*.err | tail -c 400)"
+        pp_rate_undo "$fid"; rm -rf "$dir"; return 1
+    fi
+    if [ "${st[3]}" = 3 ]; then
+        # The file's fault - invalid or truncated JSON: recorded with its error and no rows.
+        pp_rate_undo "$fid"
+    else
+        local got_i got_r got_p
+        got_i="$(ch_query "SELECT count() FROM \`$DB\`.payer_prices_items WHERE file_id = $fid")"
+        got_r="$(ch_query "SELECT count() FROM \`$DB\`.payer_prices_rates WHERE file_id = $fid")"
+        got_p="$(ch_query "SELECT count() FROM \`$DB\`.payer_prices_providers WHERE file_id = $fid")"
+        if [ "$got_i" != "$want_i" ] || [ "$got_r" != "$want_r" ] || [ "$got_p" != "$want_p" ]; then
+            warn "$key: wrote $got_i/$got_r/$got_p rows, the parser $want_i/$want_r/$want_p; undoing it"
+            pp_rate_undo "$fid"; rm -rf "$dir"; return 1
+        fi
+    fi
+    python3 -I -c '
+import json, sys, datetime
+m = json.load(open(sys.argv[1]))
+src, ed, key, fid, digest, secs = sys.argv[2:8]
+sha, nbytes = (digest.split() + ["", "0"])[:2]
+row = {k: m[k] for k in ("reporting_entity_name", "reporting_entity_type", "plan_name", "plan_id_type",
+       "plan_id", "plan_market_type", "last_updated_on", "version", "header_extra", "items", "rates",
+       "prices", "provider_groups", "provider_references", "json_bytes", "error")}
+if m["error"]:
+    for k in ("items", "rates", "prices", "provider_groups", "provider_references"):
+        row[k] = 0
+row.update(source=src, edition=ed, file_key=key, file_id=int(fid), file_name=key.rstrip("/").rsplit("/", 1)[-1],
+           bytes=int(nbytes), sha256=sha, seconds=float(secs),
+           loaded_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+print(json.dumps(row))' "$dir/summary.json" "$source" "$edition" "$key" "$fid" "$(cat "$dir/digest" 2>/dev/null)" "$((t1 - t0))" \
+        > "$dir/ledger.json"
+    ch --query "INSERT INTO \`$DB\`.payer_prices_rate_files FORMAT JSONEachRow" < "$dir/ledger.json" \
+        || { warn "$key: could not write the ledger row"; rm -rf "$dir"; return 1; }
+    log "$key: $(python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["items"], "items,", m["prices"], "prices,", m["provider_groups"], "provider groups,", round(m["json_bytes"]/1e9, 2), "GB of JSON", ("- " + m["error"]) if m["error"] else "")' "$dir/summary.json") in $((t1 - t0)) s"
+    rm -rf "$dir"
+}
+
+# pp_rates_run <worker script> - every pending in-network file of the latest edition of each source
+pp_rates_run() {
+    local script="$1" s edition queue="$WORK_DIR/rates-queue.tsv" n failed
+    : > "$queue"
+    for s in $PP_RATE_SOURCES; do
+        edition="$(ch_query "SELECT max(edition) FROM \`$DB\`.payer_prices_indexes WHERE source = '$s'")"
+        [ "$edition" != "1970-01-01" ] || { warn "$s: no edition collected yet"; continue; }
+        ch_query "
+            SELECT '$s', '$edition', file_key FROM \`$DB\`.payer_prices_files
+            WHERE source = '$s' AND edition = '$edition' AND file_type = 'in_network'
+              AND file_key NOT IN (SELECT file_key FROM \`$DB\`.payer_prices_rate_files WHERE source = '$s' AND edition = '$edition')
+            ORDER BY bytes DESC FORMAT TSVRaw" >> "$queue"
+    done
+    if [ -n "${PP_RATE_LIMIT:-}" ]; then          # smoke tests only: the first N files
+        head -n "$PP_RATE_LIMIT" "$queue" > "$queue.limit"; mv "$queue.limit" "$queue"
+    fi
+    n="$(wc -l < "$queue")"
+    log "rates: $n pending file(s) in $PP_RATE_SOURCES, $PP_RATE_JOBS at once"
+    [ "$n" != 0 ] || return 0
+    pp_tic2tsv >/dev/null
+    : > "$WORK_DIR/rates-failed.txt"
+    PP_FAILED_LIST="$WORK_DIR/rates-failed.txt"; export PP_FAILED_LIST
+    tr '\t' '\n' < "$queue" | DATASETS_NO_LOCK=1 xargs -r -d '\n' -n 3 -P "$PP_RATE_JOBS" \
+        sh -c '"$0" --file "$1" "$2" "$3" || echo "$3" >> "$PP_FAILED_LIST"' "$script"
+    failed="$(wc -l < "$WORK_DIR/rates-failed.txt")"
+    [ "$failed" = 0 ] || die "$failed file(s) failed to load; rerun to retry them"
+    log "rates: done"
 }

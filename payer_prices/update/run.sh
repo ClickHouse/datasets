@@ -13,4 +13,8 @@ dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse curl python3 zstd
 create_tables
-pp_run
+# The indexes first; a source that failed is retried tomorrow and the monitor flags an edition that
+# goes stale. Then the rate files of whatever is new, in rates/run.sh - exec'd, so it takes the
+# rates lock in place of this one and a rate load already running from yesterday is not doubled.
+( pp_run ) || warn "index collection had failures (see above); loading rate files anyway"
+exec "$DATASET_DIR/rates/run.sh"
