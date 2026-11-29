@@ -76,8 +76,11 @@ assert_query "column polygons are present and on Earth" "
     SELECT countIf(empty(geom) AND status_code = 'active') = 0
        AND countIf(arrayExists(p -> arrayExists(r -> arrayExists(c -> abs(c.1) > 180 OR abs(c.2) > 90, r), p), geom)) = 0
     FROM \`$DB\`.macrostrat_columns"
-assert_query "map polygons all have a geometry and a source" "
-    SELECT countIf(empty(geom)) = 0 AND countIf(source_id = 0) = 0 FROM \`$DB\`.macrostrat_map_polygons"
+# Macrostrat itself serves a few polygons with `"coordinates": []` - twelve on 2026-11-29, in
+# sources 177, 187 and 249 (map_id 3282796 is one) - and they are kept as served. A parse that
+# dropped geometries would empty far more than one in a hundred thousand.
+assert_query "map polygons all have a source, and all but a handful a geometry" "
+    SELECT countIf(empty(geom)) / count() < 0.00001 AND countIf(source_id = 0) = 0 FROM \`$DB\`.macrostrat_map_polygons"
 assert_query "map polygons' sources are in macrostrat_map_sources" "
     SELECT countIf(source_id NOT IN (SELECT source_id FROM \`$DB\`.macrostrat_map_sources)) / count() < 0.02
     FROM \`$DB\`.macrostrat_map_polygons"
