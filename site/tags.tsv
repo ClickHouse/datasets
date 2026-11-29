@@ -281,3 +281,4 @@ open_catalyst	science,materials
 oqmd	science,materials
 usgs_minerals	government,minerals,finance
 usgs_mrds	geo,government,minerals
+payer_prices	government,finance
