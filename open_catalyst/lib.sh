@@ -122,35 +122,99 @@ oc_load_archive() {
 
     tag="$(oc_tag "$source")"
     work="$WORK_DIR/$tag"
-    rm -rf "$work"; mkdir -p "$work"
-    for s in $(ch_query "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'open\\_catalyst\\_frames\\_stage\\_${tag}\\_%'"); do
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
-    done
-    ch_query "SELECT DISTINCT member FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'" > "$work/done"
-    have="$(grep -c . "$work/done" || true)"
-    offset=0
-    if [ "$comp" = tar ] && [ "$have" -gt 0 ]; then
-        offset="$(ch_query "SELECT max(archive_offset) FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'")"
+
+    # THE CDN BREAKS OFF LONG TRANSFERS. On 2026-11-29 omat24, from the same host, lost a stream
+    # roughly every ten minutes (HTTP/2 PROTOCOL_ERROR, or a body that just ended), and the
+    # largest archives here take hours. Two remedies, by compression:
+    #
+    # - gzip cannot be entered in the middle, so a broken stream used to mean starting again from
+    #   byte zero - and odac23_extxyz_train (248 GB) could never have finished. A gzip archive is
+    #   downloaded to local disk first, with byte-range resume, and read from there; it is deleted
+    #   once recorded. The sidecar names the size and date it belongs to, so a re-release is not
+    #   appended to an old partial file. It refuses to start without the space plus a margin.
+    # - a plain tar resumes at the last loaded member's byte offset, so a break costs only the
+    #   batch in flight. The stream is simply restarted from there, up to OC_STREAM_TRIES times.
+    local src="" st tries=0 size free
+    if [ "$comp" = gzip ]; then
+        src="$WORK_DIR/$tag.gz"
+        if [ "$(cat "$src.src" 2>/dev/null)" != "$len $mod" ]; then
+            rm -f "$src"
+            printf '%s\n' "$len $mod" > "$src.src"
+        fi
+        while :; do
+            size="$(stat -c %s "$src" 2>/dev/null || echo 0)"
+            [ "$size" -lt "$len" ] || break
+            free="$(df --output=avail -B1 "$WORK_DIR" | tail -1)"
+            [ "$free" -gt $((len - size + ${OC_DISK_MARGIN_GB:-30} * 1000000000)) ] \
+                || die "$source: needs $(((len - size) / 1000000000)) GB more on $WORK_DIR plus a ${OC_DISK_MARGIN_GB:-30} GB margin, has $((free / 1000000000)) GB"
+            tries=$((tries + 1))
+            [ "$tries" -le "${OC_DOWNLOAD_TRIES:-100}" ] \
+                || die "$source: the download is stuck at $size of $len bytes after $((tries - 1)) attempts"
+            if [ "$tries" = 1 ]; then log "$source: downloading $url ($((len / 1000000)) MB) from byte $size"
+            else log "$source: the download broke off at $size of $len bytes; resuming"; sleep 15; fi
+            curl -fsS --http1.1 -A "$OC_UA" -C - --speed-limit 1000000 --speed-time 300 -o "$src" "$url" || true
+        done
+        [ "$size" = "$len" ] || die "$source: downloaded $size bytes, the server said $len"
     fi
-    log "$source: $have members already loaded, streaming $url ($((len / 1000000)) MB) from byte $offset"
 
     export OC_PROJECT="$project" OC_SOURCE="$source" OC_SPLIT="$split"
-    local decompress=(cat)
-    [ "$comp" = gzip ] && decompress=(pigz -dc)
-    set +e
-    # HTTP/1.1: over HTTP/2 the CDN reset multi-gigabyte omat24 streams mid-transfer (curl 92).
-    curl -fsS --http1.1 -A "$OC_UA" --retry 5 --retry-delay 30 --speed-limit 1000000 --speed-time 300 -r "$offset-" "$url" \
-        | "${decompress[@]}" \
-        | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
-            --base-offset "$offset" --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
-            ${OC_MAX_MEMBERS:+--max-members "$OC_MAX_MEMBERS"} \
-            --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
-    local st=("${PIPESTATUS[@]}")
-    set -e
-    [ "${st[2]}" = 0 ] || die "$source: stream.py failed (exit ${st[2]}); rerun to resume"
-    if [ -z "${OC_MAX_MEMBERS:-}" ] && { [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ]; }; then
-        die "$source: the download broke off (curl ${st[0]}, decompress ${st[1]}); rerun to resume"
-    fi
+    tries=0
+    while :; do
+        # A batch insert left running by the attempt before would race the staging drop below.
+        while pgrep -f "insert-batch.sh $work/" >/dev/null; do sleep 5; done
+        # Keep any README the attempt before read; the resumed stream starts past it.
+        if compgen -G "$work/README.*" >/dev/null; then
+            mkdir -p "$WORK_DIR/$tag.readmes"
+            for f in "$work"/README.*; do cp "$f" "$WORK_DIR/$tag.readmes/$tries.$(basename "$f")"; done
+        fi
+        rm -rf "$work"; mkdir -p "$work"
+        for s in $(ch_query "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'open\\_catalyst\\_frames\\_stage\\_${tag}\\_%'"); do
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
+        done
+        ch_query "SELECT DISTINCT member FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'" > "$work/done"
+        have="$(grep -c . "$work/done" || true)"
+        offset=0
+        if [ "$comp" = tar ] && [ "$have" -gt 0 ]; then
+            offset="$(ch_query "SELECT max(archive_offset) FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'")"
+        fi
+        log "$source: $have members already loaded, reading $url ($((len / 1000000)) MB) from byte $offset"
+
+        set +e
+        if [ "$comp" = gzip ]; then
+            pigz -dc "$src" \
+                | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
+                    --base-offset 0 --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
+                    ${OC_MAX_MEMBERS:+--max-members "$OC_MAX_MEMBERS"} \
+                    --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
+            st=("${PIPESTATUS[@]}")
+        else
+            curl -fsS --http1.1 -A "$OC_UA" --speed-limit 1000000 --speed-time 300 -r "$offset-" "$url" \
+                | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
+                    --base-offset "$offset" --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
+                    ${OC_MAX_MEMBERS:+--max-members "$OC_MAX_MEMBERS"} \
+                    --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
+            st=("${PIPESTATUS[@]}")
+        fi
+        set -e
+        # With --max-members python stops early and the reader dies of SIGPIPE; that is the smoke test.
+        [ -z "${OC_MAX_MEMBERS:-}" ] || { [ "${st[1]}" = 0 ] || die "$source: stream.py failed (exit ${st[1]})"; break; }
+        if [ "$comp" = gzip ] && [ "${st[0]}" != 0 ]; then
+            rm -f "$src" "$src.src"
+            die "$source: the downloaded archive does not decompress (pigz ${st[0]}); deleted it, rerun to fetch it again"
+        fi
+        # curl failing is the network: the parser then saw a short tar and failed too, which is
+        # expected. The parser failing while curl succeeded is a real error.
+        if [ "$comp" = tar ] && [ "${st[0]}" != 0 ]; then
+            tries=$((tries + 1))
+            [ "$tries" -le "${OC_STREAM_TRIES:-50}" ] \
+                || die "$source: the stream broke off $tries times (curl ${st[0]}); rerun to resume"
+            log "$source: the stream broke off (curl ${st[0]}, stream.py ${st[1]}); resuming, attempt $((tries + 1))"
+            sleep 15
+            continue
+        fi
+        [ "${st[1]}" = 0 ] || die "$source: stream.py failed (exit ${st[1]}); rerun to resume"
+        break
+    done
     stats="$(cat "$work/stats")"
     log "$source: $(jq -c 'del(.readme)' <<<"$stats")"
     [ -z "${OC_MAX_MEMBERS:-}" ] || return 0
@@ -159,7 +223,11 @@ oc_load_archive() {
 
     read -r members frames < <(ch_query "SELECT uniqExact(member), count() FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'")
     readme="$(jq -r '.readme | to_entries | map(.value) | join("\n\n")' <<<"$stats")"
-    # A resumed run only sees the README if it had not been passed yet; keep the one recorded before.
+    # A resumed stream only sees the README if it had not been passed yet: take the copy an earlier
+    # attempt of this run kept, or else the one recorded before.
+    if [ -z "$readme" ] && compgen -G "$WORK_DIR/$tag.readmes/*" >/dev/null; then
+        readme="$(cat "$WORK_DIR/$tag.readmes"/*)"
+    fi
     if [ -z "$readme" ]; then
         readme="$(ch_query "SELECT readme FROM \`$DB\`.open_catalyst_archives FINAL WHERE source = '$source' FORMAT TSVRaw")" || true
     fi
@@ -174,7 +242,8 @@ oc_load_archive() {
                '$mod' AS last_modified, $members AS members, $frames AS frames,
                (SELECT * FROM file('$work/readme.txt', RawBLOB)) AS readme, now() AS loaded_at"
     log "$source: complete, $frames frames from $members members"
-    rm -rf "$work"
+    rm -rf "$work" "$WORK_DIR/$tag.readmes"
+    [ -z "$src" ] || rm -f "$src" "$src.src"
 }
 
 # The four mapping pickles -> open_catalyst_systems, replaced whole (1.3 M rows, ~300 MB to fetch).
