@@ -1,7 +1,8 @@
 -- Where SomaFM's artists come from, by their MusicBrainz area.
 --
 -- SomaFM has no identifiers, so this matches on the name, and counts only names MusicBrainz holds
--- for exactly one artist rather than guessing between several.
+-- for exactly one artist rather than guessing between several. An area is whatever MusicBrainz
+-- recorded - a country for most, a city (Los Angeles, London) for some.
 WITH unique_names AS
 (
     SELECT name, any(area) AS area
@@ -10,7 +11,7 @@ WITH unique_names AS
     HAVING count() = 1
 )
 SELECT
-    ifNull(a.name, '(no area)') AS area,
+    if(a.name = '', '(no area)', a.name) AS area,
     uniqExact(p.artist) AS artists,
     count() AS plays
 FROM somafm_plays AS p
