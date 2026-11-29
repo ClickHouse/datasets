@@ -38,7 +38,10 @@ OS_CATALOGUE="${OS_CATALOGUE:-https://data.opensanctions.org/datasets/latest/ind
 OS_UA="${OS_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 OS_STATEMENTS_HEADER='"canonical_id","entity_id","prop","prop_type","schema","value","dataset","origin","lang","original_value","external","first_seen","last_seen","id"'
 
-os_curl() { curl -fsS --retry 5 --retry-delay 10 -A "$OS_UA" "$@"; }
+# -L: datasets/latest/... answers 307 to the versioned artifacts/<collection>/<version>/ path (seen
+# 2026-11-29; it served directly the day before). Without it curl writes the empty redirect body
+# with exit 0 and the JSON parse is the first thing to notice.
+os_curl() { curl -fsSL --retry 5 --retry-delay 10 -A "$OS_UA" "$@"; }
 
 # os_index <file> - fetch the default collection's index and print
 # "<version>\t<entity_count>\t<target_count>\t<statements url>\t<sha1>\t<bytes>\t<entities url>\t<sha1>\t<bytes>"
