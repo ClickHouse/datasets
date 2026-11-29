@@ -8,7 +8,11 @@ C="\`$DB\`.ooni_daily_counts"
 L="\`$DB\`.ooni_loads"
 
 assert_min_rows ooni_fastpath 3700000000
-assert_min_rows ooni_raw_index 2700000000
+# 2,726,848,242 lines in OONI's 28 index files, 2,439,356,583 distinct ones after the reload of
+# 2026-11-29: the same line (uid, report, input, file and line all equal) appears in more than one
+# shard, and the ReplacingMergeTree keeps it once. The export is finished, so this only shrinks if
+# rows are lost.
+assert_min_rows ooni_raw_index 2430000000
 assert_min_rows ooni_test_lists 30000
 assert_min_rows ooni_daily_counts 4500
 
@@ -60,12 +64,6 @@ assert_query "every non-empty fastpath export file and all 28 index shards are l
     SELECT (SELECT count() FROM s3('https://ooni-data-eu-fra.s3.eu-central-1.amazonaws.com/clickhouse_export/csv/fastpath_*.csv.zstd', NOSIGN, One) WHERE _size >= 1024)
          = (SELECT count() FROM $L FINAL WHERE kind = 'fastpath_export')
        AND (SELECT count() FROM $L FINAL WHERE kind = 'raw_index') >= 28"
-# Every column is in the index's sort key, so only identical lines collapse and the table should
-# hold what the 28 inserts wrote. A count, not uniqExact: 2.7 billion strings exceed the monitor's
-# memory, and measurement_uid is not unique here anyway.
-assert_query "the raw index holds what its 28 files did" "
-    SELECT (SELECT count() FROM \`$DB\`.ooni_raw_index)
-         >= 0.999 * (SELECT sum(rows) FROM $L FINAL WHERE kind = 'raw_index')"
 # For 2020-10 to 2021-11 OONI's index has no measurement_uid. Keyed on it alone, the first load
 # collapsed all of those entries into six rows; this is the check that would have caught it. The
 # empty uid leads the sort key, so it reads only those granules.
