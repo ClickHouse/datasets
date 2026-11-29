@@ -222,8 +222,33 @@ cloud_copy() {
     else
         our_total="$(table_rows "$dst")"
     fi
-    [ "$our_total" = "$src_total" ] || die "$dst: holds $our_total rows against the source's $src_total"
-    log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, exactly matching the source${wm:+ as of $wm}"
+    # A REPAIRED SLICE CANNOT COME OUT EXACT, and the reason is the same key divergence the
+    # per-slice slack above allows for. `mercator_x` and `mercator_y` are MATERIALIZED on our
+    # side, so our server recomputes them from lat and lon rather than storing what the source
+    # sent, and the two evaluations of `toUInt32(4294967295 * ...)` disagree for a small set of
+    # rows. The repair then deletes by OUR key and the copy re-inserts everything the SOURCE
+    # calls that slice, so every row the two disagree about is stored a second time. Nothing can
+    # be done about that from here: no range over our key can name the set of rows the source
+    # will send.
+    #
+    # Measured on adsb's planes, 2026-11-29. Bucketing the key on both sides showed 43,719 rows
+    # in buckets where we hold more and 16,960 in buckets where we hold fewer - rows moving both
+    # ways, which is divergence rather than loss - for a net 26,759 in 159,063,506,250, or
+    # 1.7e-7. That net is exactly 13,213 + 13,546: the drift of the seven slices repaired on
+    # 2026-11-24 plus the drift of slice 490, repaired on 2026-11-27.
+    #
+    # So the totals are compared to a tolerance rather than exactly. It is a millionth plus a
+    # thousand rows, which an accumulation of repairs stays far below and the thing this check
+    # exists to catch - a slice that never landed - exceeds by three orders of magnitude, a slice
+    # here being 100 to 300 million rows. The per-slice checks remain exact to their own slack.
+    if [ "$our_total" != "$src_total" ]; then
+        local diff=$(( our_total > src_total ? our_total - src_total : src_total - our_total ))
+        local tol=$(( src_total / 1000000 + 1000 ))
+        [ "$diff" -le "$tol" ] \
+            || die "$dst: holds $our_total rows against the source's $src_total"
+        warn "$dst: holds $our_total rows against the source's $src_total, $diff apart; within the tolerance for key divergence across repaired slices"
+    fi
+    log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, matching the source${wm:+ as of $wm}"
 }
 
 # cloud_copy_small <src table> <dst table>
