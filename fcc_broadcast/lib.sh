@@ -297,17 +297,25 @@ SQL
 #
 #   FCC_PF_LIMIT=<n>   only the first n facilities of each list (smoke tests)
 #   FCC_FORCE=1        harvest again although today's snapshot is in the ledger
+#   FCC_REUSE_HARVEST=1  load today's harvest file again instead of fetching (after a failed insert)
 pf_load() {
     local out="$WORK_DIR/facilities.jsonl" summary="$WORK_DIR/facilities.json" snap s qid rows
-    local fetched requested not_found failed ltv lfm lam
+    local fetched requested not_found failed ltv lfm lam fixtures
     snap="$(today_utc)"
     if [ "${FCC_FORCE:-0}" != 1 ] && [ "$(ch_query "SELECT count() FROM \`$DB\`.fcc_broadcast_facility_snapshots FINAL
                                                    WHERE snapshot_date = toDate('$snap')")" != 0 ]; then
         log "the directory of $snap is already loaded"; return 0
     fi
-    rm -f "$out" "$summary"
-    log "harvesting the public inspection file directory from $FCC_PF_URL"
-    python3 -I "$DATASET_DIR/harvest.py" "$out" "$summary" || die "the harvest failed; the table is unchanged"
+    if [ "${FCC_REUSE_HARVEST:-0}" = 1 ] && [ -s "$out" ] && [ -s "$summary" ] \
+       && [ "$(date -u -r "$out" +%F)" = "$snap" ]; then
+        # Two hours of requests are not worth repeating to retry an insert: a harvest written
+        # today is today's snapshot. Only on request, and only a file from today.
+        log "reusing today's harvest in $out"
+    else
+        rm -f "$out" "$summary"
+        log "harvesting the public inspection file directory from $FCC_PF_URL"
+        python3 -I "$DATASET_DIR/harvest.py" "$out" "$summary" || die "the harvest failed; the table is unchanged"
+    fi
     [ -s "$out" ] || die "the harvest wrote nothing"
 
     # The summary, read by a parser rather than by a sed over JSON.
@@ -324,7 +332,10 @@ print(d["requested"], d["fetched"], d["not_found"], d["failed"], d["listed"]["tv
     INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(pf_select "$out" "$snap")" \
         || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "the facilities insert failed"; }
     rows="$(inserted_rows "$qid")"
-    [ "$rows" = "$fetched" ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "$fetched facilities fetched, $rows inserted; not replacing the table"; }
+    # pf_select drops the FCC's test fixtures (negative ids), so they are counted out here and
+    # nothing else is: every other record fetched must arrive.
+    fixtures="$(ch_local --query "SELECT countIf(startsWith(id, '-')) FROM file('$out', JSONEachRow, 'id String')")"
+    [ "$rows" = "$((fetched - fixtures))" ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "$fetched facilities fetched ($fixtures test fixtures), $rows inserted; not replacing the table"; }
     replace_from_staging fcc_broadcast_facilities "$s"
     ch_query "INSERT INTO \`$DB\`.fcc_broadcast_facility_snapshots
                   (snapshot_date, listed_tv, listed_fm, listed_am, requested, fetched, not_found, failed, rows_loaded)
