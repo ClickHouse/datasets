@@ -330,6 +330,10 @@ def main():
             base = os.path.basename(name)
             if base.startswith('README') or base.endswith('.md'):
                 stats['readme'][name] = tf.extractfile(m).read().decode(errors='replace')
+                # Also on disk, at once: stats is printed only on a clean exit, and a stream that
+                # breaks off later would otherwise lose the README and the frame count it states.
+                with open(os.path.join(a.workdir, 'README.%d' % len(stats['readme'])), 'w') as f:
+                    f.write(stats['readme'][name])
                 continue
             if a.kind == 's2ef' and (name.endswith('.extxyz.xz') or name.endswith('.txt.xz')):
                 key = name.rsplit('.', 2)[0]
