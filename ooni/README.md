@@ -83,7 +83,9 @@ What OONI calls a raw measurement is the full JSON a probe uploads: every DNS qu
 TCP connect, TLS handshake and HTTP request and response body. That is about 27 GB of gzip a day
 today and tens of terabytes in all, and it is not copied into this collection. `ooni_raw_index`
 says where each one is - an object in OONI's public bucket and a line within it - so ClickHouse
-can read it straight from there (queries/06). OONI exported the index along with fastpath, so it
+can read it straight from there. **For 2020-10 to 2021-11 the index has no `measurement_uid`**:
+OONI recorded those entries by `report_id` and `input` only, so join on that pair for those
+months. OONI exported the index along with fastpath, so it
 stops at the same point; for later measurements
 `https://api.ooni.io/api/v1/raw_measurement?measurement_uid=<uid>` returns the body.
 

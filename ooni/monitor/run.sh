@@ -60,9 +60,23 @@ assert_query "every non-empty fastpath export file and all 28 index shards are l
     SELECT (SELECT count() FROM s3('https://ooni-data-eu-fra.s3.eu-central-1.amazonaws.com/clickhouse_export/csv/fastpath_*.csv.zstd', NOSIGN, One) WHERE _size >= 1024)
          = (SELECT count() FROM $L FINAL WHERE kind = 'fastpath_export')
        AND (SELECT count() FROM $L FINAL WHERE kind = 'raw_index') >= 28"
+# Every column is in the index's sort key, so only identical lines collapse and the table should
+# hold what the 28 inserts wrote. A count, not uniqExact: 2.7 billion strings exceed the monitor's
+# memory, and measurement_uid is not unique here anyway.
 assert_query "the raw index holds what its 28 files did" "
-    SELECT (SELECT uniqExact(measurement_uid) FROM \`$DB\`.ooni_raw_index)
+    SELECT (SELECT count() FROM \`$DB\`.ooni_raw_index)
          >= 0.999 * (SELECT sum(rows) FROM $L FINAL WHERE kind = 'raw_index')"
+# For 2020-10 to 2021-11 OONI's index has no measurement_uid. Keyed on it alone, the first load
+# collapsed all of those entries into six rows; this is the check that would have caught it. The
+# empty uid leads the sort key, so it reads only those granules.
+assert_query "the raw index keeps its entries without a measurement_uid (2020-10 to 2021-11)" "
+    SELECT count() >= 100000000 FROM \`$DB\`.ooni_raw_index WHERE measurement_uid = ''"
+assert_query "a day of 2023's measurements can be found in the raw index by measurement_uid" "
+    SELECT countIf(measurement_uid IN (
+               SELECT measurement_uid FROM \`$DB\`.ooni_raw_index WHERE measurement_uid IN (
+                   SELECT measurement_uid FROM $F WHERE toDate(measurement_start_time) = '2023-03-15')))
+           >= 0.99 * count()
+    FROM $F WHERE toDate(measurement_start_time) = '2023-03-15'"
 
 assert_query "the core tests are all present in the last week" "
     SELECT hasAll(groupUniqArray(test_name), ['web_connectivity', 'telegram', 'whatsapp', 'signal', 'tor', 'dnscheck'])
