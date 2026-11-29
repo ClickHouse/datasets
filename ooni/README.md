@@ -28,7 +28,7 @@ Citizen Lab.
 | Table | Rows | Description |
 |---|---|---|
 | `ooni_fastpath` | 3.8 B | One per measurement: where, which network, which test, of what, and OONI's verdict |
-| `ooni_raw_index` | 2.7 B | Where each measurement's raw JSON lives in OONI's bucket, file and line, up to 2025 |
+| `ooni_raw_index` | 2.44 B | Where each measurement's raw JSON lives in OONI's bucket, file and line, up to 2025 |
 | `ooni_test_lists` | ~40 K | The URLs OONI Probe tests, global and per country, with a category for each |
 | `ooni_daily_counts` | ~4,600 | OONI's own count of measurements, anomalies and confirmed blocks per day |
 | `ooni_loads` | | The load ledger |
