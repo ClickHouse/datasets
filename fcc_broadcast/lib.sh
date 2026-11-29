@@ -285,6 +285,11 @@ FROM file('$file', JSONEachRow,
      communityState String, partyName String, partyCity String, partyState String,
      nielsenDma String, networkAfil String, authAppIdLMS String, lmsRenewalId String,
      list_service String, activeInd String')
+-- The getall lists carry three test fixtures, TV123, FM123 and AM123, with ids -12, -10 and -11
+-- (seen 2026-11-29). They are not stations, and their negative ids made toUInt32 fail the whole
+-- insert after a two-hour harvest. Only the negative ids are dropped; any other id that is not a
+-- number still fails the load, which is what it should do.
+WHERE NOT startsWith(id, '-')
 SQL
 }
 
