@@ -94,7 +94,9 @@ assert_query "nearly every consensus since 2012 has bandwidth weights" "
 # 8.7 M entries in late 2026, all one non-standard implementation).
 assert_query "recent consensus entries all carry flags and a bandwidth, and nearly all a version" "
     SELECT countIf(empty(flags) OR bandwidth IS NULL) = 0 AND countIf(version = '') < 0.001 * count()
-    FROM \`$DB\`.tor_consensus_entries WHERE valid_after >= now() - INTERVAL 40 DAY"
+    FROM \`$DB\`.tor_consensus_entries WHERE valid_after >= now() - INTERVAL 40 DAY
+      -- The last relay of a truncated consensus may have lost its later lines; see lib.sh.
+      AND valid_after NOT IN (SELECT valid_after FROM \`$DB\`.tor_consensuses WHERE signatures = 0)"
 assert_query "recent server descriptors have a platform and a bandwidth" "
     SELECT countIf(platform = '') < 0.01 * count() AND countIf(bandwidth_observed = 0 AND bandwidth_rate = 0) = 0
     FROM \`$DB\`.tor_server_descriptors WHERE published >= now() - INTERVAL 40 DAY"
