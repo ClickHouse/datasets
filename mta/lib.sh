@@ -284,12 +284,8 @@ mta_load_unit() {
         next="$(sql_scalar "toDate('$m') + INTERVAL 1 MONTH")"
         args+=(--data-urlencode "\$where=\`$tc\` >= '${m}T00:00:00' AND \`$tc\` < '${next}T00:00:00'")
     fi
-    log "$t: fetching $id ${m/1970-01-01/(whole)}, $want rows"
     # A month of bus schedules is 2-3 GB of CSV; a failed unit must not leave it behind.
     trap "rc=\$?; rm -f '$file'; [ \$rc -eq 0 ] || log \"exited with code \$rc\"" EXIT
-    mta_curl "$MTA_SODA/resource/$id.csv" "${args[@]}" -o "$file" || die "$t: $id $m: download failed"
-    header="$(head -1 "$file" | tr -d '"\r')"
-    [ "$header" = "$fields" ] || die "$t: $id $m: the CSV header [$header] is not the columns asked for [$fields]"
 
     # The SELECT: each table column from its field, or the type's default where this year's
     # dataset does not have the column.
@@ -306,25 +302,43 @@ mta_load_unit() {
         fi
     done < <(mta_table_columns "$t") | paste -sd,)"
 
-    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
-    s="$(create_staging "$t" "$s")"
-    ch_insert_local "$s" "SELECT $select FROM file('$file', CSV, '$structure')" \
-        --input_format_csv_skip_first_lines 1 --input_format_csv_allow_variable_number_of_columns 0 \
-        || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "$t: $id $m: insert failed"; }
-    got="$(table_rows "$s")"
-    if [ "$got" != "$want" ]; then
+    # data.ny.gov sometimes ends a long response early while curl still reports success: 17 of the
+    # first 1,997 units came back short, cut at a row boundary or in the middle of a row. Either is
+    # fetched again, up to MTA_TRIES times; a complete file that fails to parse is a real error.
+    local attempt=0 tries="${MTA_TRIES:-4}" now
+    while :; do
+        attempt=$((attempt + 1))
+        log "$t: fetching $id ${m/1970-01-01/(whole)}, $want rows (attempt $attempt)"
+        mta_curl "$MTA_SODA/resource/$id.csv" "${args[@]}" -o "$file" || die "$t: $id $m: download failed"
+        header="$(head -1 "$file" | tr -d '"\r')"
+        [ "$header" = "$fields" ] || die "$t: $id $m: the CSV header [$header] is not the columns asked for [$fields]"
+        if [ "$(tail -c 1 "$file" | od -An -tx1 | tr -d ' \n')" != 0a ]; then
+            [ "$attempt" -lt "$tries" ] || die "$t: $id $m: the response was cut off in the middle of a row $attempt times"
+            warn "$t: $id $m: the response was cut off in the middle of a row (attempt $attempt); fetching it again"
+            continue
+        fi
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
+        s="$(create_staging "$t" "$s")"
+        ch_insert_local "$s" "SELECT $select FROM file('$file', CSV, '$structure')" \
+            --input_format_csv_skip_first_lines 1 --input_format_csv_allow_variable_number_of_columns 0 \
+            || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "$t: $id $m: insert failed"; }
+        got="$(table_rows "$s")"
+        [ "$got" != "$want" ] || break
         # A live dataset can move between the survey and the fetch, which in a backfill is hours.
         # What was fetched stands if the source now agrees with it; the ledger then differs from the
         # survey, so mta_record_sources leaves the dataset to be surveyed again next run.
-        local now
         now="$(mta_unit_count "$t" "$id" "$m")"
         if [ "$got" = "$now" ]; then
             warn "$t: $id $m: the source moved from $want to $now rows since the survey; loading the $now fetched"
-        else
-            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
-            die "$t: $id $m: staged $got rows, the source counts $want (surveyed) and $now (now)"
+            break
         fi
-    fi
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+        if [ "$got" -lt "$now" ] && [ "$attempt" -lt "$tries" ]; then
+            warn "$t: $id $m: staged $got of $now rows, a short response (attempt $attempt); fetching it again"
+            continue
+        fi
+        die "$t: $id $m: staged $got rows, the source counts $want (surveyed) and $now (now), after $attempt attempts"
+    done
     if [ "$tc" = - ]; then
         replace_from_staging "$t" "$s"
     else
