@@ -20,7 +20,13 @@ wikistat_load_hour() {
     fetch "$url" "$name"
     r2_upload "$name" "$(r2_raw_prefix "pageviews/$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y/%Y-%m')")/$name")"
     ch_insert_local wikistat "$(wikistat_select "file('$name', LineAsString)")"
+    local _rc=$?
+    # Keep the status of the work above: cleanup must not become this function's answer.
+    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
+    # after a failed insert turns a lost unit into one that is never retried. adsb lost
+    # three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$name"
+    return "$_rc"
 }
 
 ################################################################################

@@ -58,7 +58,13 @@ tlc_load_month() {
     local s; s="$(create_staging "nyc_taxi_$kind")"
     ch_insert_local "$s" "$("${kind}_select" "$f" "$p")" --input_format_parquet_allow_missing_columns 1 --input_format_parquet_case_insensitive_column_matching 1
     append_from_staging "nyc_taxi_$kind" "$s"
+    local _rc=$?
+    # Keep the status of the work above: cleanup must not become this function's answer.
+    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
+    # after a failed insert turns a lost unit into one that is never retried. adsb lost
+    # three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$f"
+    return "$_rc"
 }
 tlc_first_month() { case "$1" in yellow) echo 2011-01-01 ;; green) echo 2014-01-01 ;; fhvhv) echo 2019-02-01 ;; esac; }
 # Loads all months of a kind after the last loaded month (max(pickup_datetime) via the projection); stops at the first unpublished month.

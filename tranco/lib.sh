@@ -9,5 +9,11 @@ tranco_load_day() {
         | clickhouse local --input-format CSV --structure 'rank UInt32, domain String' --query "SELECT toDate('$d') AS date, rank, domain FROM table INTO OUTFILE '$pq' TRUNCATE FORMAT Parquet"
     r2_upload "$pq" "$(r2_raw_prefix "$pq")"
     ch_insert_local tranco "SELECT date, rank, domain FROM file('$pq')"
+    local _rc=$?
+    # Keep the status of the work above: cleanup must not become this function's answer.
+    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
+    # after a failed insert turns a lost unit into one that is never retried. adsb lost
+    # three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$pq" response.json
+    return "$_rc"
 }

@@ -79,7 +79,13 @@ edgar_load_day() {
         WHERE time != 0" --input_format_csv_empty_as_default 1 --input_format_skip_unknown_fields 1
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE time >= toDate('$d') AND time < toDate('$d') + 1")"
     ch_query "INSERT INTO \`$DB\`.edgar_logs_days VALUES (toDate('$d'), $rows, now())" >/dev/null
+    local _rc=$?
+    # Keep the status of the work above: cleanup must not become this function's answer.
+    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
+    # after a failed insert turns a lost unit into one that is never retried. adsb lost
+    # three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$f"
+    return "$_rc"
 }
 
 # edgar_load_range <table> <from> <to inclusive>

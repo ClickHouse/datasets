@@ -11,5 +11,11 @@ ontime_load_month() {
     unzip -cq "$zip" '*.csv' | sed 's/\.00//g' \
         | ch --input_format_csv_empty_as_default 1 --input_format_skip_unknown_fields 1 --input_format_with_names_use_header 1 \
              --query "INSERT INTO \`$DB\`.ontime FORMAT CSVWithNames"
+    local _rc=$?
+    # Keep the status of the work above: cleanup must not become this function's answer.
+    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
+    # after a failed insert turns a lost unit into one that is never retried. adsb lost
+    # three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$zip"
+    return "$_rc"
 }
