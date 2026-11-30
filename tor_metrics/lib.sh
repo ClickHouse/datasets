@@ -410,7 +410,7 @@ tor_load_archive() {
 
     declare -A staged_rows=() added_rows=() present_rows=()
     local -a CH_INSERT_ARGS=("${TOR_INSERT_SETTINGS[@]}")
-    local counted="$WORK_DIR/members-$ym-$type" files=""
+    local counted="$WORK_DIR/members-$ym-$type" files="" empty=""
     for t in $(tor_type_tables "$type"); do
         s="$(create_staging "$t" "${t}_stage_${ym}")"
         qid="tor-$s-$(date -u +%s)"
@@ -427,6 +427,14 @@ tor_load_archive() {
         # staged counts below are checked against an independent reader.
         [ -n "$files" ] || files="$(tail -n 1 "$counted")"
         [ "$(tail -n 1 "$counted")" = "$files" ] || die "$name: two reads of the archive disagree on its member count"
+        # Zero-byte members are skipped by tar2tsv.py and are not in $files. A few are a source
+        # defect (32 of 827,997 in server-descriptors-2015-11); many would be a broken archive.
+        empty="$(sed -n 's/^empty \([0-9][0-9]*\)$/\1/p' "$counted" | tail -n 1)"
+        [[ "$empty" =~ ^[0-9]+$ ]] || die "$name: tar2tsv.py did not report its empty members"
+        if [ "$empty" -gt 0 ]; then
+            [ $((empty * 100)) -le "$files" ] || die "$name: $empty empty members against $files with content"
+            log "$name: skipped $empty empty member(s)"
+        fi
         staged="$(inserted_rows "$qid")"
         rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
         [ "$rows" = "$staged" ] || die "$name: $s holds $rows rows but the insert reports $staged"
