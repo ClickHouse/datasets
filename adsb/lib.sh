@@ -61,7 +61,7 @@ drop_corrupt_traces() {
 # does not exist at all) and waiting for them to be fixed blocks every later day behind them, so
 # after seven days whatever exists is loaded, or the day is given up on.
 adsblol_load_day() {
-    local d="$1" year name url found=0 old size
+    local d="$1" year name url found=0 old size rc=0
     year="$(sql_scalar "toYear(toDate('$d'))")"
     name="v$(sql_scalar "formatDateTime(toDate('$d'), '%Y.%m.%d')")-planes-readsb-prod-0"
     rm -rf "$name" "$name".tar*
@@ -90,8 +90,15 @@ adsblol_load_day() {
         warn "adsb.lol $d has no traces upstream; skipping"
         rm -rf "$name"; return 2
     fi
-    load_traces "$name/*readsb*/traces/**/*.json" adsb.lol "adsb.lol $d" gz
+    # KEEP load_traces' STATUS. `rm -rf` was the last command here, so its exit status became
+    # this function's and a day whose traces would not parse looked like a success. The caller
+    # then wrote the ledger row that says "loaded", with a row delta of zero, and nothing ever
+    # retried the day again - the permanent silent hole this loader was rewritten to avoid.
+    # adsb.lol 2026-11-27, -28 and -29 were all recorded that way on the first run after the
+    # import; the monitor's "every loaded day in the ledger has rows" is what found it.
+    load_traces "$name/*readsb*/traces/**/*.json" adsb.lol "adsb.lol $d" gz || rc=$?
     rm -rf "$name"
+    return "$rc"
 }
 
 # adsbexchange_load_month <YYYY-MM-01>: the hires-traces sample of the first day of the month.
