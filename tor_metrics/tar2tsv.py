@@ -42,4 +42,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BrokenPipeError:
+        # The reader (clickhouse-local) went away, which means it failed and has said why; a
+        # traceback here only buries its message. Still a failure for the pipeline.
+        sys.stderr.write("tar2tsv.py: output closed by the reader\n")
+        sys.exit(1)
