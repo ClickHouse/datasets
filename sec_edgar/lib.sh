@@ -82,6 +82,7 @@ sec_curl() {
     sec_blocked && die "the SEC refused an earlier request in this run ($(cat "$STATE_DIR/sec-blocked")); stopping"
     code="$(curl -sS --http1.1 -A "$SEC_UA" --retry 3 --retry-delay 20 --connect-timeout 30 \
                  --max-time 3600 -o "$dest" -w '%{http_code}' "$@" "$url" 2>/dev/null)" || code="${code:-000}"
+    echo "$code" > "$WORK_DIR/last-http-code"
     sleep "$SEC_PAUSE"
     case "$code" in
         200) return 0 ;;
@@ -99,17 +100,55 @@ sec_curl() {
     esac
 }
 
-# sec_etag <url> - the ETag the SEC's S3 front end gives for the object. For a file uploaded in
-# one piece (every master.gz) that is the MD5 of its body; for a multipart upload
-# (submissions.zip) it is "<md5 of the part MD5s>-<parts>", which only identifies a version.
-sec_etag() {
-    local h
-    sec_curl "$1" "$WORK_DIR/head.$$" -I || return 1
-    h="$(tr -d '\r' < "$WORK_DIR/head.$$" | sed -n -E 's/^[Ee][Tt][Aa][Gg]: *"?([0-9a-f-]+)"?$/\1/p' | tail -n1)"
+# sec_fingerprint <url> -> what identifies the current version of an object, from one HEAD:
+#   etag:<etag>                     when the SEC sends an ETag. For a file uploaded in one piece
+#                                   (every master.gz) that is the MD5 of its body; for a multipart
+#                                   upload (submissions.zip) "<md5 of the part MD5s>-<parts>",
+#                                   which only identifies a version.
+#   lm:<Last-Modified>|len:<bytes>  when it does not.
+# Returns 0 with the fingerprint, 1 when the object is not there, 2 when the request failed
+# (a timeout, a reset, a 5xx after curl's own retries, or a 200 with neither header) - the
+# caller decides whether to try again. A block is not returned at all: sec_curl raises the marker
+# and dies, and because this runs in a command substitution the die only ends the subshell, so
+# callers must check sec_blocked afterwards (sec_head_retry does).
+#
+# The three used to be one. On the writer's first run, 2026-11-30 09:44, the HEAD for
+# 2025Q4/master.gz failed after 131 quarters had gone through, every failure came back as
+# "missing", and the run died with "no ETag" for a file that was there with an ETag the next
+# minute and has been since. What the SEC answered was not recorded; it is now.
+sec_fingerprint() {
+    local h et lm len rc=0
+    sec_curl "$1" "$WORK_DIR/head.$$" -I || rc=$?
+    [ "$rc" = 0 ] || { rm -f "$WORK_DIR/head.$$"; return "$rc"; }
+    h="$(tr -d '\r' < "$WORK_DIR/head.$$")"
     rm -f "$WORK_DIR/head.$$"
-    [ -n "$h" ] || return 2
-    echo "$h"
+    et="$(sed -n -E 's/^[Ee][Tt][Aa][Gg]: *(W\/)?"?([0-9A-Za-z-]+)"?$/\2/p' <<<"$h" | tail -n1)"
+    if [ -n "$et" ]; then echo "etag:$et"; return 0; fi
+    lm="$(sed -n -E 's/^[Ll]ast-[Mm]odified: *(.+)$/\1/p' <<<"$h" | tail -n1)"
+    len="$(sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' <<<"$h" | tail -n1)"
+    if [ -n "$lm" ] && [ -n "$len" ]; then echo "lm:$lm|len:$len"; return 0; fi
+    return 2
 }
+
+# sec_head_retry <url> [tries] -> sec_fingerprint, asked again when it fails or says "not there".
+# For objects that must exist. A transient refusal of one object - the Archives tree answers 403
+# for a missing object, so a hiccup looks like absence - costs a minute and a half of waiting
+# instead of the run. Four tries, 15, 30 and 60 seconds apart; a real block is still a block.
+sec_head_retry() {
+    local url="$1" tries="${2:-${SEC_HEAD_TRIES:-4}}" i rc fp
+    for ((i = 1; i <= tries; i++)); do
+        rc=0; fp="$(sec_fingerprint "$url")" || rc=$?
+        sec_blocked && die "the SEC refused requests ($(cat "$STATE_DIR/sec-blocked")); stopping. Remove the marker and run again later"
+        if [ "$rc" = 0 ]; then echo "$fp"; return 0; fi
+        [ "$i" -lt "$tries" ] || break
+        warn "HEAD $url: $( [ "$rc" = 1 ] && echo 'not there' || echo 'failed'), HTTP $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'); trying again in $((15 << (i - 1))) s"
+        sleep $((15 << (i - 1)))
+    done
+    return "$rc"
+}
+
+# sec_md5_of <fingerprint> - the MD5 an ETag fingerprint promises for the body, or nothing
+sec_md5_of() { [[ "$1" =~ ^etag:([0-9a-f]{32})$ ]] && echo "${BASH_REMATCH[1]}"; true; }
 
 ################################################################################
 # Mapping a TSV's header to the table's columns
@@ -238,31 +277,54 @@ FROM (SELECT splitByChar('|', line) AS f, _file FROM file('$1', LineAsString) WH
 SQL
 }
 
-# sec_index_run [force] - fetch the quarters whose ETag moved, rebuild if any did, record the build.
+# sec_index_run [force] - fetch the quarters whose fingerprint moved, rebuild if any did, record
+# the build.
+#
+# A local copy is current when its recorded fingerprint (<file>.fp, written after a download)
+# equals the one the SEC gives now, or - for a copy without one, as every copy made before the
+# .fp files existed is - when its MD5 equals the ETag. An ETag that is an MD5 is also checked
+# against the body that arrives. Without an ETag the fingerprint is Last-Modified and the size,
+# which the SEC sets on every regeneration, so the cost of falling back is a few unnecessary
+# downloads, never a missed change.
 sec_index_run() {
-    local force="${1:-0}" src y q f url etag changed=0 n=0 staging qid staged rows now counts rc
+    local force="${1:-0}" src y q f url fp md5 changed=0 n=0 staging qid staged rows now counts rc
     local current; current="$(sec_index_quarters | tail -n 1)"
     src="$WORK_DIR/index"
     mkdir -p "$src"
     while read -r y q; do
         f="$src/${y}Q$q.gz"
         url="$SEC_WWW/Archives/edgar/full-index/$y/QTR$q/master.gz"
-        rc=0; etag="$(sec_etag "$url")" || rc=$?
         # A quarter's directory appears with its first business day's index, so for the first
         # days of January, April, July and October the quarter in progress may not exist yet.
-        if [ "$rc" = 1 ] && [ "$y $q" = "$current" ] && [ "$(date -u +%-d)" -le 10 ] \
+        # Asked once; every other quarter must exist and is asked until it answers.
+        if [ "$y $q" = "$current" ] && [ "$(date -u +%-d)" -le 10 ] \
            && [ $(( ($(date -u +%-m) - 1) % 3 )) = 0 ]; then
-            log "${y}Q$q: not published yet"
-            rm -f "$f"
-            continue
+            rc=0; fp="$(sec_fingerprint "$url")" || rc=$?
+            sec_blocked && die "the SEC refused requests ($(cat "$STATE_DIR/sec-blocked")); stopping"
+            if [ "$rc" = 1 ]; then
+                log "${y}Q$q: not published yet"
+                rm -f "$f" "$f.fp"
+                continue
+            fi
+            [ "$rc" = 0 ] || { rc=0; fp="$(sec_head_retry "$url")" || rc=$?; }
+        else
+            rc=0; fp="$(sec_head_retry "$url")" || rc=$?
         fi
-        [ "$rc" = 0 ] || die "${y}Q$q: no ETag for $url"
-        [[ "$etag" =~ ^[0-9a-f]{32}$ ]] || die "${y}Q$q: the ETag $etag is not an MD5; the change detection below relies on it being one"
+        sec_blocked && die "the SEC refused requests ($(cat "$STATE_DIR/sec-blocked")); stopping"
+        [ "$rc" = 0 ] || die "${y}Q$q: no answer for $url after ${SEC_HEAD_TRIES:-4} tries (last HTTP status $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'), $( [ "$rc" = 1 ] && echo 'read as not there' || echo 'failed'))"
         n=$((n + 1))
-        if [ -s "$f" ] && [ "$(md5sum < "$f" | cut -d' ' -f1)" = "$etag" ]; then continue; fi
-        sec_curl "$url" "$f.part" || die "${y}Q$q: download failed"
-        [ "$(md5sum < "$f.part" | cut -d' ' -f1)" = "$etag" ] || die "${y}Q$q: the body does not match its ETag"
+        md5="$(sec_md5_of "$fp")"
+        if [ -s "$f" ]; then
+            if [ -s "$f.fp" ] && [ "$(cat "$f.fp")" = "$fp" ]; then continue; fi
+            if [ -n "$md5" ] && [ "$(md5sum < "$f" | cut -d' ' -f1)" = "$md5" ]; then
+                echo "$fp" > "$f.fp"; continue
+            fi
+        fi
+        sec_curl "$url" "$f.part" || die "${y}Q$q: download failed (HTTP $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'))"
+        [ -z "$md5" ] || [ "$(md5sum < "$f.part" | cut -d' ' -f1)" = "$md5" ] || die "${y}Q$q: the body does not match its ETag"
+        gzip -t "$f.part" 2>/dev/null || die "${y}Q$q: the download is not a complete gzip file"
         mv "$f.part" "$f"
+        echo "$fp" > "$f.fp"
         changed=$((changed + 1))
     done < <(sec_index_quarters)
     [ "$n" -ge 130 ] || die "only $n quarterly index files; expected one per quarter since 1993"
@@ -1105,7 +1167,7 @@ sec_start_run() { rm -f "$STATE_DIR/sec-blocked"; }
 sec_companies_run() {
     local force="${1:-0}" url="$SEC_WWW/Archives/edgar/daily-index/bulkdata/submissions.zip"
     local zip="$WORK_DIR/submissions.zip" etag staging qid staged rows docs now
-    etag="$(sec_etag "$url")" || die "submissions.zip: no ETag"
+    etag="$(sec_head_retry "$url")" || die "submissions.zip: no answer to HEAD (last HTTP status $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'))"
     if [ -s "$zip" ] && [ "$(cat "$zip.etag" 2>/dev/null)" = "$etag" ] && [ "$force" != 1 ] \
        && [ "$(ch_query "SELECT count() FROM \`$DB\`.sec_edgar_companies")" != 0 ]; then
         log "submissions.zip: unchanged"
