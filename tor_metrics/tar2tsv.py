@@ -22,10 +22,16 @@ def esc(b):
 
 def main():
     out = sys.stdout.buffer
-    n = 0
+    n = empty = 0
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as tar:
         for m in tar:
             if not m.isfile():
+                continue
+            # A zero-byte member holds no descriptor: server-descriptors-2015-11 has 32 of them
+            # among 827,997 files, and parsing one fails on its missing router line. Skipped and
+            # counted, so the caller can bound them; the last line stays the count of files sent.
+            if m.size == 0:
+                empty += 1
                 continue
             f = tar.extractfile(m)
             data = f.read()
@@ -37,7 +43,9 @@ def main():
             out.write(b"\n")
             n += 1
     out.flush()
-    # The member count, for the caller to check against what it staged.
+    # The empty members skipped, then the count of members sent, for the caller to check against
+    # what it staged. The count must stay the last line.
+    print("empty %d" % empty, file=sys.stderr)
     print(n, file=sys.stderr)
 
 
