@@ -103,6 +103,8 @@ cloud_slice() {
         [ "$diff" -le "$slack" ] || { warn "$dst slice $i: copied $got rows, the source has $want"; return 1; }
         log "$dst slice $i: $got rows against the source's $want, within boundary slack"
     fi
+    # The final check caches a count per slice; this slice's rows have just changed.
+    rm -f "$WORK_DIR/$dst.counts.d/$i"
     touch "$marks/$i"
 }
 
@@ -212,13 +214,44 @@ cloud_copy() {
     # between slices and cannot change the sum.
     local src_total our_total
     local wm_cond=""; [ -n "$wm" ] && wm_cond=" AND $wm_col <= '$wm'"
-    src_total="$(cloud_client --query "SELECT count() FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter$wm_cond")" || die "$dst: could not count the source"
+    local src_file="$WORK_DIR/$dst.src_total"
+    if [ -s "$src_file" ]; then
+        src_total="$(cat "$src_file")"
+    else
+        src_total="$(cloud_client --query "SELECT count() FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter$wm_cond")" || die "$dst: could not count the source"
+        [ -n "$src_total" ] || die "$dst: the source returned no count"
+        printf '%s' "$src_total" > "$src_file"
+    fi
     # Count OUR side under the watermark too. Without this the comparison is still against a
     # moving target: the source is pinned and we are not, so any row that arrived after the
     # watermark - and a resumed copy will have picked some up - counts on one side only.
+    #
+    # SLICE BY SLICE, AND KEEP EVERY ANSWER. Asking for the whole table in one statement means
+    # one query reading `time` for every row in it, which on planes is 159 billion rows off
+    # object storage: between six and seventeen hours depending on what else the writer is
+    # doing, and all of it lost if the server reaches its shared memory limit at any point in
+    # that window. It did, three nights running - the limit is reached by whatever else is
+    # loading, so the count is never at fault and never safe either. The work is identical
+    # sliced up, but a failure then costs one slice instead of a night, and the next attempt
+    # pays only for what is missing. cloud_slice drops a slice's cached count when it recopies
+    # it, so the cache cannot outlive the rows it describes.
     if [ -n "$wm" ]; then
-        our_total="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\`${wm_cond:+ WHERE $wm_col <= '$wm'}")" \
-            || die "$dst: could not count our side under the watermark"
+        local counts="$WORK_DIR/$dst.counts.d" c i_ last_ cond_
+        mkdir -p "$counts"
+        our_total=0
+        for (( i_ = 0; i_ < total; i_++ )); do
+            if [ -s "$counts/$i_" ]; then
+                c="$(cat "$counts/$i_")"
+            else
+                last_=0; [ "$i_" -eq $(( total - 1 )) ] && last_=1
+                cond_="$(cloud_cond "$key" "${bounds[i_]}" "${bounds[i_+1]}" "$last_")"
+                c="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond_$wm_cond")" \
+                    || die "$dst: could not count our side of slice $i_"
+                [ -n "$c" ] || die "$dst: slice $i_ returned no count"
+                printf '%s' "$c" > "$counts/$i_"
+            fi
+            our_total=$(( our_total + c ))
+        done
     else
         our_total="$(table_rows "$dst")"
     fi
@@ -248,6 +281,8 @@ cloud_copy() {
             || die "$dst: holds $our_total rows against the source's $src_total"
         warn "$dst: holds $our_total rows against the source's $src_total, $diff apart; within the tolerance for key divergence across repaired slices"
     fi
+    # The counts described this table at this moment; anything appended later makes them lies.
+    rm -rf "$WORK_DIR/$dst.counts.d" "$WORK_DIR/$dst.src_total"
     log "$dst: all $total slices done, $(printf "%'d" "$our_total") rows, matching the source${wm:+ as of $wm}"
 }
 
