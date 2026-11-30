@@ -219,7 +219,12 @@ alex_run() {
             drop_parts_of "$s" "$qid"
             die "insert failed: $path"
         fi
-        n="$(inserted_rows "$qid")"
+        # Counted in the staging table, not read from query_log: on the busy writer the log row was
+        # not yet visible eight seconds after a 100,000-row insert finished (2026-11-30, file
+        # 00016), inserted_rows answered 0, and a good insert was dropped. Every row carries its
+        # file, and the staging table holds nothing else of this file, so this is exact.
+        n="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\` WHERE file = '$path'")" \
+            || { drop_parts_of "$s" "$qid"; die "$path: could not count what was staged"; }
         [ "${n:-0}" -gt 0 ] || { drop_parts_of "$s" "$qid"; die "$path: inserted no rows"; }
         ch_query "INSERT INTO \`$DB\`.\`$sf\` VALUES ('$path', '$fn', $dim, $size, '$modified', $n, now())"
         rm -f "$local_f"
