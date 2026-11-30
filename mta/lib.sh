@@ -429,40 +429,65 @@ mta_turnstile_fetch() {
     else
         mv "$file.raw" "$file"
     fi
-    head -1 "$file" | grep -qE '^(C/A,UNIT|[A-Z0-9]+,R[0-9]+,)' \
-        || die "turnstile_$f: the capture of $ts is not a turnstile file: $(head -c 120 "$file" | tr -cd '[:print:]')"
+    # Not the first line: turnstile_120714.txt as the MTA published it opens with ten lines of junk.
+    local lines good
+    lines="$(grep -c '[^[:space:]]' "$file" || true)"
+    good="$(grep -cE '^(C/A,UNIT|[A-Z0-9]+,R[0-9]+,)' "$file" || true)"
+    [ "${lines:-0}" -gt 0 ] && [ $((good * 100)) -ge $((lines * 99)) ] \
+        || die "turnstile_$f: the capture of $ts is not a turnstile file ($good of $lines lines look like one): $(head -c 120 "$file" | tr -cd '[:print:]')"
     r2_upload "$file" "$key"
 }
 
 # mta_turnstile_load <YYMMDD> <capture timestamp> <digest>
 mta_turnstile_load() {
-    local f="$1" ts="$2" digest="$3" d s file want got have query
+    local f="$1" ts="$2" digest="$3" d s file want bad got have
     d="20${f:0:2}-${f:2:2}-${f:4:2}"
     s="mta_subway_turnstiles_u_$f"
     file="$WORK_DIR/turnstile_$f.txt"
     mta_turnstile_fetch "$f" "$ts" "$digest" "$file"
-    local skip=()
-    if head -1 "$file" | grep -q '^C/A,UNIT'; then
-        want="$(tail -n +2 "$file" | grep -c '[^[:space:]]' || true)"
-        query="SELECT trim(c1) AS control_area, trim(c2) AS unit, trim(c3) AS scp, trim(c4) AS station, trim(c5) AS line_name,
-                      trim(c6) AS division, parseDateTime(trim(c7) || ' ' || trim(c8), '%m/%d/%Y %H:%i:%s', 'America/New_York') AS time,
-                      trim(c9) AS description, toInt64(trim(c10)) AS entries, toInt64(trim(BOTH ' \r' FROM c11)) AS exits, toDate('$d') AS file_date
-               FROM file('$file', CSV, 'c1 String, c2 String, c3 String, c4 String, c5 String, c6 String, c7 String, c8 String, c9 String, c10 String, c11 String')
-               WHERE c1 != ''"
-        skip=(--input_format_csv_skip_first_lines 1)
+    # Every record is parsed and checked, and only well-formed audits are kept. Two kinds are dropped:
+    # cut-off records, shorter than an audit - 5,503 lines of 120428 (unit R521, door alarms) stop before
+    # their last audit's exits register, and 141206's last line ends mid-word - and complete records
+    # that do not parse, like the junk lines heading 120714 or an empty register. Both are logged. More
+    # than one in a thousand of the second kind fails the file: that would be a format this loader
+    # does not understand rather than a stray record.
+    local records
+    if head -5 "$file" | grep -q '^C/A,UNIT'; then
+        records="SELECT trim(f[1]) AS control_area, trim(f[2]) AS unit, trim(f[3]) AS scp, trim(f[4]) AS station,
+                        trim(f[5]) AS line_name, trim(f[6]) AS division,
+                        parseDateTimeOrNull(trim(f[7]) || ' ' || trim(f[8]), '%m/%d/%Y %H:%i:%s', 'America/New_York') AS t,
+                        trim(f[9]) AS description, trim(f[10]) AS e, trim(f[11]) AS x,
+                        length(f) = 11 AND match(trim(f[2]), '^R[0-9]+\$') AND t IS NOT NULL
+                            AND match(e, '^-?[0-9]+\$') AND match(x, '^-?[0-9]+\$') AS ok,
+                        length(f) < 11 AS cut
+                 FROM (SELECT splitByChar(',', replaceAll(line, '\r', '')) AS f FROM file('$file', LineAsString)
+                       WHERE trim(line) != '' AND NOT startsWith(line, 'C/A,UNIT'))"
     else
-        # Each audit is five fields after the first three; a line may carry fewer than eight.
-        want="$(awk -F, '{gsub(/\r/, ""); for (i = 4; i + 4 <= NF; i += 5) if ($i != "") n++} END {print n + 0}' "$file")"
-        query="SELECT trim(f[1]) AS control_area, trim(f[2]) AS unit, trim(f[3]) AS scp, '' AS station, '' AS line_name, '' AS division,
-                      parseDateTime(trim(a[1]) || ' ' || trim(a[2]), '%m-%d-%y %H:%i:%s', 'America/New_York') AS time,
-                      trim(a[3]) AS description, toInt64(trim(a[4])) AS entries, toInt64(trim(a[5])) AS exits, toDate('$d') AS file_date
-               FROM (SELECT splitByChar(',', replaceAll(line, '\r', '')) AS f FROM file('$file', LineAsString) WHERE line != '')
-               ARRAY JOIN arrayFilter(x -> x[1] != '', arrayMap(i -> arraySlice(f, 4 + 5 * i, 5), range(intDiv(length(f) - 3, 5)))) AS a"
+        # Each audit is five fields after the first three; a line may carry fewer than eight, and a
+        # trailing group of fewer than five fields is a cut-off audit.
+        records="SELECT trim(f[1]) AS control_area, trim(f[2]) AS unit, trim(f[3]) AS scp, '' AS station, '' AS line_name, '' AS division,
+                        parseDateTimeOrNull(trim(a[1]) || ' ' || trim(a[2]), '%m-%d-%y %H:%i:%s', 'America/New_York') AS t,
+                        trim(a[3]) AS description, trim(a[4]) AS e, trim(a[5]) AS x,
+                        length(a) = 5 AND match(trim(f[2]), '^R[0-9]+\$') AND t IS NOT NULL
+                            AND match(e, '^-?[0-9]+\$') AND match(x, '^-?[0-9]+\$') AS ok,
+                        length(a) < 5 AS cut
+                 FROM (SELECT splitByChar(',', replaceAll(line, '\r', '')) AS f FROM file('$file', LineAsString) WHERE trim(line) != '')
+                 ARRAY JOIN arrayFilter(x -> x[1] != '', arrayMap(i -> arraySlice(f, 4 + 5 * i, 5), range(intDiv(length(f) + 1, 5)))) AS a"
+    fi
+    local cut
+    read -r want cut bad < <(ch_local --query "SELECT countIf(ok), countIf(NOT ok AND cut), countIf(NOT ok AND NOT cut) FROM ($records)" --output-format TSV)
+    [ "${cut:-0}" = 0 ] || warn "turnstile_$f: dropped $cut cut-off record(s)"
+    if [ "${bad:-0}" != 0 ]; then
+        [ $((bad * 1000)) -le $((want + bad)) ] || die "turnstile_$f: $bad of $((want + bad)) complete records do not parse"
+        warn "turnstile_$f: dropped $bad complete record(s) that do not parse, of $((want + bad))"
     fi
     s="$(create_staging mta_subway_turnstiles "$s")"
-    ch_insert_local "$s" "$query" ${skip[@]+"${skip[@]}"} || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "turnstile_$f: insert failed"; }
+    ch_insert_local "$s" "SELECT control_area, unit, scp, station, line_name, division, assumeNotNull(t) AS time, description,
+                                 toInt64(e) AS entries, toInt64(x) AS exits, toDate('$d') AS file_date
+                          FROM ($records) WHERE ok" \
+        || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "turnstile_$f: insert failed"; }
     got="$(table_rows "$s")"
-    [ "$got" = "$want" ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "turnstile_$f: staged $got audits, the file has $want"; }
+    [ "$got" = "$want" ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "turnstile_$f: staged $got audits, the file has $want well-formed"; }
     have="$(ch_query "SELECT count() FROM \`$DB\`.mta_subway_turnstiles WHERE file_date = '$d'")"
     if [ "$have" != 0 ]; then
         log "turnstile_$f: replacing the $have rows the table held"
