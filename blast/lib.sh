@@ -114,7 +114,9 @@ bl_volume() {
     rm -f "$dir/$inner".*        # the database files; the dumps are what is read now
     s="$(create_staging blast_sequences "blast_sequences_stage")"
     local CH_INSERT_ARGS=(--min_insert_block_size_bytes 268435456 --max_insert_threads 1)
-    # Record k of the FASTA is OID k: numbered by an ordered, single-threaded read.
+    # Record k of the FASTA is OID k: numbered by an ordered, single-threaded read. Blocks are capped
+    # at 64 MB: nt holds whole chromosomes (nt.003: 5,000 sequences in 12 GB, the longest 97 Mbp), and
+    # a default 65,409-row block made the writer allocate 16 GiB at once and lose to the memory limit.
     ch_insert_local "$s" "
         SELECT '$db' AS db, '$vol' AS volume, toUInt32(f.oid) AS oid, '$mol' AS molecule,
                d.accessions AS accessions, d.tax_ids AS tax_ids, d.titles AS titles,
@@ -123,7 +125,8 @@ bl_volume() {
         LEFT JOIN (SELECT toUInt64(c1) AS oid, groupArray(c2) AS accessions, groupArray(toUInt32OrZero(c3)) AS tax_ids, groupArray(c4) AS titles
                    FROM file('$dir/deflines.tsv', TSVRaw, 'c1 String, c2 String, c3 String, c4 String') GROUP BY oid) AS d
             ON d.oid = f.oid
-        SETTINGS max_threads = 1, input_format_parallel_parsing = 0, join_use_nulls = 0" \
+        SETTINGS max_threads = 1, input_format_parallel_parsing = 0, join_use_nulls = 0,
+                 max_block_size = 1024, input_format_max_block_size_bytes = 67108864" \
         || die "$vol: the insert failed"
     rm -rf "$dir"
     n="$(table_rows "$s")"
