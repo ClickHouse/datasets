@@ -60,6 +60,18 @@ type_specs() { # prints "cpu mem" for an instance type
 
 account_id() { "${AWS[@]}" sts get-caller-identity --query Account --output text; }
 
+# check_iam - what a launch needs, read-only: the worker role and instance profile, and the
+# security group. Creating them is bootstrap_iam, run once with administrator credentials (or
+# infra/aws/create-roles.sh); the writer's own role (datasets-launcher) may only read them, because
+# a launcher that could rewrite the worker role's policy could grant itself anything through the
+# machines it starts.
+check_iam() {
+    "${AWS[@]}" iam get-instance-profile --instance-profile-name "$ROLE_NAME" >/dev/null 2>&1 \
+        || die "no instance profile $ROLE_NAME: run infra/aws/create-roles.sh (or lib/ec2.sh bootstrap-iam) with administrator credentials"
+    [ -n "$(sg_id)" ] && [ "$(sg_id)" != None ] \
+        || die "no security group $SG_NAME in $AWS_REGION: run infra/aws/create-roles.sh"
+}
+
 bootstrap_iam() {
     if ! "${AWS[@]}" iam get-role --role-name "$ROLE_NAME" >/dev/null 2>&1; then
         log "creating IAM role $ROLE_NAME"
@@ -132,7 +144,7 @@ ensure() {
             --disk) disk="$(to_gb "$2")"; shift ;;
         esac; shift
     done
-    bootstrap_iam
+    check_iam
     local inst id state type wanted
     inst="$(find_instance)"
     wanted="$(choose_type "$cpu" "$mem")"
@@ -147,7 +159,7 @@ ensure() {
             --block-device-mappings "[{\"DeviceName\":\"/dev/sda1\",\"Ebs\":{\"VolumeSize\":$disk,\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]" \
             --metadata-options "HttpTokens=required,HttpPutResponseHopLimit=2" \
             --user-data "$(render_user_data)" \
-            --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=datasets:role,Value=worker}]" \
+            --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=datasets:role,Value=worker}]" "ResourceType=volume,Tags=[{Key=Name,Value=$NAME},{Key=datasets:role,Value=worker}]" \
             --query 'Instances[0].InstanceId' --output text)"
         "${AWS[@]}" ec2 wait instance-running --instance-ids "$id"
         wait_ssm "$id"; wait_bootstrap "$id"
@@ -213,7 +225,7 @@ launch_fleet() {
         esac; shift
     done
     [ -f "$user_data" ] || die "--user-data file required"
-    bootstrap_iam
+    check_iam
     local ami market=()
     ami="$("${AWS[@]}" ssm get-parameters --names "$AMI_PARAM" --query 'Parameters[0].Value' --output text)"
     [ "$spot" = 0 ] || market=(--instance-market-options '{"MarketType":"spot","SpotOptions":{"SpotInstanceType":"one-time","InstanceInterruptionBehavior":"terminate"}}')
@@ -225,7 +237,7 @@ launch_fleet() {
             --instance-initiated-shutdown-behavior terminate \
             --block-device-mappings "[{\"DeviceName\":\"/dev/sda1\",\"Ebs\":{\"VolumeSize\":$disk,\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]" \
             --user-data "file://$user_data" \
-            --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$name},{Key=datasets:role,Value=fleet}]" \
+            --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$name},{Key=datasets:role,Value=fleet}]" "ResourceType=volume,Tags=[{Key=Name,Value=$name},{Key=datasets:role,Value=fleet}]" \
             --query 'Instances[].InstanceId' --output text | tr '\t' '\n'
         launched=$(( launched + batch ))
     done
