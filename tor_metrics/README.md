@@ -104,9 +104,13 @@ Five source traps, all handled:
 - Timestamps are specified as `YYYY-MM-DD HH:MM:SS`, but one relay (`ordb1`, Tor 0.2.3.25)
   published 19 descriptors in July 2013 with milliseconds (`published 2013-07-18 11:42:04.993`).
   A trailing fraction is dropped from every timestamp before a strict parse.
-- CollecTor's copy of the 2020-11-23 06:00 consensus is truncated: 868 KB, 2,300 relays, no
-  footer and no signatures. It is kept as published, with `signatures = 0` marking it; filter
-  `WHERE signatures > 0` in `tor_consensuses` to exclude it.
+- Some of CollecTor's consensus copies are truncated, with no footer and no signatures:
+  2020-11-23 06:00 (868 KB, ends after a complete line, 2,300 relays) and 2026-01-29 10:00
+  (61 KB, ends in the middle of its 137th "r" line). Such a file is cut back to its last complete
+  line and the relays that remain are kept, so a partial line is never parsed: 2026-01-29 10:00
+  keeps 136 relays. An entry whose later lines were cut off keeps those fields empty (the last
+  relay of 2020-11-23 has no exit policy summary). `signatures = 0` marks these consensuses;
+  filter `WHERE signatures > 0` in `tor_consensuses` to exclude them.
 - A server-descriptor archive can hold one descriptor twice, as two files that differ only by a
   trailing blank line (348 of 511,142 in 2026-10). The digest is computed from the descriptor
   text, not taken from the file name, so the copies collapse to one row.

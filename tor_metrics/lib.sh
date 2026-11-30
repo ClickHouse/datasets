@@ -136,8 +136,8 @@ SELECT
     extract(b, '\nshared-rand-current-value [0-9]+ ([^\n]*)') AS shared_rand_current,
     arrayFilter(x -> NOT endsWith(x, '-legacy'), extractAll(b, '\ndir-source ([^ \n]+)')) AS authorities,
     toUInt8(length(extractAll(b, '\n(directory-signature )'))) AS signatures,
-    toUInt32(countSubstrings(b, '\nr ')) AS relays,
-    toUInt32(countSubstrings(b, '\nw ')) AS relays_with_bandwidth,
+    toUInt32(countSubstrings(t, '\nr ')) AS relays,
+    toUInt32(countSubstrings(t, '\nw ')) AS relays_with_bandwidth,
     toUInt32(length(b)) AS bytes,
     path AS file,
     '$3' AS archive
@@ -145,6 +145,9 @@ FROM
 (
     SELECT
         raw_blob AS b,
+        -- The text the entries are parsed from; see tor_consensus_entries_select.
+        if(position(b, '\ndirectory-footer\n') = 0 AND position(b, '\ndirectory-signature ') = 0,
+           substring(b, 1, length(b) - position(reverse(b), '\n') + 1), b) AS t,
         path,
         parseDateTime(replaceRegexpOne(extract(b, '\nvalid-after ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_after,
         arrayFilter(x -> x != '', splitByChar(' ', extract(b, '\nparams ([^\n]*)'))) AS params_kv,
@@ -157,12 +160,24 @@ SQL
 # tor_consensus_entries_select <archive file> <month YYYY-MM>
 #
 # The relays are the stretch between the first "\nr " and the footer ("directory-footer" since
-# consensus method 9, "directory-signature" before it), split on "\nr ". CollecTor's copy of
-# 2020-11-23 06:00 is truncated - 868 KB, 2,300 of about 6,800 relays, no footer, no signatures -
-# and is kept as it is: its relays run to the end of the text, and tor_consensuses.signatures = 0
-# marks it. Without the fallback the footer position was 0, substring() got a negative length,
-# the last 3,703 bytes were cut off and 11 of its 2,300 relays were lost (the first run died on it). Each entry is then its
-# own lines: r (identity), a (more OR addresses), s (flags), v (version), pr (protocols),
+# consensus method 9, "directory-signature" before it), split on "\nr ".
+#
+# Truncated files. CollecTor holds at least two consensuses that stop part way, with no footer
+# and no signatures (tor_consensuses.signatures = 0 marks them, and they are kept):
+#   - 2020-11-23 06:00: 868 KB, 2,300 relays; the text ends after a complete "w" line, so the
+#     last relay has no "p" line.
+#   - 2026-01-29 10:00: 61 KB; the text ends inside an "r" line, after the ORPort and without the
+#     DirPort or a newline.
+# The rule for both: such a file is cut back to its last complete line (the last newline), and
+# the relays are what remains. A cut inside a line could leave a plausible wrong value ("w
+# Bandwidth=23" from "Bandwidth=23400"), so a partial line is never parsed; an entry whose "r"
+# line was the partial one disappears with it. An entry whose "r" line survived is kept even if
+# later lines are missing, with those fields empty (2020-11-23's last relay has no exit policy
+# summary). tor_consensuses.relays counts "\nr " in the same cut-back text, so the staged
+# entries equal sum(relays) exactly. Before the footer fallback, 11 of 2020-11-23's relays were
+# lost to a negative substring() length.
+#
+# Each entry is then its own lines: r (identity), a (more OR addresses), s (flags), v (version), pr (protocols),
 # w (bandwidth), p (exit policy summary). Identity and digest are unpadded base64 in the file and
 # hex here, the form every other Tor tool (and tor_server_descriptors) uses.
 #
@@ -199,13 +214,16 @@ FROM
     FROM
     (
         SELECT
-            parseDateTime(replaceRegexpOne(extract(raw_blob, '\nvalid-after ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_after,
-            position(raw_blob, '\nr ') AS p1,
-            -- A truncated file has neither (one in 2020-11): its relays run to the end of the text.
-            multiIf(position(raw_blob, '\ndirectory-footer\n') > 0, position(raw_blob, '\ndirectory-footer\n'),
-                    position(raw_blob, '\ndirectory-signature ') > 0, position(raw_blob, '\ndirectory-signature '),
-                    length(raw_blob) + 1) AS p2,
-            if(p1 = 0, '', substring(raw_blob, p1, p2 - p1)) AS body
+            parseDateTime(replaceRegexpOne(extract(t, '\nvalid-after ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_after,
+            -- A truncated file (no footer, no signature) is first cut back to its last complete
+            -- line, and its relays then run to the end of that text.
+            if(position(raw_blob, '\ndirectory-footer\n') = 0 AND position(raw_blob, '\ndirectory-signature ') = 0,
+                       substring(raw_blob, 1, length(raw_blob) - position(reverse(raw_blob), '\n') + 1), raw_blob) AS t,
+            position(t, '\nr ') AS p1,
+            multiIf(position(t, '\ndirectory-footer\n') > 0, position(t, '\ndirectory-footer\n'),
+                    position(t, '\ndirectory-signature ') > 0, position(t, '\ndirectory-signature '),
+                    length(t) + 1) AS p2,
+            if(p1 = 0, '', substring(t, p1, p2 - p1)) AS body
         FROM file('/dev/stdin', TabSeparated, 'path String, raw_blob String')
     )
 )
