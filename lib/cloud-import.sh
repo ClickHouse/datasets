@@ -20,6 +20,17 @@
 
 CLOUD_DB="${CLOUD_DB:-default}"
 
+# Settings for the counting queries we run against OUR side.
+#
+# The writer's memory limit is shared with every other loader on the box and is reached routinely:
+# adsb's verification died on it three nights running, once 5h45m into a single count, with the
+# server sitting at 126.31 GiB of a 126.31 GiB ceiling. A count needs almost no memory of its own,
+# so failing is the wrong response to "the server is momentarily full" - the default is to wait
+# five seconds and give up, and ten minutes costs nothing next to re-reading 159 billion rows.
+# Fewer threads for the same reason: a smaller query is a smaller share of the problem, and a
+# poorer candidate when the overcommit tracker goes looking for something to kill.
+CLOUD_COUNT_SETTINGS="SETTINGS max_threads = 8, memory_usage_overcommit_max_wait_microseconds = 600000000"
+
 cloud_require() {
     local p="${CLOUD_PREFIX:?CLOUD_PREFIX is not set}" v
     for v in "${p}_CH_HOST" "${p}_CH_USER" "${p}_CH_PASSWORD"; do
@@ -78,7 +89,7 @@ cloud_slice() {
     cloud_client --query "SELECT * FROM \`$CLOUD_DB\`.\`$src\` WHERE $filter AND $cond FORMAT Native" \
         | ch --query "INSERT INTO \`$DB\`.\`$dst\` FORMAT Native" || return 1
 
-    got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond")" || return 1
+    got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond $CLOUD_COUNT_SETTINGS")" || return 1
     # A slice is allowed to be a few rows out, and the reason is not sloppiness. Both sides derive
     # the key from the same lat/lon with the same expression, but ClickHouse is free to evaluate
     # `toUInt32(4294967295 * ...)` to a value one unit apart on either machine, and a row whose
@@ -180,7 +191,7 @@ cloud_copy() {
         [ ! -e "$marks/$i" ] || continue
         last=0; [ "$i" -eq $(( total - 1 )) ] && last=1
         cond="$(cloud_cond "$key" "${bounds[i]}" "${bounds[i+1]}" "$last")"
-        got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond")"
+        got="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond $CLOUD_COUNT_SETTINGS")"
         [ "${got:-0}" != 0 ] || continue
         warn "$dst slice $i: $got rows left by an interrupted run, clearing before the copy starts"
         # mutations_sync = 2 IS LOAD-BEARING. Without it the statement returns when the
@@ -245,7 +256,7 @@ cloud_copy() {
             else
                 last_=0; [ "$i_" -eq $(( total - 1 )) ] && last_=1
                 cond_="$(cloud_cond "$key" "${bounds[i_]}" "${bounds[i_+1]}" "$last_")"
-                c="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond_$wm_cond")" \
+                c="$(ch_query "SELECT count() FROM \`$DB\`.\`$dst\` WHERE $cond_$wm_cond $CLOUD_COUNT_SETTINGS")" \
                     || die "$dst: could not count our side of slice $i_"
                 [ -n "$c" ] || die "$dst: slice $i_ returned no count"
                 printf '%s' "$c" > "$counts/$i_"
