@@ -13,9 +13,10 @@ assert_query "every division holds exactly the records and bases its files' head
     SELECT countIf(l.records != t.records OR l.bases != t.bases) = 0
     FROM (SELECT division, sum(records) AS records, sum(bases) AS bases
           FROM \`$DB\`.genbank_files FINAL GROUP BY division) AS l
-    LEFT JOIN (SELECT division, uniqExact(accession) AS records, sum(length) AS bases
-               FROM (SELECT division, accession, any(length) AS length FROM \`$DB\`.genbank_records GROUP BY division, accession)
-               GROUP BY division) AS t USING (division)"
+    LEFT JOIN (SELECT division, count() AS records, sum(length) AS bases
+               FROM \`$DB\`.genbank_records FINAL GROUP BY division) AS t USING (division)"
+# (count() over FINAL, not uniqExact(accession): 290 M accessions exceed the per-query memory limit,
+# and FINAL merges the rows a retried file inserted twice while streaming.)
 assert_query "all release files are loaded" "
     SELECT count() > 9000 FROM \`$DB\`.genbank_files FINAL WHERE release = (SELECT max(release) FROM \`$DB\`.genbank_files)"
 
