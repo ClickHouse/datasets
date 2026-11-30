@@ -863,10 +863,22 @@ drop_parts_of() {
 # failure that matters is not an error - it is an insert that exits zero having written nothing, or
 # one row instead of half a million. query_log is the only place that number exists, and it has to
 # be flushed first: the insert has returned, but its log row may still be in memory.
+#
+# NOT FOUND IS NOT ZERO. The flush is best-effort (`|| true`), and on a busy writer the row can
+# still be missing after it: on 2026-11-30 alexandria's 100,000-row insert finished at 01:02:59,
+# this answered 0 at 01:03:07, and the loader dropped a good insert as empty. An insert that has
+# returned always gets its QueryFinish row, so a missing row is waited for - up to
+# INSERTED_ROWS_WAIT seconds (default 60) - and only then reported as 0.
 inserted_rows() {
-    ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
-    local n
-    n="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$1' AND type = 'QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
+    local n waited=0
+    while :; do
+        ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
+        n="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id = '$1' AND type = 'QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)" || n=""
+        [ -z "$n" ] || break
+        [ "$waited" -lt "${INSERTED_ROWS_WAIT:-60}" ] || break
+        sleep 5
+        waited=$((waited + 5))
+    done
     echo "${n:-0}"
 }
 
