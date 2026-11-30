@@ -299,7 +299,8 @@ pp_rate_file() {
     ch "${ins[@]}" --query "INSERT INTO \`$DB\`.payer_prices_providers FORMAT TabSeparated" < "$dir/providers" 2>"$dir/providers.err" & local p3=$!
     t0="$(date +%s)"
     set +e
-    curl -fsSL --retry 4 --retry-delay 10 --connect-timeout 30 --speed-limit 10000 --speed-time 600 -A "$PP_UA" "$url" \
+    curl -fsSL --retry 4 --retry-delay 10 --connect-timeout 30 --speed-limit 10000 --speed-time 600 -A "$PP_UA" \
+            --write-out '%{stderr}http=%{http_code}\n' "$url" 2>"$dir/curl.err" \
         | python3 -I -c '
 import hashlib, sys
 h = hashlib.sha256(); n = 0
@@ -314,8 +315,17 @@ open(sys.argv[1], "w").write(f"{h.hexdigest()} {n}\n")' "$dir/digest" \
     wait $p1; i1=$?; wait $p2; i2=$?; wait $p3; i3=$?
     set -e
     t1="$(date +%s)"
+    # A link the insurer's own index points to that answers 403, 404 or 410 is a dead link - its
+    # fault, like a truncated file: recorded with the status as the error and no rows, not retried
+    # every day. (Cigna's 2026-11 index lists an MVP Health Care file that answers 404.)
+    local http dead=""
+    http="$(grep -o 'http=[0-9]*' "$dir/curl.err" 2>/dev/null | tail -n 1 | cut -d= -f2)"
+    if [ "${st[0]}" = 22 ] && [[ "$http" =~ ^(403|404|410)$ ]]; then
+        dead="HTTP $http: the index points to a file the server does not have"
+        pp_rate_undo "$fid"
+    fi
     # curl, the digest or gzip failing is a download that did not complete: ours to retry.
-    if [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ] || { [ "${st[2]}" != 0 ] && [ "${st[3]}" != 3 ]; }; then
+    if [ -z "$dead" ] && { [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ] || { [ "${st[2]}" != 0 ] && [ "${st[3]}" != 3 ]; }; }; then
         warn "$key: the stream broke (curl ${st[0]}, digest ${st[1]}, gzip ${st[2]}, tic2tsv ${st[3]}): $(tail -c 300 "$dir/parse.err" | tr "\n" " ") $(cat "$dir"/*.err 2>/dev/null | grep -o "Code: [0-9]*[^(]*" | head -n 1); will retry next run"
         pp_rate_undo "$fid"; rm -rf "$dir"; return 1
     fi
@@ -347,7 +357,9 @@ open(sys.argv[1], "w").write(f"{h.hexdigest()} {n}\n")' "$dir/digest" \
     python3 -I -c '
 import json, sys, datetime
 m = json.load(open(sys.argv[1]))
-src, ed, key, fid, digest, secs = sys.argv[2:8]
+src, ed, key, fid, digest, secs, dead = sys.argv[2:9]
+if dead:
+    m["error"] = dead
 sha, nbytes = (digest.split() + ["", "0"])[:2]
 row = {k: m[k] for k in ("reporting_entity_name", "reporting_entity_type", "plan_name", "plan_id_type",
        "plan_id", "plan_market_type", "last_updated_on", "version", "header_extra", "items", "rates",
@@ -358,7 +370,7 @@ if m["error"]:
 row.update(source=src, edition=ed, file_key=key, file_id=int(fid), file_name=key.rstrip("/").rsplit("/", 1)[-1],
            bytes=int(nbytes), sha256=sha, seconds=float(secs),
            loaded_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
-print(json.dumps(row))' "$dir/summary.json" "$source" "$edition" "$key" "$fid" "$(cat "$dir/digest" 2>/dev/null)" "$((t1 - t0))" \
+print(json.dumps(row))' "$dir/summary.json" "$source" "$edition" "$key" "$fid" "$(cat "$dir/digest" 2>/dev/null)" "$((t1 - t0))" "$dead" \
         > "$dir/ledger.json"
     ch --query "INSERT INTO \`$DB\`.payer_prices_rate_files FORMAT JSONEachRow" < "$dir/ledger.json" \
         || { warn "$key: could not write the ledger row"; rm -rf "$dir"; return 1; }
