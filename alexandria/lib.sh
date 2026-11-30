@@ -83,6 +83,16 @@ alex_manifest() {
     fi
 }
 
+# BARE NaN AND Infinity ARE NOT JSON. The files are written by Python's json module, which emits
+# them unquoted; one such token makes the whole 400 MB document invalid, and JSONExtractArrayRaw
+# then returns nothing - so the first production run died on alexandria_00000 with "No data to
+# insert" (one entry's stress tensor is all NaN). The five files of the smoke test had none. This
+# quotes the bare tokens - only after `:`, `,` or `[`, so a string such as the formula "NaN"
+# (sodium nitride) is untouched - and ClickHouse reads "NaN", "Infinity" and "-Infinity" back as
+# the floats they are, where null would have become a silent 0. Built with printf so the
+# backreferences reach ClickHouse as \1 and \2.
+ALEX_NAN_FIX="$(printf "replaceRegexpAll(json, '([:,[] *)(-?(NaN|Infinity))', '%s1\"%s2\"')" '\\' '\\')"
+
 # alex_insert <staging> <local file> <path> <functional> <dimensionality> <query id>
 alex_insert() {
     local s="$1" f="$2" path="$3" fn="$4" dim="$5" qid="$6"
@@ -128,8 +138,8 @@ alex_insert() {
             JSONExtractString(e, 'data', 'location') AS location,
             parseDateTime64BestEffortOrNull(JSONExtractString(e, 'data', 'run_timestamp', 'string'), 6) AS run_timestamp,
             '$path' AS file
-        FROM file('$f', JSONAsString)
-        ARRAY JOIN JSONExtractArrayRaw(json, 'entries') AS e
+        FROM (SELECT $ALEX_NAN_FIX AS doc FROM file('$f', JSONAsString))
+        ARRAY JOIN JSONExtractArrayRaw(doc, 'entries') AS e
         -- The guard against silent garbage: a site with a mixed or partial occupancy, or an entry
         -- whose site list does not match its nsites, stops the load rather than becoming a row.
         WHERE throwIf(
