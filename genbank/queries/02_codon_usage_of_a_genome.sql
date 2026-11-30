@@ -1,7 +1,9 @@
--- The codon usage of Escherichia coli, computed from the archive itself: every CDS feature of the
--- bacterial division's E. coli records, its coding sequence cut out of the record's bases by its
+-- The codon usage of Escherichia coli K-12 MG1655 (U00096.3, the reference genome), computed from
+-- the archive itself: every CDS feature, its coding sequence cut out of the record's bases by its
 -- location, split into codons and counted. (Simple forward-strand locations only, "start..end".)
-WITH 'Escherichia coli' AS org
+-- CTG, the leucine codon, comes first at about 50 per thousand, as in the published tables. The
+-- CDSs are cut out inside arrayMap rather than with ARRAY JOIN features, which would copy the
+-- record's 4.6 Mb sequence once per feature.
 SELECT
     codon,
     count() AS n,
@@ -13,11 +15,12 @@ FROM
     FROM
     (
         SELECT
-            substring(sequence, toUInt32(extract(f.location, '^([0-9]+)')),
-                      toUInt32(extract(f.location, '\\.\\.([0-9]+)$')) - toUInt32(extract(f.location, '^([0-9]+)')) + 1) AS cds
+            arrayJoin(arrayMap(
+                f -> substring(sequence, toUInt32(extract(f.location, '^([0-9]+)')),
+                               toUInt32(extract(f.location, '\\.\\.([0-9]+)$')) - toUInt32(extract(f.location, '^([0-9]+)')) + 1),
+                arrayFilter(f -> f.key = 'CDS' AND match(f.location, '^[0-9]+\\.\\.[0-9]+$'), features))) AS cds
         FROM datasets.genbank_records
-        ARRAY JOIN features AS f
-        WHERE division = 'BCT' AND organism = org AND f.key = 'CDS' AND match(f.location, '^[0-9]+\\.\\.[0-9]+$')
+        WHERE accession = 'U00096.3'
     )
     WHERE length(cds) % 3 = 0
 )
