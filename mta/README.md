@@ -79,7 +79,10 @@ shapes they all refer to. About 3.3 billion rows.
   were never captured and are missing: 2010-05-29; 2023-01-28, 02-04, 03-11, 04-01, 04-29, 05-27, 06-10, 06-24,
   07-08, 07-15, 09-09, 09-30, 10-21 and 12-02; 2024-06-15, 06-22, 09-14, 09-21, 10-26 and 11-02. Where the Archive
   holds different captures of one file, the loader takes the one most captures agree on and checks the bytes
-  against its digest — one capture of 2014-10-18 is cut off at 1 MB.
+  against its digest — one capture of 2014-10-18 is cut off at 1 MB. The files themselves carry a few broken
+  records, which are dropped and logged: audits cut off before their exits register (thousands of door-alarm
+  audits of unit R521 in spring 2012, one line of 2014-12-06), and lines that do not parse (ten junk lines
+  opening 2012-07-14).
 - **Schedules** are the timetables planned for each date as of their schedule pick, not what ran.
 - **Service alerts** come from two datasets with different conventions: until March 2020 an alert has a
   `status_id` and the agencies are `Subway` and `Bus`; from April 2020 it has `alert_id`, `event_id` and
