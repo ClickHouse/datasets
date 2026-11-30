@@ -1,0 +1,106 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Describe",
+      "Effect": "Allow",
+      "Action": ["ec2:Describe*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "LaunchOnlyTaggedInstancesAndVolumes",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:volume/*"
+      ],
+      "Condition": {"StringEquals": {"aws:RequestTag/datasets:role": ["worker", "fleet"]}}
+    },
+    {
+      "Sid": "LaunchUsingTheseResources",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:__REGION__::image/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:subnet/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:network-interface/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:security-group/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:key-pair/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:spot-instances-request/*"
+      ]
+    },
+    {
+      "Sid": "TagOnlyAtLaunch",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:volume/*",
+        "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:spot-instances-request/*"
+      ],
+      "Condition": {"StringEquals": {"ec2:CreateAction": "RunInstances"}}
+    },
+    {
+      "Sid": "ManageOnlyItsOwnInstances",
+      "Effect": "Allow",
+      "Action": ["ec2:TerminateInstances", "ec2:StopInstances", "ec2:StartInstances", "ec2:ModifyInstanceAttribute"],
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+      "Condition": {"StringEquals": {"ec2:ResourceTag/datasets:role": ["worker", "fleet"]}}
+    },
+    {
+      "Sid": "ResizeOnlyItsOwnVolumes",
+      "Effect": "Allow",
+      "Action": "ec2:ModifyVolume",
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:volume/*",
+      "Condition": {"StringEquals": {"ec2:ResourceTag/datasets:role": ["worker", "fleet"]}}
+    },
+    {
+      "Sid": "PassTheWorkerRoleToEc2",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:role/datasets-worker",
+      "Condition": {"StringEquals": {"iam:PassedToService": "ec2.amazonaws.com"}}
+    },
+    {
+      "Sid": "CheckTheWorkerRoleExists",
+      "Effect": "Allow",
+      "Action": ["iam:GetRole", "iam:GetInstanceProfile"],
+      "Resource": [
+        "arn:aws:iam::__ACCOUNT_ID__:role/datasets-worker",
+        "arn:aws:iam::__ACCOUNT_ID__:instance-profile/datasets-worker"
+      ]
+    },
+    {
+      "Sid": "RunCommandsOnItsOwnInstances",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+      "Condition": {"StringEquals": {"ssm:resourceTag/datasets:role": ["worker", "fleet"]}}
+    },
+    {
+      "Sid": "RunCommandDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:__REGION__::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "FollowCommands",
+      "Effect": "Allow",
+      "Action": ["ssm:GetCommandInvocation", "ssm:DescribeInstanceInformation"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StoreTheWorkerConfig",
+      "Effect": "Allow",
+      "Action": ["ssm:PutParameter", "ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/datasets/*"
+    },
+    {
+      "Sid": "ReadPublicAmiParameters",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameters",
+      "Resource": "arn:aws:ssm:__REGION__::parameter/aws/service/canonical/*"
+    }
+  ]
+}
