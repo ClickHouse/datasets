@@ -38,6 +38,6 @@ assert_query "some 7% of materials are on the hull" "
 # elemental references, within a meV/atom of the hull.
 assert_query "entry 3735 is rock-salt NaCl at -2.05 eV/atom, on or next to the hull" "
     SELECT count() = 1 AND any(composition) = 'Cl1 Na1' AND any(spacegroup) = 225
-           AND any(formation_energy) BETWEEN -2.1 AND -2.0 AND any(e_above_hull) < 0.005 AND NOT any(is_duplicate)
+           AND any(formation_energy) BETWEEN -2.1 AND -2.0 AND any(e_above_hull) < 0.005 AND any(is_duplicate) = 0
     FROM \`$DB\`.oqmd WHERE entry_id = 3735"
 monitor_finish
