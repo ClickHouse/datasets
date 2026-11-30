@@ -9,7 +9,7 @@ ATTACH TABLE datasets.mta_subway_hourly_ridership UUID '3b10c3f2-63ff-5d8b-bd57-
     payment_method LowCardinality(String) COMMENT 'metrocard or omny',
     fare_class_category LowCardinality(String),
     ridership UInt32 COMMENT 'Entries (swipes and taps), not exits',
-    transfers UInt32 COMMENT 'Entries that were free transfers, included in ridership',
+    transfers Int32 COMMENT 'Entries that were free transfers, included in ridership. Signed: the source has a few negative values from May 2026',
     latitude Float64,
     longitude Float64
 )
