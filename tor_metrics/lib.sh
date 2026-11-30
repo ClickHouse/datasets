@@ -107,6 +107,11 @@ tor_month() { sed -E 's/^.*-([0-9]{4}-[0-9]{2})\.tar\.xz$/\1/' <<<"$1"; }
 
 ################################################################################
 # Transforms. Each prints a SELECT for clickhouse-local over one archive.
+#
+# Every timestamp goes through replaceRegexpOne(x, '[.][0-9]+$', '') before a strict parse: the
+# spec says "YYYY-MM-DD HH:MM:SS", but one relay (ordb1, Tor 0.2.3.25) published 19 descriptors
+# in 2013-07 with milliseconds ("published 2013-07-18 11:42:04.993"), which killed the first run.
+# The fraction is dropped (the columns are DateTime); anything else malformed still fails.
 ################################################################################
 
 # tor_consensuses_select <archive file> <month YYYY-MM> <archive name>
@@ -114,8 +119,8 @@ tor_consensuses_select() {
     cat <<SQL
 SELECT
     valid_after,
-    parseDateTime(extract(b, '\nfresh-until ([^\n]+)'), '%Y-%m-%d %H:%i:%s') AS fresh_until,
-    parseDateTime(extract(b, '\nvalid-until ([^\n]+)'), '%Y-%m-%d %H:%i:%s') AS valid_until,
+    parseDateTime(replaceRegexpOne(extract(b, '\nfresh-until ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS fresh_until,
+    parseDateTime(replaceRegexpOne(extract(b, '\nvalid-until ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_until,
     toUInt16(extract(b, '\nconsensus-method ([0-9]+)')) AS consensus_method,
     splitByChar(' ', extract(b, '\nknown-flags ([^\n]+)')) AS known_flags,
     arrayFilter(x -> x != '', splitByChar(',', extract(b, '\nclient-versions ([^\n]*)'))) AS client_versions,
@@ -141,7 +146,7 @@ FROM
     SELECT
         raw_blob AS b,
         path,
-        parseDateTime(extract(b, '\nvalid-after ([^\n]+)'), '%Y-%m-%d %H:%i:%s') AS valid_after,
+        parseDateTime(replaceRegexpOne(extract(b, '\nvalid-after ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_after,
         arrayFilter(x -> x != '', splitByChar(' ', extract(b, '\nparams ([^\n]*)'))) AS params_kv,
         arrayFilter(x -> x != '', splitByChar(' ', extract(b, '\nbandwidth-weights ([^\n]*)'))) AS weights_kv
     FROM file('/dev/stdin', TabSeparated, 'path String, raw_blob String')
@@ -152,7 +157,11 @@ SQL
 # tor_consensus_entries_select <archive file> <month YYYY-MM>
 #
 # The relays are the stretch between the first "\nr " and the footer ("directory-footer" since
-# consensus method 9, "directory-signature" before it), split on "\nr ". Each entry is then its
+# consensus method 9, "directory-signature" before it), split on "\nr ". CollecTor's copy of
+# 2020-11-23 06:00 is truncated - 868 KB, 2,300 of about 6,800 relays, no footer, no signatures -
+# and is kept as it is: its relays run to the end of the text, and tor_consensuses.signatures = 0
+# marks it. Without the fallback the footer position was 0, substring() got a negative length,
+# the last 3,703 bytes were cut off and 11 of its 2,300 relays were lost (the first run died on it). Each entry is then its
 # own lines: r (identity), a (more OR addresses), s (flags), v (version), pr (protocols),
 # w (bandwidth), p (exit policy summary). Identity and digest are unpadded base64 in the file and
 # hex here, the form every other Tor tool (and tor_server_descriptors) uses.
@@ -166,7 +175,7 @@ SELECT
     upper(hex(base64Decode(r[2] || '='))) AS fingerprint,
     r[1] AS nickname,
     upper(hex(base64Decode(r[3] || '='))) AS descriptor_digest,
-    parseDateTime(r[4] || ' ' || r[5], '%Y-%m-%d %H:%i:%s') AS published,
+    parseDateTime(replaceRegexpOne(r[4] || ' ' || r[5], '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS published,
     toIPv4(r[6]) AS address,
     toUInt16(r[7]) AS or_port,
     toUInt16(r[8]) AS dir_port,
@@ -190,11 +199,12 @@ FROM
     FROM
     (
         SELECT
-            parseDateTime(extract(raw_blob, '\nvalid-after ([^\n]+)'), '%Y-%m-%d %H:%i:%s') AS valid_after,
+            parseDateTime(replaceRegexpOne(extract(raw_blob, '\nvalid-after ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS valid_after,
             position(raw_blob, '\nr ') AS p1,
-            if(position(raw_blob, '\ndirectory-footer\n') > 0,
-               position(raw_blob, '\ndirectory-footer\n'),
-               position(raw_blob, '\ndirectory-signature ')) AS p2,
+            -- A truncated file has neither (one in 2020-11): its relays run to the end of the text.
+            multiIf(position(raw_blob, '\ndirectory-footer\n') > 0, position(raw_blob, '\ndirectory-footer\n'),
+                    position(raw_blob, '\ndirectory-signature ') > 0, position(raw_blob, '\ndirectory-signature '),
+                    length(raw_blob) + 1) AS p2,
             if(p1 = 0, '', substring(raw_blob, p1, p2 - p1)) AS body
         FROM file('/dev/stdin', TabSeparated, 'path String, raw_blob String')
     )
@@ -221,7 +231,7 @@ SELECT
     toIPv4(router[3]) AS address,
     toUInt16(router[4]) AS or_port,
     toUInt16(router[6]) AS dir_port,
-    parseDateTime(kw('published'), '%Y-%m-%d %H:%i:%s') AS published,
+    parseDateTime(replaceRegexpOne(kw('published'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS published,
     kw('platform') AS platform,
     extract(platform, '^Tor ([^ ]+)') AS tor_version,
     extract(platform, ' on (.*)\$') AS os,
@@ -242,7 +252,7 @@ SELECT
     has(lines, 'caches-extra-info') AS caches_extra_info,
     has(lines, 'allow-single-hop-exits') AS allow_single_hop_exits,
     kw('hibernating') = '1' AS hibernating,
-    parseDateTimeOrNull(substring(kw('overload-general'), 3), '%Y-%m-%d %H:%i:%s') AS overload_general,
+    parseDateTimeOrNull(replaceRegexpOne(substring(kw('overload-general'), 3), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS overload_general,
     toUInt32(length(d)) AS bytes,
     path AS file,
     '$3' AS archive
@@ -278,16 +288,16 @@ SELECT
     list_time,
     downloaded,
     lines[1] AS fingerprint,
-    parseDateTime(substring(arrayFirst(l -> startsWith(l, 'Published '), lines), 11), '%Y-%m-%d %H:%i:%s') AS published,
-    parseDateTimeOrNull(substring(arrayFirst(l -> startsWith(l, 'LastStatus '), lines), 12), '%Y-%m-%d %H:%i:%s') AS last_status,
+    parseDateTime(replaceRegexpOne(substring(arrayFirst(l -> startsWith(l, 'Published '), lines), 11), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS published,
+    parseDateTimeOrNull(replaceRegexpOne(substring(arrayFirst(l -> startsWith(l, 'LastStatus '), lines), 12), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS last_status,
     toIPv4(splitByChar(' ', addr)[2]) AS exit_address,
-    parseDateTime(splitByChar(' ', addr)[3] || ' ' || splitByChar(' ', addr)[4], '%Y-%m-%d %H:%i:%s') AS exit_address_time,
+    parseDateTime(replaceRegexpOne(splitByChar(' ', addr)[3] || ' ' || splitByChar(' ', addr)[4], '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS exit_address_time,
     '$3' AS archive
 FROM
 (
     SELECT
         parseDateTime(extract(path, '([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2})\$'), '%Y-%m-%d-%H-%i-%s') AS list_time,
-        parseDateTimeOrNull(extract(raw_blob, '\nDownloaded ([^\n]+)'), '%Y-%m-%d %H:%i:%s') AS downloaded,
+        parseDateTimeOrNull(replaceRegexpOne(extract(raw_blob, '\nDownloaded ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS downloaded,
         arrayJoin(arraySlice(splitByString('\nExitNode ', raw_blob), 2)) AS e,
         splitByChar('\n', e) AS lines,
         arrayJoin(arrayFilter(l -> startsWith(l, 'ExitAddress '), lines)) AS addr

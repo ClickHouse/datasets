@@ -96,7 +96,14 @@ archives overlap, and a descriptor in both is kept once. Re-running a unit there
 nothing, and a crash between the load and the ledger row costs a repeated download, not a double
 count.
 
-Two source traps, both handled:
+Four source traps, all handled:
+
+- Timestamps are specified as `YYYY-MM-DD HH:MM:SS`, but one relay (`ordb1`, Tor 0.2.3.25)
+  published 19 descriptors in July 2013 with milliseconds (`published 2013-07-18 11:42:04.993`).
+  A trailing fraction is dropped from every timestamp before a strict parse.
+- CollecTor's copy of the 2020-11-23 06:00 consensus is truncated: 868 KB, 2,300 relays, no
+  footer and no signatures. It is kept as published, with `signatures = 0` marking it; filter
+  `WHERE signatures > 0` in `tor_consensuses` to exclude it.
 
 - A server-descriptor archive can hold one descriptor twice, as two files that differ only by a
   trailing blank line (348 of 511,142 in 2026-10). The digest is computed from the descriptor

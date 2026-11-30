@@ -80,6 +80,10 @@ assert_query "the last 30 days have an hourly consensus for at least 95% of hour
 assert_query "fingerprints and digests are 40 hex digits" "
     SELECT countIf(NOT match(fingerprint, '^[0-9A-F]{40}\$') OR NOT match(descriptor_digest, '^[0-9A-F]{40}\$')) = 0
     FROM \`$DB\`.tor_consensus_entries WHERE valid_after >= now() - INTERVAL 40 DAY"
+# A consensus with no signatures is a truncated copy in CollecTor (one known: 2020-11-23 06:00,
+# 2,300 relays); more than a handful means the footer parse is wrong.
+assert_query "truncated consensuses (no signatures) are rare" "
+    SELECT countIf(signatures = 0) <= 10 FROM \`$DB\`.tor_consensuses"
 assert_query "every consensus since 2009 lists at least 1,000 relays" "
     SELECT countIf(relays < 1000) = 0 FROM \`$DB\`.tor_consensuses WHERE valid_after >= '2009-01-01'"
 # Not all: 35 of the 641 consensuses of 2026-11 (consensus method 38) have a directory footer
