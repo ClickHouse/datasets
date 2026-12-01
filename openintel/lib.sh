@@ -200,7 +200,7 @@ oi_load_fdns() {
             * REPLACE (toDateTime64(timestamp / 1000, 3) AS timestamp)
         FROM s3('$glob', NOSIGN, Parquet, '$(oi_fdns_structure)')" \
         --input_format_parquet_allow_missing_columns 1 --input_format_null_as_default 1 \
-        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4 --s3_max_connections 32)" || return 1
+        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4)" || return 1
     oi_record "$unit" fdns "$src" "$objects" "$bytes" "$rows"
     log "$unit: $rows rows from $objects objects"
 }
@@ -236,7 +236,7 @@ oi_load_fdns_day() {
             * REPLACE (toDateTime64(timestamp / 1000, 3) AS timestamp)
         FROM s3('$glob', NOSIGN, Parquet, '$(oi_fdns_structure)')" \
         --input_format_parquet_allow_missing_columns 1 --input_format_null_as_default 1 \
-        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4 --s3_max_connections 32)" || return 1
+        "${OI_INSERT_SHAPE[@]}" --max_download_threads 4)" || return 1
     oi_record "$unit" fdns "$src" "$objects" "$bytes" "$rows"
     log "$unit: $rows rows from $objects objects"
 }
