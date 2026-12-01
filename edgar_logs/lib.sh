@@ -81,9 +81,9 @@ edgar_load_day() {
     ch_query "INSERT INTO \`$DB\`.edgar_logs_days VALUES (toDate('$d'), $rows, now())" >/dev/null
     local _rc=$?
     # Keep the status of the work above: cleanup must not become this function's answer.
-    # The caller records the unit as loaded when this returns 0, so a `rm` that succeeds
-    # after a failed insert turns a lost unit into one that is never retried. adsb lost
-    # three days to exactly this on 2026-11-30; see adsblol_load_day.
+    # The caller writes the ledger row saying this unit is loaded when this returns 0, so a `rm`
+    # that succeeds after a failed insert records a unit that is not there and nothing ever
+    # retries it. adsb lost three days to exactly this on 2026-11-30; see adsblol_load_day.
     rm -f "$f"
     return "$_rc"
 }
