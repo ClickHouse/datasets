@@ -59,19 +59,19 @@ DROP HANDLER IF EXISTS site_font_licence;
 -- play.css and play.js are the ClickHouse Play UI's own stylesheet and components, sliced out of
 -- the server's /play by site/extract-play.py; play.js is about 400 KB, nearly all of it the two
 -- custom elements and the WASM SQL lexer, so it is cached for a day rather than five minutes.
-CREATE HANDLER site_css URL REGEXP '/static/[0-9a-f]+/style[.]css' AS
+CREATE HANDLER site_css URL REGEXP '/static/[0-9a-f]+/style[.]css' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'style.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_js URL REGEXP '/static/[0-9a-f]+/app[.]js' AS
+CREATE HANDLER site_js URL REGEXP '/static/[0-9a-f]+/app[.]js' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'app.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_play_css URL REGEXP '/static/[0-9a-f]+/play[.]css' AS
+CREATE HANDLER site_play_css URL REGEXP '/static/[0-9a-f]+/play[.]css' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.css'
 SETTINGS http_response_headers = {'Content-Type': 'text/css; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}
@@ -80,7 +80,7 @@ FORMAT RawBLOB;
 -- A README's figures, stored by the installer as `images/<dataset>/<file>`. One handler for all
 -- of them: unlike the files above, the path is not a constant, so it is captured and looked up -
 -- and the Content-Type can stay constant because only PNG is served.
-CREATE HANDLER site_image URL REGEXP '/static/[0-9a-f]+/images/(?P<ds>[A-Za-z0-9_-]+)/(?P<img>[A-Za-z0-9_.-]+[.]png)' AS
+CREATE HANDLER site_image URL REGEXP '/static/[0-9a-f]+/images/(?P<ds>[A-Za-z0-9_-]+)/(?P<img>[A-Za-z0-9_.-]+[.]png)' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL
 WHERE path = concat('images/', {ds:String}, '/', {img:String})
 SETTINGS http_response_headers = {'Content-Type': 'image/png',
@@ -95,24 +95,24 @@ FORMAT RawBLOB;
 --
 -- /favicon.ico is answered with a PNG. Every browser that is still asking for a .ico by that
 -- name accepts one, and an actual ICO would mean a second format for the same drawing.
-CREATE HANDLER site_favicon_svg URL REGEXP '/static/[0-9a-f]+/favicon[.]svg' AS
+CREATE HANDLER site_favicon_svg URL REGEXP '/static/[0-9a-f]+/favicon[.]svg' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'favicon.svg'
 SETTINGS http_response_headers = {'Content-Type': 'image/svg+xml',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_favicon_png URL REGEXP '/static/[0-9a-f]+/favicon[.]png' AS
+CREATE HANDLER site_favicon_png URL REGEXP '/static/[0-9a-f]+/favicon[.]png' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'favicon.png'
 SETTINGS http_response_headers = {'Content-Type': 'image/png',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_favicon_ico URL REGEXP '/favicon[.]ico' AS
+CREATE HANDLER site_favicon_ico URL REGEXP '/favicon[.]ico' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'favicon.png'
 SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_apple_icon URL REGEXP '/apple-touch-icon(-precomposed)?[.]png' AS
+CREATE HANDLER site_apple_icon URL REGEXP '/apple-touch-icon(-precomposed)?[.]png' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'apple-touch-icon.png'
 SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
 FORMAT RawBLOB;
@@ -125,19 +125,19 @@ FORMAT RawBLOB;
 --
 -- One handler for the four, with the face captured from the path: the Content-Type is the same
 -- for all of them, so it can stay the constant that http_response_headers requires.
-CREATE HANDLER site_font URL REGEXP '/static/[0-9a-f]+/(?P<face>IoskeleyMono-[A-Za-z]+)[.]woff2' AS
+CREATE HANDLER site_font URL REGEXP '/static/[0-9a-f]+/(?P<face>IoskeleyMono-[A-Za-z]+)[.]woff2' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = concat({face:String}, '.woff2')
 SETTINGS http_response_headers = {'Content-Type': 'font/woff2',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_font_licence URL REGEXP '/static/[0-9a-f]+/IoskeleyMono-LICENSE[.]txt' AS
+CREATE HANDLER site_font_licence URL REGEXP '/static/[0-9a-f]+/IoskeleyMono-LICENSE[.]txt' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'IoskeleyMono-LICENSE.txt'
 SETTINGS http_response_headers = {'Content-Type': 'text/plain; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_play_js URL REGEXP '/static/[0-9a-f]+/play[.]js' AS
+CREATE HANDLER site_play_js URL REGEXP '/static/[0-9a-f]+/play[.]js' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'play.js'
 SETTINGS http_response_headers = {'Content-Type': 'application/javascript; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}
@@ -151,7 +151,7 @@ FORMAT RawBLOB;
 -- The list page lives at /datasets rather than /, because config-file handlers are matched
 -- before SQL-defined ones and ClickHouse's built-in set claims / for its health check. The
 -- reader's config.d redirects / here; see site/README.md.
-CREATE HANDLER site_index URL '/datasets' AS
+CREATE HANDLER site_index URL '/datasets' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 WITH
     (SELECT body FROM site.assets FINAL WHERE path = 'index.html') AS tpl,
     -- See the note on __V__ at the top. Sorted, so the hash does not depend on the order
@@ -217,7 +217,7 @@ FORMAT RawBLOB;
 
 -- A dataset page. The name is a path segment, captured by the regexp and used as a query
 -- parameter, so it is bound rather than interpolated and cannot be made to mean anything else.
-CREATE HANDLER site_dataset URL REGEXP '/dataset/(?P<ds>[A-Za-z0-9_]+)' AS
+CREATE HANDLER site_dataset URL REGEXP '/dataset/(?P<ds>[A-Za-z0-9_]+)' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 WITH
     (SELECT body FROM site.assets FINAL WHERE path = 'dataset.html') AS tpl,
     -- See the note on __V__ at the top. Sorted, so the hash does not depend on the order
