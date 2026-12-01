@@ -28,7 +28,7 @@ bluesky_car_chunk() {
         | ch --query "INSERT INTO \`$DB\`.\`$rt\` FORMAT JSONEachRow" \
              --date_time_input_format best_effort \
              --input_format_skip_unknown_fields 1 \
-             --max_insert_threads 4 --s3_max_connections 128
+             --max_insert_threads 4
     local pipe=("${PIPESTATUS[@]}")
     set -e
     rc="${pipe[0]}"
