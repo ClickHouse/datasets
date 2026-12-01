@@ -42,6 +42,7 @@ crux	network
 cve	security,software
 dbpedia	science,vector
 debian	software,code
+debian_binary	software,code,security
 dino10b	benchmark,images,science,vector
 discogs	music
 edgar_logs	finance,logs
