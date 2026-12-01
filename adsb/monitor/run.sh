@@ -29,11 +29,23 @@ assert_query "sample100 is about a hundredth of the table" "SELECT abs((SELECT c
 # same load_traces call that fills the table, so a date present in one is present in the other -
 # and a date thin enough to miss a 1% sample is a hundred rows, which is not the duplication this
 # is watching for. The row-count floors above still ask the full tables.
+# MATCHED ON THE PAIR, not on the unit alone. Comparing only `unit` made this vacuous for
+# adsbexchange: its units are first-of-month dates and adsb.lol has a daily unit for very nearly
+# every date, so an adsbexchange month absent from the ledger still found a match and the check
+# passed. adsbexchange 2024-07-01 was missing from the ledger on 2026-11-30 and this said nothing.
+#
+# A failure while an adsbexchange month is being loaded is expected rather than alarming: the rows
+# go in batch by batch over several hours and the ledger row is written only when the month
+# completes, so the table legitimately holds unledgered rows for that window. It clears itself.
+# The state is also the genuinely risky one - a crash in that window leaves partial rows that the
+# next run will load again - so the right fix is a third status recording a unit as in progress,
+# which needs a new value in the adsb_loads enum and so a change to a published table.
 assert_query "every day in the table is in the ledger" "
     SELECT count() = 0 FROM (
         SELECT DISTINCT data_source, if(data_source = 'adsbexchange', toStartOfMonth(date), date) AS unit
         FROM \`$DB\`.planes_sample100
-        WHERE unit NOT IN (SELECT unit FROM \`$DB\`.adsb_loads FINAL WHERE status = 'loaded'))"
+        WHERE (data_source, unit) NOT IN (
+            SELECT data_source, unit FROM \`$DB\`.adsb_loads FINAL WHERE status = 'loaded'))"
 # And a day the ledger calls loaded with nothing behind it means an insert that wrote nothing.
 assert_query "every loaded day in the ledger has rows" "
     SELECT count() = 0 FROM \`$DB\`.adsb_loads FINAL
