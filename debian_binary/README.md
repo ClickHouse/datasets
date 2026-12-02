@@ -13,10 +13,16 @@ joins to the code it was built from.
 
 ## Tables
 
-| Table | Description |
-|---|---|
-| `debian_binary_files` | one row per tar member of every `.deb`, with `content` |
-| `debian_binary_packages` | one row per `.deb`, from the `Packages` index, with totals from the files |
+| Table | Rows | Description |
+|---|---|---|
+| `debian_binary_files` | 12,257,400 | one row per tar member of every `.deb`, with `content` |
+| `debian_binary_packages` | 79,642 | one row per `.deb`, from the `Packages` index, with totals from the files |
+
+As loaded on 2026-12-02: 9.78 million regular files, 1.84 million directories, 631 thousand
+symlinks and 8 thousand hard links. **565 GiB of file content, 198 GiB on disk.** 197 thousand ELF
+objects, and 164 files installed setuid or setgid. Eight files are over 1 GiB and were cut (see
+below): ROCm and CUDA libraries, `0ad-data`'s 3.3 GiB `public.zip`, `qgis-api-doc`'s help file,
+and `unidic-mecab`'s 3.5 GiB `matrix.def`.
 
 ## `debian_binary_files`
 

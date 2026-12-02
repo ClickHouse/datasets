@@ -121,10 +121,18 @@ debian_binary_run() {
     fi
     total="$(ls "$pin/chunks" | wc -l)"
 
+    # MERGES STAY OFF UNTIL THE SWAP. A chunk's parts then remain its own, so a failed or
+    # interrupted insert is undone exactly, by part name, with drop_parts_of - and only that.
+    # The first version undid it with ALTER DELETE, which on 2026-12-01 queued behind sixty-four
+    # merges of other datasets and would then have visited all 127 parts, 157 GiB, to remove
+    # 5,232 rows. compact_staging starts them again before the swap. A writer restart turns them
+    # back on, which is why the mutation is still here as the fallback.
+    ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s_files\`"
+
     # ROWS NOBODY ACCOUNTED FOR. Chunks go in one at a time, in order, and a chunk's marker is
     # written only after its rows are verified, so the staging table should hold exactly the sum
-    # of the markers. Anything more is the chunk that was being inserted when the last run died -
-    # the first one without a marker - and is removed before that chunk is done again. Without
+    # of the markers. Anything more is the chunk whose insert was in flight when the last run
+    # died - named in $pin/inflight - and is removed before that chunk is done again. Without
     # this, a run killed mid-insert would load that chunk twice.
     done_rows=0
     if compgen -G "$pin/done/*" >/dev/null; then done_rows="$(debian_binary_py entries "$pin/done"/*)"; fi
@@ -132,18 +140,26 @@ debian_binary_run() {
     orphans=$((staged - done_rows))
     [ "$orphans" -ge 0 ] || die "$s_files holds $staged rows but the markers account for $done_rows; refusing to guess"
     if [ "$orphans" -gt 0 ]; then
-        for chunk in "$pin/chunks"/c*.jsonl; do
-            [ -e "$pin/done/$(basename "$chunk")" ] || break
-        done
-        warn "$s_files: $orphans row(s) of an interrupted $(basename "$chunk"); removing them before it is done again"
-        ch_query "ALTER TABLE \`$DB\`.\`$s_files\` DELETE
-                  WHERE (package, version, architecture) IN ($(debian_binary_py keys "$chunk"))
-                  SETTINGS mutations_sync = 2" --max_query_size 100000000 \
-            || die "$s_files: could not remove the half-inserted chunk"
-        staged="$(table_rows "$s_files")"
+        warn "$s_files: $orphans row(s) no chunk marker accounts for; removing them"
+        if [ -s "$pin/inflight" ]; then
+            drop_parts_of "$s_files" "$(cat "$pin/inflight")"
+            staged="$(table_rows "$s_files")"
+        fi
+        if [ "$staged" != "$done_rows" ]; then
+            for chunk in "$pin/chunks"/c*.jsonl; do
+                [ -e "$pin/done/$(basename "$chunk")" ] || break
+            done
+            warn "$s_files: the parts were merged; deleting the rows of $(basename "$chunk") by key, which rewrites the parts that hold them"
+            ch_query "ALTER TABLE \`$DB\`.\`$s_files\` DELETE
+                      WHERE (package, version, architecture) IN ($(debian_binary_py keys "$chunk"))
+                      SETTINGS mutations_sync = 2" --max_query_size 100000000 \
+                || die "$s_files: could not remove the half-inserted chunk"
+            staged="$(table_rows "$s_files")"
+        fi
         [ "$staged" = "$done_rows" ] \
             || die "$s_files: $staged rows after the cleanup, the markers account for $done_rows"
     fi
+    rm -f "$pin/inflight"
 
     pending="$(for chunk in "$pin/chunks"/c*.jsonl; do
         [ -e "$pin/done/$(basename "$chunk")" ] || echo "$chunk"; done | grep -c . || true)"
@@ -159,19 +175,39 @@ debian_binary_run() {
             || die "$id: the fetch failed"
         expected="$(debian_binary_py entries "$WORK_DIR/chunk/summary.jsonl")"
         before="$(table_rows "$s_files")"
-        if [ "$expected" -gt 0 ]; then
+        # THE INSERT IS RETRIED, NOT THE RUN. R2 fails a multipart upload now and then - chunk 61
+        # of the first load died on "Multipart upload failed with a transient error (InvalidPart),
+        # retries 4" - and the parts the failed attempt had already committed are dropped by
+        # query id before the next attempt. The id is written down first, so a run killed in the
+        # middle leaves the next run the name of what to drop.
+        local attempt qid
+        for attempt in 1 2 3; do
+            qid="debian_binary-${id%.jsonl}-$(date +%s)-$attempt"
+            printf '%s' "$qid" > "$pin/inflight"
+            if [ "$expected" = 0 ]; then
+                break
+            fi
             # A byte cap on the parsed blocks, or one block of a hundred thousand small files
             # and a few big ones is gigabytes on the writer (blast nt, 2026-11-30). A single
             # 1 GiB file is still one block of its own, which is the floor.
-            find "$WORK_DIR/chunk/rb" -name '*.rb' -print0 | sort -z | xargs -0 cat \
-                | ch --input_format_max_block_size_bytes 67108864 --max_insert_block_size 100000 \
-                     --query "INSERT INTO \`$DB\`.\`$s_files\` ($DEB_FILE_COLUMNS) FORMAT RowBinary" \
-                || die "$id: the insert failed"
-        fi
+            if find "$WORK_DIR/chunk/rb" -name '*.rb' -print0 | sort -z | xargs -0 cat \
+                | ch --query_id "$qid" \
+                     --input_format_max_block_size_bytes 67108864 --max_insert_block_size 100000 \
+                     --query "INSERT INTO \`$DB\`.\`$s_files\` ($DEB_FILE_COLUMNS) FORMAT RowBinary"; then
+                break
+            fi
+            warn "$id: insert attempt $attempt failed; dropping its parts"
+            drop_parts_of "$s_files" "$qid"
+            [ "$(table_rows "$s_files")" = "$before" ] \
+                || die "$id: could not undo the failed insert attempt"
+            [ "$attempt" -lt 3 ] || die "$id: the insert failed three times"
+            sleep 60
+        done
         after="$(table_rows "$s_files")"
         [ $((after - before)) = "$expected" ] \
             || die "$id: inserted $((after - before)) rows, the fetch wrote $expected"
         mv "$WORK_DIR/chunk/summary.jsonl" "$pin/done/$id"
+        rm -f "$pin/inflight"
         rm -rf "$WORK_DIR/chunk"
         log "chunk $i of $pending ($id): $(printf "%'d" "$expected") entries, $(printf "%'d" "$after") staged"
     done
