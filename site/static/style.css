@@ -121,6 +121,13 @@ header { border-bottom: 2px solid var(--fg); padding: 18px 16px 14px; margin-bot
 .cadence { color: var(--dim); font-size: 13px; white-space: nowrap; }
 /* A relative time, with the exact one on hover; never broken across a line. */
 .updated { white-space: nowrap; cursor: help; }
+/* Stars: the emoji carries the meaning, so it is not dimmed. In the list it follows the number,
+   which keeps the digits right-aligned in the column; on a dataset page it is a badge beside the
+   name, as large as the tags around it. */
+td.stars { white-space: nowrap; }
+.star { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.dsstars { white-space: nowrap; font-size: 15px; font-weight: 500; padding: 1px 8px;
+           border: 1px solid var(--line); border-radius: 3px; }
 /* "datasets / name", GitHub-style: the collection in magenta, the dataset in the link colour,
    so the two halves of the path are told apart by hue rather than by weight alone. */
 h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: 0.5px; color: var(--magenta); }

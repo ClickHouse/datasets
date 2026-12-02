@@ -35,7 +35,7 @@ document.documentElement.setAttribute('data-theme', t ||
     <th class="n sortable" data-sort="bytes_uncompressed">uncompressed</th>
     <th class="n sortable" data-sort="tables">tables</th>
     <th class="n sortable" data-sort="updated" title="When rows last arrived in any of its tables">updated</th>
-    <th class="n sortable" data-sort="stars" title="Stars from visitors to this site, counted daily">&#9733;</th>
+    <th class="n sortable" data-sort="stars" title="Stars from visitors to this site, counted daily">&#11088;</th>
   </tr></thead>
   <tbody id="rows"></tbody>
   <tfoot id="total"></tfoot>
@@ -200,7 +200,7 @@ document.documentElement.setAttribute('data-theme', t ||
          dataset in it is. */
       '<td class="n">' + D.updated(Math.max(0, ...hits.map(r => Number(r.updated || 0)))) +
       '</td>' +
-      '<td class="n">' + sum('stars') + '</td></tr>';
+      '<td class="n stars">' + sum('stars') + ' <span class="star">&#11088;</span></td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
@@ -213,7 +213,9 @@ document.documentElement.setAttribute('data-theme', t ||
             (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
         '<td class="n">' + D.updated(r.updated) + '</td>' +
-        '<td class="n stars">' + (Number(r.stars) ? r.stars : '') + '</td>' +
+        /* The emoji on every row, zero included, so the column reads as stars at a glance
+           rather than as one more unlabelled number. */
+        '<td class="n stars">' + Number(r.stars || 0) + ' <span class="star">&#11088;</span></td>' +
       '</tr>' +
       '<tr class="desc"><td colspan="8">' + context(r, term) + '</td></tr>').join('') ||
       '<tr class="top"><td colspan="8">Nothing matches.</td></tr>';
