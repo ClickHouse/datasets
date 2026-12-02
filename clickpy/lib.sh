@@ -285,7 +285,17 @@ cp_load_unit() {
         # The raw rows go in as CLICKPY_SLICES inserts side by side, each a range of the stage's
         # (project, date) cut at equal row counts. The cut points are taken once, here, and kept in
         # the verified mark beside the row count, so a retry cuts exactly where the first run did.
-        local n_sl="${CLICKPY_SLICES:-4}"
+        #
+        # Two slices of 8 M-row parts, not four of 4 M. A table commits its parts one at a time
+        # under its parts lock, and on this disk a commit holds that lock for R2 round trips: 191 ms
+        # a part on an idle scratch table, 345 ms with the deduplication log, ~1.4 s under the real
+        # load on 2026-12-02, when raw slices spent 78% of their time waiting for it. So for
+        # clickpy_pypi the lever is fewer, larger parts, not more streams; 2 x 8 M holds the same
+        # memory as 4 x 4 M, and an 8 M-row part (~720 MB uncompressed) is still packed. The rows
+        # per part are written beside the mark, because they decide where blocks are cut and so
+        # what a retry deduplicates; a mark without them is from 4 x 4 M and keeps 4 M.
+        local n_sl="${CLICKPY_SLICES:-2}"
+        printf '%s\n' "${CLICKPY_SLICE_PART_ROWS:-8388608}" > "$ok_dir/$id.rows"
         {
             printf '%s\n' "$got"
             [ "$n_sl" -le 1 ] || ch_query "
@@ -299,7 +309,8 @@ cp_load_unit() {
     fi
 
     got="$(head -1 "$ok_dir/$id")"
-    local jobs_list=() b=() k
+    local jobs_list=() b=() k slice_rows
+    slice_rows="$(cat "$ok_dir/$id.rows" 2>/dev/null || echo 4194304)"
     mapfile -t b < <(tail -n +2 "$ok_dir/$id")
     for t in $(cp_tables); do
         [ ! -e "$in_dir/$id.$t" ] || continue
@@ -315,7 +326,7 @@ cp_load_unit() {
                 local c=""
                 [ "$k" = 0 ] || c="(project, date) >= (unhex('${b[k-1]%%$'\t'*}'), toDate('${b[k-1]#*$'\t'}'))"
                 [ "$k" = ${#b[@]} ] || c="${c:+$c AND }(project, date) < (unhex('${b[k]%%$'\t'*}'), toDate('${b[k]#*$'\t'}'))"
-                jobs_list+=("$t|$c|clickpy:$id:$t:$k|${CLICKPY_SLICE_PART_ROWS:-4194304}")
+                jobs_list+=("$t|$c|clickpy:$id:$t:$k|$slice_rows")
             done
         fi
     done
@@ -355,7 +366,7 @@ cp_load_unit() {
         touch "$in_dir/$id.$t"
     done
     touch "$done_dir/$id"
-    rm -f "${ok_dir:?}/${id:?}"
+    rm -f "${ok_dir:?}/${id:?}" "${ok_dir:?}/${id:?}.rows"
     # Not SYNC: on the busy writer a synchronous drop of a local stage waited 1-4 minutes each,
     # longer than the unit's whole insert phase. The name is free at once either way.
     for t in $(cp_tables); do
