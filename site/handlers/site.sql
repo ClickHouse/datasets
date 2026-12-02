@@ -37,6 +37,9 @@
 -- recorded sizes, being an hour old at most where site_tables' are as old as the last
 -- `site populate`. Both come out of the published data, so the site needs nothing from the
 -- writer but the bucket.
+--
+-- __STARS__ is the same again for datasets.dataset_stars (infra/writer/dataset_stars.sql): the
+-- latest daily snapshot of each dataset's star count, or an empty relation of the same shape.
 
 DROP HANDLER IF EXISTS site_index;
 DROP HANDLER IF EXISTS site_dataset;
@@ -186,12 +189,15 @@ WITH
                      d.readme,
                      d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0),
                      ifNull(s.bytes_uncompressed, 0), ifNull(s.n_tables, 0),
-                     ifNull(s.last_update, 0)
+                     ifNull(s.last_update, 0), k.stars
                )::Tuple(name String, title String, summary String, doc String,
                         tags Array(String), rows UInt64, bytes UInt64,
-                        bytes_uncompressed UInt64, tables UInt64, updated UInt32) AS r
+                        bytes_uncompressed UInt64, tables UInt64, updated UInt32,
+                        stars UInt64) AS r
         FROM datasets.site_datasets AS d FINAL
         LEFT JOIN sizes AS s ON s.name = d.name
+        -- See __STARS__ at the top. A dataset nobody has starred has no row: 0.
+        LEFT JOIN __STARS__ AS k ON k.dataset = d.name
         ORDER BY d.name
     ),
     (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
@@ -257,11 +263,13 @@ WITH
         (SELECT name FROM datasets.site_datasets FINAL ORDER BY name)) AS names_json,
     page AS
     (
-        SELECT toJSONString(tuple(name, title, tags, update_mode, schedule, readme)
+        SELECT toJSONString(tuple(d.name, d.title, d.tags, d.update_mode, d.schedule,
+                                  k.stars, d.readme)
                ::Tuple(name String, title String, tags Array(String),
-                       update_mode String, schedule String, readme String)) AS j
-        FROM datasets.site_datasets FINAL
-        WHERE name = {ds:String}
+                       update_mode String, schedule String, stars UInt64, readme String)) AS j
+        FROM datasets.site_datasets AS d FINAL
+        LEFT JOIN __STARS__ AS k ON k.dataset = d.name
+        WHERE d.name = {ds:String}
     )
 -- The name is substituted first and everywhere (it appears in the title and the heading),
 -- the data last - the README in that data may itself contain the text __NAME__.

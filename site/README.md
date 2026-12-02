@@ -52,6 +52,14 @@ The same snapshot carries rows and bytes, and the pages prefer them to the copie
 `site_tables`, which are only as fresh as the last `site populate`. The live `system.tables`
 figure still wins where the reader has one.
 
+The **stars** - the ★ column on the list, sortable, and the count beside a dataset's name - are
+collected on a private ClickHouse Cloud service (`LOGS_CH_*` in `config.env`, table
+`default.stars`, one `uniqCombined` state per dataset). `lib/record-stars.sh` merges the states
+there and appends the counts, daily from cron, to `datasets.dataset_stars`, published on the
+same disk as `table_stats`; the pages read its latest snapshot. Only counts are copied, and only
+for names that are datasets of the repository - see
+[`infra/writer/dataset_stars.sql`](../infra/writer/dataset_stars.sql).
+
 ## Serving it
 
 The handlers go on a server that has the published database attached — the read-only,

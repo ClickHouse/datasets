@@ -103,6 +103,10 @@ EOF
     # Not tied to the dataset list, for the same reason as the line above, and because a static
     # dataset is never scheduled yet still needs its row.
     printf '%s %s cd %s && lib/record-stats.sh >/dev/null 2>&1\n' "55 * * * *" "$user" "$repo"
+    # The website's star counts, out of the private Cloud service that collects them and into the
+    # published datasets.dataset_stars. Daily: a star is not news that has to reach the list page
+    # within the hour, and every run appends a snapshot of a few hundred rows.
+    printf '%s %s cd %s && lib/record-stars.sh >/dev/null 2>&1\n' "50 4 * * *" "$user" "$repo"
 }
 
 cmd="${1:-render}"; shift || true

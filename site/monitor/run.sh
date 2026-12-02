@@ -33,6 +33,10 @@ assert_query "table_stats has a snapshot from the last two hours" "
 assert_query "every table with rows has a last update" "
     SELECT countIf(rows > 0 AND last_update = 0) = 0 FROM \`$DB\`.table_stats
     WHERE time = (SELECT max(time) FROM \`$DB\`.table_stats)"
+# The star counts, copied daily from the private Cloud service by lib/record-stars.sh. The same
+# failure would be quieter still: the counts would just stop moving.
+assert_query "dataset_stars has a snapshot from the last two days" "
+    SELECT max(time) > now() - INTERVAL 2 DAY FROM \`$DB\`.dataset_stars"
 assert_query "every example points at a dataset that exists" "
     SELECT countIf(d.name = '') = 0 FROM \`$DB\`.site_queries AS q FINAL
     LEFT JOIN \`$DB\`.site_datasets AS d ON d.name = q.dataset"
