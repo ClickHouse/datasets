@@ -304,7 +304,7 @@ oc_run() {
         [ -n "$pending" ] && [ -z "${OC_MAX_MEMBERS:-}" ] || break
         [ "$pass" = "$passes" ] || log "pass $pass left $(grep -c . <<<"$pending") archive(s) incomplete; resuming them"
     done
-    missing="$(awk '{print $2}' <<<"$pending")"
+    missing="$(awk 'NF {print $2}' <<<"$pending")"
     [ -z "$missing" ] || [ -n "${OC_MAX_MEMBERS:-}" ] || die "not complete: $(echo $missing)"
     log "done"
 }

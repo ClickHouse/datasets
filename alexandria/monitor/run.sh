@@ -19,7 +19,11 @@ assert_query "every file's rows match its ledger entry" "
 assert_query "no rows from a file the ledger does not list" "
     SELECT count() = 0 FROM \`$DB\`.alexandria
     WHERE file NOT IN (SELECT file FROM \`$DB\`.alexandria_files)"
-assert_unique alexandria "functional, material_id"
+# Empty ids are source defects kept as rows (one in pbe_2d/alexandria_2d_000, 2026-12); a few at most.
+assert_query "material_id is unique per functional, apart from a handful of empty ids" "
+    SELECT max(c) = 1 AND (SELECT countIf(material_id = '') FROM \`$DB\`.alexandria) < 10
+    FROM (SELECT count() AS c FROM \`$DB\`.alexandria WHERE material_id != '' GROUP BY functional, material_id
+          SETTINGS max_bytes_before_external_group_by = 3000000000)"
 assert_query "all five sets are present (PBE 3D/2D/1D, PBEsol, SCAN)" "
     SELECT uniqExact(functional, dimensionality) = 5 FROM \`$DB\`.alexandria"
 assert_query "species, positions, forces and magmoms all have nsites entries" "

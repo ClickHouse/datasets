@@ -142,11 +142,13 @@ alex_insert() {
         ARRAY JOIN JSONExtractArrayRaw(doc, 'entries') AS e
         -- The guard against silent garbage: a site with a mixed or partial occupancy, or an entry
         -- whose site list does not match its nsites, stops the load rather than becoming a row.
+        -- An empty mat_id is not garbage: alexandria_2d_000 has one real 2D Rb calculation whose
+        -- id is empty in the source (its run directory lacks the id too), kept as it is; the
+        -- monitor bounds how many such entries there are.
         WHERE throwIf(
             length(sites) != nsites OR length(sites) = 0
-                OR arrayExists(x -> length(x.species) != 1 OR x.species[1].occu != 1 OR length(x.abc) != 3, sites)
-                OR material_id = '',
-            'alexandria: an entry with partial occupancy, no sites, a wrong nsites or no id') = 0
+                OR arrayExists(x -> length(x.species) != 1 OR x.species[1].occu != 1 OR length(x.abc) != 3, sites),
+            'alexandria: an entry with partial occupancy, no sites or a wrong nsites') = 0
         )
         SETTINGS max_memory_usage = 8000000000" \
         || return 1
