@@ -128,8 +128,15 @@ table_exists_in() { [ "$(ch_query "EXISTS TABLE \`$1\`.\`$2\`")" = 1 ]; }
 cp_prepare() {
     local t
     ch_query "CREATE DATABASE IF NOT EXISTS \`$CP_WORK_DB\`"
+    # Compact parts up to 4 GiB uncompressed (a 16 M-row raw part is ~1.4 GiB), wide above, which
+    # is what merges produce. On the writer every S3 request waits in one shared upload pool, and
+    # that queue, not CPU or bandwidth, is what an insert spends its time in: four raw slices on
+    # 2026-12-02 spent 1,585 s in S3 writes against 57 s of CPU, 2,912 requests for 52 parts.
+    # Measured on the R2 disk, S3 writes per million rows: wide 4 M-row parts 13.2, compact 3.1;
+    # at 16 M rows a part, 3.3 and 0.77. The part format does not change how blocks are cut, so
+    # it leaves the deduplication of a half-inserted unit intact.
     for t in $(cp_tables); do
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000"
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000, min_bytes_for_wide_part = 4294967296"
     done
 }
 
