@@ -44,8 +44,12 @@
   /* The size bars are a ladder of shades mixed between these two (see `bar` in app.js):
      --bar-from is the value at its true scale, and each successive zoom is mixed further
      towards --bar-to, which is the page itself - so the coarsest zoom fades out rather than
-     ending on an arbitrary grey. Light enough to keep black text on them readable. */
-  --bar-from: #b4b4b4;
+     ending on an arbitrary grey. Light enough to keep black text on them readable.
+     The grey is tinted --bar-tint of the way towards magenta; since every rung is a linear mix
+     of --bar-from into the page, the tint grows with the shade - the strongest rung is the most
+     magenta and the faintest is nearly neutral. */
+  --bar-tint: 8%;
+  --bar-from: color-mix(in srgb, var(--magenta) var(--bar-tint), #b4b4b4);
   --bar-to: var(--bg);
   --scroll-thumb: #c0c0c0; --scroll-thumb-hover: #9a9a9a;
   /* Inline code and the header row of a markdown table. These sit INSIDE running prose, so they
@@ -74,7 +78,7 @@ html[data-theme="dark"] {
   --code-bg: #0e0e0e; --code-fg: #ffffff; --tag-bg: #000000; --hit: #ffff00;
   /* On black the ladder runs the other way round - the true scale is the lightest grey, fading
      down into the page as the zooms get coarser. */
-  --bar-from: #6e6e6e;
+  --bar-from: color-mix(in srgb, var(--magenta) var(--bar-tint), #6e6e6e);
   --scroll-thumb: #3a3a3a; --scroll-thumb-hover: #5a5a5a;
   --chip-bg: #1f1f1f; --chip-fg: #e0e0e0;
   --inline-bg: #1f1f1f;
