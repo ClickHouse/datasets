@@ -227,7 +227,7 @@ omat24_run() {
         [ -n "$pending" ] && [ -z "${OMAT24_MAX_FILES:-}" ] || break
         [ "$pass" = "$passes" ] || log "pass $pass left $(grep -c . <<<"$pending") tarball(s) incomplete; resuming them"
     done
-    missing="$(awk '{print $1 "/" $2}' <<<"$pending")"
+    missing="$(awk 'NF {print $1 "/" $2}' <<<"$pending")"
     [ -z "$missing" ] || [ -n "${OMAT24_MAX_FILES:-}" ] || die "not complete: $(echo $missing)"
     log "done"
 }
