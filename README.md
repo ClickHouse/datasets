@@ -97,6 +97,18 @@ path: one read of each input part, one buffer per part rather than one per colum
 horizontal merge outperformed all 56 vertical ones put together, 4.59 MB/s against 0.42. Because the
 old gibibyte-sized Compact parts are kept, this has to stay set for as long as they exist.
 
+**Why parts under a gibibyte are packed.** Since 2026-12-02 the writer stores every part smaller than
+1 GiB uncompressed as a single object (`min_bytes_for_full_part_storage = 1073741824`), with the
+usual layout inside: Compact below 10 MiB, Wide above. Packing is not Compact under another name. A
+reader still fetches a column as byte ranges of the object - one column of 16 M PyPI downloads
+was 792 KiB in 16 requests, packed or not, against 11.9 MiB for the same part Compact - while the
+writer pays about three requests a part instead of one per column stream: 12 S3 writes to insert
+four parts instead of 222. That matters because every request on the writer waits in one shared
+upload pool, and inserts spend their time in that queue rather than in CPU. Parts above a gibibyte,
+which merges produce, stay Full; a packed part is buffered whole until it is finished, so the
+threshold also bounds that memory. ClickHouse 26.10 and 26.11 read packed parts. Existing tables were
+switched by `ALTER ... MODIFY SETTING`, not rewritten.
+
 **Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
 with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
 whose body holds the logical name. A directory is every table and every part under the disk's prefix.
