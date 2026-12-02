@@ -171,6 +171,10 @@ document.documentElement.setAttribute('data-theme', t ||
     render();
   });
 
+  /* The count with the emoji beside it, so the column reads as stars at a glance - and nothing
+     at all for a dataset nobody has starred, as on its own page. */
+  const starCell = n => Number(n || 0) ? Number(n) + ' <span class="star">&#11088;</span>' : '';
+
   function render() {
     D.$$('.tag', elTags).forEach(el => el.classList.toggle('on', active.has(el.dataset.t)));
     D.$$('.sortable', elHead).forEach(th => th.classList.toggle('on', sortBy === th.dataset.sort));
@@ -200,7 +204,7 @@ document.documentElement.setAttribute('data-theme', t ||
          dataset in it is. */
       '<td class="n">' + D.updated(Math.max(0, ...hits.map(r => Number(r.updated || 0)))) +
       '</td>' +
-      '<td class="n stars">' + sum('stars') + ' <span class="star">&#11088;</span></td></tr>';
+      '<td class="n stars">' + starCell(sum('stars')) + '</td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
@@ -213,9 +217,7 @@ document.documentElement.setAttribute('data-theme', t ||
             (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
         '<td class="n">' + D.updated(r.updated) + '</td>' +
-        /* The emoji on every row, zero included, so the column reads as stars at a glance
-           rather than as one more unlabelled number. */
-        '<td class="n stars">' + Number(r.stars || 0) + ' <span class="star">&#11088;</span></td>' +
+        '<td class="n stars">' + starCell(r.stars) + '</td>' +
       '</tr>' +
       '<tr class="desc"><td colspan="8">' + context(r, term) + '</td></tr>').join('') ||
       '<tr class="top"><td colspan="8">Nothing matches.</td></tr>';
