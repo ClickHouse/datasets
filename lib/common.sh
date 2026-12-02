@@ -734,9 +734,21 @@ stage_have() {
         || die "$sl: could not look for half-staged rows"
     if [ "${orphans:-0}" != 0 ]; then
         warn "$sl: $orphans key(s) staged without their file rows by an interrupted run; clearing them"
-        # mutations_sync = 2 so the re-fetch cannot start while the old rows are still going; see
-        # the same trap in lib/cloud-import.sh.
-        ch_query "ALTER TABLE \`$DB\`.\`$sl\` DELETE WHERE \`$kc\` IN (
+        # LIGHTWEIGHT, and this is a reversal of what the first version of this did. The
+        # heavyweight ALTER ... DELETE was chosen so that no `_row_exists` column could travel
+        # into the published table when replace_from_staging moves the parts. That cost was
+        # badly misjudged: it rewrites every part holding a matching row, so removing 1,752
+        # modules from go's staging meant rewriting 49 billion rows, and on 2026-12-01 that
+        # mutation sat unscheduled for four and a half hours - the merge pool was 64 of 64 busy
+        # with other datasets - with the whole ten-day load stopped behind it. It would recur on
+        # every restart, and get worse as the staging grows.
+        #
+        # The mask costs a pool slot for seconds instead of hours. compact_staging OPTIMIZEs
+        # before the swap, which applies it and drops the column; and a part that escapes
+        # unmerged is a performance wart rather than a wrong answer, because masked rows are
+        # invisible to every query including count(). mutations_sync = 2 still, so the re-fetch
+        # cannot start while the removal is in flight.
+        ch_query "DELETE FROM \`$DB\`.\`$sl\` WHERE \`$kc\` IN (
                       SELECT \`$kc\` FROM (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sl\`) AS l
                       LEFT ANTI JOIN (SELECT DISTINCT \`$kc\` FROM \`$DB\`.\`$sf\`) AS f USING (\`$kc\`))
                   SETTINGS mutations_sync = 2" \
