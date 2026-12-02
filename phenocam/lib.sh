@@ -32,9 +32,18 @@ PHENOCAM_SITES="${PHENOCAM_SITES:-}"
 PHENOCAM_FROM="${PHENOCAM_FROM:-1990-01-01}"
 PHENOCAM_TO="${PHENOCAM_TO:-2100-01-01}"
 
+# --max-time is not a ceiling under --parallel. On 2026-12-01 at 07:53 the server answered four
+# day pages with 504, curl went to retry them, and the four processes then sat in poll() with no
+# socket open for 16 h 40 m - every slot of the run blocked and nothing loaded until they were
+# killed by hand. So the whole invocation runs under timeout(1): a unit that hits it fails like any
+# other, stays pending, and the run moves on. An hour is far beyond a healthy camera-month (a
+# minute or two) and far below a day.
+PHENOCAM_CURL_CEILING="${PHENOCAM_CURL_CEILING:-3600}"
+
 phenocam_curl() {
-    curl -sS --fail --remove-on-error --retry 4 --retry-delay 10 --retry-connrefused --max-time 600 \
-         --user-agent "$PHENOCAM_UA" "$@"
+    timeout --kill-after=30 "$PHENOCAM_CURL_CEILING" \
+        curl -sS --fail --remove-on-error --retry 4 --retry-delay 10 --retry-connrefused --max-time 600 \
+             --user-agent "$PHENOCAM_UA" "$@"
 }
 
 # phenocam_refresh_inventory - reloads phenocam_cameras and phenocam_daily_counts whole
