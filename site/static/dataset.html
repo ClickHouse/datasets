@@ -67,7 +67,12 @@ query editor and result table are the ones from the server's own Play UI.</foote
       /* The schedule says how often it is meant to change; this says when it last did - the
          newest of its tables. For a static dataset that is when it was loaded. */
       (lastUpdate ? ' &middot; ' + (P.update_mode === 'static' ? 'loaded ' : 'last ') +
-                    D.updated(lastUpdate) : '') + '</span>';
+                    D.updated(lastUpdate) : '') + '</span>' +
+    /* The star count, from the published daily copy (datasets.dataset_stars). Left out at zero,
+       which is also what a reader without that table attached sees. */
+    (Number(P.stars) ? '<span class="cadence dsstars" title="' + P.stars + ' star' +
+                       (Number(P.stars) === 1 ? '' : 's') + ', counted daily">&#9733; ' +
+                       P.stars + '</span>' : '');
   D.$('#sub').textContent = P.title;
 
   /* Highlight a block of SQL in place. Play's lexer is WebAssembly and loads on first use, so

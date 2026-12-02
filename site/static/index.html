@@ -35,6 +35,7 @@ document.documentElement.setAttribute('data-theme', t ||
     <th class="n sortable" data-sort="bytes_uncompressed">uncompressed</th>
     <th class="n sortable" data-sort="tables">tables</th>
     <th class="n sortable" data-sort="updated" title="When rows last arrived in any of its tables">updated</th>
+    <th class="n sortable" data-sort="stars" title="Stars from visitors to this site, counted daily">&#9733;</th>
   </tr></thead>
   <tbody id="rows"></tbody>
   <tfoot id="total"></tfoot>
@@ -157,8 +158,10 @@ document.documentElement.setAttribute('data-theme', t ||
   }
 
   /* Sorting is by one figure at a time and always descending - the question a size column
-     answers is "which are the big ones", never "which are the smallest", and the one the
-     updated column answers is "what changed lately". Clicking the column
+     answers is "which are the big ones", never "which are the smallest", the one the
+     updated column answers is "what changed lately", and the stars "what do people use".
+     Ties - and most datasets tie on stars - keep the alphabetical order, because
+     Array.prototype.sort is stable. Clicking the column
      that is already sorted returns the list to its default order, alphabetical by name. */
   let sortBy = null;
   const elHead = D.$('table.list thead');
@@ -196,7 +199,8 @@ document.documentElement.setAttribute('data-theme', t ||
       /* Not a sum: the newest of them, so a filtered list says how current the freshest
          dataset in it is. */
       '<td class="n">' + D.updated(Math.max(0, ...hits.map(r => Number(r.updated || 0)))) +
-      '</td></tr>';
+      '</td>' +
+      '<td class="n">' + sum('stars') + '</td></tr>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
@@ -209,9 +213,10 @@ document.documentElement.setAttribute('data-theme', t ||
             (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
         '<td class="n">' + r.tables + '</td>' +
         '<td class="n">' + D.updated(r.updated) + '</td>' +
+        '<td class="n stars">' + (Number(r.stars) ? r.stars : '') + '</td>' +
       '</tr>' +
-      '<tr class="desc"><td colspan="7">' + context(r, term) + '</td></tr>').join('') ||
-      '<tr class="top"><td colspan="7">Nothing matches.</td></tr>';
+      '<tr class="desc"><td colspan="8">' + context(r, term) + '</td></tr>').join('') ||
+      '<tr class="top"><td colspan="8">Nothing matches.</td></tr>';
   }
 
   q.addEventListener('input', render);

@@ -119,6 +119,21 @@ sql = sql.replace('__STATS__',
     " toUInt64(0) AS bytes, toUInt64(0) AS bytes_uncompressed LIMIT 0)")
 print('update times: ' + ('from datasets.table_stats' if has_stats
                           else 'table_stats not attached here yet, not shown'))
+
+# The star counts, copied daily out of the private Cloud service that collects them
+# (lib/record-stars.sh). The same probe and the same fallback: without the table every dataset
+# simply shows no stars.
+try:
+    has_stars = q("SELECT count() FROM system.tables WHERE database = 'datasets'"
+                  " AND name = 'dataset_stars'") == '1'
+except Exception:
+    has_stars = False
+sql = sql.replace('__STARS__',
+    "(SELECT dataset, stars FROM datasets.dataset_stars"
+    " WHERE time = (SELECT max(time) FROM datasets.dataset_stars))" if has_stars else
+    "(SELECT '' AS dataset, toUInt64(0) AS stars LIMIT 0)")
+print('stars: ' + ('from datasets.dataset_stars' if has_stars
+                   else 'dataset_stars not attached here yet, not shown'))
 # Split on semicolons that end a statement, keeping string literals intact.
 stmts, cur, i, n = [], [], 0, len(sql)
 while i < n:

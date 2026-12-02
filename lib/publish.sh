@@ -73,6 +73,11 @@ render() {
            -e "s|disk = 'datasets'|disk = $(dataset_public_disk monitoring)|" \
            "$REPO_ROOT/infra/writer/table_stats.sql"
     echo
+    # And the website's star counts, copied out of a private Cloud service by lib/record-stars.sh.
+    sed -E -e "s/^ATTACH TABLE datasets\./ATTACH TABLE \`$DB\`./" \
+           -e "s|disk = 'datasets'|disk = $(dataset_public_disk monitoring)|" \
+           "$REPO_ROOT/infra/writer/dataset_stars.sql"
+    echo
     local ds f
     for ds in "${datasets[@]}"; do
         [ -d "$REPO_ROOT/$ds" ] || die "no such dataset: $ds"
