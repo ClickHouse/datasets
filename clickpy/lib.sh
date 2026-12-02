@@ -140,6 +140,19 @@ cp_prepare() {
         ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000, min_bytes_for_full_part_storage = 1073741824"
         ch_query "ALTER TABLE \`$DB\`.\`$t\` RESET SETTING min_bytes_for_wide_part" >/dev/null 2>&1 || true
     done
+    # Merged-away parts are kept for a day collection-wide (old_parts_lifetime in writer.yaml) so a
+    # reader's day-old part list never names a part that is gone. While the backfill runs nothing
+    # here is published, and the day is what made inserts crawl: on 2026-12-02 clickpy_pypi held
+    # 59,493 outdated parts beside 988 active ones, every commit and every count() waited on the
+    # parts lock over all of them, and raw slices spent 81% of their time in PartsLockWait. So the
+    # tables keep outdated parts for ten minutes until populate is done, then go back to the
+    # server's day before anything is published.
+    local keep="MODIFY SETTING old_parts_lifetime = 600"
+    [ -z "$(state_get populated)" ] || keep="RESET SETTING old_parts_lifetime"
+    for t in $(ch_query "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'clickpy\\_%'
+                         AND engine LIKE '%MergeTree' AND name NOT LIKE '%staging%'"); do
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` $keep" >/dev/null 2>&1 || true
+    done
 }
 
 # Every insert of a unit into a table of the dataset is an INSERT ... SELECT carrying a token that
