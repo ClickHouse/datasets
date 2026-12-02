@@ -177,7 +177,8 @@ document.documentElement.setAttribute('data-theme', t ||
       (!term || r._h.includes(term)) && sel.every(t => r.tags.includes(t)));
     if (sortBy) hits.sort((a, b) => Number(b[sortBy] || 0) - Number(a[sortBy] || 0));
     const bar = barFor(hits);
-    elCounts.textContent = hits.length + ' of ' + rows.length + ' datasets' +
+    /* Unfiltered, "284 of 284" says nothing the plain total doesn't. */
+    elCounts.textContent = (term || sel.length ? hits.length + ' of ' : '') + rows.length + ' datasets' +
       (sel.length ? ', tagged ' + sel.join(' + ') : '');
 
     /* The totals follow the filter rather than the collection: once you have narrowed to a tag
