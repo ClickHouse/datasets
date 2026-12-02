@@ -128,9 +128,36 @@ if [ -n "${MINICRAWL_ONLY:-}" ]; then
     exit 0
 fi
 
+# Never burn the queue on an outage. When the writer went down for the 26.12 upgrade on
+# 2026-12-01 (16:41-17:14 UTC), every worker failed its slice on "Connection refused" in seconds
+# and took the next: 123 slices marked failed in half an hour, each costing a re-run. So a slice
+# starts only once both ends answer, and three failures in a row - the signature of an outage
+# rather than of one bad range - also wait for both ends before going on.
+services_up() {
+    ch_query "SELECT 1" >/dev/null 2>&1 && cloud_client --query "SELECT 1" >/dev/null 2>&1
+}
+wait_for_services() {
+    local waited=0 limit="${MINICRAWL_WAIT_LIMIT:-21600}"
+    services_up && return 0
+    warn "the writer or the Cloud source does not answer; waiting (up to $((limit / 3600)) h) before starting more slices"
+    until services_up; do
+        [ "$waited" -lt "$limit" ] || die "still unreachable after $((limit / 3600)) h; re-run to continue"
+        sleep 60; waited=$((waited + 60))
+    done
+    log "both ends answer again after $((waited / 60)) min; continuing"
+}
+
 log "$N slices, ${#pending[@]} to load, $PAR at a time"
+fails=0
 for i in "${pending[@]}"; do
-    while [ "$(jobs -rp | wc -l)" -ge "$PAR" ]; do wait -n || true; done
+    while [ "$(jobs -rp | wc -l)" -ge "$PAR" ]; do
+        if wait -n; then fails=0; else fails=$((fails + 1)); fi
+    done
+    if [ "$fails" -ge 3 ]; then
+        warn "$fails slices failed in a row"
+        sleep 60; wait_for_services; fails=0
+    fi
+    wait_for_services
     ( load_slice "$i" ) &
 done
 wait
