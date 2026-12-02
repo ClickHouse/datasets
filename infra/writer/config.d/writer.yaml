@@ -65,6 +65,28 @@ merge_tree:
   # ClickHouse's default of 1 is right for ClickHouse's default 10 MiB Compact parts, where
   # re-reading one is cheap. It is wrong at a gibibyte, and this disk has a gibibyte's worth.
   allow_vertical_merges_from_compact_to_wide_parts: 0
+  # Packed parts: a part under 1 GiB uncompressed is stored as ONE object, with the usual layout
+  # inside (Compact under min_bytes_for_wide_part, the default 10 MiB, Wide above). On this writer
+  # every S3 request waits in one shared upload pool, and inserts spend their time in that queue,
+  # not in CPU or bandwidth - four clickpy inserts on 2026-12-02 spent 1,585 s waiting on 2,912 S3
+  # writes against 57 s of CPU. Measured on an R2 disk, 16 M rows in four parts:
+  #
+  #                     insert writes   merge writes   read one column     read all columns
+  #   Wide                   222             55         792 KiB, 16 GETs    10.5 MiB, 207 GETs
+  #   Compact                 52             16         11.9 MiB (all)      11.9 MiB, 9 GETs
+  #   Packed, Wide inside     12              6         792 KiB, 16 GETs    10.5 MiB, 200 GETs
+  #
+  # So packing keeps what made Wide right for readers - a column is read as byte ranges of the one
+  # object, not by downloading the part, which is the README's case against Compact - and costs a
+  # part three requests however many columns it has. Above 1 GiB parts are Full as before: a packed
+  # part is buffered until it is finished, so the threshold bounds that memory, and the big merged
+  # parts are where per-column objects cost least. 26.10 and 26.11 read packed parts written by
+  # 26.12 (checked 2026-12-02), so readers need nothing newer than the README already asks for.
+  # Existing tables were ALTERed to the same value on 2026-12-02 rather than rewritten; their old
+  # parts stay as they are and merges repack them over time. SYSTEM RELOAD CONFIG does not apply a
+  # merge_tree default (checked: system.merge_tree_settings stayed 0 and a new table wrote Full
+  # parts), so this line governs tables created after the next restart; the ALTER covered the rest.
+  min_bytes_for_full_part_storage: 1073741824
   # The three number_of_free_entries_in_pool_to_* settings are gone along with the small pool that
   # forced them: they default to 20, 8 and 25, which only had to be lowered when the pool was 8 (16
   # slots) and the server refused to start with Code 36. At the default pool there are 32 slots.

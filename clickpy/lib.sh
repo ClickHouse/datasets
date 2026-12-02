@@ -128,19 +128,17 @@ table_exists_in() { [ "$(ch_query "EXISTS TABLE \`$1\`.\`$2\`")" = 1 ]; }
 cp_prepare() {
     local t
     ch_query "CREATE DATABASE IF NOT EXISTS \`$CP_WORK_DB\`"
-    # Inserted parts Compact, merged parts Wide. On the writer every S3 request waits in one shared
-    # upload pool, and that queue, not CPU or bandwidth, is what an insert spends its time in: four
-    # raw slices on 2026-12-02 spent 1,585 s in S3 writes against 57 s of CPU, 2,912 requests for 52
-    # parts. Measured on the R2 disk, S3 writes per million rows: wide 4 M-row parts 13.2, compact
-    # 3.1. The collection's rule is Wide parts (README, "Why the parts used to be Compact"): a query
-    # naming one column of a Compact part downloads all of it. So the threshold sits just above one
-    # inserted part - 4 M raw rows are ~380 MB uncompressed - and any merge of two or more comes out
-    # Wide; a Compact part left over is under 512 MiB uncompressed, ~20-40 MB on R2. Merging Compact
-    # inputs is cheap here because the writer's merges are horizontal (writer.yaml). The part
-    # format does not change how blocks are cut, so the deduplication of a half-inserted unit holds.
-    # (4 GiB, tried first for half an hour, left six Compact merged parts of up to 2.2 GiB.)
+    # Packed parts below 1 GiB uncompressed, Wide inside: the collection's default since 2026-12-02,
+    # set here as well because this dataset's insert speed depends on it. On the writer every S3
+    # request waits in one shared upload pool, and that queue, not CPU or bandwidth, is what an
+    # insert spends its time in: four raw slices on 2026-12-02 spent 1,585 s in S3 writes against
+    # 57 s of CPU, 2,912 requests for 52 parts. A packed part is one object, so 16 M rows in four
+    # parts took 12 S3 writes against 222 for Wide, and a read of one column still fetched only that
+    # column's ranges (792 KiB, as from Wide; Compact downloads the whole part). Packing does not
+    # change how blocks are cut, so the deduplication of a half-inserted unit holds.
     for t in $(cp_tables); do
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000, min_bytes_for_wide_part = 536870912"
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000, min_bytes_for_full_part_storage = 1073741824"
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` RESET SETTING min_bytes_for_wide_part" >/dev/null 2>&1 || true
     done
 }
 
