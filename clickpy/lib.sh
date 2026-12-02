@@ -202,23 +202,71 @@ cp_load_unit() {
                       EMPTY AS SELECT * FROM \`$DB\`.\`$t\`" || return 1
         done
 
-        cp_cloud --query "SELECT * FROM \`$CLOUD_DB\`.pypi WHERE $cond FORMAT Native" \
-            | ch --max_insert_threads "${CLICKPY_INSERT_THREADS:-1}" --min_insert_block_size_rows 0 \
-                 --min_insert_block_size_bytes "${CLICKPY_INSERT_BLOCK_BYTES:-1073741824}" \
-                 --query "INSERT INTO \`$CP_WORK_DB\`.\`$raw\` FORMAT Native" \
-            || { warn "unit $id: the copy failed"; return 1; }
+        # The copy is CLICKPY_READ_STREAMS connections side by side, each a range of the source's
+        # own sort key (project, date), so each reads only its own granules and the source does no
+        # more work than one stream would. One stream is bound at ~2.5 M rows/s by decompressing
+        # ZSTD here, and after packed parts the copy was the longest phase of a unit (8-13 min of
+        # ~25). The ranges are cut from the source's per-day counts, which only shape them: the
+        # cuts are contiguous and open at both ends, and the total is checked against the source's
+        # own count of the unit, exactly. The stage takes the streams' parts in whatever order they
+        # land; it is never merged and the insert phase reads it in sort order, so that is fine.
+        local cuts=() k nst="${CLICKPY_READ_STREAMS:-3}" sub pids=() p failed=0
+        if [ "$nst" -gt 1 ]; then
+            # Each (project, date) falls in bucket intDiv(running share * N); a cut is the last key
+            # of every bucket but the last, and a stream takes the keys after one cut up to the next.
+            mapfile -t cuts < <(cp_cloud --query "
+                SELECT hex(m.1), m.2 FROM (
+                    SELECT intDiv(run * $nst - 1, tot) AS b, max((p, d)) AS m FROM (
+                        SELECT p, d, sum(c) OVER (ORDER BY p, d ROWS UNBOUNDED PRECEDING) AS run, sum(c) OVER () AS tot
+                        FROM (SELECT project AS p, date AS d, sum(count) AS c FROM \`$CLOUD_DB\`.pypi_downloads_per_day
+                              WHERE $cond GROUP BY p, d))
+                    GROUP BY b HAVING b < $nst - 1 ORDER BY b)
+                FORMAT TSV") || cuts=()
+        fi
+        for (( k = 0; k <= ${#cuts[@]}; k++ )); do
+            sub="$cond"
+            [ "$k" = 0 ] || sub="$sub AND (project, date) > (unhex('${cuts[k-1]%%$'\t'*}'), toDate('${cuts[k-1]#*$'\t'}'))"
+            [ "$k" = ${#cuts[@]} ] || sub="$sub AND (project, date) <= (unhex('${cuts[k]%%$'\t'*}'), toDate('${cuts[k]#*$'\t'}'))"
+            ( CLICKPY_CLOUD_THREADS="${CLICKPY_STREAM_THREADS:-2}" \
+                cp_cloud --query "SELECT * FROM \`$CLOUD_DB\`.pypi WHERE $sub FORMAT Native" \
+                | ch --max_insert_threads 1 --min_insert_block_size_rows 0 \
+                     --min_insert_block_size_bytes "${CLICKPY_INSERT_BLOCK_BYTES:-536870912}" \
+                     --query "INSERT INTO \`$CP_WORK_DB\`.\`$raw\` FORMAT Native" ) </dev/null &
+            pids+=("$!")
+        done
+        for p in "${pids[@]}"; do wait "$p" || failed=1; done
+        [ "$failed" = 0 ] || { warn "unit $id: the copy failed (one of ${#pids[@]} streams)"; return 1; }
         got="$(ch_query "SELECT count() FROM \`$CP_WORK_DB\`.\`$raw\`")"
-        [ "$got" = "$want" ] || { warn "unit $id: copied $got rows, the source has $want"; return 1; }
+        [ "$got" = "$want" ] || { warn "unit $id: copied $got rows in ${#pids[@]} streams, the source has $want"; return 1; }
 
-        for spec in "${CP_AGGS[@]}"; do
-            IFS='|' read -r t from sel grp <<<"$spec"
-            [ "$from" = raw ] && from="$raw" || from="$(cp_stage "$from" "$id")"
-            s="$(cp_stage "$t" "$id")"
-            ch_query "INSERT INTO \`$CP_WORK_DB\`.\`$s\` SELECT $sel FROM \`$CP_WORK_DB\`.\`$from\` GROUP BY $grp
-                      SETTINGS optimize_aggregation_in_order = 1, max_threads = 8" \
-                || { warn "unit $id: building $t failed"; return 1; }
-            have="$(ch_query "SELECT sum(count) FROM \`$CP_WORK_DB\`.\`$s\`")"
-            [ "$have" = "$got" ] || { warn "unit $id: $t sums to $have, the raw rows are $got"; return 1; }
+        # In waves: every aggregate whose source is already built goes at once - the three that
+        # read the raw rows, then what is summed from them, and so on. Each is checked to sum to
+        # the raw count before anything is built from it.
+        local built=" raw " wave todo=("${CP_AGGS[@]}") rest
+        while [ ${#todo[@]} -gt 0 ]; do
+            wave=(); rest=()
+            for spec in "${todo[@]}"; do
+                IFS='|' read -r t from sel grp <<<"$spec"
+                if [[ "$built" == *" $from "* ]]; then wave+=("$spec"); else rest+=("$spec"); fi
+            done
+            [ ${#wave[@]} -gt 0 ] || { warn "unit $id: aggregates left whose source is never built: ${rest[*]%%|*}"; return 1; }
+            pids=(); failed=0
+            for spec in "${wave[@]}"; do
+                IFS='|' read -r t from sel grp <<<"$spec"
+                [ "$from" = raw ] && from="$raw" || from="$(cp_stage "$from" "$id")"
+                ch_query "INSERT INTO \`$CP_WORK_DB\`.\`$(cp_stage "$t" "$id")\` SELECT $sel FROM \`$CP_WORK_DB\`.\`$from\` GROUP BY $grp
+                          SETTINGS optimize_aggregation_in_order = 1, max_threads = 4" </dev/null &
+                pids+=("$!")
+            done
+            for p in "${pids[@]}"; do wait "$p" || failed=1; done
+            [ "$failed" = 0 ] || { warn "unit $id: building an aggregate failed"; return 1; }
+            for spec in "${wave[@]}"; do
+                t="${spec%%|*}"
+                have="$(ch_query "SELECT sum(count) FROM \`$CP_WORK_DB\`.\`$(cp_stage "$t" "$id")\`")"
+                [ "$have" = "$got" ] || { warn "unit $id: $t sums to $have, the raw rows are $got"; return 1; }
+                built="$built$t "
+            done
+            todo=("${rest[@]}")
         done
         for t in $(cp_tables); do rm -f "${in_dir:?}/${id:?}.$t"; done
         # The raw rows go in as CLICKPY_SLICES inserts side by side, each a range of the stage's

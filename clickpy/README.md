@@ -104,6 +104,8 @@ own, so units are retried.
 | `CLICKPY_CH_HOST`, `_USER`, `_PASSWORD` | | The Cloud service; `SELECT` on `pypi.*` |
 | `CLICKPY_PARALLEL` | 3 | Units at a time; each holds ~4 GiB of writer memory at its peak |
 | `CLICKPY_UNIT_ROWS` | 2000000000 | Rows per unit (planned once; changing it later has no effect) |
+| `CLICKPY_READ_STREAMS` | 3 | Cloud connections per unit, each a range of the source's sort key; 3 took a unit's copy from ~2.5 to ~5.8 M rows/s |
+| `CLICKPY_STREAM_THREADS` | 2 | Source threads per connection |
 | `CLICKPY_WIRE` | zstd | `lz4` doubles a stream's speed and multiplies the egress by 3.7 (~34 TiB against ~9 TiB) |
 | `CLICKPY_ONLY` | | Load just this unit of the plan, for a smoke test |
 
