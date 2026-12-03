@@ -734,6 +734,17 @@ stage_have() {
         || die "$sl: could not look for half-staged rows"
     if [ "${orphans:-0}" != 0 ]; then
         warn "$sl: $orphans key(s) staged without their file rows by an interrupted run; clearing them"
+        # A MUTATION IS NOT SCHEDULED AT ALL unless the merge pool has at least
+        # number_of_free_entries_in_pool_to_execute_mutation free slots - 20 of 64 by default -
+        # and this writer routinely has fewer, because clickpy, minicrawl and the rest keep it
+        # busy. go's orphan clearing sat at parts_to_do = 8 for twenty-four hours with a ten-day
+        # load stopped behind it, and nothing in the logs said why: the mutation is not failing,
+        # not postponed with a reason, simply never picked up. The guard is there to keep threads
+        # for regular merges, which is right for a mutation that rewrites parts and wrong for a
+        # mask write that finishes in seconds. Lowered for this staging table only - it is
+        # transient and dropped at the swap, so nothing outlives the change.
+        ch_query "ALTER TABLE \`$DB\`.\`$sl\` MODIFY SETTING number_of_free_entries_in_pool_to_execute_mutation = 2" \
+            || warn "$sl: could not lower the mutation scheduling threshold; the clear may wait for a quiet pool"
         # LIGHTWEIGHT, and this is a reversal of what the first version of this did. The
         # heavyweight ALTER ... DELETE was chosen so that no `_row_exists` column could travel
         # into the published table when replace_from_staging moves the parts. That cost was
