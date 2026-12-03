@@ -35,6 +35,7 @@ chembl	science,biology
 chronicling_america	text,news
 cia_readingroom	government,text,osint
 cisco_umbrella	network
+clickhouse_binary	software,code
 clickhouse_git	software,code
 clickpy	software,web
 clinvar	science,biology
