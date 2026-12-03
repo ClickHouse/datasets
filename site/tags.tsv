@@ -284,3 +284,7 @@ usgs_minerals	government,minerals,finance
 usgs_mrds	geo,government,minerals
 payer_prices	government,finance
 somafm	music,radio,timeseries
+fineweb	web,text,ml
+datacomp	images,web,ml
+cpp	code,software
+github_files	code,software
