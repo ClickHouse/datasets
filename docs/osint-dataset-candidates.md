@@ -31,6 +31,7 @@ source files in clickhouse-local, with its row counts checked against the source
 | `bitcoin` | Every block, transaction, input and output | 1.5 B tx, 3.6 B inputs, 4.0 B outputs | MIT-0 (AWS Public Blockchain) | heavy, 10-20 h |
 | `ethereum` | Blocks, transactions, logs, token transfers, traces, contracts | 3.9 B tx, 19.5 B traces | MIT-0 | heavy, 1.5-3 days |
 | `tor_metrics` | Hourly relay consensuses since 2007, server descriptors since 2005, exit lists | ~1.1 B + ~100 M + ~300 M | CC0 | heavy, 12-24 h |
+| `abuse_ch` | Feodo Tracker C2 servers, SSLBL certificates and JA3, YARAhub rules | 11.4 k certificates, 8.0 k C2, 2.1 k rules | CC0; per-rule licences for YARA | light, daily |
 | `common_crawl_index` | Columnar URL index of every crawl since 2013, plus host/domain ranks | ~400 B rows, ~32 TB Parquet | Common Crawl Terms of Use (shipped) | very heavy, ~4 weeks |
 
 ## Corrections to earlier surveys
@@ -43,8 +44,6 @@ source files in clickhouse-local, with its row counts checked against the source
 
 ## Needs something from a person
 
-- **abuse.ch** (URLhaus, MalwareBazaar, ThreatFox; CC0): since 2026-10-21 every bulk export answers
-  `410 Gone` and requires a free Auth-Key from `https://auth.abuse.ch/`.
 - **USPTO Open Data Portal**: bulk listing and downloads answer 401 without `X-API-KEY`; the key
   needs a USPTO.gov account verified through ID.me. PatentsView's old S3 links answer 403 and
   `bulkdata.uspto.gov` no longer resolves.
@@ -72,7 +71,10 @@ ACLED (registration; terms forbid redistribution), Global Terrorism Database (re
 non-commercial), OpenCorporates (paid bulk), Censys and Shodan (commercial), ICANN CZDS zone files
 (no redistribution), Space-Track history (account), WiGLE (account, no bulk), Global Fishing Watch
 (login, non-commercial), OpenSky Network (account, research-only terms), Reddit dumps (Reddit's
-terms), the Meta Ad Library (token, no bulk), RIR WHOIS (written consent required). The OpenSanctions
+terms), the Meta Ad Library (token, no bulk), RIR WHOIS (written consent required), abuse.ch's URLhaus,
+MalwareBazaar and ThreatFox (the 2026-10-21 terms of use, 3.3 and 7.3: not-for-profit use only, no
+copies or derivative works without consent; an earlier note here called them CC0, which they no
+longer are - only Feodo Tracker, SSLBL and YARAify are, and those are in `abuse_ch`). The OpenSanctions
 dated archives (history before today's snapshot) are for licensed customers only.
 
 ## Left out of sources that were loaded

@@ -160,6 +160,7 @@ this project writes to the bucket.
 | Dataset | Description | Tables | Updates |
 |---|---|---|---|
 | [abc_radio](abc_radio/) | ABC radio — every song played on the Australian Broadcasting Corporation's music stations since 2014 | `abc_radio_days`, `abc_radio_plays`, `abc_radio_stations` | cron `35 4 * * *` |
+| [abuse_ch](abuse_ch/) | abuse_ch — botnet C2 servers, malicious TLS certificates and YARA rules from abuse.ch | `abuse_ch_feodo_c2`, `abuse_ch_files`, `abuse_ch_ja3_fingerprints`, `abuse_ch_ssl_certificates`, `abuse_ch_yara_rules` | cron `45 11 * * *` |
 | [acs_pums](acs_pums/) | ACS PUMS — the microdata almost every American statistic comes from | `acs_pums_files`, `acs_pums_household`, `acs_pums_labels`, `acs_pums_person`, `acs_pums_variables` | cron `25 9 * * 4` |
 | [adsb](adsb/) | ADS-B aircraft positions — every flight, as the aircraft themselves broadcast it | `adsb_loads`, `planes`, `planes_sample10`, `planes_sample100` | cron `0 */6 * * *` |
 | [aflow](aflow/) | AFLOW — three million computed inorganic compounds | `aflow_entries`, `aflow_slices` | cron `30 5 12 * *` |

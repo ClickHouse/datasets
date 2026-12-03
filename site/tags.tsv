@@ -1,5 +1,6 @@
 # Subject tags for the website, one line per dataset. Edited by hand; site/populate reads it.
 # dataset	tags
+abuse_ch	security,osint
 abc_radio	music,radio,timeseries
 acs_pums	government
 adsb	transport,geo,osint
