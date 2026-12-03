@@ -38,10 +38,11 @@ assert_query "space groups are 1-230" "
 # Hull distances are non-negative by construction; a negative one means a column got shifted.
 assert_query "e_above_hull is never meaningfully negative" "
     SELECT min(e_above_hull) > -0.001 FROM \`$DB\`.alexandria"
-# PBEsol and SCAN recompute PBE crystals under the same ids - only a few should be missing from PBE.
+# PBEsol and SCAN recompute PBE crystals under the same ids. They were computed from an older PBE
+# release: 6,446 of their 415,419 ids (1.55%, the same ids in both) are not in PBE 2025.07.02.
 assert_query "PBEsol and SCAN ids are (almost all) PBE 3D ids" "
     SELECT countIf(material_id NOT IN (SELECT material_id FROM \`$DB\`.alexandria WHERE functional = 'PBE' AND dimensionality = 3))
-           < 0.01 * count()
+           < 0.025 * count()
     FROM \`$DB\`.alexandria WHERE functional IN ('PBEsol', 'SCAN')"
 # Diamond-structure silicon, agm003157600 (looked up through the site's OPTIMADE API): space group
 # 227, with the well-known PBE underestimate of the 1.1 eV experimental gap - PBE gives 0.65 eV.
