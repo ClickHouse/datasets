@@ -1,20 +1,25 @@
-# Epstein files — the DOJ production, OCR'd
+# Epstein files — the DOJ production and the House Oversight release, as text
 
 203,034 pages of the United States Department of Justice's Jeffrey Epstein investigative files,
-Bates-stamped and searchable.
+Bates-stamped and searchable; and, in a table of its own, the 25,800 files of the estate documents
+the House Oversight Committee released on 12 November 2025.
 
 - Source: [svetfm/epstein-fbi-files](https://huggingface.co/datasets/svetfm/epstein-fbi-files)
   on Hugging Face (CC BY 4.0) — an OCR of the DOJ production. Revision pinned.
 - Coverage: 8,150 documents, 203,034 pages, 300 million characters
 - Updates: none scheduled; the production is a fixed release and the OCR revision is pinned
 - License: CC BY 4.0 for the OCR; the underlying documents are US government public records
+- House Oversight: [teyler/epstein-files-20k](https://huggingface.co/datasets/teyler/epstein-files-20k),
+  a verbatim re-upload of the withdrawn `tensonaut/EPSTEIN_FILES_20K`. **No licence is granted** —
+  see [below](#the-house-oversight-release).
 
 ## Tables
 
 | Table | Rows | Description |
 |---|---|---|
 | `epstein_files` | 203,034 | one page: Bates number, page number, OCR text, confidence |
-| `epstein_files_sources` | 1 | the load ledger, with the pinned source revision |
+| `epstein_files_house_oversight` | 25,800 | one file of the House Oversight release: Bates number, folder, text |
+| `epstein_files_sources` | 2 | the load ledger, one row per source, with its pinned revision |
 
 ## Why this source and not a primary one
 
@@ -71,6 +76,27 @@ This is the official DOJ production, which the Department redacted before releas
 is unredacted and nothing has been reconstructed: where the page is blacked out, the OCR reads
 blackout. No third-party "complete" or de-redacted compilation is used, and the victims' names
 the Department withheld stay withheld.
+
+## The House Oversight release
+
+On 12 November 2025 the House Committee on Oversight and Government Reform released documents it had
+subpoenaed from Epstein's estate — emails, correspondence, articles, manuscripts — stamped
+`HOUSE_OVERSIGHT_010477` to `HOUSE_OVERSIGHT_033600`, as a Google Drive of images and text files.
+That is the "Google Drive" problem in the table above, and someone solved it once: the text of all
+25,800 files, the images through Tesseract OCR, published as `tensonaut/EPSTEIN_FILES_20K`.
+
+- **It is a different production.** `epstein_files` is the DOJ's (EFTA stamps); the two share no
+  Bates number — checked, and the monitor keeps checking.
+- **2,867 documents are in it twice**: a text file from `TEXT/` and an image of the same page from
+  `IMAGES/`. The text file is the cleaner one. `ORDER BY source = 'TEXT' DESC LIMIT 1 BY bates_number`
+  keeps one per document; there are 22,933.
+- **The original upload has been withdrawn** from Hugging Face. The table is loaded from a verbatim
+  re-upload at a pinned revision, and that file is byte-for-byte the copy kept on our own Cloud
+  service (the same 25,800 rows by `sum(cityHash64(filename, text))`, checked 2026-12-03).
+- **No licence is granted.** The dataset card says so, and that the documents remain the copyright of
+  their authors; they are published here as the public record of a congressional release, with the
+  Committee's redactions and nothing more. A derivative on Hugging Face that labels the same text
+  CC BY 4.0 was not used, because a label on a derivative cannot license the documents.
 
 ## Loading
 
