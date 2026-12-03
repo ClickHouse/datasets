@@ -78,14 +78,23 @@ cci_transport() {
     esac
 }
 
-# cci_get <key or absolute URL> <output file>
-# One file, one connection, whole. Returns 0 on success, 2 when the source refused us (the stop
-# marker is raised), 4 on a 404, 1 on anything else after the retries.
+# cci_get <key or absolute URL> <output file> [head | <byte range>]
+# One file, one connection, whole - or only its headers (head: the response headers are written
+# to <output file>), or one byte range (e.g. 0-65535; a 206 is success). Every request to
+# data.commoncrawl.org goes through here, so all of them share one policy: a 503/429 is retried
+# with a growing pause, a 403 raises the stop marker for every worker. Returns 0 on success, 2
+# when the source refused us, 4 on a 404, 1 on anything else after the retries.
 cci_get() {
-    local src="$1" out="$2" url code attempt rc
+    local src="$1" out="$2" mode="${3:-}" url code attempt rc ok=200 extra=()
     case "$src" in http*) url="$src" ;; *) url="$CCI_BASE/$src" ;; esac
+    case "$mode" in
+        "") ;;
+        head) extra=(-I) ;;
+        [0-9]*-[0-9]*) extra=(-r "$mode"); ok=206 ;;
+        *) die "cci_get: unknown mode $mode" ;;
+    esac
     rm -f "$out"
-    if [ "${CCI_TRANSPORT_RESOLVED:-https}" = s3 ] && [ "${url#"$CCI_BASE"/}" != "$url" ]; then
+    if [ -z "$mode" ] && [ "${CCI_TRANSPORT_RESOLVED:-https}" = s3 ] && [ "${url#"$CCI_BASE"/}" != "$url" ]; then
         for attempt in 1 2 3 4 5; do
             aws s3 cp --only-show-errors "$CCI_S3/${url#"$CCI_BASE"/}" "$out" && return 0
             sleep $((attempt * 20))
@@ -97,10 +106,14 @@ cci_get() {
         # The exit code as well as the status: a body cut off mid-transfer is a 200 with curl
         # exiting 18 or 56, and must be retried, not handed on as a short file.
         rc=0
-        code="$(curl -sS -A "$CCI_UA" --connect-timeout 30 --max-time 3600 -o "$out" -w '%{http_code}' "$url" 2>/dev/null)" || rc=$?
-        [ "$rc" = 0 ] || [ "$code" != 200 ] || code="200-but-curl-exit-$rc"
+        if [ "$mode" = head ]; then
+            code="$(curl -sS -A "$CCI_UA" --connect-timeout 30 --max-time 120 -I -o "$out" -w '%{http_code}' "$url" 2>/dev/null)" || rc=$?
+        else
+            code="$(curl -sS -A "$CCI_UA" --connect-timeout 30 --max-time 3600 ${extra[@]+"${extra[@]}"} -o "$out" -w '%{http_code}' "$url" 2>/dev/null)" || rc=$?
+        fi
+        [ "$rc" = 0 ] || [ "$code" != "$ok" ] || code="$ok-but-curl-exit-$rc"
         case "$code" in
-            200) return 0 ;;
+            "$ok") return 0 ;;
             404) rm -f "$out"; return 4 ;;
             403)
                 rm -f "$out"
@@ -403,7 +416,8 @@ cci_run_index() {
     export CCI_RUN_DIR="$WORK_DIR"
     CCI_TRANSPORT_RESOLVED="$(cci_transport)"; export CCI_TRANSPORT_RESOLVED
     log "downloading over $CCI_TRANSPORT_RESOLVED, $CCI_JOBS at a time"
-    rm -f "$WORK_DIR/blocked" "$WORK_DIR/stop" "$WORK_DIR/failures" "$WORK_DIR/failed.tsv"
+    # Not the blocked marker: cci_run_all clears it once, because the ranks run beside this.
+    rm -f "$WORK_DIR/stop" "$WORK_DIR/failures" "$WORK_DIR/failed.tsv"
     rm -rf "$WORK_DIR/download"
     cci_collinfo "$info"
     cci_listing "$info" "$listing"
@@ -430,22 +444,47 @@ cci_run_index() {
 
 # cci_rank_files <out.tsv> -> release, level, url of every ranks file of every web graph release
 #
-# The releases come from the web-graphs page; the file names from each release's index.html,
-# because the 2017 releases used other layouts (hostgraph/ranks.txt.gz, domaingraph/ranks.txt.gz,
-# and a host-only release with ranks.txt.gz at its root). index.html is on the same throttled CDN
-# and answers 503 now and then, so it is retried, and when it cannot be read the modern layout
-# is assumed and checked with a HEAD.
+# The releases come from the web-graphs page (commoncrawl.org, not the CDN). Each release's files
+# are found with one HEAD on the modern layout, <release>/<level>/<release>-<level>-ranks.txt.gz,
+# which 53 of the 56 releases use; only when that is a 404 is the release's index.html read, for
+# the 2017 layouts (hostgraph/ranks.txt.gz, domaingraph/ranks.txt.gz, and a host-only release
+# with ranks.txt.gz at its root). The first run on the writer (2026-12-01) read every index.html
+# and spent 32 minutes in 503 back-offs doing it. What has been resolved is kept in
+# $WORK_DIR/rank-files.cache, so a rerun asks only about releases it has not seen.
 cci_rank_files() {
-    local out="$1" r page="$WORK_DIR/web-graphs.html" idx="$WORK_DIR/release.html" n level u
+    local out="$1" r page="$WORK_DIR/web-graphs.html" idx="$WORK_DIR/release.html" n level u rc
+    local cache="$WORK_DIR/rank-files.cache"
     curl -fsS -A "$CCI_UA" --retry 5 --max-time 120 -o "$page" "$CCI_GRAPHS" || die "could not read $CCI_GRAPHS"
     grep -oE 'hyperlinkgraph/cc-main-[0-9a-z-]+/index\.html' "$page" | sed 's|hyperlinkgraph/||; s|/index\.html||' | sort -u > "$WORK_DIR/releases.txt"
     n="$(wc -l < "$WORK_DIR/releases.txt")"
     # 56 releases on 2026-11-28.
     [ "$n" -ge 56 ] || die "the web-graphs page lists only $n releases"
+    touch "$cache"
     : > "$out"
-    while read -r r; do
+    while read -r r <&3; do
         if [ -n "${CCI_RELEASES:-}" ] && ! tr ',' '\n' <<<"$CCI_RELEASES" | grep -qx "$r"; then continue; fi
-        if cci_get "$CCI_BASE/projects/hyperlinkgraph/$r/index.html" "$idx" && grep -q 'ranks' "$idx"; then
+        if awk -F'\t' -v r="$r" '$1 == r { f = 1 } END { exit !f }' "$cache"; then
+            awk -F'\t' -v r="$r" '$1 == r' "$cache" >> "$out"
+            continue
+        fi
+        : > "$WORK_DIR/release.tsv"
+        for level in host domain; do
+            u="$CCI_BASE/projects/hyperlinkgraph/$r/$level/$r-$level-ranks.txt.gz"
+            rc=0
+            cci_get "$u" "$WORK_DIR/head.txt" head || rc=$?
+            case "$rc" in
+                0) printf '%s\t%s\t%s\n' "$r" "$level" "$u" >> "$WORK_DIR/release.tsv" ;;
+                4) ;;
+                2) die "Common Crawl answered 403 (blocked) while listing the web graph; stopped" ;;
+                *) die "$r: could not ask for $u" ;;
+            esac
+            sleep 1
+        done
+        if [ ! -s "$WORK_DIR/release.tsv" ]; then
+            rc=0
+            cci_get "$CCI_BASE/projects/hyperlinkgraph/$r/index.html" "$idx" || rc=$?
+            [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked) while listing the web graph; stopped"
+            [ "$rc" = 0 ] || die "$r: no ranks file in the modern layout, and its index.html could not be read"
             grep -oE 'href="[^"]*ranks[^"]*\.txt\.gz"' "$idx" | sed 's/^href="//; s/"$//; s|^http://|https://|' | while read -r u; do
                 case "$u" in
                     */host/*|*/hostgraph/*|*-hostgraph/ranks.txt.gz) level=host ;;
@@ -453,17 +492,14 @@ cci_rank_files() {
                     *) die "$r: cannot tell the level of $u" ;;
                 esac
                 printf '%s\t%s\t%s\n' "$r" "$level" "$u"
-            done >> "$out"
-        else
-            [ ! -e "$WORK_DIR/blocked" ] || die "Common Crawl refused the web graph listing; stopped"
-            for level in host domain; do
-                u="$CCI_BASE/projects/hyperlinkgraph/$r/$level/$r-$level-ranks.txt.gz"
-                curl -fsSI -A "$CCI_UA" --retry 3 --max-time 60 "$u" >/dev/null || die "$r: no index.html and no $u"
-                printf '%s\t%s\t%s\n' "$r" "$level" "$u" >> "$out"
-            done
+            done >> "$WORK_DIR/release.tsv"
+            [ -s "$WORK_DIR/release.tsv" ] || die "$r: no ranks file in the modern layout or in its index.html"
+            sleep 1
         fi
-        sleep 2
-    done < "$WORK_DIR/releases.txt"
+        cat "$WORK_DIR/release.tsv" >> "$out"
+        cat "$WORK_DIR/release.tsv" >> "$cache"
+    done 3< "$WORK_DIR/releases.txt"
+    rm -f "$WORK_DIR/release.tsv" "$WORK_DIR/head.txt"
     [ -s "$out" ] || die "no ranks files found"
     log "web graph: $(cut -f1 "$out" | sort -u | wc -l) releases, $(wc -l < "$out") ranks files"
 }
@@ -500,36 +536,50 @@ SQL
 # broken stream is a curl or gzip error under pipefail, and a complete one is proved afterwards by
 # the ranks themselves: a whole ranking runs 1..N in both orders, and a file cut short does not.
 cci_load_ranks() {
-    local r="$1" level="$2" u="$3" t s rows header bytes qid ledger
+    local r="$1" level="$2" u="$3" t s rows header bytes qid ledger rc attempt streamed=0
+    local probe="$WORK_DIR/ranks-probe"
     t="common_crawl_${level}_ranks"
     s="common_crawl_ranks_stage_${level}_$(printf '%s' "$r" | md5sum | cut -c1-12)"
-    bytes="$(curl -sSI -A "$CCI_UA" --retry 5 --max-time 60 "$u" | tr -d '\r' \
-             | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' | tail -n1)" || true
-    if [ -z "$bytes" ]; then
-        if [ "$(curl -s -o /dev/null -w '%{http_code}' -A "$CCI_UA" --max-time 60 -I "$u")" = 403 ]; then
-            touch "$WORK_DIR/blocked"; die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
-        fi
-        warn "$r $level: no Content-Length for $u"; return 1
-    fi
+    # Every request through cci_get, so a 503 is waited out and a 403 stops everything - the
+    # first writer run (2026-12-01) took a 503 on the header read for an empty header and died.
+    rc=0; cci_get "$u" "$probe" head || rc=$?
+    [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
+    [ "$rc" = 0 ] || { warn "$r $level: HEAD $u failed ($rc)"; return 1; }
+    bytes="$(tr -d '\r' < "$probe" | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' | tail -n1)"
+    [ -n "$bytes" ] || { warn "$r $level: no Content-Length for $u"; return 1; }
     # The header, from the first 64 KB. Positions are what is read; the names say whether the
     # columns are still the ones expected. The 2017 files say hc_pos, later ones harmonicc_pos.
-    header="$( (curl -fsS -A "$CCI_UA" --max-time 60 -r 0-65535 "$u" | gzip -dc 2>/dev/null | head -n1) || true)"
+    rc=0; cci_get "$u" "$probe" 0-65535 || rc=$?
+    [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
+    [ "$rc" = 0 ] || { warn "$r $level: could not read the first 64 KB of $u ($rc)"; return 1; }
+    # gzip complains about the cut-off stream; the first line is all that is wanted.
+    header="$(gzip -dc < "$probe" 2>/dev/null | head -n1 || true)"
+    rm -f "$probe"
     case "$level:$header" in
         host:$'#hc_pos\t#hc_val\t#pr_pos\t#pr_val\t#host_rev'|host:$'#harmonicc_pos\t#harmonicc_val\t#pr_pos\t#pr_val\t#host_rev') ;;
         domain:$'#hc_pos\t#hc_val\t#pr_pos\t#pr_val\t#host_rev'|domain:$'#harmonicc_pos\t#harmonicc_val\t#pr_pos\t#pr_val\t#host_rev\t#n_hosts') ;;
         *) die "$r $level: unexpected header: $header" ;;
     esac
-    create_staging "$t" "$s" >/dev/null
-    qid="ccr-$level-$(printf '%s' "$r" | md5sum | cut -c1-12)-$(date -u +%s)"
-    log "$r $level: streaming $(numfmt --to=iec "$bytes") from $u"
-    if ! curl -fsS -A "$CCI_UA" --connect-timeout 30 --max-time 86400 "$u" | gzip -dc \
-         | ch_local --input-format LineAsString --structure 'line String' \
-                    --query "$(cci_ranks_select "$r" "$level") FORMAT Native" \
-         | ch --max_insert_threads 2 --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$s\` FORMAT Native"; then
+    # The stream itself cannot be resumed; a failed one is dropped and started again, after asking
+    # with a HEAD (through cci_get) whether the CDN is merely slow (503: waited out) or refusing.
+    for attempt in 1 2 3; do
+        create_staging "$t" "$s" >/dev/null
+        qid="ccr-$level-$(printf '%s' "$r" | md5sum | cut -c1-12)-$(date -u +%s)"
+        log "$r $level: streaming $(numfmt --to=iec "$bytes") from $u (attempt $attempt)"
+        if curl -fsS -A "$CCI_UA" --connect-timeout 30 --max-time 86400 "$u" | gzip -dc \
+             | ch_local --input-format LineAsString --structure 'line String' \
+                        --query "$(cci_ranks_select "$r" "$level") FORMAT Native" \
+             | ch --max_insert_threads 2 --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$s\` FORMAT Native"; then
+            streamed=1; break
+        fi
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS" || true
-        warn "$r $level: the stream or the insert failed; the next run retries it"
-        return 1
-    fi
+        warn "$r $level: the stream or the insert failed (attempt $attempt)"
+        rc=0; cci_get "$u" "$probe" head || rc=$?
+        rm -f "$probe"
+        [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
+        sleep $((attempt * 60))
+    done
+    [ "$streamed" = 1 ] || { warn "$r $level: three streams failed; the next run retries it"; return 1; }
     rows="$(table_rows "$s")"
     [ "$(inserted_rows "$qid")" = "$rows" ] || die "$r $level: the insert reports a different row count than the staging table holds"
     # Both rankings from 1 to the row count: a file cut short is missing its tail ranks, a doubled
@@ -597,7 +647,6 @@ cci_run_ranks() {
     local files="$WORK_DIR/rank-files.tsv" have="$WORK_DIR/ranks-have.tsv" r level u
     CCI_TRANSPORT_RESOLVED=https; export CCI_TRANSPORT_RESOLVED
     export CCI_RUN_DIR="$WORK_DIR"
-    rm -f "$WORK_DIR/blocked"
     cci_rank_files "$files"
     cci_settle_ranks
     ch_query "SELECT release, level FROM \`$DB\`.common_crawl_ranks_files FINAL WHERE state = 'loaded' FORMAT TSV" > "$have"
@@ -614,5 +663,24 @@ cci_run_ranks() {
         # A run of failures is the CDN refusing us in a way that is not a 403.
         [ "$failed" -lt 3 ] || die "three web graph files failed; stopped. Rerun to resume."
     done 3< "$WORK_DIR/ranks-pending.tsv"
-    [ "$failed" = 0 ] || warn "$failed web graph file(s) failed and are left for the next run"
+    [ "$failed" = 0 ] || die "$failed web graph file(s) failed; the next run retries them"
+}
+
+# cci_run_all - the index and the ranks side by side, failing at the end if either failed.
+#
+# They used to run one after the other, ranks first, and the first writer run (2026-12-01) died in
+# the ranks listing and never reached the index. Now a ranks failure cannot hold up the 32 TB index,
+# nor the other way round, and the run still exits non-zero for either. They share the blocked
+# marker: a 403 to either stops both. Three connections to the CDN in all (CCI_JOBS + 1).
+# Background jobs rather than `( ... ) || rc=$?`: a subshell on the left of || runs with errexit
+# off, so a failing command inside it would be carried past instead of stopping it.
+cci_run_all() {
+    local ranks_pid="" index_pid="" ranks_rc=0 index_rc=0
+    rm -f "$WORK_DIR/blocked"
+    if [ "${CCI_SKIP_RANKS:-0}" != 1 ]; then cci_run_ranks & ranks_pid=$!; fi
+    if [ "${CCI_SKIP_INDEX:-0}" != 1 ]; then cci_run_index & index_pid=$!; fi
+    [ -z "$index_pid" ] || wait "$index_pid" || index_rc=$?
+    [ -z "$ranks_pid" ] || wait "$ranks_pid" || ranks_rc=$?
+    [ "$index_rc" = 0 ] && [ "$ranks_rc" = 0 ] \
+        || die "index exited with $index_rc, web graph ranks with $ranks_rc (see the log above); rerun to resume"
 }

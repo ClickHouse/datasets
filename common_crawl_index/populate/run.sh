@@ -24,8 +24,8 @@ fi
 ensure_prereqs clickhouse curl python3 gzip
 create_tables
 
-# The ranks first: an hour or two, and useful on their own long before the index is complete.
-[ "${CCI_SKIP_RANKS:-0}" = 1 ] || cci_run_ranks
-[ "${CCI_SKIP_INDEX:-0}" = 1 ] || cci_run_index
+# The ranks (a day, one connection) and the index (weeks, CCI_JOBS connections) side by side, so
+# that neither one's failure holds up the other; the run fails at the end if either did.
+cci_run_all
 
 log "done: $(table_rows common_crawl_index) captures, $(table_rows common_crawl_host_ranks) host ranks, $(table_rows common_crawl_domain_ranks) domain ranks"

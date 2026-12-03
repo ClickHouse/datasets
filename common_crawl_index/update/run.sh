@@ -17,7 +17,6 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse curl python3 gzip
 create_tables
 
-[ "${CCI_SKIP_RANKS:-0}" = 1 ] || cci_run_ranks
-[ "${CCI_SKIP_INDEX:-0}" = 1 ] || cci_run_index
+cci_run_all
 
 log "done: $(table_rows common_crawl_index) captures, $(table_rows common_crawl_host_ranks) host ranks, $(table_rows common_crawl_domain_ranks) domain ranks"
