@@ -123,10 +123,15 @@ table_exists_in() { [ "$(ch_query "EXISTS TABLE \`$1\`.\`$2\`")" = 1 ]; }
 
 # cp_prepare: once per run. The work database holds the per-unit stages, on the writer's local
 # disk; the dataset's tables get writer-side settings that the .sql files readers attach do not
-# carry and do not need. All idempotent. No deduplication window: it is no longer what makes a retry
-# safe (cp_load_unit deletes an interrupted unit's rows instead), and its log was written to R2 under
-# the parts lock on every commit - 345 ms a part with it, 191 ms without, on an idle table. A repair
-# DELETE may take any free slot of the merge pool, which other datasets' merges keep nearly full.
+# carry and do not need. All idempotent, and all best-effort with a short lock timeout: a table
+# that is busy keeps the setting it has, and the run goes on. A repair DELETE may take any free slot
+# of the merge pool, which other datasets' merges keep nearly full.
+#
+# The deduplication window is NOT touched here. Retries no longer rely on it - every insert sets
+# insert_deduplicate = 0 and cp_load_unit deletes an interrupted unit's rows instead - and changing
+# it is ruinous on this disk: the log had left about one R2 object per committed block, and setting
+# the window to 0 on clickpy_pypi on 2026-12-03 made one ALTER delete them one at a time, ~1 a
+# second, holding the run for 11 hours (129,471 deletes in). That ALTER was left to finish.
 cp_prepare() {
     local t
     ch_query "CREATE DATABASE IF NOT EXISTS \`$CP_WORK_DB\`"
@@ -138,8 +143,8 @@ cp_prepare() {
     # parts took 12 S3 writes against 222 for Wide, and a read of one column still fetched only that
     # column's ranges (792 KiB, as from Wide; Compact downloads the whole part).
     for t in $(cp_tables); do
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 0, number_of_free_entries_in_pool_to_execute_mutation = 0, min_bytes_for_full_part_storage = 1073741824"
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` RESET SETTING min_bytes_for_wide_part" >/dev/null 2>&1 || true
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING number_of_free_entries_in_pool_to_execute_mutation = 0, min_bytes_for_full_part_storage = 1073741824" \
+            --lock_acquire_timeout 30 >/dev/null 2>&1 || warn "$t: could not change its settings now (busy); keeping what it has"
     done
     # Merged-away parts are kept for a day collection-wide (old_parts_lifetime in writer.yaml) so a
     # reader's day-old part list never names a part that is gone. While the backfill runs nothing
@@ -152,7 +157,7 @@ cp_prepare() {
     [ -z "$(state_get populated)" ] || keep="RESET SETTING old_parts_lifetime"
     for t in $(ch_query "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'clickpy\\_%'
                          AND engine LIKE '%MergeTree' AND name NOT LIKE '%staging%'"); do
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` $keep" >/dev/null 2>&1 || true
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` $keep" --lock_acquire_timeout 30 >/dev/null 2>&1 || true
     done
 }
 
@@ -351,7 +356,7 @@ cp_load_unit() {
         s="$(cp_stage "$t" "$id")"; key="$(cp_key "$t")"
         ch_query "INSERT INTO \`$DB\`.\`$t\` SELECT * FROM \`$CP_WORK_DB\`.\`$s\` ${where:+WHERE $where} ORDER BY $key
                   SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 65536, optimize_read_in_order = 1,
-                           min_insert_block_size_rows = $rows, min_insert_block_size_bytes = 0" </dev/null &
+                           min_insert_block_size_rows = $rows, min_insert_block_size_bytes = 0, insert_deduplicate = 0" </dev/null &
         pids+=("$!")
     done
     for p in "${pids[@]}"; do wait "$p" || failed=1; done
