@@ -25,7 +25,10 @@ BL_SHARED="${BL_SHARED:-$WORK_DIR}"      # a multi-volume database's database-wi
 # rebuilt every few days (11-25, 11-28) and its 419 volumes take longer than that to load; a volume
 # of one build holds different sequences from the same-numbered volume of the next, so streaming it
 # volume by volume leaves a half-loaded old build that can never be completed.
-BL_PIN="${BL_PIN:-nt}"
+# refseq_protein joined on 2026-12-03, rebuilt while its volume 41 of the 10-03 build was being read
+# (HTTP 404 mid-stream). A database is listed rather than detected because blast_databases keeps
+# only the latest build's volume count, so whether an older build was loaded whole cannot be told.
+BL_PIN="${BL_PIN:-nt refseq_protein}"
 BL_PIN_JOBS="${BL_PIN_JOBS:-3}"          # NCBI asks for at most three connections
 
 # bl_src <url> - the archive on stdout: the pinned copy if there is one, else a resumable stream.
