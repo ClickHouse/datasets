@@ -129,6 +129,11 @@ awsbc_s3() {
 # `chk` is a throwIf folded into a column that is always selected, so the optimiser cannot prune it:
 # a NULL where the chain has no NULLs, or a file whose own date is not its directory's, fails the
 # unit rather than becoming a zero.
+#
+# The one NULL tolerated: `fee` on an ordinary transaction, which is then input_value - output_value.
+# The source left it NULL for a few thousand transactions written in one burst on each of
+# 2026-06-24, 07-02, 08-16 and 08-24, with input_value present; over the 2.7 M other ordinary
+# transactions of those days the source's fee equals input_value - output_value exactly.
 awsbc_select() {
     local t="$1" files="$2"
     case "$t" in
@@ -178,7 +183,9 @@ SELECT
     toUInt32(assumeNotNull(output_count)) AS output_count,
     toUInt64(round(ifNull(input_value, 0) * 100000000)) AS input_value,
     toUInt64(round(assumeNotNull(output_value) * 100000000)) AS output_value,
-    toUInt64(round(ifNull(fee, 0) * 100000000)) AS fee,
+    -- input_value and output_value here are the satoshi columns above, not the source's
+    if(fee IS NULL AND NOT is_coinbase, toUInt64(input_value - output_value),
+       toUInt64(round(ifNull(fee, 0) * 100000000))) AS fee,
     toUInt32(assumeNotNull(size)) AS size,
     toUInt32(assumeNotNull(virtual_size)) AS virtual_size,
     assumeNotNull(version) AS version,
@@ -192,8 +199,10 @@ FROM (
                    OR size IS NULL OR virtual_size IS NULL OR version IS NULL OR lock_time IS NULL
                    OR last_modified IS NULL,
                    'a transaction with a NULL in a column that has none')
-         + throwIf((fee IS NULL) != is_coinbase OR (input_value IS NULL) != is_coinbase,
-                   'a fee or input value missing from an ordinary transaction, or present on a coinbase')
+         + throwIf((input_value IS NULL) != is_coinbase OR (fee IS NOT NULL AND is_coinbase),
+                   'an input value missing from an ordinary transaction, or a fee or input value on a coinbase')
+         + throwIf(fee IS NULL AND NOT is_coinbase AND round(input_value * 100000000) < round(output_value * 100000000),
+                   'an ordinary transaction without a fee whose outputs exceed its inputs')
          + throwIf(date IS NULL OR date != extract(_path, 'date=([0-9]{4}-[0-9]{2}-[0-9]{2})/'),
                    'a file whose date column is not its directory''s date') AS chk
     FROM $(awsbc_s3 transactions "$files" Parquet "$AWSBC_TX_STRUCT"))

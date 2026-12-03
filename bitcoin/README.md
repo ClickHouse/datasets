@@ -79,6 +79,11 @@ output_value` still holds, to the satoshi, for every transaction of the last mon
 - **Block days are UTC days of the block's own timestamp**, which miners set and which is not
   monotonic; a block near midnight may sit in the day before its predecessor.
 - **Five days of January 2009** (the 4th to the 8th) have no blocks, so no files.
+- **Fees the source left out.** On 2026-06-24, 07-02, 08-16 and 08-24 the source has a NULL
+  `fee` on a few thousand ordinary transactions each (23,813 in all, each day's written in one
+  burst), though their `input_value` is there. The loader fills in `input_value - output_value`,
+  which is what the source's fee equals, to the satoshi, for every other ordinary transaction of
+  those days.
 
 ## How it is loaded
 
