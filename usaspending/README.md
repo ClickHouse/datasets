@@ -49,7 +49,7 @@ Contracts carry what was bought (`product_or_service_code`, `naics_code`), how i
 (`extent_competed_code`, `number_of_offers_received`, `type_of_set_aside`), and ninety
 `t`/`f` business-type flags of the recipient as `Bool`. Assistance carries the programme
 (`cfda_number`, the Assistance Listing), the type (`assistance_type_code`: grants, loans, direct
-payments, insurance), loan face values and subsidy costs, and the recipient's business types.
+payments, insurance; the codes `F001`-`F010` begin in FY2026, 12% of that year's rows), loan face values and subsidy costs, and the recipient's business types.
 Both carry the awarding and funding agency, sub-agency and office, the recipient with its UEI and
 parent, both addresses and congressional districts, the place of performance, the Treasury and
 federal accounts and object classes that funded the award, COVID-19 and infrastructure-act

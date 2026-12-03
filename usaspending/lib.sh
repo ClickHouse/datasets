@@ -70,10 +70,14 @@ USASPENDING_JOBS="${USASPENDING_JOBS:-1}"
 # writer's memory for this load to a few blocks.
 USASPENDING_INSERT_ARGS=(--max_insert_threads=1 --min_insert_block_size_rows=1000000 --min_insert_block_size_bytes=268435456)
 
+# The award type codes of a kind, as the API's filters take them. F001-F010 are assistance types
+# that began in FY2026: 627,352 of the 5,284,625 FY2026 assistance rows in the 2026-11-06 archive
+# carry one (F001-F007, F010), and without them the API's count was 4,656,918, 12% under the
+# archive, which stopped the load. With them it is 5,382,004.
 usaspending_award_types() {
     case "$1" in
         contracts)  echo '"A","B","C","D","IDV_A","IDV_B","IDV_B_A","IDV_B_B","IDV_B_C","IDV_C","IDV_D","IDV_E"' ;;
-        assistance) echo '"02","03","04","05","06","07","08","09","10","11","-1"' ;;
+        assistance) echo '"02","03","04","05","06","07","08","09","10","11","-1","F001","F002","F003","F004","F005","F006","F007","F008","F009","F010"' ;;
         *) die "unknown kind $1" ;;
     esac
 }
