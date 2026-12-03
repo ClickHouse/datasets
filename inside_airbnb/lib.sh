@@ -316,6 +316,31 @@ with gzip.open(sys.argv[1], "rt", encoding="utf-8-sig", errors="replace", newlin
         rm -rf "$dir"; return 0
     fi
 
+    # The 2015-era calendar (four columns) writes the price unquoted, so $1,250.00 splits into
+    # two fields and the row has five: new-york-city 2015-01-01 stopped the backfill at row
+    # 678,902 on 2026-11-29. Files whose prices all stayed under $1,000 never showed it. The price
+    # is the last column, so everything after the third field is joined back into it.
+    if [ "$kind" = calendar ] && [ "$header" = '["listing_id", "date", "available", "price"]' ]; then
+        python3 -c '
+import csv, gzip, sys
+src, dst = sys.argv[1], sys.argv[2]
+fixed = 0
+with gzip.open(src, "rt", encoding="utf-8-sig", errors="replace", newline="") as i, \
+     gzip.open(dst, "wt", encoding="utf-8", newline="", compresslevel=1) as o:
+    w = csv.writer(o, lineterminator="\n")
+    for n, row in enumerate(csv.reader(i)):
+        if len(row) > 4:
+            row = row[:3] + [",".join(row[3:])]
+            fixed += 1
+        elif len(row) < 4 and n > 0:
+            sys.exit("row %d has %d fields" % (n, len(row)))
+        w.writerow(row)
+print(fixed)' "$f" "$f.fixed" > "$dir/fixed" \
+            || { warn "$area $date $kind: could not rejoin unquoted prices"; rm -rf "$dir"; exit 255; }
+        mv "$f.fixed" "$f"
+        [ "$(cat "$dir/fixed")" = 0 ] || log "$area $date $kind: rejoined $(cat "$dir/fixed") unquoted prices of \$1,000 or more"
+    fi
+
     read -r src bad < <(ch_local "${IAB_LOCAL_ARGS[@]}" --query "$(iab_check_select "$kind" "$f")" --output-format TSV) \
         || { warn "$area $date $kind: could not read the file"; rm -rf "$dir"; exit 255; }
     [ "${bad:-1}" = 0 ] || { warn "$area $date $kind: $bad of $src rows have unparseable key columns"; rm -rf "$dir"; exit 255; }

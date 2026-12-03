@@ -59,8 +59,10 @@ assert_query "itinerary ids are unique within the ticket table" "
     SELECT count() = uniqExact(itin_id) FROM \`$DB\`.db1b_tickets"
 assert_query "a coupon never sits past the end of its itinerary" "
     SELECT countIf(seq_num = 0 OR seq_num > coupons) = 0 FROM \`$DB\`.db1b_coupons"
-assert_query "a market never starts and ends at the same airport" "
-    SELECT countIf(origin = dest) = 0 FROM \`$DB\`.db1b_markets"
+# Not never: BTS publishes 29 such markets in 1993-2025 Q2 (one-coupon LAS:LAS at $0 in 2008 Q4,
+# for instance - sightseeing flights). Thousands would mean the airport columns moved.
+assert_query "a market almost never starts and ends at the same airport" "
+    SELECT countIf(origin = dest) < 1000 FROM \`$DB\`.db1b_markets"
 # $0 fares: 6.1% of 1993 Q1, 4.9% of 2000 Q1, 0.08% of 2025 Q2. A quarter at either extreme of
 # that, or beyond it, means a column moved.
 assert_query "the share of zero fares per quarter is within what the survey has shown" "
