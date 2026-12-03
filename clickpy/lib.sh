@@ -122,9 +122,11 @@ cp_key() { ch_query "SELECT sorting_key FROM system.tables WHERE database = '$DB
 table_exists_in() { [ "$(ch_query "EXISTS TABLE \`$1\`.\`$2\`")" = 1 ]; }
 
 # cp_prepare: once per run. The work database holds the per-unit stages, on the writer's local
-# disk; the dataset's tables get a deduplication window, which is what makes the insert phase of a
-# unit safe to repeat (see cp_load_unit). Both idempotent. The window is a writer-side setting: the
-# .sql files readers attach do not carry it and do not need it.
+# disk; the dataset's tables get writer-side settings that the .sql files readers attach do not
+# carry and do not need. All idempotent. No deduplication window: it is no longer what makes a retry
+# safe (cp_load_unit deletes an interrupted unit's rows instead), and its log was written to R2 under
+# the parts lock on every commit - 345 ms a part with it, 191 ms without, on an idle table. A repair
+# DELETE may take any free slot of the merge pool, which other datasets' merges keep nearly full.
 cp_prepare() {
     local t
     ch_query "CREATE DATABASE IF NOT EXISTS \`$CP_WORK_DB\`"
@@ -134,10 +136,9 @@ cp_prepare() {
     # insert spends its time in: four raw slices on 2026-12-02 spent 1,585 s in S3 writes against
     # 57 s of CPU, 2,912 requests for 52 parts. A packed part is one object, so 16 M rows in four
     # parts took 12 S3 writes against 222 for Wide, and a read of one column still fetched only that
-    # column's ranges (792 KiB, as from Wide; Compact downloads the whole part). Packing does not
-    # change how blocks are cut, so the deduplication of a half-inserted unit holds.
+    # column's ranges (792 KiB, as from Wide; Compact downloads the whole part).
     for t in $(cp_tables); do
-        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 100000, min_bytes_for_full_part_storage = 1073741824"
+        ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING non_replicated_deduplication_window = 0, number_of_free_entries_in_pool_to_execute_mutation = 0, min_bytes_for_full_part_storage = 1073741824"
         ch_query "ALTER TABLE \`$DB\`.\`$t\` RESET SETTING min_bytes_for_wide_part" >/dev/null 2>&1 || true
     done
     # Merged-away parts are kept for a day collection-wide (old_parts_lifetime in writer.yaml) so a
@@ -155,17 +156,6 @@ cp_prepare() {
     done
 }
 
-# Every insert of a unit into a table of the dataset is an INSERT ... SELECT carrying a token that
-# names the unit, the table and (for the raw rows) the slice. A block is a part, committed or not as
-# a whole, and the server remembers the token of each committed block (block n is <token>_<n>), so
-# the same INSERT run again skips the blocks already in and adds the rest. That holds only if the
-# blocks come out the same every time: one reading thread, a read in sort order, blocks cut by row
-# count alone, and stages whose parts never merge (rows with equal keys come out in the order of
-# their parts). Measured on the writer 2026-11-28: 300 M rows in 270 parts, the insert killed after
-# 10 blocks and run again - exactly 300 M distinct rows; a third run added nothing. Also checked on
-# the R2 disk. CLICKPY_PART_ROWS and CLICKPY_SLICE_PART_ROWS cut the blocks, so changing either
-# while a unit is half inserted would make its retry duplicate rows.
-
 # cp_load_unit <id> <lo> <hi> <from> <to>
 #
 # One unit, in two phases separated by a mark.
@@ -175,11 +165,12 @@ cp_prepare() {
 #           from them into a stage of its own and checked to sum to the raw count. Then the unit is
 #           marked VERIFIED. Nothing of the dataset is touched, so a failure here costs only the
 #           stages, which the next attempt drops.
-#   insert: each aggregate stage goes into its table with one deduplicated INSERT, and the raw stage
-#           with CLICKPY_SLICES of them over fixed ranges, all side by side; each table's rows in the
-#           unit's range are then counted against the stage and the table is marked. An insert
-#           broken off is simply run again and adds only what is missing. When all are in, the unit
-#           is marked DONE and its stages are dropped.
+#   insert: whatever an interrupted attempt left of the unit in a table is deleted first; then each
+#           aggregate stage goes into its table with one INSERT, and the raw stage with
+#           CLICKPY_SLICES of them over fixed ranges, all side by side; each table's rows in the
+#           unit's range are then counted against the stage and the table is marked. A count that
+#           does not match is retried the same way. When all are in, the unit is marked DONE and
+#           its stages are dropped.
 #
 # The stages are local because the dataset's disk is R2, and on R2 everything a stage needs is
 # slow: on 2026-11-28 a unit of 863 M rows staged there spent 10 min in OPTIMIZE, 5-6 min on each
@@ -291,9 +282,7 @@ cp_load_unit() {
         # a part on an idle scratch table, 345 ms with the deduplication log, ~1.4 s under the real
         # load on 2026-12-02, when raw slices spent 78% of their time waiting for it. So for
         # clickpy_pypi the lever is fewer, larger parts, not more streams; 2 x 8 M holds the same
-        # memory as 4 x 4 M, and an 8 M-row part (~720 MB uncompressed) is still packed. The rows
-        # per part are written beside the mark, because they decide where blocks are cut and so
-        # what a retry deduplicates; a mark without them is from 4 x 4 M and keeps 4 M.
+        # memory as 4 x 4 M, and an 8 M-row part (~720 MB uncompressed) is still packed.
         local n_sl="${CLICKPY_SLICES:-2}"
         printf '%s\n' "${CLICKPY_SLICE_PART_ROWS:-8388608}" > "$ok_dir/$id.rows"
         {
@@ -309,37 +298,51 @@ cp_load_unit() {
     fi
 
     got="$(head -1 "$ok_dir/$id")"
-    local jobs_list=() b=() k slice_rows
-    slice_rows="$(cat "$ok_dir/$id.rows" 2>/dev/null || echo 4194304)"
+    local jobs_list=() b=() k slice_rows before e
+    slice_rows="$(cat "$ok_dir/$id.rows" 2>/dev/null || echo 8388608)"
     mapfile -t b < <(tail -n +2 "$ok_dir/$id")
+
+    # A retry starts from nothing, table by table. Whatever an interrupted attempt left of this unit
+    # in a table is deleted before the table is inserted again, and the deletion is checked. This
+    # replaced insert_deduplication_token, which did not hold: on 2026-12-03 units p333 and p334,
+    # interrupted mid-insert and run again with the same tokens and the same blocks, wrote every
+    # block a second time - a slice that had finished 56 s earlier re-wrote all 419,918,007 rows, two
+    # blocks of ~100 recognised - and 579 M rows were doubled (the check below caught both). The
+    # cause was not found: the same pattern killed and resumed on a test table deduplicated exactly,
+    # and an ALTER of the table's settings between runs does not reset the log. Deleting a range is
+    # rare (it takes an interruption) and correct whatever came before.
     for t in $(cp_tables); do
         [ ! -e "$in_dir/$id.$t" ] || continue
         s="$(cp_stage "$t" "$id")"
-        table_exists_in "$CP_WORK_DB" "$s" \
-            || die "unit $id: verified, but its stage $CP_WORK_DB.$s is gone; $t may hold part of the unit - repair by hand"
+        e="$(ch_query "EXISTS TABLE \`$CP_WORK_DB\`.\`$s\`")" || return 1
+        [ "$e" = 1 ] || die "unit $id: verified, but its stage $CP_WORK_DB.$s is gone; $t may hold part of the unit - repair by hand"
+        before="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")" || return 1
+        [ -n "$before" ] || return 1
+        if [ "$before" != 0 ]; then
+            warn "unit $id: $t holds $before rows of the unit from an interrupted attempt; deleting them before inserting again"
+            ch_query "DELETE FROM \`$DB\`.\`$t\` WHERE $cond SETTINGS lightweight_deletes_sync = 2" --max_execution_time 0 || return 1
+            before="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")" || return 1
+            [ "$before" = 0 ] || { warn "unit $id: $t still holds $before rows of the unit after the DELETE"; return 1; }
+        fi
         if [ "$t" != clickpy_pypi ] || [ ${#b[@]} -eq 0 ]; then
-            # One insert for the table, as it always was: a mark with no cut points was written
-            # before the slices existed, and its unit may be half inserted under this token.
-            jobs_list+=("$t||clickpy:$id:$t|${CLICKPY_PART_ROWS:-8388608}")
+            jobs_list+=("$t||${CLICKPY_PART_ROWS:-8388608}")
         else
             for (( k = 0; k <= ${#b[@]}; k++ )); do
                 local c=""
                 [ "$k" = 0 ] || c="(project, date) >= (unhex('${b[k-1]%%$'\t'*}'), toDate('${b[k-1]#*$'\t'}'))"
                 [ "$k" = ${#b[@]} ] || c="${c:+$c AND }(project, date) < (unhex('${b[k]%%$'\t'*}'), toDate('${b[k]#*$'\t'}'))"
-                jobs_list+=("$t|$c|clickpy:$id:$t:$k|$slice_rows")
+                jobs_list+=("$t|$c|$slice_rows")
             done
         fi
     done
 
-    # Side by side, at most CLICKPY_INSERT_PARALLEL at a time. One insert into R2 runs at ~0.54 M
-    # rows/s whatever the machine has spare - unit p19 on 2026-11-29: 31 min for 1.0 B raw rows,
-    # then 16 min for the ten aggregates one after another, against 6.4 min to copy it from Cloud
-    # - so the insert phase is many single-threaded inserts at once, each still deterministic.
-    # Waited for by PID, not with `wait -n`: that reaps any child of the shell, and a caller's
-    # unrelated background job ending badly would read as a failed insert.
-    local spec_j where token rows failed=0 pids=() p alive
+    # Side by side, at most CLICKPY_INSERT_PARALLEL at a time - each table commits on its own parts
+    # lock, so the aggregates go in alongside the raw slices without waiting on them. Waited for by
+    # PID, not with `wait -n`: that reaps any child of the shell, and a caller's unrelated background
+    # job ending badly would read as a failed insert.
+    local spec_j where rows failed=0 pids=() p alive
     for spec_j in "${jobs_list[@]}"; do
-        IFS='|' read -r t where token rows <<<"$spec_j"
+        IFS='|' read -r t where rows <<<"$spec_j"
         while :; do
             alive=0; for p in "${pids[@]}"; do ! kill -0 "$p" 2>/dev/null || alive=$((alive + 1)); done
             [ "$alive" -ge "${CLICKPY_INSERT_PARALLEL:-4}" ] || break
@@ -348,21 +351,22 @@ cp_load_unit() {
         s="$(cp_stage "$t" "$id")"; key="$(cp_key "$t")"
         ch_query "INSERT INTO \`$DB\`.\`$t\` SELECT * FROM \`$CP_WORK_DB\`.\`$s\` ${where:+WHERE $where} ORDER BY $key
                   SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 65536, optimize_read_in_order = 1,
-                           min_insert_block_size_rows = $rows, min_insert_block_size_bytes = 0,
-                           insert_deduplication_token = '$token'" </dev/null &
+                           min_insert_block_size_rows = $rows, min_insert_block_size_bytes = 0" </dev/null &
         pids+=("$!")
     done
     for p in "${pids[@]}"; do wait "$p" || failed=1; done
-    [ "$failed" = 0 ] || { warn "unit $id: an insert failed; the next attempt adds what is missing"; return 1; }
+    [ "$failed" = 0 ] || { warn "unit $id: an insert failed; the next attempt deletes what it left and inserts again"; return 1; }
 
+    # A count that does not match is a retry, not a stop: the next attempt deletes the range and
+    # inserts it again, so nothing here needs a person any more.
     for t in $(cp_tables); do
         [ ! -e "$in_dir/$id.$t" ] || continue
         if [ "$t" = clickpy_pypi ]; then
-            have="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")"
+            have="$(ch_query "SELECT count() FROM \`$DB\`.\`$t\` WHERE $cond")" || return 1
         else
-            have="$(ch_query "SELECT sum(count) FROM \`$DB\`.\`$t\` WHERE $cond")"
+            have="$(ch_query "SELECT sum(count) FROM \`$DB\`.\`$t\` WHERE $cond")" || return 1
         fi
-        [ "$have" = "$got" ] || die "unit $id: $t holds $have in the unit's range after the insert, the stage $got - repair by hand"
+        [ "$have" = "$got" ] || { warn "unit $id: $t holds [$have] in the unit's range after the insert, the stage $got; the next attempt deletes and inserts again"; return 1; }
         touch "$in_dir/$id.$t"
     done
     touch "$done_dir/$id"
