@@ -254,3 +254,279 @@ debian_binary_run() {
     rm -rf "$pin"
     log "loaded $(printf "%'d" "$(table_rows debian_binary_files)") entries from $(table_rows debian_binary_packages) binary packages"
 }
+
+################################################################################
+# ELF metadata: debian_binary_elf and its detail tables, read out of debian_binary_files
+################################################################################
+#
+# A second pass over what the first one loaded, never over the network: every ELF file, every
+# static library (.a) and every compressed kernel module (.ko.xz) in debian_binary_files goes
+# through elf_meta.py, and what it reads goes into eight tables keyed by the SHA-256 of each ELF
+# object. See elf_meta.py for what is read and why it is safe to read it.
+#
+# Distinct contents only: a file shipped by twenty packages is parsed once. The candidates are
+# listed once, pinned, and cut into chunks by bytes; ELF_JOBS chunks are read in parallel, each
+# by its own sandboxed parser fed by its own query, and each insert is recorded by query id so
+# that a failed one is undone exactly. Merges stay off on the staging tables until the swap, for
+# the same reason as in debian_binary_run.
+
+ELF_TABLES="debian_binary_elf debian_binary_elf_sections debian_binary_elf_segments
+            debian_binary_elf_dynamic debian_binary_elf_symbols debian_binary_elf_notes
+            debian_binary_elf_dwarf_units debian_binary_archive_members"
+ELF_JOBS="${ELF_JOBS:-8}"
+ELF_CHUNK_BYTES="${ELF_CHUNK_BYTES:-2000000000}"
+# Address space of one parser. A 1 GiB object is a 1 GiB string and a 1 GiB BytesIO view, and
+# the DWARF of a debug file is decompressed and copied section by section on top of that.
+ELF_MEMORY_BYTES="${ELF_MEMORY_BYTES:-$((8 << 30))}"
+PYELFTOOLS="pyelftools==0.33 --hash=sha256:f215ad5f47d3f1373a21496a6c9e0707c622840d0622f23ff7ce08678b020036"
+
+# What is a candidate, and what kind. head is the first 64 bytes; .ko.xz is the one compressed
+# wrapper of ELF the archive has in numbers (9,442 kernel modules on 2026-12-03).
+ELF_CANDIDATES="member = 'data' AND type = 'file'
+    AND (startsWith(head, '\x7fELF') OR startsWith(head, '!<arch>\n')
+         OR (endsWith(path, '.ko.xz') AND startsWith(head, '\xfd7zXZ\0')))"
+ELF_KIND="multiIf(startsWith(head, '!<arch>\n'), 'ar', startsWith(head, '\xfd7zXZ\0'), 'xz', 'elf')"
+
+elf_out_name() {
+    case "$1" in
+        debian_binary_elf) echo elf ;;
+        debian_binary_archive_members) echo archive_members ;;
+        *) echo "${1#debian_binary_elf_}" ;;
+    esac
+}
+
+# pyelftools in a directory of its own, from a wheel checked against its published hash: the
+# parser's one dependency is pinned by content, not by whatever pip resolves on the day.
+elf_python_lib() {
+    local d="$DATASETS_STATE_DIR/$DATASET/pyelftools-0.33" req
+    if [ ! -d "$d/elftools" ]; then
+        ensure_prereqs python3 pip
+        rm -rf "$d.tmp"
+        req="$d.req"
+        echo "$PYELFTOOLS" > "$req"
+        pip3 install -q --no-deps --only-binary :all: --require-hashes --target "$d.tmp" -r "$req" >&2 \
+            || die "could not install $PYELFTOOLS"
+        rm -f "$req"
+        mv "$d.tmp" "$d"
+    fi
+    echo "$d"
+}
+
+# elf_sandbox <lib> <out dir> <claims dir> <chunk id>   (RowBinary on stdin)
+#
+# bubblewrap: new user, network, PID, IPC, UTS, mount and cgroup namespaces, no capabilities,
+# no further namespaces from inside; /usr read-only and nothing else of the host - no /home, no
+# /etc, no config.env, no ClickHouse. The parser can write only to its output directory and the
+# shared claims directory. prlimit caps its address space.
+elf_sandbox() {
+    local lib="$1" out="$2" claims="$3" id="$4"
+    prlimit --as="$ELF_MEMORY_BYTES" --core=0 -- \
+    bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --new-session \
+          --cap-drop ALL \
+          --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+          --symlink usr/bin /bin \
+          --ro-bind "$DATASET_DIR/elf_meta.py" /app/elf_meta.py --ro-bind "$lib" /app/lib \
+          --bind "$out" /out --bind "$claims" /claims \
+          --proc /proc --dev /dev --tmpfs /tmp --clearenv --setenv PATH /usr/bin \
+          ${ELF_OBJECT_SECONDS:+--setenv ELF_OBJECT_SECONDS "$ELF_OBJECT_SECONDS"} \
+          ${ELF_DWARF:+--setenv ELF_DWARF "$ELF_DWARF"} \
+          -- python3 -I /app/elf_meta.py --lib /app/lib --out /out --claims /claims --chunk "$id"
+}
+
+# What the tables were built from, and by what: the parser's own hash with the set of distinct
+# candidate contents. The same fingerprint means a rebuild would produce the same rows.
+elf_fingerprint() {
+    local code input
+    code="$({ cat "$DATASET_DIR/elf_meta.py"; echo "$PYELFTOOLS"; } | sha256sum | cut -c1-16)"
+    input="$(ch_query "SELECT groupBitXor(cityHash64(sha256)), count()
+                       FROM (SELECT DISTINCT sha256 FROM \`$DB\`.debian_binary_files WHERE $ELF_CANDIDATES)" \
+             | tr '\t' '-')"
+    echo "$code-$input"
+}
+
+# elf_summary_field <python expression over d> <summary.json>...   -> the sum over the files
+elf_summary_field() {
+    local expr="$1"; shift
+    python3 -I -c "
+import json, sys
+print(sum((lambda d: $expr)(json.load(open(p))) for p in sys.argv[1:]))" "$@"
+}
+
+# debian_binary_elf_chunk <pin> <chunk file> <lib>
+debian_binary_elf_chunk() {
+    local pin="$1" chunk="$2" lib="$3" id w n inputs t f expected qid attempt got st
+    id="$(basename "$chunk" .tsv)"
+    w="$WORK_DIR/elf-$id"
+    rm -rf "$w"; mkdir -p "$w/out"
+    n="$(grep -c . "$chunk")"
+    # The keys go as external data, and the IN on the whole primary key reads the content of
+    # exactly these files. RowBinary out, straight into the sandbox; nothing touches disk.
+    set +e
+    ch --external --file="$chunk" --name=keys \
+       --structure='package String, version String, architecture String, path String' \
+       --query "SELECT sha256, size, $ELF_KIND, content FROM \`$DB\`.debian_binary_files
+                WHERE (package, version, architecture, member, path) IN
+                      (SELECT package, version, architecture, 'data', path FROM keys)
+                FORMAT RowBinary" \
+        | elf_sandbox "$lib" "$w/out" "$pin/claims" "$id"
+    st=("${PIPESTATUS[@]}")
+    set -e
+    [ "${st[0]}" = 0 ] || die "elf $id: reading the files failed (exit ${st[0]})"
+    [ "${st[1]}" = 0 ] || die "elf $id: the parser failed (exit ${st[1]})"
+    inputs="$(elf_summary_field "d['inputs']" "$w/out/summary.json")"
+    [ "$inputs" = "$n" ] || die "elf $id: the parser read $inputs files of $n"
+
+    for t in $ELF_TABLES; do
+        f="$(elf_out_name "$t")"
+        expected="$(elf_summary_field "d['rows']['$f']" "$w/out/summary.json")"
+        [ "$expected" != 0 ] || continue
+        for attempt in 1 2 3; do
+            qid="debian_binary_elf-$id-$f-$(date +%s)-$attempt"
+            echo "$t $qid" >> "$pin/inflight/$id"
+            if ch --query_id "$qid" --input_format_max_block_size_bytes 67108864 \
+                  --query "INSERT INTO \`$DB\`.\`${t}_staging\` FORMAT RowBinary" < "$w/out/$f.rb"; then
+                got="$(inserted_rows "$qid")"
+                [ "$got" != "$expected" ] || break
+                warn "elf $id: $t took $got rows of $expected"
+            else
+                warn "elf $id: inserting into $t failed (attempt $attempt)"
+            fi
+            drop_parts_of "${t}_staging" "$qid"
+            [ "$attempt" -lt 3 ] || die "elf $id: $t: three failed inserts"
+            sleep 60
+        done
+    done
+    mv "$w/out/summary.json" "$pin/done/$id.json"
+    rm -f "$pin/inflight/$id"
+    rm -rf "$w"
+    log "elf $id: $(printf "%'d" "$n") files, $(elf_summary_field "d['rows']['elf']" "$pin/done/$id.json") objects"
+}
+
+# Every staging table holds exactly the rows the done markers account for.
+elf_check_staged() {
+    local pin="$1" t f staged marked
+    for t in $ELF_TABLES; do
+        f="$(elf_out_name "$t")"
+        staged="$(table_rows "${t}_staging")"
+        marked=0
+        if compgen -G "$pin/done/*.json" >/dev/null; then
+            marked="$(elf_summary_field "d['rows']['$f']" "$pin/done"/*.json)"
+        fi
+        [ "$staged" = "$marked" ] \
+            || die "${t}_staging holds $staged rows, the chunk markers account for $marked; refusing to guess"
+    done
+}
+
+debian_binary_elf_run() {
+    local pin="$STATE_DIR/elf" t fp lib chunk total pending rec tt qid
+    lib="$(elf_python_lib)"
+    command -v bwrap >/dev/null || apt_install bubblewrap
+    log "fingerprinting the ELF candidates"
+    fp="$(elf_fingerprint)"
+
+    # THE CANDIDATE LIST IS PINNED, with the fingerprint it was made under. A run that dies
+    # resumes against the same list - unless debian_binary_files or the parser changed in
+    # between, and then the list is the wrong one and the run starts over.
+    if [ -s "$pin/fingerprint" ] && [ "$(cat "$pin/fingerprint")" != "$fp" ]; then
+        warn "debian_binary_files or the parser changed since the ELF pass started; starting over"
+        rm -rf "$pin"
+    fi
+    if [ -d "$pin/chunks" ]; then
+        for t in $ELF_TABLES; do
+            table_exists "${t}_staging" || { warn "${t}_staging is gone; starting over"; rm -rf "$pin"; break; }
+        done
+    fi
+    if [ ! -d "$pin/chunks" ]; then
+        if [ "$fp" = "$(state_get elf_fingerprint)" ] && [ "${ELF_FORCE:-0}" != 1 ]; then
+            log "the ELF tables are up to date ($fp); nothing to do"
+            return 0
+        fi
+        rm -rf "$pin"; mkdir -p "$pin/done" "$pin/inflight" "$pin/claims"
+        for t in $ELF_TABLES; do
+            create_staging "$t" "${t}_staging" >/dev/null
+        done
+        # One file per distinct content - the first by key, so the choice is the same every time.
+        # Keys only: the content is read later, chunk by chunk, never in an aggregation.
+        ch_query "SELECT package, version, architecture, path, size FROM (
+                      SELECT package, version, architecture, path, size, sha256
+                      FROM \`$DB\`.debian_binary_files WHERE $ELF_CANDIDATES
+                      ORDER BY sha256, package, version, architecture, path
+                      LIMIT 1 BY sha256)
+                  ORDER BY package, version, architecture, path
+                  FORMAT TabSeparated" > "$pin/todo.tsv"
+        # Smoke tests only. The dataset is every object, not a corner of them.
+        if [ -n "${ELF_LIMIT:-}" ]; then
+            warn "ELF_LIMIT=$ELF_LIMIT: one file in $ELF_LIMIT, a sample, not the dataset"
+            awk -v n="$ELF_LIMIT" 'NR % int(n) == 0' "$pin/todo.tsv" > "$pin/todo.s"
+            mv "$pin/todo.s" "$pin/todo.tsv"
+        fi
+        mkdir -p "$pin/chunks.tmp"
+        awk -F'\t' -v cap="$ELF_CHUNK_BYTES" -v dir="$pin/chunks.tmp" '
+            BEGIN { c = 1; f = sprintf("%s/c%05d.tsv", dir, c) }
+            { if (bytes > 0 && bytes + $5 > cap) { close(f); c++; f = sprintf("%s/c%05d.tsv", dir, c); bytes = 0 }
+              bytes += $5; print $1 "\t" $2 "\t" $3 "\t" $4 > f }' "$pin/todo.tsv"
+        mv "$pin/chunks.tmp" "$pin/chunks"
+        echo "$fp" > "$pin/fingerprint"
+    else
+        log "resuming the ELF pass pinned at $(date -u -r "$pin/fingerprint" +%FT%TZ)"
+    fi
+    for t in $ELF_TABLES; do ch_query "SYSTEM STOP MERGES \`$DB\`.\`${t}_staging\`"; done
+
+    # Undo the inserts that were in flight when the last run died, then check that what is
+    # staged is exactly what the markers account for.
+    for rec in "$pin/inflight"/*; do
+        [ -e "$rec" ] || continue
+        warn "elf $(basename "$rec"): undoing the inserts of an interrupted chunk"
+        while read -r tt qid; do drop_parts_of "${tt}_staging" "$qid"; done < "$rec"
+        rm -f "$rec"
+    done
+    elf_check_staged "$pin"
+
+    total="$(ls "$pin/chunks" | wc -l)"
+    pending="$(for chunk in "$pin/chunks"/c*.tsv; do
+        [ -e "$pin/done/$(basename "$chunk" .tsv).json" ] || echo x; done | grep -c . || true)"
+    log "ELF pass: $pending of $total chunk(s) to read, $ELF_JOBS at a time"
+    local running=0 failed=0
+    for chunk in "$pin/chunks"/c*.tsv; do
+        [ ! -e "$pin/done/$(basename "$chunk" .tsv).json" ] || continue
+        debian_binary_elf_chunk "$pin" "$chunk" "$lib" &
+        running=$((running + 1))
+        if [ "$running" -ge "$ELF_JOBS" ]; then
+            wait -n || failed=$((failed + 1))
+            running=$((running - 1))
+        fi
+        [ "$failed" = 0 ] || break
+    done
+    while [ "$running" -gt 0 ]; do
+        wait -n || failed=$((failed + 1))
+        running=$((running - 1))
+    done
+    [ "$failed" = 0 ] || die "ELF pass: $failed chunk(s) failed; the next run resumes"
+
+    elf_check_staged "$pin"
+    local todo inputs objects distinct errors dwarf
+    todo="$(grep -c . "$pin/todo.tsv")"
+    inputs="$(elf_summary_field "d['inputs']" "$pin/done"/*.json)"
+    [ "$inputs" = "$todo" ] || die "ELF pass: $inputs files read of $todo listed"
+    # DWARF that could not be read is not counted: pyelftools applies the relocations of a .o's
+    # debug sections itself and knows them for some machines only - on the 1% sample, 812 of
+    # 848 errors were AVR objects' "Unsupported relocation type". Everything else about those
+    # objects was read; only dwarf_units is missing them.
+    read -r objects distinct errors dwarf < <(ch_query "
+        SELECT count(), uniqExact(sha256), countIf(error != '' AND NOT startsWith(error, 'dwarf:')),
+               countIf(startsWith(error, 'dwarf:'))
+        FROM \`$DB\`.debian_binary_elf_staging" | tr '\t' ' ')
+    [ "$objects" = "$distinct" ] || die "ELF pass: $objects objects but $distinct distinct; the claims failed"
+    log "ELF pass: $(printf "%'d" "$objects") objects, $(printf "%'d" "$errors") with an error, $(printf "%'d" "$dwarf") more whose DWARF could not be read"
+    # A parser that falls over on everything still writes a row per object, so a run of errors
+    # is a broken parser, not a strange archive. 36 in 29,598 on the sample.
+    [ "$((errors * 1000))" -le "$((objects * ${ELF_MAX_ERROR_PERMILLE:-10}))" ] \
+        || die "ELF pass: $errors of $objects objects have errors; refusing to swap"
+
+    for t in $ELF_TABLES; do
+        replace_from_staging "$t" "${t}_staging"
+    done
+    state_set elf_fingerprint "$fp"
+    rm -rf "$pin"
+    log "ELF tables loaded: $(printf "%'d" "$(table_rows debian_binary_elf)") objects, $(printf "%'d" "$(table_rows debian_binary_elf_symbols)") symbols"
+}
