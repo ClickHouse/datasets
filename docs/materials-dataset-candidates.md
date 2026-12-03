@@ -82,15 +82,12 @@ about 5 h over one connection (offset paging dies at the server's 30 s limit). A
 "free for scientific, academic and non-commercial purposes. Any other use is prohibited." Not a
 CC license and silent on redistribution; added under the NC policy with `LICENSE-aflow.txt`.
 
-## Built, waiting on a decision
-
-- **`amcsd`** (American Mineralogist Crystal Structure Database, 21,720 CIFs). No license stated,
-  only a citation request. Its host has moved to rruff.net, which since about October 2026 answers
-  every automated client with a reCAPTCHA page (HTTP 403). The loader stops on the gate;
-  `AMCSD_WAYBACK=1` loads the Internet Archive's 2026-10-21 capture instead, off by default.
-
 ## Probed and not added
 
+- **AMCSD** (American Mineralogist Crystal Structure Database, 21,720 CIFs). No license stated,
+  only a citation request. Its host has moved to rruff.net, which since about October 2026 answers
+  every automated client with a reCAPTCHA page (HTTP 403). A loader was built (PR #74) with an
+  Internet Archive fallback; dropped by decision on 2026-12-03 rather than loaded from Wayback.
 - **RRUFF** (Raman, infrared, powder XRD, microprobe, IMA mineral list): behind the same rruff.net
   reCAPTCHA; the old hosts rruff.info and rruff.geo.arizona.edu are offline. Wayback has only the
   powder-XRD zips. The only explicit terms cover reference PDFs and require permission for
