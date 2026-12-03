@@ -7,7 +7,7 @@ assert_min_rows movebank_studies 400
 assert_query "every event belongs to a known package" "
     SELECT count() = 0 FROM \`$DB\`.movebank_events
     WHERE study_id NOT IN (SELECT study_id FROM \`$DB\`.movebank_studies)"
-# Movebank writes the licence's name, not its code: 'CC0 1.0 Universal' but also 'Attribution 4.0
+# Movebank writes the license's name, not its code: 'CC0 1.0 Universal' but also 'Attribution 4.0
 # International' and 'Attribution-NonCommercial 4.0 International'. All three are Creative Commons;
 # matching only 'CC%' failed on the 58 packages that use the other two.
 assert_query "every package is openly licensed" "

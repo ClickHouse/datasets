@@ -25,7 +25,7 @@ Measured on the 2026-10-31 index: 30,233,931 keys, which is 10,078,727 images. T
 average 665 KiB (about 6.4 TiB in all), the 400-pixel versions 23 KiB (220 GiB), and the OCR 12 KiB
 gzipped (about 146 KB once unpacked).
 
-## Licence
+## License
 
 The photos are under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), as
 Open Food Facts' [terms of use](https://world.openfoodfacts.org/terms-of-use) state: "Products

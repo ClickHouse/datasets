@@ -1,4 +1,4 @@
-Licence and terms of the two datasets in icews/, copied verbatim from their Harvard Dataverse
+License and terms of the two datasets in icews/, copied verbatim from their Harvard Dataverse
 records on 2026-11-28. The wording and capitals are the records' own; only the line breaks are
 reflowed.
 
@@ -9,7 +9,7 @@ Authors: Boschee, Elizabeth; Lautenschlager, Jennifer; et al. (BBN Technologies)
 Leidos, Inc.
 ================================================================================================
 
-Terms of use (the record names no licence):
+Terms of use (the record names no license):
 
 This dataset is made available with limited information on how it can be used. You may wish to
 communicate with the Contact(s) specified before use.

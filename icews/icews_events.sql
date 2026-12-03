@@ -24,7 +24,7 @@
 -- CAMEO codes in 2020-2022 lost their leading zero in the source ('10' for '010') and have it
 -- back here. The programme ended in April 2023; POLECAT (polecat_events) is its successor.
 --
--- Licence: not open. (c) 2015 Lockheed Martin Corporation and BBN-Raytheon, all rights reserved;
+-- License: not open. (c) 2015 Lockheed Martin Corporation and BBN-Raytheon, all rights reserved;
 -- may only be used and copied for research and educational purposes, not for any commercial
 -- purpose. Redistributed under those terms; the text is in icews/LICENSE-icews.txt. Cite: Boschee
 -- et al., ICEWS Coded Event Data, Harvard Dataverse, doi:10.7910/DVN/28075.

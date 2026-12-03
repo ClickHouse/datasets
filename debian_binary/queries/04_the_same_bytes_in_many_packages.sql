@@ -1,7 +1,7 @@
 -- The files that ship in the most packages, byte for byte. `sha256` is the hash of the whole
 -- file, so equal hashes are equal files, whatever they are called and wherever they live.
 --
--- Licence texts, vendored JavaScript, icons and fonts that every package bundles its own copy
+-- License texts, vendored JavaScript, icons and fonts that every package bundles its own copy
 -- of - the duplication a shared package (or a symlink) would have removed.
 SELECT
     hex(sha256) AS sha256_hex,

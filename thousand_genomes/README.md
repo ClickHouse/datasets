@@ -30,7 +30,7 @@ The phased panel at
 parsed by `lib/bio/vcf2tsv` in its genotype mode; every chromosome is checked against its record
 count, and the monitor checks that the genotype arrays reproduce the INFO allele counts.
 
-## Licence
+## License
 
 No restriction on use. The data reuse statement asks for an acknowledgement of the Coriell cell
 lines and a citation of Byrska-Bishop et al., *High-coverage whole-genome sequencing of the

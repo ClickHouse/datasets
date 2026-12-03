@@ -22,7 +22,7 @@ The ten-minute AWS snapshots and the hourly Azure and GCP snapshots (2023-01 to
 2024-05) are from SpotLake, a spot instance dataset archive service published by
 the Big Data Lab at Kookmin University.
 
-Released under the Creative Commons Attribution 4.0 International licence
+Released under the Creative Commons Attribution 4.0 International license
 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 
     Sungjae Lee, Jaeil Hwang, Kyungyong Lee.
@@ -38,4 +38,4 @@ Not included
 ------------
 The Kaggle dataset `noqcks/aws-spot-pricing-market` (Benji Visser, 2017) covers
 the same `describe-spot-price-history` output for an overlapping period, but it
-is published with licence "Unknown" and so is not redistributed here.
+is published with license "Unknown" and so is not redistributed here.

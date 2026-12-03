@@ -25,7 +25,7 @@ The current release at
 the release hold the same data. ftp.ebi.ac.uk is slow from the loading host (~1 MB/s per
 connection), so the load takes days.
 
-## Licence
+## License
 
 CC0 1.0 (the release's LICENSE). Cite Richardson et al., *MGnify: the microbiome sequence data
 analysis resource in 2023*, Nucleic Acids Research.

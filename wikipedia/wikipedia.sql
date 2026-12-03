@@ -1,7 +1,7 @@
 -- Every page of every Wikipedia, in every language, in every namespace.
 --
 -- From the Wikimedia `pages-meta-current` XML dumps. Text is CC BY-SA 4.0 and some of it is
--- additionally GFDL; see the README, because unlike most of this collection the licence
+-- additionally GFDL; see the README, because unlike most of this collection the license
 -- asks something of you.
 --
 -- `pages-meta-current` and not `pages-articles`, which is the whole point: the articles are

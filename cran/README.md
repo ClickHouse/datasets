@@ -30,9 +30,9 @@ right there to give. Six parallel streams, once a week.
 ### On reuse
 
 These are other people's copyrighted works, redistributed in full. Every package on CRAN carries
-a licence — CRAN will not accept one that does not — and `cran_packages.license` records the
-declared string for each, unmodified, so anything built on this can filter by it. The licences
-are overwhelmingly GPL, MIT and Apache, but "overwhelmingly" is not "entirely", and the licence
+a license — CRAN will not accept one that does not — and `cran_packages.license` records the
+declared string for each, unmodified, so anything built on this can filter by it. The licenses
+are overwhelmingly GPL, MIT and Apache, but "overwhelmingly" is not "entirely", and the license
 on a package governs its code here exactly as it does on CRAN.
 
 ## Current versions only
@@ -93,6 +93,6 @@ withdrawn by their author — and appending would keep code CRAN no longer offer
 | `01_grep_all_of_cran.sql` | every use of `eval(parse(text=))` in every package, with its line |
 | `02_what_r_packages_are_made_of.sql` | lines by language, and how little of CRAN is R |
 | `03_the_biggest_packages.sql` | the largest packages, and what they are large with |
-| `04_licences.sql` | licences weighted by line as well as by package |
+| `04_licenses.sql` | licenses weighted by line as well as by package |
 | `05_what_cran_depends_on.sql` | the packages the rest of CRAN is built on |
 | `06_what_did_not_become_lines.sql` | the filter, measured |

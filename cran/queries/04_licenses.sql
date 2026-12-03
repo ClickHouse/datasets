@@ -1,13 +1,13 @@
 -- What CRAN is licensed under, weighted by code rather than by package.
 --
--- CRAN requires a licence and checks it against a list it maintains, but the field is prose, not
+-- CRAN requires a license and checks it against a list it maintains, but the field is prose, not
 -- an identifier: "GPL-2 | GPL-3" means either, "GPL (>= 2)" means that or later, and
 -- "MIT + file LICENSE" means the MIT text is in the package because MIT needs a copyright
 -- holder named. So this groups the string as given; normalising it is a judgement call that the
 -- dataset deliberately does not make for you.
 --
 -- Counting lines as well as packages changes the ranking. The GPL family dominates by package
--- count, as it has since CRAN started; the permissive licences do better per line, because the
+-- count, as it has since CRAN started; the permissive licenses do better per line, because the
 -- packages that choose them tend to be the larger modern ones.
 WITH (SELECT count() FROM cran_packages) AS all_packages,
      (SELECT sum(lines) FROM cran_packages) AS all_lines

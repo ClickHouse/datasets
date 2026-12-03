@@ -7,7 +7,7 @@ networks proposed were checked with DFT, and the ones that held up were publishe
 publication: 554,054 materials as of the December 2024 update, each with its relaxed cell, its energy
 and formation energy, its distance from the convex hull, its symmetry, dimensionality and band gap.
 
-**Licence: CC BY-NC 4.0 — non-commercial.** See below.
+**License: CC BY-NC 4.0 — non-commercial.** See below.
 
 ## Tables
 
@@ -50,13 +50,13 @@ The 2.2 million unconfirmed candidates were never released. Not loaded: `by_comp
 the same files) and `auxiliary_gnome_data/` (supporting data of a different paper). The summary's
 `Decomposition Energy Per Atom Relative` column is empty in every row and is left out.
 
-## Licence
+## License
 
 **CC BY-NC 4.0** ([`LICENSE-gnome.txt`](LICENSE-gnome.txt), the bucket's own LICENSE file, verbatim;
 <https://creativecommons.org/licenses/by-nc/4.0/>). The bucket's README:
 
 > Data contained in the Graph Networks for Materials Exploration Database is available for use under
-> the terms of the Creative Commons Attribution Noncommercial 4.0 International Licence (CC BY NC 4.0).
+> the terms of the Creative Commons Attribution Noncommercial 4.0 International License (CC BY NC 4.0).
 > If you are using this resource please cite the following publication: Merchant, A., Batzner, S.,
 > Schoenholz, S.S., Aykol, M., Cheon, G., Cubuk, E.D. 'Scaling Deep Learning for Materials Discovery'
 > Nature (2023).

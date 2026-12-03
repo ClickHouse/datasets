@@ -4,7 +4,7 @@
 -- delta_e/stability columns here.
 --
 -- A faithful copy of the `entries` table of the OQMD MySQL dump: the columns and types the dump's own CREATE
--- TABLE declares. Licence: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
+-- TABLE declares. License: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
 ATTACH TABLE datasets.oqmd_entries UUID '5fae4ca3-1df5-5957-96bf-ea828bfb7043'
 (
     id Int32,

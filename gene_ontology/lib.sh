@@ -3,7 +3,7 @@
 #   https://purl.obolibrary.org/obo/go/go-basic.obo               ~32 MB, the ontology -> go_terms
 #   http://current.geneontology.org/annotations/gaf/*.gaf.gz      ~190 files, ~360 MB -> go_annotations
 #
-# Licence: CC BY 4.0 (the ontology header: terms:license http://creativecommons.org/licenses/by/4.0/;
+# License: CC BY 4.0 (the ontology header: terms:license http://creativecommons.org/licenses/by/4.0/;
 # the annotations likewise, per geneontology.org/docs/go-citation-policy). Monthly releases.
 #
 # Not loaded: EBI GOA's goa_uniprot_all.gaf.gz (28 GB), the electronic (IEA) annotation of all of

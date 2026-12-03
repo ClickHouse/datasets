@@ -10,7 +10,7 @@ read a few granules rather than the table.
   `s3://aws-public-blockchain/v1.0/btc/` (us-east-2, anonymous): `blocks/` and `transactions/`,
   one snappy Parquet file per UTC day; schema in
   [digital-assets-examples](https://github.com/aws-samples/digital-assets-examples/blob/main/analytics/consumer/schema/btc.md)
-- Licence: **MIT No Attribution** (MIT-0). The registry entry gives its licence as
+- License: **MIT No Attribution** (MIT-0). The registry entry gives its license as
   [digital-assets-examples/LICENSE](https://github.com/aws-samples/digital-assets-examples/blob/main/LICENSE):
   "Permission is hereby granted, free of charge, to any person obtaining a copy of this software
   and associated documentation files (the "Software"), to deal in the Software without

@@ -72,7 +72,7 @@ ATTACH TABLE datasets.spot_prices UUID '7bcaafae-9c64-568e-adb7-67bf85829360'
     instance_type LowCardinality(String),
     -- Azure's tier, 'Basic' or 'Standard'. Empty elsewhere.
     instance_tier LowCardinality(String),
-    -- The operating system and licence the price is for: 'Linux/UNIX', 'Windows', 'SUSE Linux',
+    -- The operating system and license the price is for: 'Linux/UNIX', 'Windows', 'SUSE Linux',
     -- 'Red Hat Enterprise Linux', and the '(Amazon VPC)' variants the older API returned
     -- separately. AWS prices these differently; a query that does not pin it averages four
     -- different products together. Empty outside the AWS event feed.

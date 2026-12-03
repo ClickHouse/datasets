@@ -32,7 +32,7 @@
 --
 -- Six indicators are deliberately absent. WDI is CC BY 4.0 except where a third party's terms
 -- apply: the SIPRI military expenditure and arms transfer series (MS.MIL.XPND.*, MS.MIL.MPRT.KD,
--- MS.MIL.XPRT.KD) carry SIPRI's own licence, which does not grant redistribution. They are
+-- MS.MIL.XPRT.KD) carry SIPRI's own license, which does not grant redistribution. They are
 -- described in world_bank_wdi_series, so you can see what exists and go to SIPRI for it, but no
 -- observation of them is loaded here and the monitor asserts that stays true.
 ATTACH TABLE datasets.world_bank_wdi UUID '974678f9-dc24-5245-805a-337754bc7319'

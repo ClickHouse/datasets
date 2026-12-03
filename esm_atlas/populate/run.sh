@@ -6,7 +6,7 @@
 # Meta's public CDN, read in a stream:
 #   esmatlas/v2023_02/metadata-rc2.parquet               16.9 GB, 773,846,840 rows
 #   esmatlas/v0/highquality_clust30/highquality_clust30.fasta   8.0 GB
-# Licence: "ESM Metagenomic Atlas ... data is available under a CC BY 4.0 license for academic and
+# License: "ESM Metagenomic Atlas ... data is available under a CC BY 4.0 license for academic and
 # commercial use" (github.com/facebookresearch/esm).
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init

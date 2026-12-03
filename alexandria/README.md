@@ -54,7 +54,7 @@ Not loaded: the geometry-optimisation trajectories (`data/geo_opt_paths/`, 136 G
 ionic step of every relaxation, a separate machine-learning training set), the convex-hull-only
 files (a subset of these entries), the phonon sets, the benchmarks and the older one-off datasets.
 
-## Licence
+## License
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), per the site's About page. Credit
 Alexandria and cite Schmidt et al., *Sci. Adv.* 7, eabi7948 (2021), *Adv. Mater.* 35, 2210788 (2023)

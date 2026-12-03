@@ -109,7 +109,7 @@ own, so units are retried.
 | `CLICKPY_WIRE` | zstd | `lz4` doubles a stream's speed and multiplies the egress by 3.7 (~34 TiB against ~9 TiB) |
 | `CLICKPY_ONLY` | | Load just this unit of the plan, for a smoke test |
 
-## Licence
+## License
 
 linehaul's output is published by the Python Software Foundation as a public BigQuery dataset for
 anyone to analyse; ClickPy is Apache-2.0. The download log carries no personal data: no IP address,

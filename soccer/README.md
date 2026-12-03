@@ -13,7 +13,7 @@ season of the big five European leagues, plus the 2018 World Cup and Euro 2016.
 
 ## Why this one and not StatsBomb
 
-StatsBomb's open data is larger and much better known. Its licence is a five-page PDF whose
+StatsBomb's open data is larger and much better known. Its license is a five-page PDF whose
 clause 1.2.2 forbids the user to *"commercially exploit the data or any analysis derived from
 the use of"* it, so it cannot be republished here. This release is the only open event-level
 data for top-flight football that permits commercial use, and it is one season of five leagues.

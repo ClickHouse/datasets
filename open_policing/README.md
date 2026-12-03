@@ -9,10 +9,10 @@ outcome.
   Stanford Digital Repository items [yg821jf8611](https://purl.stanford.edu/yg821jf8611) (2020
   release, all locations) and [wb225bk3255](https://purl.stanford.edu/wb225bk3255) (2023 update
   of 12 locations)
-- Licence: [Open Data Commons Attribution License (ODC-BY
+- License: [Open Data Commons Attribution License (ODC-BY
   1.0)](https://opendatacommons.org/licenses/by/1-0/), stated on the data page ("The Stanford Open
   Policing Project data are made available under the Open Data Commons Attribution License") and
-  as the licence of both repository items. Cite Pierson et al. (2020), A large-scale analysis of
+  as the license of both repository items. Cite Pierson et al. (2020), A large-scale analysis of
   racial disparities in police stops across the United States, *Nature Human Behaviour* 4.
 - Updates: none. The project stopped collecting in 2020; the 2023 release ("v5") updated 12
   locations and was the last. The dataset is static.

@@ -126,7 +126,7 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
   FREENIX paper.
 * **Ookla Speedtest open data** — `s3://ookla-open-data`, anonymous, clean Parquet that ClickHouse
   reads directly with `NOSIGN`. 64 files, **15.7 GB**, 2019Q1→2026Q3, fixed and mobile, quarterly
-  tiles. 2025Q1 fixed alone is **6,364,159 rows**. Trivially loadable — *but the licence is
+  tiles. 2025Q1 fixed alone is **6,364,159 rows**. Trivially loadable — *but the license is
   CC BY-NC-SA 4.0*, non-commercial, which is a question for this collection rather than a
   technical one.
 * **RIPE Atlas** — worth knowing the bulk story is weaker than it looks.
@@ -149,7 +149,7 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
 * **Rapid7 Project Sonar / scans.io** — effectively retired.
 * **IYP (Internet Yellow Pages)** — listings were flaky when probed, and it is derived from
   sources already listed above, so low marginal value.
-* **MerkleMap DNS records database** — technically ideal and licence-blocked. One
+* **MerkleMap DNS records database** — technically ideal and license-blocked. One
   `merklemap_dns_records_database_25_10_2024.jsonl.xz`, **41.0 GiB compressed, 417.6 GiB
   uncompressed** in 17,818 xz blocks (so it parallel-decompresses), measured 2026-11-20 from a
   copy on an internal host. JSON Lines, one object per hostname, each carrying a `results` array
@@ -160,13 +160,13 @@ from the `measurement-lab` BigQuery public dataset to Parquet, then `s3`/`gcs` i
   to `openintel` and `reversedns`: forward records, far wider in type coverage than either.
 
   **It is licensed CC BY-NC-SA 4.0**, and the vendor sells commercial use separately ("Request
-  commercial use" on the same page). The live page now 404s; the licence line is in the
+  commercial use" on the same page). The live page now 404s; the license line is in the
   2024-11-10 Wayback capture of `merklemap.com/dns-records-database`. Non-commercial rules it out
   of this collection on the same grounds as GADM, and the ShareAlike term would reach further
   than the dataset itself. Dropped 2026-11-20 without loading.
 
   **Added 2026-11-27 as [`merklemap`](../merklemap/)**, after the collection's policy changed:
-  non-commercial data may be catalogued and redistributed under its own terms, with the licence
+  non-commercial data may be catalogued and redistributed under its own terms, with the license
   shipped beside it (as `ooni` and `criteo` are). The download now needs a MerkleMap sign-in, so
   the loader reads the copy mirrored to `raw/merklemap/`.
 

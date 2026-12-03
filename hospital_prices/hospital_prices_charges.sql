@@ -37,7 +37,7 @@ ATTACH TABLE datasets.hospital_prices_charges UUID 'b816748f-873e-5bf9-ac04-b4cd
 (
     file_id UInt64 COMMENT 'The file this row came from: hospital_prices_files.file_id',
     hospital_name LowCardinality(String) COMMENT 'hospital_name from the file header, as written',
-    state LowCardinality(String) COMMENT 'The state of the hospital licence in the file header; empty if it gives none',
+    state LowCardinality(String) COMMENT 'The state of the hospital license in the file header; empty if it gives none',
     last_updated_on Date COMMENT 'When the hospital says it last updated the file; 1970-01-01 if missing or unreadable',
     line UInt64 COMMENT 'The CSV line, or the 1-based position of the JSON item, the row came from',
     record_type LowCardinality(String) COMMENT 'charge, or modifier for JSON modifier_information',

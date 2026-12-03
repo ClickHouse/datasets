@@ -1,6 +1,6 @@
 # uspto_patents — every US patent since 1976 and every published application since 2001
 
-Licence: **PatentsView tables CC BY 4.0** — "All content is licensed under a Creative Commons
+License: **PatentsView tables CC BY 4.0** — "All content is licensed under a Creative Commons
 Attribution 4.0 License ... Attribution should be given to PatentsView (www.patentsview.org) for
 use, distribution, or derivative works" (patentsview.org, data download tables page). The
 **Patent Assignment Dataset** is a work of the US Government (USPTO Office of the Chief

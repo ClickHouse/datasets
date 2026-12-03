@@ -26,7 +26,7 @@ minmax indices, so a map tile is a range scan.
 The **API** is MIT-licensed and the download page says so. The **data** is a compilation of other
 people's open datasets, and their terms travel with it:
 
-| Table | Compiled from | Licence |
+| Table | Compiled from | License |
 |---|---|---|
 | `mylnikov_wifi` | openBmap | ODbL 1.0 |
 | | OpenWifi.su | GNU FDL |

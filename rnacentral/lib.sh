@@ -5,7 +5,7 @@
 #   sequences/rnacentral_inactive.fasta.gz   ~1.4 GB
 #   id_mapping/id_mapping.tsv.gz             ~2.7 GB, CRLF line endings
 #
-# Licence: "All RNAcentral data are freely available under the Creative Commons Zero license
+# License: "All RNAcentral data are freely available under the Creative Commons Zero license
 # (CC0)". Releases come a few times a year; release_notes.txt names the release and gives the
 # sequence and cross-reference counts, which the loads are checked against. ftp.ebi.ac.uk serves
 # about 1 MB/s per connection to this host, so a load takes hours; it streams, one file at a time.

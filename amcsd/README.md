@@ -9,7 +9,7 @@ the 1910s. Each structure has its unit cell, space group, atom positions and the
 - Source: the AMCSD's bulk archive `https://www.rruff.net/AMS/zipped_files/cif.zip` (~65 MB, one
   CIF file per structure). It's maintained by the RRUFF project at the University of Arizona for
   the Mineralogical Society of America and the Mineralogical Association of Canada.
-- Licence: **none stated**. The site asks only for a citation: Downs, R.T. and Hall-Wallace, M.
+- License: **none stated**. The site asks only for a citation: Downs, R.T. and Hall-Wallace, M.
   (2003) *The American Mineralogist Crystal Structure Database*. American Mineralogist 88,
   247–250. The underlying structures are published scientific results. Loading this depends on
   the user's say-so.

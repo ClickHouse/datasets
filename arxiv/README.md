@@ -6,8 +6,8 @@ contents.
 - Source: OAI-PMH at <https://export.arxiv.org/oai2>, and the `arxiv` S3 bucket in `us-east-1`
 - Coverage: 1991-08 to today, ~2.8 million papers
 - Updates: daily, incrementally by datestamp
-- License: arXiv's metadata is CC0; each paper's source carries whatever licence its authors
-  chose, which is in the `license` column and is often "no licence stated"
+- License: arXiv's metadata is CC0; each paper's source carries whatever license its authors
+  chose, which is in the `license` column and is often "no license stated"
 
 ## Tables
 

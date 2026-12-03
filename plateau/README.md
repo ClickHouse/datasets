@@ -16,7 +16,7 @@ million buildings in 303 municipalities, from Sapporo to Naha.
 - Updates: weekly check of FLATEAU's manifest; a change reloads everything
 - Size: 29,290,201 buildings (27,580,815 distinct) and 104 million rows in all, 6.7 GiB compressed (2026-11-28); 11.9 GiB of Parquet at the source
 - License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), see
-  [Licence and attribution](#licence-and-attribution)
+  [License and attribution](#license-and-attribution)
 
 ## Tables
 
@@ -143,7 +143,7 @@ A failed run leaves the published tables untouched. The whole load takes about 1
 The loader refuses to proceed if the files of one table do not share a schema, or have a column
 the target table lacks - both would otherwise load wrong data without an error.
 
-## Licence and attribution
+## License and attribution
 
 FLATEAU is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
 

@@ -8,7 +8,7 @@ assert_min_rows world_bank_wdi_series 1400
 assert_min_rows world_bank_wdi_countries 250
 assert_min_rows world_bank_wdi_notes 500000
 
-# The licence check, and the reason it is first. WDI is CC BY 4.0 except where a third party's
+# The license check, and the reason it is first. WDI is CC BY 4.0 except where a third party's
 # terms apply, and the loader excludes any indicator whose License Type does not begin "CC BY" -
 # today the six SIPRI military expenditure and arms transfer series. This asserts that what was
 # excluded stayed excluded: a future release that renames the column, or a loader change that

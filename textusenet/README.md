@@ -113,7 +113,7 @@ finished it.
 
 ## On copyright and content
 
-Same position as [`usenet`](../usenet/): these are posts by individuals, no licence was ever
+Same position as [`usenet`](../usenet/): these are posts by individuals, no license was ever
 granted, and the archive is a long-public record. Two differences from the UTZOO tapes worth
 stating. This is recent enough that many authors are alive and findable. And it is a **complete
 spool rather than a curated one** — it carries the spam, the flamewars and the adult discussion

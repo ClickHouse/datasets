@@ -23,7 +23,7 @@ wwPDB's derived data, [files.wwpdb.org/pub/pdb/derived_data](https://files.wwpdb
 Wednesday's release. Dates in `entries.idx` are MM/DD/YY. The atomic coordinates themselves
 (the mmCIF files, ~100 GB compressed) are not loaded.
 
-## Licence
+## License
 
 CC0 1.0 (wwPDB data usage policy).
 

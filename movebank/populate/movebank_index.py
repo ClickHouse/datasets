@@ -2,7 +2,7 @@
 """List the published data packages of the Movebank Data Repository as TSV on stdout.
 
 The repository is DSpace 7. Its two collections are "Data packages" - the deposits that actually carry
-CSV files, each with a DOI and a licence - and "MoveApps Workflows", which does not. The 2000-odd other
+CSV files, each with a DOI and a license - and "MoveApps Workflows", which does not. The 2000-odd other
 items in the repository are study *descriptions* pointing back at movebank.org with no files attached,
 so the search is scoped to the data-package collection.
 

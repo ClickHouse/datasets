@@ -11,7 +11,7 @@ employment, investment, food security, and the cost of a healthy diet.
 - Coverage: **every domain in FAO's bulk catalogue**, all 69
 - Updates: weekly. FAO revises each domain on its own calendar and a release restates history, so
   the load replaces everything
-- Licence: **CC BY 4.0**. Cite FAO as the source; nothing may imply FAO endorses the user
+- License: **CC BY 4.0**. Cite FAO as the source; nothing may imply FAO endorses the user
 
 ## Tables
 

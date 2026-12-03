@@ -3,7 +3,7 @@
 # The GB system operator's own metering: half-hourly national demand since 2001, the generation
 # mix and carbon intensity since 2009. A CKAN portal, no key and no registration.
 #
-# LICENCE. The NESO Open Data Licence permits copying, publishing, distributing, adapting and
+# LICENSE. The NESO Open Data Licence permits copying, publishing, distributing, adapting and
 # commercial use, with one condition: acknowledge the source as "Supported by National Energy SO
 # Open Data". It also reserves NESO's right to throttle a client that degrades the service, which
 # is reason enough to fetch twenty-six small files slowly rather than in parallel.

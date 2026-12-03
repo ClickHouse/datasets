@@ -6,7 +6,7 @@
 # withdrawn ones, so applying them would keep volumes HathiTrust no longer has, and the full file
 # is the only form that says what the collection is. A month's lag is the price.
 #
-# Licence: HathiTrust's Metadata Sharing and Use Policy - third parties "are free to harvest (for
+# License: HathiTrust's Metadata Sharing and Use Policy - third parties "are free to harvest (for
 # example, through our OAI feed or the HathiFiles), modify and/or redistribute the metadata", and
 # what HathiTrust itself contributes is CC0.
 #

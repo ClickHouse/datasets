@@ -27,7 +27,7 @@ monthly. Not loaded: EBI GOA's `goa_uniprot_all.gaf.gz` (28 GB), the electronic 
 every UniProt protein — the GO terms of each protein are also in
 `uniprot_proteins.cross_references`.
 
-## Licence
+## License
 
 CC BY 4.0. Cite the Gene Ontology Consortium, *The Gene Ontology knowledgebase in 2023*, Genetics.
 

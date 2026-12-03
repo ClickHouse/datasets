@@ -16,7 +16,7 @@ carbonatites, rare earths, phosphate, potash and more.
 - Updates: a monthly HEAD of every download; a full reload only when a size, Last-Modified or ETag
   has moved, or the list of state downloads has. MRDS stopped systematic updates in 2011 and the
   newest compilation is from 2016, so in practice this rarely reloads
-- Licence: **public domain** (works of the United States government)
+- License: **public domain** (works of the United States government)
 
 ## Tables
 

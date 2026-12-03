@@ -8,7 +8,7 @@ in all. The barcodes join straight onto [openfoodfacts](../openfoodfacts/).
 - Source: [Open Prices](https://prices.openfoodfacts.org/), exported daily as
   [prices.parquet on Hugging Face](https://huggingface.co/datasets/openfoodfacts/open-prices)
   (also listed on [data.gouv.fr](https://www.data.gouv.fr/datasets/open-prices))
-- Licence: [ODbL](https://opendatacommons.org/licenses/odbl/1.0/) — credit Open Prices and share
+- License: [ODbL](https://opendatacommons.org/licenses/odbl/1.0/) — credit Open Prices and share
   modifications alike. Proof photos are CC BY-SA 4.0 and are not copied here.
 - Updates: daily, keyed on the export's SHA-256
 

@@ -37,7 +37,7 @@ leave any out:
 - the 2014 retrospective, which the 2016 one supersedes;
 - the MARCXML copies, which hold the same records.
 
-## Licence
+## License
 
 The records are works of the United States government. LC's MDSConnect FAQ: "we encourage you to
 use the data for research, educational and development purposes. We also appreciate your

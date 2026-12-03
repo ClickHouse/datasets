@@ -6,7 +6,7 @@ that covers the months since (UCDP Candidate, 486 thousand event rows in 132 rel
 conflict-, dyad- and actor-year datasets built on them, back to 1946.
 
 - Source: [ucdp.uu.se/downloads](https://ucdp.uu.se/downloads/)
-- Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), stated on the downloads
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), stated on the downloads
   page: "All datasets are free of charge and licensed under CC BY 4.0 — you are free to use and
   redistribute them provided you cite the relevant publications listed with each dataset." The
   citations are in each table's comment.

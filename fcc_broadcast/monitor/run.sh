@@ -108,7 +108,7 @@ assert_query "TV, FM and AM are all there" "
     FROM \`$DB\`.fcc_broadcast_facilities"
 assert_query "most stations are licensed" "
     SELECT countIf(status LIKE 'LICENSED%') / count() > 0.9 FROM \`$DB\`.fcc_broadcast_facilities"
-assert_query "licence expiry dates are plausible" "
+assert_query "license expiry dates are plausible" "
     SELECT countIf(license_expiration_date BETWEEN '2015-01-01' AND today() + INTERVAL 9 YEAR) / countIf(license_expiration_date IS NOT NULL) > 0.99
     FROM \`$DB\`.fcc_broadcast_facilities"
 # The rule withholds individuals' names; if it ever withheld most names it has broken.

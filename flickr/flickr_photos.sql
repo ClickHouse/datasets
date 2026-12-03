@@ -1,11 +1,11 @@
 -- Flickr photo metadata for every geotagged public photo the upstream crawl found: 217 million
--- rows, with coordinates, title, description, tags, licence, view and favourite counts, and the
+-- rows, with coordinates, title, description, tags, license, view and favourite counts, and the
 -- URL of each size Flickr renders.
 --
 -- The chain of custody matters here, because none of it is Flickr's own export. `bigdata-pw/Flickr`
 -- on Hugging Face is a crawl of the Flickr API covering about 5.15 billion photos;
 -- `do-me/Flickr-Geo` is that filtered to the 217,646,487 rows with a usable lat/lon pair, under
--- the Open Data Commons Attribution Licence; and this is that, projected to Web Mercator and
+-- the Open Data Commons Attribution License; and this is that, projected to Web Mercator and
 -- sorted on a Morton curve by the pipeline behind adsb.exposed. 217,502,206 rows survive here.
 --
 -- `mercator_x`/`mercator_y` follow the source's formula exactly, without the clamp to the

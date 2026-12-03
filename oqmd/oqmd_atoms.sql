@@ -3,7 +3,7 @@
 -- 493474: atoms of structures that were deleted are gone.
 --
 -- A faithful copy of the `atoms` table of the OQMD MySQL dump: the columns and types the dump's own CREATE
--- TABLE declares. Licence: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
+-- TABLE declares. License: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
 ATTACH TABLE datasets.oqmd_atoms UUID 'a58cec67-2eba-52e0-af85-732bd64e4861'
 (
     id Int32,

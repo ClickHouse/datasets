@@ -1,4 +1,4 @@
-# The FCC's amateur radio licence database, from the weekly complete dump of the Universal
+# The FCC's amateur radio license database, from the weekly complete dump of the Universal
 # Licensing System: https://data.fcc.gov/download/pub/uls/complete/l_amat.zip
 #
 # 197 MB of zip, 729 MB of pipe-delimited .dat, 10,562,722 records across eight files, regenerated
@@ -8,7 +8,7 @@
 # What is deliberately not loaded
 #
 # EN.dat carries, for all 1.7 million licensees, the full name and home street address; AM.dat
-# carries the name of a club licence's trustee; HD.dat carries the name of the person who certified
+# carries the name of a club license's trustee; HD.dat carries the name of the person who certified
 # the application. All of it is public record by statute and it is what every callsign lookup site
 # is built on. None of it is loaded here. See fcc_amateur_licenses.sql for the reasoning and
 # fcc_amateur/monitor/run.sh, which asserts that none of those columns has reappeared.
@@ -48,9 +48,9 @@ fcc_date() {
 }
 
 # fcc_licenses_select <dir> <snapshot date>
-# HD is the licence, AM the amateur-specific part, EN the entity. All three are keyed on the FCC's
+# HD is the license, AM the amateur-specific part, EN the entity. All three are keyed on the FCC's
 # unique system identifier; HD is the base because it is the one file that has a row for every
-# licence (AM is missing 2,262 of them).
+# license (AM is missing 2,262 of them).
 fcc_licenses_select() {
     local d="$1" snap="$2"
     cat <<SQL
@@ -128,9 +128,9 @@ fcc_load() {
     s="$(create_staging fcc_amateur_licenses)"
     qid="fcc-lic-$(date -u +%s)"
     INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(fcc_licenses_select "$dir" "$snap")" \
-        --max_memory_usage 20000000000 || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "the licence insert failed"; }
+        --max_memory_usage 20000000000 || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "the license insert failed"; }
     lic="$(inserted_rows "$qid")"
-    [ "${lic:-0}" -gt 1000000 ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "only ${lic:-0} licences parsed; not replacing the table"; }
+    [ "${lic:-0}" -gt 1000000 ] || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "only ${lic:-0} licenses parsed; not replacing the table"; }
     replace_from_staging fcc_amateur_licenses "$s"
 
     s="$(create_staging fcc_amateur_history)"
@@ -144,5 +144,5 @@ fcc_load() {
     ch_query "INSERT INTO \`$DB\`.fcc_amateur_files (snapshot_date, bytes, licenses_loaded, history_loaded)
               VALUES (toDate('$snap'), $bytes, $lic, $hist)" >/dev/null
     rm -rf "$dir" "$zip"
-    log "$snap: $(printf "%'d" "$lic") licences, $(printf "%'d" "$hist") history rows"
+    log "$snap: $(printf "%'d" "$lic") licenses, $(printf "%'d" "$hist") history rows"
 }

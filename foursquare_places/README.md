@@ -17,7 +17,7 @@ until that bucket was emptied. It now contains exactly two objects, `LICENSE.txt
 why this dataset sat defined and unloaded.
 
 The data here comes from the mirror on Source Cooperative, which holds four releases
-(2024-11-19 through 2025-02-06) and is the only copy still openly served. The licence is
+(2024-11-19 through 2025-02-06) and is the only copy still openly served. The license is
 unchanged — Apache 2.0, as the withdrawn bucket's own `NOTICE.txt` still states.
 
 The mirror carries the places table only; there is no `categories/` directory. Nothing is lost,

@@ -47,7 +47,7 @@ More in [`queries/`](queries/): the merit order measured by bucketing hours on h
 sun was blowing, loop flows as the gap between what was traded and what the wires carried, capacity
 factors per technology, and the quarter-hourly sawtooth in the grid frequency.
 
-## Prices: most bidding zones are not here, and that is a licence
+## Prices: most bidding zones are not here, and that is a license
 
 Every price response carries a `license` field. For the zones Bundesnetzagentur republishes through
 SMARD it reads CC BY 4.0. For the rest it reads:
@@ -57,7 +57,7 @@ SMARD it reads CC BY 4.0. For the rest it reads:
 
 That is EPEX SPOT's terms coming through, and it rules those zones out of a dataset this
 collection publishes. The loader reads the field on every request rather than carrying a list, so
-a zone that changes licence in either direction is followed rather than guessed at, and the monitor
+a zone that changes license in either direction is followed rather than guessed at, and the monitor
 asserts that nothing restricted is in the table and that the restricted zones really were skipped.
 
 Everything else — generation, load, cross-border flows, installed capacity, frequency — is CC BY
@@ -65,7 +65,7 @@ Everything else — generation, load, cross-border flows, installed capacity, fr
 
 ## Two APIs, and the cheap one is the one to use
 
-v2 is self-describing: stable series ids, per-series units, the licence, `available_from`. v1
+v2 is self-describing: stable series ids, per-series units, the license, `available_from`. v1
 returns parallel arrays and nothing else. v2 is also **thirty times more expensive to serve** —
 measured 2026-10-17, one year of German public power is 5.4 MB in 2.9 s from v1 and 21 MB in 93 s
 from v2.

@@ -10,10 +10,10 @@ market codes and OpenCorporates ids mapped to them.
   (the [publishes API](https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest)) and
   [LEI mapping files](https://www.gleif.org/en/lei-data/lei-mapping)
   (`https://mapping.gleif.org/api/v2/<isin-lei|bic-lei|mic-lei|oc-lei>/latest`)
-- Licence: **CC0 1.0** for the golden copy and the ISIN and OpenCorporates mappings — GLEIF's
+- License: **CC0 1.0** for the golden copy and the ISIN and OpenCorporates mappings — GLEIF's
   [terms of use](https://www.gleif.org/en/meta/lei-data-terms-of-use): "The data available through
   the Access Service are provided under the CC0 licence". The BIC and MIC mappings are SWIFT's,
-  free for any use provided SWIFT's copyright notice goes with them; the notices and both licence
+  free for any use provided SWIFT's copyright notice goes with them; the notices and both license
   agreements are in [LICENSE-gleif.txt](LICENSE-gleif.txt).
 - Updates: daily rebuild from the newest golden copy (GLEIF republishes at 00:00, 08:00 and 16:00
   UTC); the mapping tables when a new file appears

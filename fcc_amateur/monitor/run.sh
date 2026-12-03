@@ -34,14 +34,14 @@ assert_query "the tables hold what the ledger says was inserted" "
 # replace that only half happened.
 assert_query "the table holds exactly one snapshot" "
     SELECT uniqExact(snapshot_date) = 1 FROM \`$DB\`.fcc_amateur_licenses"
-assert_query "a licence appears once" "
+assert_query "a license appears once" "
     SELECT count() = uniqExact(usi) FROM \`$DB\`.fcc_amateur_licenses"
 
 # Shape of the data, from the 2026-10-11 file. These are wide bounds: they catch a column that has
 # shifted, not a week in which the numbers moved.
-assert_query "most licences are active or expired" "
+assert_query "most licenses are active or expired" "
     SELECT countIf(status IN ('A', 'E', 'C', 'T')) / count() > 0.999 FROM \`$DB\`.fcc_amateur_licenses"
-assert_query "there are between 700k and 1.2M active licences" "
+assert_query "there are between 700k and 1.2M active licenses" "
     SELECT countIf(status = 'A') BETWEEN 700000 AND 1200000 FROM \`$DB\`.fcc_amateur_licenses"
 assert_query "the radio service is amateur or vanity" "
     SELECT countIf(radio_service NOT IN ('HA', 'HV')) = 0 FROM \`$DB\`.fcc_amateur_licenses"
@@ -55,21 +55,21 @@ assert_query "Technician is the most common class" "
         SELECT operator_class, count() AS c FROM \`$DB\`.fcc_amateur_licenses
         WHERE operator_class != '' GROUP BY operator_class)"
 
-# The dates. ULS grants begin in 1984 and a licence term is ten years, so an expiry much past
+# The dates. ULS grants begin in 1984 and a license term is ten years, so an expiry much past
 # 2040 or a grant before 1984 means the MM/DD/YYYY parse has gone wrong.
 assert_query "grant dates start in 1984 and are not in the future" "
     SELECT min(grant_date) >= toDate('1984-01-01') AND max(grant_date) <= today()
     FROM \`$DB\`.fcc_amateur_licenses WHERE grant_date IS NOT NULL"
-assert_query "expiry dates are within a licence term of today" "
+assert_query "expiry dates are within a license term of today" "
     SELECT max(expired_date) <= today() + INTERVAL 11 YEAR
     FROM \`$DB\`.fcc_amateur_licenses WHERE expired_date IS NOT NULL"
-assert_query "an expired licence has an expiry date" "
+assert_query "an expired license has an expiry date" "
     SELECT countIf(status = 'E' AND expired_date IS NULL) / countIf(status = 'E') < 0.01
     FROM \`$DB\`.fcc_amateur_licenses"
 
-# The history table is the time series, and its join key is the licence rather than the callsign -
-# callsigns are reissued. Every history row should belong to a licence in the snapshot.
-assert_query "every history row belongs to a licence in the snapshot" "
+# The history table is the time series, and its join key is the license rather than the callsign -
+# callsigns are reissued. Every history row should belong to a license in the snapshot.
+assert_query "every history row belongs to a license in the snapshot" "
     SELECT countIf(usi NOT IN (SELECT usi FROM \`$DB\`.fcc_amateur_licenses)) / count() < 0.001
     FROM \`$DB\`.fcc_amateur_history"
 assert_query "history dates run from 1999 to today" "

@@ -48,9 +48,9 @@ The PetDB 2.0 search API, **https://api.earthchem.org/v5/search/results**, which
   unit PetDB displays for that quantity (wt% for oxides, ppm for traces). Compare across papers on
   the display value.
 
-## Licence and citation
+## License and citation
 
-EarthChem publishes no single licence for the PetDB synthesis. Its
+EarthChem publishes no single license for the PetDB synthesis. Its
 [terms of use](https://earthchem.org/legal/terms-of-use/) (October 2025) say that "use of digital
 materials obtained from our systems are licensed under varying Creative Commons licenses. You may
 browse freely, but you may not circulate or publish materials you obtained from this site if you do

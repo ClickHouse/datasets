@@ -14,7 +14,7 @@
 -- first_seen is tracked since July 2021 (earlier dates come from older sources); a statement that
 -- stops being seen is dropped from the export, so this is current data with its age, not history.
 --
--- OpenSanctions, CC BY-NC 4.0: free for non-commercial use; businesses need a licence from
+-- OpenSanctions, CC BY-NC 4.0: free for non-commercial use; businesses need a license from
 -- OpenSanctions. Redistributed under the same terms; see opensanctions/LICENSE-opensanctions.txt.
 ATTACH TABLE datasets.opensanctions_statements UUID '22381981-5569-5175-ab86-b9d79eb81737'
 (

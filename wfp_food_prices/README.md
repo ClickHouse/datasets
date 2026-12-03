@@ -6,7 +6,7 @@ fuel, soap and daily wages. Collected by the World Food Programme where it works
 where food security is at stake.
 
 - Source: [WFP food prices on the Humanitarian Data Exchange](https://data.humdata.org/dataset/global-wfp-food-prices)
-- Licence: [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/legalcode),
+- License: [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/legalcode),
   attribute to the World Food Programme; the text ships as [`LICENSE-wfp.txt`](LICENSE-wfp.txt)
 - Updates: daily check; WFP regenerates the files about weekly
 

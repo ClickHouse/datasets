@@ -1,6 +1,6 @@
 # Common Crawl URL index
 
-**Licence: [Common Crawl Terms of Use](https://commoncrawl.org/terms-of-use)** (last updated
+**License: [Common Crawl Terms of Use](https://commoncrawl.org/terms-of-use)** (last updated
 2024-03-07), shipped verbatim as
 [LICENSE-common-crawl-terms-of-use.txt](LICENSE-common-crawl-terms-of-use.txt). Common Crawl
 publishes the data "for anyone to access ... for the purpose of enabling a new wave of innovation,

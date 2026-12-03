@@ -27,7 +27,7 @@ The VCF release at [ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF](https://ftp.ncb
 `lib/bio/vcf2tsv`; the parser's record count is checked against the rows loaded. dbSNP's JSON
 release, which also carries submitter (ss) records and merge history, is not loaded.
 
-## Licence
+## License
 
 Public domain (NCBI places no restrictions on the use or redistribution of the data).
 

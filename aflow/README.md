@@ -10,7 +10,7 @@ have a computed band gap and 5,639 elastic (AEL) and thermal (AGL) properties.
 
 - Source: the AFLUX search API, [aflow.org/API/aflux](https://aflow.org/API/aflux/?help(general)),
   all 209 properties of every entry. AFLOW publishes no bulk export.
-- Licence: **AFLOW's own terms, non-commercial** — "The data included within the aflow.org
+- License: **AFLOW's own terms, non-commercial** — "The data included within the aflow.org
   repository is free for scientific, academic and non-commercial purposes. Any other use is
   prohibited." See [`LICENSE-aflow.txt`](LICENSE-aflow.txt). They do not mention redistribution.
 - Updates: monthly, one request for AFLOW's entry count; the whole database is fetched again when

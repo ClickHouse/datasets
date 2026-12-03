@@ -1,7 +1,7 @@
 # The ABC's music play logs: https://music.abcradio.net.au/api/v1/plays/search.json
 #
 # The JSON API behind the "recently played" lists of triple j, Double J, ABC Jazz, ABC Country,
-# ABC Classic and the rest. Anonymous, no key, no stated rate limit and no stated licence. It takes
+# ABC Classic and the rest. Anonymous, no key, no stated rate limit and no stated license. It takes
 #
 #   station=<service_id>   optional; without it, every station at once
 #   from=, to=             ISO 8601; both ends inclusive, to the second (measured: a play at

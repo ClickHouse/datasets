@@ -3,7 +3,7 @@
 # Dataset. All of it from the USPTO Open Data Portal (data.uspto.gov), the only place it is still
 # published.
 #
-# Licences: the PatentsView tables are CC BY 4.0 (PatentsView, USPTO Office of the Chief
+# Licenses: the PatentsView tables are CC BY 4.0 (PatentsView, USPTO Office of the Chief
 # Economist); the Patent Assignment Dataset is a US Government work in the public domain. See the
 # README for the wording and where it is stated.
 #

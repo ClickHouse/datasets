@@ -12,7 +12,7 @@
 -- say why an entity is listed. The per-source statements behind each value are in
 -- opensanctions_statements.
 --
--- OpenSanctions, CC BY-NC 4.0: free for non-commercial use; businesses need a licence from
+-- OpenSanctions, CC BY-NC 4.0: free for non-commercial use; businesses need a license from
 -- OpenSanctions. Redistributed under the same terms; see opensanctions/LICENSE-opensanctions.txt.
 ATTACH TABLE datasets.opensanctions_entities UUID 'd8ce7792-ab22-54f4-89b9-bac138fd1662'
 (

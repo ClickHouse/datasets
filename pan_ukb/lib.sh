@@ -3,7 +3,7 @@
 #   sumstats_release/phenotype_manifest.tsv.bgz       7,221 phenotypes, file names and sizes
 #   sumstats_flat_files/<phenotype>.tsv.bgz            one per phenotype, ~2.2 GB, ~28 M variants
 #
-# 6.7 TiB in all, about 200 billion rows - weeks of writer time. Licence: "The GWAS results data
+# 6.7 TiB in all, about 200 billion rows - weeks of writer time. License: "The GWAS results data
 # produced by the Pan-UKB are available free of restrictions under the Creative Commons Attribution
 # 4.0 International (CC BY 4.0)", with the conditions that use is bound by UK Biobank's terms and
 # that users do not attempt to re-identify participants; these are aggregate statistics.

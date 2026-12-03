@@ -5,7 +5,7 @@
 #   parquet/uniprotkb_matches_manifest.snappy.parquet  release number and each file's row count
 #   entry.list, short_names.dat, ParentChildTreeFile.txt, interpro2go
 #
-# Licence: CC0 ("InterPro data ... are freely available under the CC0 licence", interpro/about).
+# License: CC0 ("InterPro data ... are freely available under the CC0 licence", interpro/about).
 # Releases every eight weeks. The match files are loaded one by one, each into its own staging
 # table checked against the manifest's row count and moved in, so an interrupted load resumes at
 # the next file. ftp.ebi.ac.uk is slow from this host (~1 MB/s a connection): hours.

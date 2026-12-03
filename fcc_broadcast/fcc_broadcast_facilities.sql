@@ -39,7 +39,7 @@ ATTACH TABLE datasets.fcc_broadcast_facilities UUID 'd4f3a7ff-8e9c-564b-a386-0a1
     rf_channel Nullable(UInt16),                -- the physical channel; 0 for AM
     virtual_channel String,                     -- TV only: the channel number viewers see
     band LowCardinality(String),                -- TV only: Low V, High V, UHF
-    community_city String,                      -- the community of licence
+    community_city String,                      -- the community of license
     community_state LowCardinality(String),
     licensee String,                            -- '' when withheld, see above
     licensee_withheld UInt8,                    -- 1 when the source has a name that is not shown

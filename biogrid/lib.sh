@@ -2,7 +2,7 @@
 # https://downloads.thebiogrid.org/Download/BioGRID/Latest-Release/BIOGRID-ALL-LATEST.tab3.zip
 # (~180 MB zip, one ~1.6 GB tab3 file named for the version, e.g. BIOGRID-ALL-5.0.263.tab3.txt).
 #
-# Licence: the MIT License (thebiogrid.org/terms): "Permission is hereby granted, free of charge,
+# License: the MIT License (thebiogrid.org/terms): "Permission is hereby granted, free of charge,
 # ... to deal in the Software without restriction, including ... publish, distribute, sublicense,
 # and/or sell". Monthly releases. '-' marks a missing value and '|' separates several.
 

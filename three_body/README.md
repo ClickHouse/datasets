@@ -17,7 +17,7 @@ plot it.
 - Coverage: **every periodic orbit the group has published**, planar and three-dimensional,
   equal and unequal masses, with free group words, stability and 4,720 of their own plots
 - Updates: none scheduled. New orbits arrive when a paper does
-- Licence: **none stated**. See [On the licence](#on-the-licence)
+- License: **none stated**. See [On the license](#on-the-license)
 
 ## Tables
 
@@ -167,15 +167,15 @@ inside `equal_mass_planar` anyway, which supersedes them.
 **The movies.** The group publishes animations at `numericaltank.sjtu.edu.cn`; the trajectory
 table is the same information in a form you can compute with.
 
-## On the licence
+## On the license
 
-The repository carries **no licence file**. What it contains is the supplementary data of six
+The repository carries **no license file**. What it contains is the supplementary data of six
 peer-reviewed papers — initial conditions, periods and stability flags — published by the
 authors on GitHub for exactly this purpose and cited as such throughout the literature.
 
 Measurements and computed numbers are not an authored work in the way prose is, and nothing
 here has been altered. It is included on the same reasoning this collection applies elsewhere:
-the data is deliberately public, it is the established record in its field, and no licence was
+the data is deliberately public, it is the established record in its field, and no license was
 offered that could be passed on. The pictures are a closer call than the numbers, being plots
 the authors drew; they are reproduced unmodified and attributed, and `three_body_files` names
 the revision they came from. Cite the papers in the table above.

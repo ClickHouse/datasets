@@ -86,7 +86,7 @@ The export includes users' lists and votes. Users can opt out, and VNDB asks rep
 does exactly that: anything withdrawn upstream is gone from these tables the next day. Do not
 build anything that keeps old copies of the user tables.
 
-## Descriptions have their own licences
+## Descriptions have their own licenses
 
 VNDB notes that the `description` columns of `vndb_vn` and `vndb_chars` are "gathered from
 various online sources and may be subject to separate license conditions". They are included,

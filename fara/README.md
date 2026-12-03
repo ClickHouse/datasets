@@ -8,7 +8,7 @@ and terminated alike, from 1942 to yesterday.
 
 - Source: [FARA bulk data](https://efile.fara.gov/ords/fara/f?p=API:BULKDATA), US Department of
   Justice, National Security Division, FARA Unit
-- Licence: **public domain**. "Unless otherwise indicated, information on Department of Justice
+- License: **public domain**. "Unless otherwise indicated, information on Department of Justice
   websites is in the public domain and may be copied and distributed without permission"
   ([justice.gov/legalpolicies](https://www.justice.gov/legalpolicies)).
 - Updates: daily; the FARA Unit regenerates all four files every morning

@@ -1,4 +1,4 @@
--- A US amateur licence runs ten years, so renewals arrive in waves that echo the issuing waves a
+-- A US amateur license runs ten years, so renewals arrive in waves that echo the issuing waves a
 -- decade earlier. This is the clearest thing in the history table.
 SELECT toStartOfMonth(log_date) AS month,
        countIf(code = 'LIISS') AS issued,

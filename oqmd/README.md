@@ -67,7 +67,7 @@ Not loaded: `dos` (the densities of states of 4.9 million calculations, as seria
 restate what `composition` and the atoms already say), and the Django, account, job and analytics
 tables of the website.
 
-## Licence
+## License
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (the download page: "The data in OQMD is
 licensed under CC-BY 4.0"). Cite Saal et al., *JOM* 65, 1501 (2013) and Kirklin et al.,

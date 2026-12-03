@@ -2,7 +2,7 @@
 
 **Status: the three recommended in *What I would build* were added on 2026-10-16** — see
 [`wspr`](../wspr/) (11,355,243,459 rows), [`rbn`](../rbn/) (2,329,849,024) and
-[`fcc_amateur`](../fcc_amateur/) (1,697,931 licences and 5,168,198 history rows). All three
+[`fcc_amateur`](../fcc_amateur/) (1,697,931 licenses and 5,168,198 history rows). All three
 backfilled completely and all three monitors pass. The FCC tables carry no
 names and no street addresses; that decision and the checks enforcing it are in
 [`fcc_amateur/README.md`](../fcc_amateur/README.md). The contest logs are still a candidate.
@@ -78,11 +78,11 @@ research and projects, as long as the results are accessible free of charge for 
 restriction on their service, not on WSPRnet's data — but we are a commercial entity, so the
 archive files are the correct source and wspr.live is at most a cross-check.
 
-*And WSPRnet publishes no licence we can read.* The archive directory is served openly, but
+*And WSPRnet publishes no license we can read.* The archive directory is served openly, but
 `wsprnet.org/drupal/` returns 403 to an anonymous fetch and the terms pages are behind a login.
 The data is volunteer-contributed and has been republished by third parties for years (wspr.live,
 wspr.rocks, several map sites, all linked from WSPRnet's own front page), but **"everyone does it"
-is not a licence**. This one needs an email to WSPRnet before it ships, not after.
+is not a license**. This one needs an email to WSPRnet before it ships, not after.
 
 Sort key would be the point of the design: `(band_mhz, tx_call, timestamp)` answers "how did this
 station propagate over the cycle", `(timestamp, band_mhz)` answers "what was the band doing at
@@ -163,21 +163,21 @@ probably an email first.
 
 ## Tier 2 — small, clean, and immediately useful
 
-### FCC ULS amateur licences — `https://data.fcc.gov/download/pub/uls/complete/l_amat.zip`
+### FCC ULS amateur licenses — `https://data.fcc.gov/download/pub/uls/complete/l_amat.zip`
 
-The US amateur licence database. 197 MB zip → **729 MB** of pipe-delimited `.dat`, **10,562,722
+The US amateur license database. 197 MB zip → **729 MB** of pipe-delimited `.dat`, **10,562,722
 records** across 8 files, regenerated weekly (the copy I pulled says `Sun Oct 11 09:18:07 EDT
 2026`). Daily transaction files at `…/uls/daily/l_am_<dow>.zip` for incremental updates.
 
 | file | records | what |
 |---|---|---|
-| `HD` | 1,697,931 | licence header: callsign, status, grant/expiry/cancellation dates |
+| `HD` | 1,697,931 | license header: callsign, status, grant/expiry/cancellation dates |
 | `EN` | 1,697,931 | entity: **name and street address** |
 | `AM` | 1,695,669 | amateur-specific: operator class, previous callsign |
-| `HS` | 5,168,198 | history: every action on every licence |
+| `HS` | 5,168,198 | history: every action on every license |
 | `CO`, `SC`, `SF`, `LA` | 303,006 | comments, special conditions |
 
-Measured from the current file — licence status: 822,954 active, 606,340 expired, 267,771
+Measured from the current file — license status: 822,954 active, 606,340 expired, 267,771
 cancelled, 866 terminated. Operator class: 772,528 Technician, 375,648 General, 301,043 Extra,
 96,177 Advanced, 63,488 Novice. Grants run back to 1984.
 
@@ -190,7 +190,7 @@ asserts no `peeringdb%poc%` table exists. "Legally public" and "we should republ
 with a SQL interface" are different claims. My recommendation is to load `HD` + `AM` + `HS` —
 callsign, class, status, dates, history, which is what makes the data interesting — and from `EN`
 take only the state and the first four characters of the ZIP, dropping name and street. That keeps
-every aggregate question answerable ("licences per state over time", "how many Technicians upgrade
+every aggregate question answerable ("licenses per state over time", "how many Technicians upgrade
 and how fast") and republishes nobody's address. It should be the user's call, not mine.
 
 ### Canada — `https://apc-cap.ic.gc.ca/datafiles/amateur_delim.zip`
@@ -202,7 +202,7 @@ flags (Basic/Morse/Advanced).
 
 Other national registries were probed and are harder: Australia's ACMA RRL download endpoint fails
 the TLS/HTTP2 handshake from here and redirects away over HTTP/1.1; `data.gov.au` has 15
-radiocommunications datasets but none is the licence register. Germany, New Zealand and the
+radiocommunications datasets but none is the license register. Germany, New Zealand and the
 Netherlands publish theirs in formats that need per-country work. US + Canada is 90% of the value
 for 10% of the effort.
 
@@ -263,7 +263,7 @@ Recorded here so the next person does not re-probe them.
 ## What I would build, in order
 
 1. **RBN** — 22 GB, current to yesterday, 18 years deep, stable schema, one file per day. It is the
-   smallest of the Tier 1 three and the only one with no blocker: no licence ambiguity, no stalled
+   smallest of the Tier 1 three and the only one with no blocker: no license ambiguity, no stalled
    archive, no per-record scraping. A `rir_delegations`-shaped loader (generate dates, tolerate
    404s, ledger per month) would do it.
 2. **WSPR** — the biggest and most valuable, *after* someone asks WSPRnet about licensing and about

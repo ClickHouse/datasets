@@ -1,5 +1,5 @@
 The AFLOW data in this dataset is distributed under AFLOW's own terms, reproduced here as AFLOW
-states them. They are not a Creative Commons licence and they do not mention redistribution.
+states them. They are not a Creative Commons license and they do not mention redistribution.
 
 From the AFLUX API's help (https://aflow.org/API/aflux/?help(general) and ?help(v1.0)), retrieved
 2026-11-29:

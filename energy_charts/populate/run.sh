@@ -79,7 +79,7 @@ for endpoint in ${endpoints//,/ }; do
             continue
         fi
 
-        # Everything else: ask v2 once for the series ids, the units, the licence and the first
+        # Everything else: ask v2 once for the series ids, the units, the license and the first
         # timestamp the source has, then enqueue a year at a time from there.
         local_from=""
         if [ "$endpoint" = price ]; then
@@ -93,11 +93,11 @@ for endpoint in ${endpoints//,/ }; do
         fi
         local_from="$(cut -f1 <<<"$meta")"
 
-        # A price zone whose licence forbids republication is dropped here rather than once per
-        # year: the licence is per zone, the v2 metadata request has already told us what it is,
+        # A price zone whose license forbids republication is dropped here rather than once per
+        # year: the license is per zone, the v2 metadata request has already told us what it is,
         # and asking the API for twelve years of data we are going to throw away is rude.
         # ec_load_unit checks again on the response itself, because that is the copy of the
-        # licence that actually came with the data.
+        # license that actually came with the data.
         if [ "$endpoint" = price ]; then
             lic="$(cut -f2 <<<"$meta")"
             case "$lic" in

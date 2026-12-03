@@ -13,11 +13,11 @@ from certificates, it reaches deep subdomains that no zone file or top list cont
   collection's raw bucket (`raw/merklemap/`).
 - Updates: none. This is one snapshot; MerkleMap has not published another as a file.
 
-## Licence
+## License
 
 **CC BY-NC-SA 4.0** — non-commercial, share-alike, attribution required. That is MerkleMap's
-licence for the database ([`LICENSE-merklemap.md`](LICENSE-merklemap.md), full text in
-[`CC4.0-BY-NC-SA.md`](CC4.0-BY-NC-SA.md)); commercial use needs a licence from MerkleMap. This
+license for the database ([`LICENSE-merklemap.md`](LICENSE-merklemap.md), full text in
+[`CC4.0-BY-NC-SA.md`](CC4.0-BY-NC-SA.md)); commercial use needs a license from MerkleMap. This
 collection redistributes the data under those terms; it does not change them. If you use it,
 credit MerkleMap and link to <https://www.merklemap.com>.
 

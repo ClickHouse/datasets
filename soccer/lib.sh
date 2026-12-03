@@ -5,7 +5,7 @@
 # https://figshare.com/collections/_/4415000 - CC BY 4.0
 #
 # This is the only open event-level release of top-flight football that permits commercial use.
-# StatsBomb's is larger and better known and its licence forbids it; see
+# StatsBomb's is larger and better known and its license forbids it; see
 # docs/sport-dataset-candidates.md.
 #
 # Six small files off figshare, 80 MB in total, converting in twenty seconds. Everything is

@@ -27,7 +27,7 @@ each checked against the row count in the release manifest, plus `entry.list`,
 `short_names.dat`, `ParentChildTreeFile.txt` and `interpro2go`. Not loaded: `match_complete.xml`,
 the UniParc matches (411 GB) and `sites.xml`.
 
-## Licence
+## License
 
 CC0. Cite Blum et al., *InterPro: the protein sequence classification resource in 2025*, Nucleic
 Acids Research.

@@ -13,7 +13,7 @@ this is the catalogue.
   [structured-data](https://dumps.wikimedia.org/commonswiki/entities/) export
 - Coverage: **150,426,045 files**, 191 million pages, 1.2 billion category memberships
 - Updates: monthly, the 10th at 03:00 UTC, replacing every table
-- Licence: structured data and captions are **CC0**, which Commons states explicitly. The file
+- License: structured data and captions are **CC0**, which Commons states explicitly. The file
   metadata is database content under the
   [dumps terms](https://dumps.wikimedia.org/legal.html); the files themselves are not here
 
@@ -26,7 +26,7 @@ this is the catalogue.
 | `commons_categories` | ~1.2 B | which categories each page is in |
 | `commons_usage` | ~600 M | **which page on which wiki uses each file** |
 | `commons_geotags` | 49 M | the files that carry a coordinate |
-| `commons_statements` | ~1.6 B | Structured Data on Commons — depicts, licence, creator |
+| `commons_statements` | ~1.6 B | Structured Data on Commons — depicts, license, creator |
 | `commons_captions` | ~11 M | the multilingual one-line captions |
 | `commons_dumps` | — | the loader's ledger: which dump each table came from |
 
@@ -57,7 +57,7 @@ factory default, not an event.
 and not resolvable to a person. The description each uploader wrote is absent for the same
 reason. The upload *log* does carry names and is published separately; it is not loaded here.
 
-**The file description pages.** The `{{Information}}` and licence templates that a human reads
+**The file description pages.** The `{{Information}}` and license templates that a human reads
 on commons.wikimedia.org are wikitext in the page dumps, not in these tables. What is here
 instead is the structured-data version of the same facts, which is machine-readable and CC0 but
 far less complete.
@@ -74,7 +74,7 @@ that join to [`wikidata`](../wikidata/).
 Of the 1.6 billion statements, most are bot-written and say what the file already says: P1163
 MIME type, P3575 data size, P4092 checksum, P2048 and P2049 height and width. The ones that
 add something are **P180 depicts** (what is in the picture, as a Wikidata item), **P275** the
-licence as an item rather than a template name, **P6216** copyright status, **P170** creator and
+license as an item rather than a template name, **P6216** copyright status, **P170** creator and
 **P195** collection.
 
 P180 is both the most interesting and the sparsest: fewer than a tenth of files have ever been

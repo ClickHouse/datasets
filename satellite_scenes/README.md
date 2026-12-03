@@ -12,7 +12,7 @@ time.
 - Coverage: global; Landsat from 1982, Sentinel-1 from 2014, Sentinel-2 from 2015
 - Updates: weekly, on Tuesday morning after Planetary Computer's Monday export
 - Size: 62,142,621 scenes in 19.7 GiB (2026-11-28); Sentinel-2 is 15.0 GiB of it
-- License: per collection, see [Licence and attribution](#licence-and-attribution); all of it is
+- License: per collection, see [License and attribution](#license-and-attribution); all of it is
   free to use and redistribute with attribution
 
 ## Tables
@@ -127,7 +127,7 @@ operational orbit, have relative orbit 5087. And neither Sentinel-1 table holds 
 2026-06-29, while 1C and 1D continue. One is smoothed over: Sentinel-1 `platform` is
 upper-cased, because the source switched from `SENTINEL-1A` to `sentinel-1a` during 2025.
 
-## Licence and attribution
+## License and attribution
 
 | Table | Data | Terms | Attribution |
 |---|---|---|---|

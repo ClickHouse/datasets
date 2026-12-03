@@ -21,7 +21,7 @@ Targets publishes them, nested structures included; see the
 `gen-schema.sh`.
 
 **Not loaded:** `evidence_cancer_gene_census`. Its source, COSMIC's Cancer Gene Census, is licensed
-to Open Targets for its own use only (Open Targets' licence table: "Commercial use for Open
+to Open Targets for its own use only (Open Targets' license table: "Commercial use for Open
 Targets"); see `excluded.sh`.
 
 ## Where it comes from
@@ -32,7 +32,7 @@ each dataset checked against its Parquet row count. Open Targets has used ClickH
 serve the Platform and Genetics portals since 2020 (Ochoa et al., NAR 2021; Ghoussaini et al.,
 NAR 2021).
 
-## Licence
+## License
 
 CC0 1.0 for the platform data, except as above. Cite Buniello et al., *Open Targets Platform:
 facilitating therapeutic hypotheses building in drug discovery*, Nucleic Acids Research 2025.

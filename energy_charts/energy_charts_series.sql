@@ -2,7 +2,7 @@
 --
 -- The bulk data comes from the API's v1 endpoints, which identify a series by its human-readable
 -- name ("Fossil brown coal / lignite"); v2 returns the same series with a stable id
--- (`fossil_brown_coal_lignite`), a unit and a licence, but serialises thirty times more slowly.
+-- (`fossil_brown_coal_lignite`), a unit and a license, but serialises thirty times more slowly.
 -- So the loader asks v2 once per country for the mapping, stores it here, and uses it to read the
 -- cheap v1 responses - and a v1 name that is not in this table FAILS THE LOAD rather than being
 -- dropped or guessed at.

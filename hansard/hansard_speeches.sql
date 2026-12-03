@@ -2,7 +2,7 @@
 -- speech, from 1919 to last week.
 --
 -- From TheyWorkForYou's scrape of the official record, which is the only machine-readable
--- form of it. The underlying Hansard is Crown copyright under the Open Parliament Licence;
+-- form of it. The underlying Hansard is Crown copyright under the Open Parliament License;
 -- see the dataset README.
 --
 -- The XML is flat - headings and speeches are siblings - so `major_heading` and

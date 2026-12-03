@@ -11,10 +11,10 @@ subsampled at different rates, so the click-through rate here (about 3%) is not 
   returned 403 since its billing account was closed)
 - Updates: none
 
-## Licence
+## License
 
 **CC BY-NC-SA 4.0** — non-commercial, share-alike, attribution required. That is Criteo AI Lab's
-licence for the dataset ([`LICENSE-criteo.md`](LICENSE-criteo.md), full text in
+license for the dataset ([`LICENSE-criteo.md`](LICENSE-criteo.md), full text in
 [`CC4.0-BY-NC-SA.md`](CC4.0-BY-NC-SA.md)). This collection redistributes the data under those
 terms; it does not change them. If you use it, credit Criteo AI Lab.
 

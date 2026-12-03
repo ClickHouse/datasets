@@ -3,7 +3,7 @@
 -- on material_id for the structure and the PBE numbers. From stable_materials_r2scan.csv, which dates from
 -- 2023: 22,498 of its materials are no longer in the December 2024 summary, so an INNER JOIN drops them.
 --
--- Licence: CC BY-NC 4.0 (LICENSE-gnome.txt). Credit Google DeepMind; no commercial use.
+-- License: CC BY-NC 4.0 (LICENSE-gnome.txt). Credit Google DeepMind; no commercial use.
 ATTACH TABLE datasets.gnome_r2scan UUID '639e3ad6-299c-5082-b50c-78464855e3e2'
 (
     material_id String COMMENT 'GNoME id, as in gnome.material_id',

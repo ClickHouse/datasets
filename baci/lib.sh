@@ -2,7 +2,7 @@
 # https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
 #
 # One zip per Harmonized System revision, each holding one CSV per year plus the country and
-# product code tables. No credentials, no registration, no rate limit; licence Etalab 2.0, which
+# product code tables. No credentials, no registration, no rate limit; license Etalab 2.0, which
 # permits redistribution with attribution. 2.3 GB compressed for HS92, 8.4 GB unpacked, 258.6
 # million rows.
 #

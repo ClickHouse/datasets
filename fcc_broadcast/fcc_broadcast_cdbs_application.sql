@@ -1,4 +1,4 @@
--- Every application CDBS recorded: 1,124,480 of them, back to the 1980s - construction permits, licences,
+-- Every application CDBS recorded: 1,124,480 of them, back to the 1980s - construction permits, licenses,
 -- renewals, assignments, transfers. Joined to everything else on application_id.
 --
 -- From the FCC's CDBS, frozen: the last bundle is of 2024-01-10, after broadcast filings moved to

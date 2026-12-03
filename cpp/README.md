@@ -7,7 +7,7 @@ default branch of 2.64 million GitHub repositories, with its full text, line cou
   from repository archives; copied unit by unit and checked against it by count and content hash
 - Coverage: 1,676,976,211 files, 21.9 TiB of source code
 - Updates: none; a fixed snapshot, with no upstream to reload it from
-- License: each file keeps the licence of its repository, which this table does not record
+- License: each file keeps the license of its repository, which this table does not record
 
 ## Tables
 

@@ -27,7 +27,7 @@ longer has. The table is therefore up to a month behind the library.
 `https://babel.hathitrust.org/cgi/pt?id=<htid>`; bulk text for research is a separate,
 application-based programme (the HathiTrust Research Center).
 
-## Licence
+## License
 
 HathiTrust's [Metadata Sharing and Use Policy](https://www.hathitrust.org/the-collection/terms-conditions/metadata-sharing-and-use-policy/):
 independent users and third parties "are free to harvest (for example, through our OAI feed or the
@@ -61,7 +61,7 @@ apply. Four are converted rather than copied: `oclc_num`, `isbn`, `issn` and `lc
 - **`access` is the answer for a reader in the United States.** `allow` means the full text can be
   read; `deny` that only search is available. `rights` says why: `pd` public domain everywhere,
   `pdus` in the US only (so closed to readers elsewhere), `ic` in copyright, `und` undetermined,
-  `op` out of print and brittle, the `cc-*` codes Creative Commons licences chosen by rights
+  `op` out of print and brittle, the `cc-*` codes Creative Commons licenses chosen by rights
   holders. `rights_reason_code` says how the determination was made — `bib` from the catalogue
   record's dates, `crms` by HathiTrust's copyright reviewers, `ren` from renewal research, `con` by
   contract with the rights holder.

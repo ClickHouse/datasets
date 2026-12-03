@@ -8,10 +8,10 @@ open archive on AWS.
 - Measurements: [`s3://openaq-data-archive`](https://docs.openaq.org/aws/about), anonymous,
   one gzipped CSV per location per local day — 25.7 million files and 3.14 billion rows across
   56,534 locations (counted 2026-11-22)
-- Locations and licences: [OpenAQ API v3](https://docs.openaq.org/), which needs a free key
+- Locations and licenses: [OpenAQ API v3](https://docs.openaq.org/), which needs a free key
   (`OPENAQ_API_KEY` in `config.env`)
-- Licence: **varies by data provider**; see below. OpenAQ asks to be credited as the
-  aggregator, and most providers' licences require attribution of the provider as well —
+- License: **varies by data provider**; see below. OpenAQ asks to be credited as the
+  aggregator, and most providers' licenses require attribution of the provider as well —
   `openaq_locations.license_names` and `openaq_licenses` say which.
 - Updates: daily. OpenAQ writes a day's file 72 hours after the day ends in the location's time
   zone, so the newest data is three to four days old.
@@ -21,17 +21,17 @@ open archive on AWS.
 | Table | Rows | Description |
 |---|---|---|
 | `openaq_measurements` | 3.14 B | One per sensor per reported time |
-| `openaq_locations` | tens of thousands | Every location the API knows: place, operator, provider, reference monitor or sensor, licences, and whether it is loaded |
-| `openaq_licenses` | one per licence | The licences providers publish under, with what each permits |
+| `openaq_locations` | tens of thousands | Every location the API knows: place, operator, provider, reference monitor or sensor, licenses, and whether it is loaded |
+| `openaq_licenses` | one per license | The licenses providers publish under, with what each permits |
 | `openaq_files` | ~25.7 M | The load ledger: every archive file loaded, with its Last-Modified |
 
-## Licences, and what is left out
+## Licenses, and what is left out
 
-The archive carries no licence; each provider publishes under its own terms, and OpenAQ's
+The archive carries no license; each provider publishes under its own terms, and OpenAQ's
 [terms of use](https://docs.openaq.org/about/terms) make those terms binding on whoever uses the
-data. OpenAQ records twelve licences (`openaq_licenses`), and as of 2026-11-23 exactly one of
+data. OpenAQ records twelve licenses (`openaq_licenses`), and as of 2026-11-23 exactly one of
 them forbids anything: the ACT Government's copyright terms, which do not allow commercial use,
-cover four monitors in Canberra. **A location whose recorded licence forbids commercial use or
+cover four monitors in Canberra. **A location whose recorded license forbids commercial use or
 redistribution is left out** — listed in `openaq_locations` with `included = false` and the
 reason in `excluded_because` (`queries/05`), with no rows in `openaq_measurements`.
 
@@ -39,8 +39,8 @@ Everything else is in, including two groups whose terms OpenAQ does not record:
 
 | | Locations | Share of the archive's files |
 |---|---|---|
-| Licence recorded, permits commercial use and redistribution | 19,644 | 77% |
-| **No licence recorded** — all of China (ChinaAQIData), Korea, India's CPCB, Chile, Thailand, the Netherlands, Taiwan and more | 6,094 | 17.5% |
+| License recorded, permits commercial use and redistribution | 19,644 | 77% |
+| **No license recorded** — all of China (ChinaAQIData), Korea, India's CPCB, Chile, Thailand, the Netherlands, Taiwan and more | 6,094 | 17.5% |
 | **Not in the API at all** — mostly retired (747 reported in the last 30 days) | 30,792 | 5.4% |
 | ACT Government, excluded | 4 | 0.03% |
 
@@ -50,8 +50,8 @@ grant OpenAQ the right to redistribute; if you build on them commercially, check
 provider's terms. `openaq_locations.license_names` is empty for the first group, and the second
 has no row in `openaq_locations`.
 
-Licences are judged per location, not per period: a location that was under a restrictive
-licence for part of its history is excluded for all of it.
+Licenses are judged per location, not per period: a location that was under a restrictive
+license for part of its history is excluded for all of it.
 
 ## Reading the measurements
 
@@ -109,9 +109,9 @@ ORDER BY pm25_ugm3 DESC LIMIT 30
 
 ## How it is loaded
 
-Each run refreshes the location and licence metadata from the API, lists the whole archive
+Each run refreshes the location and license metadata from the API, lists the whole archive
 with its Last-Modified times (nine parallel listings, about 11 minutes, no downloads), and loads every file of a
-location not excluded by licence whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
+location not excluded by license whose `(path, Last-Modified)` is not in `openaq_files` — the full history on
 the first run, then new and patched files. Files are read straight from S3 by the writer, a
 whole location or month per glob where everything in it is pending, in batches of up to 40,000
 files, eight at a time. Parsing is strict: a non-numeric value, a timestamp in an unexpected

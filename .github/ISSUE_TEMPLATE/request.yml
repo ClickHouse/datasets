@@ -25,10 +25,10 @@ body:
     validations:
       required: true
   - type: input
-    id: licence
+    id: license
     attributes:
-      label: Licence
-      description: The licence or terms of use, with a link if you have one. "Unknown" is fine.
+      label: License
+      description: The license or terms of use, with a link if you have one. "Unknown" is fine.
   - type: input
     id: size
     attributes:

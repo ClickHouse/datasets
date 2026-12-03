@@ -15,7 +15,7 @@ global compilations) into one set of polygons at four scales, each matched to un
   only as vector tiles, with no API route
 - Updates: weekly (Mondays) for the tabular tables, each replaced only if its content changed;
   the map polygons are harvested again in full about monthly
-- Licence: **CC BY 4.0** ("All data are licensed under Creative Commons BY 4.0 International",
+- License: **CC BY 4.0** ("All data are licensed under Creative Commons BY 4.0 International",
   [/api/v2/meta](https://macrostrat.org/api/v2/meta)). Cite: Peters, S.E. et al., Macrostrat: a
   platform for geological data integration and deep-time research, https://macrostrat.org. The
   map polygons come from the source maps in `macrostrat_map_sources`; cite those too

@@ -98,11 +98,11 @@ mineral files):
 - **The API is not a bulk route.** GEOROC 2.0's REST API needs a personal key requested by email
   and is described as being in testing; the precompiled files are the published bulk download.
 
-## Licence
+## License
 
 **CC BY-SA 4.0**, as GRO.data states on every compilation ("License/Data Use Agreement: CC BY-SA
 4.0"; read from the dataset metadata, 2026-11-29). Anything derived from these tables must be shared
-under the same licence. Cite the compilation, e.g.
+under the same license. Cite the compilation, e.g.
 
 > DIGIS Team, 2026, "GEOROC Compilation: Convergent Margins", https://doi.org/10.25625/PVFZCE,
 > GRO.data, V13

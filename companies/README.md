@@ -13,7 +13,7 @@ ask what an industry looks like in one country versus another.
   attribution to BigPicture
 
 BigPicture's own download requires an account; the Hugging Face copy above is BigPicture's, is
-ungated, and carries the same licence, so that is what the loader fetches.
+ungated, and carries the same license, so that is what the loader fetches.
 
 ## Tables
 

@@ -4,7 +4,7 @@
 # https://download.companieshouse.gov.uk/en_output.html   Free Company Data Product (monthly)
 # https://download.companieshouse.gov.uk/en_pscdata.html  PSC snapshot (daily)
 #
-# Licence: Crown copyright material is published under the Open Government Licence v3.0, and the
+# License: Crown copyright material is published under the Open Government Licence v3.0, and the
 # register itself is made available by Companies House under s.47 of the Copyright, Designs and
 # Patents Act 1988 with "no rules or requirements on how the information on the public register
 # is used" (Companies House, Our public task, copyright and Crown copyright).

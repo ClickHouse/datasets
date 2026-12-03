@@ -86,7 +86,7 @@ buckets are kept so a rerun resumes.
 ### On reuse
 
 These are other people's copyrighted works, redistributed in full. `go_modules.license`
-records the declared licence from deps.dev.
+records the declared license from deps.dev.
 
 ## What a line is
 

@@ -10,7 +10,7 @@ conductor for classical) and the release it was filed under. These are the plays
   <https://music.abcradio.net.au/api/v1/services.json> (the station list)
 - Coverage: from the first play the API holds, 2014-04-27 06:49:01 UTC, to today
 - Updates: daily; each run fetches today and the two days before it again
-- Licence: **none stated.** The API is public and anonymous, and neither it nor the
+- License: **none stated.** The API is public and anonymous, and neither it nor the
   music.abcradio.net.au site says anything about terms of use for the data. The play logs are
   factual records (this song at this time on this station); the titles and names in them are
   ABC's metadata. It is loaded on that basis; anyone republishing it further should know that the

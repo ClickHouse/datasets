@@ -21,8 +21,8 @@
 # requests either way.
 #
 # LICENSING. The data is CC BY 4.0 with attribution to energy-charts.info - except day-ahead
-# prices, where the licence is per bidding zone and most zones carry EPEX SPOT's "private and
-# internal use only" terms. The loader reads the licence out of every price response and loads
+# prices, where the license is per bidding zone and most zones carry EPEX SPOT's "private and
+# internal use only" terms. The loader reads the license out of every price response and loads
 # only the zones that say CC BY. See energy_charts_price.sql.
 
 EC_API="${EC_API:-https://api.energy-charts.info}"
@@ -30,7 +30,7 @@ EC_JOBS="${EC_JOBS:-1}"
 EC_PAUSE="${EC_PAUSE:-8}"          # seconds between requests, per worker
 EC_FROM_YEAR="${EC_FROM_YEAR:-2014}"
 
-# The licence a price zone must carry to be published here. Matched as a prefix because the field
+# The license a price zone must carry to be published here. Matched as a prefix because the field
 # also names the attribution, which changes.
 EC_OPEN_LICENSE='CC BY 4.0'
 
@@ -79,7 +79,7 @@ for e in d['endpoints']:
 }
 
 # ec_zones - the bidding zones the price endpoint accepts. Which of them may be published is a
-# licence question answered per zone at load time, not here.
+# license question answered per zone at load time, not here.
 ec_zones() {
     local spec="$WORK_DIR/openapi.json"
     [ -s "$spec" ] || ec_get "openapi.json" "$spec" || die "could not read the OpenAPI spec"
@@ -264,7 +264,7 @@ ec_load_unit() {
     [ "$rc" = 0 ] || { warn "$tag: could not be fetched"; return 1; }
     local bytes; bytes="$(stat -c %s "$json")"
 
-    # A price zone whose licence forbids republication is dropped here, before anything is parsed.
+    # A price zone whose license forbids republication is dropped here, before anything is parsed.
     if [ "$endpoint" = price ]; then
         local lic; lic="$(ec_json "$json" "d.get('license_info')")"
         case "$lic" in

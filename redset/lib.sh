@@ -6,7 +6,7 @@
 # straight from there with NOSIGN and nothing is staged on disk. Two files, 441 million rows:
 # provisioned/full.parquet is 17 GB and serverless/full.parquet 308 MB.
 #
-# Licence: CC BY-NC 4.0. That is the second non-commercial dataset in this collection, after
+# License: CC BY-NC 4.0. That is the second non-commercial dataset in this collection, after
 # openintel, and it is handled the same way - the terms ship verbatim in LICENSE-redset.txt and
 # the README says so plainly.
 

@@ -7,13 +7,13 @@ still be downloaded — not only the year the website links to, but the older on
 server, found through copies of the website kept by the Internet Archive since 2015.
 
 - Source: [Inside Airbnb](http://insideairbnb.com), a project of the Housing Justice Data Lab
-- Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); terms, attribution and the
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); terms, attribution and the
   list of changes made here in [`LICENSE-inside_airbnb.txt`](LICENSE-inside_airbnb.txt)
 - Updates: daily at 06:40 UTC; new snapshots are appended, old ones are never removed
 
 **Attribution.** Inside Airbnb asks that any use name it as the data provider, give the area and
 snapshot date(s) used, and link to http://insideairbnb.com. Its data policy also asks, as a
-request alongside the licence, that the data not be republished; see the licence file.
+request alongside the license, that the data not be republished; see the license file.
 
 ## Tables
 

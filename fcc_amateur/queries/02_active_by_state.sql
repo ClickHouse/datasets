@@ -1,4 +1,4 @@
--- Where the active licences are. `state` and a three-digit ZIP are the only geography kept;
+-- Where the active licenses are. `state` and a three-digit ZIP are the only geography kept;
 -- see the note at the top of fcc_amateur_licenses.sql for why.
 SELECT state, count() AS active,
        countIf(operator_class = 'E') AS extra,

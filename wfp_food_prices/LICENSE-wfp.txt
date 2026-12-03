@@ -2,13 +2,13 @@ World Food Programme food prices, as published on the Humanitarian Data Exchange
 https://data.humdata.org/dataset/global-wfp-food-prices
 
 Source: World Food Programme (WFP), VAM / market monitoring. Data published by WFP on HDX.
-Licence: Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO),
+License: Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO),
 https://creativecommons.org/licenses/by/3.0/igo/legalcode
 
 The tables in this dataset are the WFP data reformatted (column names, types and sort order) and
-are redistributed under the same licence. Attribute uses to the World Food Programme.
+are redistributed under the same license. Attribute uses to the World Food Programme.
 
-The licence text follows, as published by Creative Commons.
+The license text follows, as published by Creative Commons.
 
 ================================================================================================
 

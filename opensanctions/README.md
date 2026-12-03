@@ -1,9 +1,9 @@
 # opensanctions — sanctions, politically exposed persons and watchlists, merged
 
-**Licence: CC BY-NC 4.0 — non-commercial use only.** OpenSanctions is free for journalists,
+**License: CC BY-NC 4.0 — non-commercial use only.** OpenSanctions is free for journalists,
 researchers and non-profits; any use inside a business, compliance screening included, needs a
-licence from [OpenSanctions](https://www.opensanctions.org/licensing/). This collection
-redistributes the data unchanged under the same terms; the licence text and OpenSanctions'
+license from [OpenSanctions](https://www.opensanctions.org/licensing/). This collection
+redistributes the data unchanged under the same terms; the license text and OpenSanctions'
 statement of it are in [LICENSE-opensanctions.txt](LICENSE-opensanctions.txt).
 
 OpenSanctions' default collection: 3.9 million people, companies, vessels and crypto wallets from
@@ -14,7 +14,7 @@ with every fact traceable to the source that asserted it.
 - Source: [data.opensanctions.org](https://www.opensanctions.org/datasets/default/) —
   `statements.csv` (9.5 GB) and `entities.ftm.json` (2.6 GB) of the current version of the
   `default` collection, and the [catalogue](https://data.opensanctions.org/datasets/latest/index.json)
-- Licence: CC BY-NC 4.0, "The data is licensed under the terms of Creative Commons 4.0
+- License: CC BY-NC 4.0, "The data is licensed under the terms of Creative Commons 4.0
   Attribution NonCommercial" (opensanctions.org)
 - Updates: daily rebuild from the newest version (OpenSanctions publishes several a day)
 

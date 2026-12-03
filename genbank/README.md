@@ -49,7 +49,7 @@ whole-genome-shotgun contigs and assembled transcriptomes — which GenBank dist
 under `genbank/wgs` rather than in the release; and the daily incremental updates between
 releases.
 
-## Licence
+## License
 
 Public domain: *"NCBI itself places no restrictions on the use or distribution of the data
 contained therein."* Some submitters claim patent or other rights in their sequences — the PAT

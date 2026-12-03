@@ -10,7 +10,7 @@
 --     WHERE hasToken(content, 'MergeTreeData')
 --     ORDER BY num_lines DESC LIMIT 20
 --
--- Each file keeps the licence of the repository it came from; the table says nothing about
+-- Each file keeps the license of the repository it came from; the table says nothing about
 -- which that is. Many are vendored copies, so the same file (`sha1`) recurs across repositories:
 -- group by sha1 before counting "how much code".
 ATTACH TABLE datasets.cpp UUID '6b39a38f-c15c-50eb-a2df-862b69efced7'

@@ -1,9 +1,9 @@
 # OpenAQ: the measurements come from the open archive on AWS (anonymous S3, one gzipped CSV per
-# location per local day, 25.7 million of them); the location and licence metadata from API v3,
+# location per local day, 25.7 million of them); the location and license metadata from API v3,
 # which needs a free key in OPENAQ_API_KEY (config.env).
 #
 # One cycle - openaq_sync - serves both populate and update:
-#   1. metadata: every location and licence from the API, and which locations may be loaded;
+#   1. metadata: every location and license from the API, and which locations may be loaded;
 #   2. listing:  every file in the archive with its Last-Modified, without downloading any
 #                (format One lists and never GETs - 0.5 s for a location of 3,447 files);
 #   3. plan:     listed files of loadable locations whose (path, Last-Modified) is not in the
@@ -60,7 +60,7 @@ openaq_api_get() {
 
 # openaq_load_metadata: reloads openaq_licenses and openaq_locations whole.
 openaq_load_metadata() {
-    [ -n "${OPENAQ_API_KEY:-}" ] || die "OPENAQ_API_KEY is not set in config.env. The licence of every
+    [ -n "${OPENAQ_API_KEY:-}" ] || die "OPENAQ_API_KEY is not set in config.env. The license of every
      location comes from the API, and nothing is loaded without it: some providers' terms forbid
      commercial use. A key is free at https://explore.openaq.org/register."
     local api="$WORK_DIR/api" page=1 n total=0 s
@@ -77,7 +77,7 @@ openaq_load_metadata() {
     # Today's API knows about 60-odd thousand locations; a few thousand means the paging broke
     # or the API answered with something else, and loading the gate from it would exclude most
     # of the archive.
-    [ "$total" -ge 20000 ] || die "the API listed only $total locations; refusing to rebuild the licence gate from that"
+    [ "$total" -ge 20000 ] || die "the API listed only $total locations; refusing to rebuild the license gate from that"
     log "API: $total locations"
 
     s="$(create_staging openaq_licenses)"
@@ -91,16 +91,16 @@ openaq_load_metadata() {
                JSONExtractString(r, 'sourceUrl') AS source_url
         FROM file('$api/licenses.json', 'JSONAsString')
         ARRAY JOIN JSONExtractArrayRaw(json, 'results') AS r"
-    [ "$(table_rows "$s")" -gt 0 ] || die "the API returned no licences"
+    [ "$(table_rows "$s")" -gt 0 ] || die "the API returned no licenses"
     replace_from_staging openaq_licenses "$s"
 
-    # A location is left out when a licence recorded for it forbids commercial use or
+    # A location is left out when a license recorded for it forbids commercial use or
     # redistribution: this collection is published for anyone, for any purpose, and OpenAQ's
-    # terms make provider terms binding on users. On 2026-11-23 that was one licence of twelve -
-    # the ACT Government's, four Canberra stations. A licence id the API does not describe is
+    # terms make provider terms binding on users. On 2026-11-23 that was one license of twelve -
+    # the ACT Government's, four Canberra stations. A license id the API does not describe is
     # left out too, since nobody can say what it permits.
     #
-    # A location with no licence recorded is loaded, and so is one the API does not know at all.
+    # A location with no license recorded is loaded, and so is one the API does not know at all.
     # That was a decision, taken 2026-11-23 with the numbers in front of it: they are 23% of the
     # archive's files - every Chinese, Korean and Indian (CPCB) station among them - and OpenAQ
     # publishes them openly on AWS Open Data under terms in which publishers grant it the right

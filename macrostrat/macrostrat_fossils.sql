@@ -5,7 +5,7 @@
 --
 -- The typed columns are DEFAULT expressions over doc, so they are filled from it at insert time
 -- and the record itself stays whole. Macrostrat's JSON gives some numbers as strings ("34.85300")
--- and others as numbers; the expressions read both. Licence CC BY 4.0: cite Peters, S.E. et al.,
+-- and others as numbers; the expressions read both. License CC BY 4.0: cite Peters, S.E. et al.,
 -- Macrostrat: a platform for geological data integration and deep-time research (macrostrat.org).
 ATTACH TABLE datasets.macrostrat_fossils UUID '1b1ee5dd-3fff-5fda-85c1-5c919ff595f3'
 (

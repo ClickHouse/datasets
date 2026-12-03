@@ -10,7 +10,7 @@ About 25 TB of it is open access, and all of it is here: ~1 trillion DNS records
 and top list they publish openly, plus the registry-level reverse DNS and WHOIS from
 [rir-data.org](https://rir-data.org/) and the prefix and AS top lists.
 
-## Licence, attribution, and the bit you have to read
+## License, attribution, and the bit you have to read
 
 The data is **CC BY-NC-SA 4.0**: non-commercial, share-alike, attribution required. OpenINTEL's terms
 also require that any redistribution carry an unmodified copy of them, so they are in

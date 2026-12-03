@@ -7,7 +7,7 @@ with the fare paid, the carriers that sold and operated it, and the fare class.
 
 - Source: [BTS TranStats](https://www.transtats.bts.gov/DatabaseInfo.asp?QO_VQ=EFI), Bureau of
   Transportation Statistics
-- Licence: public domain (a work of the US government)
+- License: public domain (a work of the US government)
 - Coverage: 1993 Q1 to the latest quarter BTS has released (2025 Q2 on 2026-11-27); BTS
   publishes each quarter months after it ends
 - Updates: weekly check for a new quarter

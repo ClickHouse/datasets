@@ -10,7 +10,7 @@ mentions one. All of it in the public domain.
 - Coverage: the complete database as of the last monthly dump — compounds, substances, assays,
   bioactivity, synonyms, literature links and patent links
 - Updates: monthly, replacing every table
-- Licence: **public domain**. PubChem is a work of the United States government; see
+- License: **public domain**. PubChem is a work of the United States government; see
   [Depositor data](#the-depositors-own-terms) for the one caveat
 
 ## Tables
@@ -90,7 +90,7 @@ joined or lost.
 PubChem itself is public domain, and so is everything NIH computed — structures, masses,
 InChIKeys, the cross-references. Individual **depositors** may attach their own terms to the
 descriptive text of an assay or a substance record, and PubChem says so on its data policy page.
-Nothing here is redistributed under a licence this collection grants; it is NIH's bulk
+Nothing here is redistributed under a license this collection grants; it is NIH's bulk
 distribution, unmodified.
 
 ## Joining out of chemistry

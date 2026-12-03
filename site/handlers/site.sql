@@ -53,7 +53,8 @@ DROP HANDLER IF EXISTS site_favicon_png;
 DROP HANDLER IF EXISTS site_favicon_ico;
 DROP HANDLER IF EXISTS site_apple_icon;
 DROP HANDLER IF EXISTS site_font;
-DROP HANDLER IF EXISTS site_font_licence;
+DROP HANDLER IF EXISTS site_font_license;
+DROP HANDLER IF EXISTS site_font_licence;  -- the name before 2026-12-03; drops the old handler on reinstall
 
 -- The static files. One handler each rather than one parameterised handler, because the
 -- Content-Type has to be a constant: http_response_headers is a setting, and a setting cannot
@@ -123,7 +124,7 @@ FORMAT RawBLOB;
 -- Ioskeley Mono, self-hosted. The page has always asked for a monospace stack, but it named
 -- fonts it did not ship - IBM Plex Mono, Hack - so what a visitor actually saw was whichever of
 -- them they happened to have, and usually the browser's default. Four faces, 408 KB, under the
--- SIL Open Font License 1.1; the licence text is served beside them because the licence asks
+-- SIL Open Font License 1.1; the license text is served beside them because the license asks
 -- for it to travel with the font.
 --
 -- One handler for the four, with the face captured from the path: the Content-Type is the same
@@ -134,7 +135,7 @@ SETTINGS http_response_headers = {'Content-Type': 'font/woff2',
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
-CREATE HANDLER site_font_licence URL REGEXP '/static/[0-9a-f]+/IoskeleyMono-LICENSE[.]txt' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+CREATE HANDLER site_font_license URL REGEXP '/static/[0-9a-f]+/IoskeleyMono-LICENSE[.]txt' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 SELECT body FROM site.assets FINAL WHERE path = 'IoskeleyMono-LICENSE.txt'
 SETTINGS http_response_headers = {'Content-Type': 'text/plain; charset=UTF-8',
                                   'Cache-Control': 'max-age=31536000, immutable'}

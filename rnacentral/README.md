@@ -26,7 +26,7 @@ are in DNA letters (T, not U), as RNAcentral distributes them. Retired sequences
 `id_mapping/id_mapping.tsv.gz`; checked against the counts in the release notes. Not loaded: genome
 coordinates, GO annotations, Rfam matches and secondary structures.
 
-## Licence
+## License
 
 *"All RNAcentral data are freely available under the Creative Commons Zero license (CC0)."*
 

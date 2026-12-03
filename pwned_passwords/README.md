@@ -13,7 +13,7 @@ returns two to two and a half thousand suffixes, so the whole thing is around 2.
 
 - Source: https://api.pwnedpasswords.com/range/ (https://haveibeenpwned.com/Passwords)
 - Updates: monthly, refetched whole — the API cannot say what changed, and counts only go up
-- License: the Pwned Passwords data is released under a Creative Commons licence by Troy Hunt; see
+- License: the Pwned Passwords data is released under a Creative Commons license by Troy Hunt; see
   https://haveibeenpwned.com/FAQs
 
 ## Tables

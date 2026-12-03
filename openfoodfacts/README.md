@@ -33,7 +33,7 @@ on `product_type = 'food'` when that matters. Product photos are not included ei
 upload times) and the URLs can be built from it as the
 [API documentation](https://openfoodfacts.github.io/openfoodfacts-server/api/) describes.
 
-## Licence
+## License
 
 The database is published under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and its

@@ -38,7 +38,7 @@ assert_query "mp-19017 is olivine LiFePO4" "
 assert_query "every legacy id round-trips" "
     SELECT countIf(legacy_material_id != concat('mp-', toString(material_number))) = 0
     FROM \`$DB\`.materials_project_summary WHERE material_number <= 3347529"
-assert_query "both licences are present and nothing else" "
+assert_query "both licenses are present and nothing else" "
     SELECT arraySort(groupUniqArray(license)) = ['BY-C', 'BY-NC'] FROM \`$DB\`.materials_project_summary"
 assert_query "the GNoME materials are the BY-NC ones" "
     SELECT countIf((batch_id = 'gnome_r2scan_statics') != (license = 'BY-NC')) = 0 FROM \`$DB\`.materials_project_summary"

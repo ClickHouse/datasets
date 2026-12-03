@@ -10,7 +10,7 @@ balance sheet of the whole American economy quarterly since 1945. Eighteen stati
 - Coverage: **1919 to this week**, every series the Board publishes through the Data Download
   Program
 - Updates: daily, reloading everything — the whole download is under a minute
-- Licence: **public domain**, as a work of the United States government
+- License: **public domain**, as a work of the United States government
 
 ## This and `bls` are the open replacement for FRED
 

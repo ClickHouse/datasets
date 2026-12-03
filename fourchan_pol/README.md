@@ -11,7 +11,7 @@ rest of the internet is computed from it.
   Posts from the Politically Incorrect Board*, **ICWSM 2020**
 - Coverage: **3.3 million threads, 134.5 million posts**, 2016-06-30 to 2019-11-30
 - Updates: none. The corpus is closed and the dataset was published in January 2020
-- Licence: **CC BY 4.0** — reuse requires the citation below
+- License: **CC BY 4.0** — reuse requires the citation below
 
 ```bibtex
 @inproceedings{papasavva2020raiders,

@@ -136,5 +136,5 @@ nothing that a subquery does not.
 neso/populate/run.sh            # ~26 CSVs, about 110 MB, one at a time
 ```
 
-Fetched serially rather than in parallel: the NESO licence reserves their right to throttle a
+Fetched serially rather than in parallel: the NESO license reserves their right to throttle a
 client that degrades the service, and there is nothing here worth hurrying.

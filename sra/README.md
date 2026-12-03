@@ -39,7 +39,7 @@ joined on `logan_assemblies.accession = sra_runs.acc`.
   33 GB of TSV rebuilt daily. Streamed into the table, never stored; the bytes received are
   checked against the Content-Length.
 
-## Licence
+## License
 
 Public domain in the US as a work of the US government. NCBI's policy: *"NCBI itself places no
 restrictions on the use or distribution of the data contained therein."* Controlled-access

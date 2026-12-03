@@ -1,5 +1,5 @@
 -- The longest works in the collection, by the size of the text itself rather than the file -
--- the Gutenberg header and licence footer are excluded using the offsets the loader recorded.
+-- the Gutenberg header and license footer are excluded using the offsets the loader recorded.
 --
 -- The length is cast to UInt64 on both branches of the `if`. Subtracting two UInt32s gives an
 -- Int64, because in general it can go negative, and `length()` gives a UInt64; ClickHouse

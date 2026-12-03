@@ -18,7 +18,7 @@ current daily.
   and your usage complies with the ShareAlike provision. You can satisfy the attribution
   requirement by linking back to TVmaze from within your application or website, for example
   using the URLs available in the API." Every show, episode, season and person row carries its
-  tvmaze.com `url` for that purpose. Licence text:
+  tvmaze.com `url` for that purpose. License text:
   <https://creativecommons.org/licenses/by-sa/4.0/legalcode>. Data © TVmaze, <https://www.tvmaze.com>.
 
 ## Tables

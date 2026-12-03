@@ -25,7 +25,7 @@
 -- the revisions of the version chosen, and the metadata columns below come from the newest.
 --
 -- `license` is as written, which means BSD3 and BSD-3-Clause are both present and are the same
--- licence: Cabal moved from its own names to SPDX in 2017 and old packages were not rewritten.
+-- license: Cabal moved from its own names to SPDX in 2017 and old packages were not rewritten.
 ATTACH TABLE datasets.hackage_packages UUID '919542ad-f8ca-56dc-8f74-70ca61764219'
 (
     name String,

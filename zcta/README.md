@@ -24,7 +24,7 @@ A **ZIP Code** is a set of delivery routes. It is a property of an address, not 
 which is why a ZIP Code can be a single office building, or a single PO box counter, or a
 line of postboxes along a highway. The Postal Service does not publish ZIP Codes as polygons
 except as a paid product, [USPS ZIP Code Boundaries](https://postalpro.usps.com/zcb), whose
-licence forbids distributing the data, publishing any compilation of it, or building a
+license forbids distributing the data, publishing any compilation of it, or building a
 database from it — so it cannot be in a collection like this one.
 
 A **ZCTA** is built the other way round. The Census Bureau takes census blocks and assigns

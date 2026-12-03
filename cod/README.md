@@ -11,7 +11,7 @@ and is curated at Vilnius University. It is the open counterpart to the commerci
   route
 - Coverage: every CIF in the tree - 535,257 files, 118.4 GB, on 2026-11-29
 - Updates: weekly (Tuesday 04:00 UTC), incremental by file
-- Licence: **CC0**. COD: "All data in the COD and the database itself are dedicated to the public
+- License: **CC0**. COD: "All data in the COD and the database itself are dedicated to the public
   domain and licensed under the CC0 License. Users of the data should acknowledge the original
   authors of the structural data." (Older file headers still carry the earlier wording, "may be
   used within the scientific community so long as proper attribution is given to the journal

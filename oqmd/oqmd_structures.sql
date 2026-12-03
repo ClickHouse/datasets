@@ -3,7 +3,7 @@
 -- kbar. Atoms are in oqmd_atoms by structure_id. coords is empty in the dump.
 --
 -- A faithful copy of the `structures` table of the OQMD MySQL dump: the columns and types the dump's own CREATE
--- TABLE declares. Licence: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
+-- TABLE declares. License: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
 ATTACH TABLE datasets.oqmd_structures UUID 'af316e3e-8397-5033-a20a-4bcc7f9dff9d'
 (
     id Int32,

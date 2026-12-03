@@ -4,7 +4,7 @@
 --
 -- An NPI is required of anyone who bills a US health plan electronically, so the registry is
 -- close to a census of who provides care in the US and where: name, credential, practice and
--- mailing address, specialties (taxonomy codes) with the state licence behind each, and for
+-- mailing address, specialties (taxonomy codes) with the state license behind each, and for
 -- organisations the official who signed for them. Deactivated NPIs are kept with nothing but
 -- their deactivation date, as CMS publishes them.
 --
@@ -72,7 +72,7 @@ ATTACH TABLE datasets.nppes_providers UUID '184744b3-361e-5915-aadb-56e3c6070bd8
     authorized_official_name_suffix LowCardinality(String),
     authorized_official_credential String,
     taxonomy_codes Array(LowCardinality(String)) COMMENT 'Health care provider taxonomy codes (NUCC code set), up to fifteen',
-    taxonomy_licenses Array(String) COMMENT 'State licence number for each taxonomy',
+    taxonomy_licenses Array(String) COMMENT 'State license number for each taxonomy',
     taxonomy_license_states Array(LowCardinality(String)),
     taxonomy_primary Array(LowCardinality(String)) COMMENT 'Y for the primary taxonomy, N, or X not answered',
     taxonomy_groups Array(LowCardinality(String)) COMMENT '193200000X multi-specialty or 193400000X single-specialty group, for group members',

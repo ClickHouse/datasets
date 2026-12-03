@@ -11,7 +11,7 @@ European counterpart of [`bls`](../bls/), [`frb`](../frb/) and [`bea`](../bea/) 
   observations
 - Updates: daily. The inventory gives the last data change of every dataset for the cost of one
   request, so a run downloads the few dozen Eurostat touched overnight
-- Licence: reuse **"for commercial or non-commercial purposes is authorised provided the source
+- License: reuse **"for commercial or non-commercial purposes is authorised provided the source
   is acknowledged"**, under the Commission Decision of 12 December 2011 (2011/833/EU) — from
   Eurostat's [copyright notice](https://ec.europa.eu/eurostat/web/main/help/copyright-notice)
 

@@ -17,7 +17,7 @@ geometry-optimisation convergence, and which properties were extracted).
 - Coverage: every public entry (19,425,997 on 2026-11-29). Embargoed and unpublished entries are
   not visible to the API without an account and are not here
 - Updates: monthly full rebuild (the 3rd, 02:00 UTC)
-- Licence: **CC BY 4.0** - NOMAD's terms: all data published in NOMAD is licensed under CC BY 4.0
+- License: **CC BY 4.0** - NOMAD's terms: all data published in NOMAD is licensed under CC BY 4.0
   ([terms](https://nomad-lab.eu/nomad-lab/terms.html)). Credit the uploaders (`authors`) and, for
   mirrored databases, the database (`references` carries the papers they ask to be cited)
 

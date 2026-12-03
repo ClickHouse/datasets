@@ -60,12 +60,12 @@ fault.
 
 ## Licensing
 
-**WSPRnet publishes no licence that can be read without an account.** The archive directory is
+**WSPRnet publishes no license that can be read without an account.** The archive directory is
 served openly and anonymously, the data is volunteer-contributed, and third parties have
 republished it for years — `wspr.live`, `wspr.rocks` and several map sites, all linked from
 WSPRnet's own front page. But `wsprnet.org/drupal/` returns 403 to an anonymous request and the
 terms pages are behind a login, so "everybody does it" is the only evidence there is, and that is
-not a licence.
+not a license.
 
 The one place that does serve these spots as SQL, `db1.wspr.live`, states: *"You are allowed to use
 the services provided on wspr.live for your own research and projects, as long as the results are

@@ -86,7 +86,7 @@ fewer than 18,000 packages.
 
 ### On reuse
 
-The ebuilds are Gentoo's own, GPL-2.0. `gentoo_packages.licenses` records the licence of the
+The ebuilds are Gentoo's own, GPL-2.0. `gentoo_packages.licenses` records the license of the
 *upstream software each package builds*, which is a different thing.
 
 ## Example queries

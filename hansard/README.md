@@ -8,10 +8,10 @@ written answers and written ministerial statements of each. One row a speech.
   — nine series, about 52,000 files
 - Coverage: **1919 to last week** for the Commons; the devolved chambers from their creation
 - Updates: daily — Parliament sits most weekdays and the scrape follows within a day or two
-- License: **Open Parliament Licence** — Hansard is Crown copyright and the licence requires
+- License: **Open Parliament License** — Hansard is Crown copyright and the license requires
   attribution
 
-> Contains Parliamentary information licensed under the Open Parliament Licence v3.0.
+> Contains Parliamentary information licensed under the Open Parliament License v3.0.
 
 The XML is mySociety's, built for [TheyWorkForYou](https://www.theyworkforyou.com/); it is the
 only machine-readable form of the record there is.

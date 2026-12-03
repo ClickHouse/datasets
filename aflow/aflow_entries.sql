@@ -8,7 +8,7 @@
 -- returned it, so nothing is lost (use JSONExtract on it for the rest, e.g. Wyckoff positions or
 -- the k-point settings). A property AFLOW did not compute is NULL.
 --
--- Licence: "free for scientific, academic and non-commercial purposes. Any other use is prohibited."
+-- License: "free for scientific, academic and non-commercial purposes. Any other use is prohibited."
 -- See LICENSE-aflow.txt.
 ATTACH TABLE datasets.aflow_entries UUID '6ff9d9d9-ae27-53cb-981f-2dcf3778aba9'
 (

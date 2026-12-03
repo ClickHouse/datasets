@@ -1,4 +1,4 @@
-Licences of the GLEIF data in this dataset, retrieved 2026-11-28 and reproduced unaltered
+Licenses of the GLEIF data in this dataset, retrieved 2026-11-28 and reproduced unaltered
 (the two SWIFT agreements converted from PDF to plain text).
 
 1. The golden copy (gleif_lei, gleif_relationships, gleif_reporting_exceptions) and the ISIN and
@@ -6,7 +6,7 @@ Licences of the GLEIF data in this dataset, retrieved 2026-11-28 and reproduced 
    CC0 1.0 Universal. GLEIF's terms of use, https://www.gleif.org/en/meta/lei-data-terms-of-use:
    "The data available through the Access Service are provided under the CC0 licence, see CC0
    1.0 Universal (CC0 1.0)." The ISIN mapping is produced by ANNA and published by GLEIF with no
-   separate licence; the same applies to the OpenCorporates mapping.
+   separate license; the same applies to the OpenCorporates mapping.
 
 2. The BIC-to-LEI mapping (gleif_lei_mappings, scheme 'BIC'), under the BIC/LEI Mapping Table
    License Agreement below, which requires this notice with every copy:

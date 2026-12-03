@@ -11,7 +11,7 @@ traffic was actually seen leaving from, which is what services use to recognise 
   `.tar.xz` per descriptor type per month; format documentation at
   [metrics.torproject.org/collector.html](https://metrics.torproject.org/collector.html) and the
   [Tor directory protocol specification](https://spec.torproject.org/dir-spec/)
-- Licence: **CC0 1.0**. In the Tor Metrics site's words
+- License: **CC0 1.0**. In the Tor Metrics site's words
   ([metrics.torproject.org](https://metrics.torproject.org/)): "Data on this site is freely
   available under a CC0 no copyright declaration: To the extent possible under law, the Tor
   Project has waived all copyright and related or neighboring rights in the data." (The site's
@@ -145,7 +145,7 @@ dominated by the per-archive swaps on the bucket and should take most of a day.
 ## Not loaded
 
 Each of these is in CollecTor and could be added as another type in `lib.sh`; they were left out
-for size or because they add little to what is here, not for licence reasons (all CC0):
+for size or because they add little to what is here, not for license reasons (all CC0):
 
 - **Votes** (`relay-descriptors/votes`, 74.7 GB xz): each authority's vote before the consensus,
   nine times the rows of `tor_consensus_entries` (about 10 billion) with measured bandwidths per

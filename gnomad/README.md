@@ -38,7 +38,7 @@ record count matches the rows staged.
 coverage and allele-number-at-all-sites tables, the structural-variant and copy-number releases,
 the gene constraint metrics, and the Hail tables (the same data in Hail's format).
 
-## Licence
+## License
 
 CC0: *"The primary data from the gnomAD exomes and genomes are available free of restrictions
 under the Creative Commons Zero Public Domain Dedication."* Users of gnomAD agree not to attempt

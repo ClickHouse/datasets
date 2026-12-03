@@ -14,8 +14,8 @@ in 1.35 GiB, which is small enough to be surprising for what it answers.
   repository counters and the global statistics, 2018 for the project event stream, 2020 for
   the version timelines, 2022 for the release calendar
 - Updates: daily, 06:30 UTC, replacing every table
-- Licence: see [Licence](#licence) below — Repology's code is GPLv3, its data carries no
-  licence statement, and the dumps are published for anyone to apply
+- License: see [License](#license) below — Repology's code is GPLv3, its data carries no
+  license statement, and the dumps are published for anyone to apply
 
 ## What Repology is for
 
@@ -33,7 +33,7 @@ software across distributions; group by `repo` and you are measuring a distribut
 
 | Table | Rows | What it is |
 |---|---|---|
-| `repology_packages` | 5.1 M | **one package as one repository publishes it** — version, maintainers, licence, summary, CPE, links |
+| `repology_packages` | 5.1 M | **one package as one repository publishes it** — version, maintainers, license, summary, CPE, links |
 | `repology_projects` | 2.3 M | one row per distinct piece of software, with how many repositories carry it |
 | `repology_repositories` | 670 | every repository tracked, with every counter Repology keeps |
 | `repology_maintainers` | 341 k | who maintains what, keyed by the address the repository names |
@@ -182,11 +182,11 @@ same day but with its link counters only from 2026-05-14, `repology_project_even
 `repology_project_releases` and `repology_repo_versions` 2020-02-13, and
 `repology_version_events` 2022-03-18.
 
-## Licence
+## License
 
 Repology's web application, updater and ruleset are GPLv3 or later, and the site says so:
 *Code licensed under GPLv3+*. The word is **code**. Neither the site nor the dumps make any
-licence claim over the data, and the dump is published daily, documented, and accompanied by
+license claim over the data, and the dump is published daily, documented, and accompanied by
 instructions for loading it into your own PostgreSQL — which is an unambiguous invitation to
 reuse the whole database.
 

@@ -10,7 +10,7 @@ the House Oversight Committee released on 12 November 2025.
 - Updates: none scheduled; the production is a fixed release and the OCR revision is pinned
 - License: CC BY 4.0 for the OCR; the underlying documents are US government public records
 - House Oversight: [teyler/epstein-files-20k](https://huggingface.co/datasets/teyler/epstein-files-20k),
-  a verbatim re-upload of the withdrawn `tensonaut/EPSTEIN_FILES_20K`. **No licence is granted** —
+  a verbatim re-upload of the withdrawn `tensonaut/EPSTEIN_FILES_20K`. **No license is granted** —
   see [below](#the-house-oversight-release).
 
 ## Tables
@@ -32,9 +32,9 @@ I went looking for an official bulk source first. None of them is loadable:
 | **justice.gov/epsteinfiles** | 404. |
 
 So the OCR has to come from somewhere. Of the 30 Epstein datasets on Hugging Face, this one is
-the most complete *and* the only substantial one with a clear permissive licence: 5.0 GB total,
+the most complete *and* the only substantial one with a clear permissive license: 5.0 GB total,
 CC BY 4.0, Bates numbers preserved, per-document confidence scores, and the source PDFs kept
-alongside. The others are a 105 MB text blob with no licence stated, a 4.6 MB parquet of email
+alongside. The others are a 105 MB text blob with no license stated, a 4.6 MB parquet of email
 threads, and a 3.3 MB CSV extract.
 
 Only the 316 MB `ocr/all_ocr.jsonl` is loaded. The repository's other 4.2 GB is someone's
@@ -93,7 +93,7 @@ That is the "Google Drive" problem in the table above, and someone solved it onc
 - **The original upload has been withdrawn** from Hugging Face. The table is loaded from a verbatim
   re-upload at a pinned revision, and that file is byte-for-byte the copy kept on our own Cloud
   service (the same 25,800 rows by `sum(cityHash64(filename, text))`, checked 2026-12-03).
-- **No licence is granted.** The dataset card says so, and that the documents remain the copyright of
+- **No license is granted.** The dataset card says so, and that the documents remain the copyright of
   their authors; they are published here as the public record of a congressional release, with the
   Committee's redactions and nothing more. A derivative on Hugging Face that labels the same text
   CC BY 4.0 was not used, because a label on a derivative cannot license the documents.

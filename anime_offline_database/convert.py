@@ -3,7 +3,7 @@
 
     convert.py < anime-offline-database.jsonl > rows.jsonl
 
-The first line of the file is metadata (licence, repository, lastUpdate); every later line is one
+The first line of the file is metadata (license, repository, lastUpdate); every later line is one
 anime. The release tag (`2026-27`, year and week) is read from the metadata's `$schema` URL,
 which points into the tagged tree. Rows are flattened to exactly the table's columns, and a key
 this script does not know about stops the conversion: ClickHouse's JSONEachRow fills a missing

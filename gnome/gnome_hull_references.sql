@@ -2,7 +2,7 @@
 -- with GNoME's own (external_materials_summary.csv, 54,485 rows) and the Materials Project snapshot it
 -- started from (mp_snapshot_summary.csv, 31,844 rows), recomputed with GNoME's settings.
 --
--- Licence: CC BY-NC 4.0 (LICENSE-gnome.txt). Credit Google DeepMind; no commercial use.
+-- License: CC BY-NC 4.0 (LICENSE-gnome.txt). Credit Google DeepMind; no commercial use.
 ATTACH TABLE datasets.gnome_hull_references UUID 'c12744b1-35ad-5f0e-aa34-04cc24bc8df0'
 (
     source LowCardinality(String) COMMENT 'external (Materials Project and OQMD phases on the hull) or mp_snapshot',

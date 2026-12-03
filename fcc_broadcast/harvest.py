@@ -4,7 +4,7 @@
     harvest.py <out.jsonl> <summary.json>
 
 The FCC's public inspection file system (publicfiles.fcc.gov) lists every TV, FM and AM station
-that keeps an online public file, and has one record per station with its current licence status,
+that keeps an online public file, and has one record per station with its current license status,
 channel, community, licensee and - for TV - network affiliation and Nielsen market. There is no
 bulk export: the directory is three `getall` lists and then one request per facility, about
 nineteen thousand in all.

@@ -15,9 +15,9 @@ side is the clearest record there is of how differently the news is framed.
   `BBCNEWS`, `CNNW`, `FOXNEWSW`, `MSNBCW` (MSNBC is `MSNOW` from November 2025, after the rename)
 - Updates: daily, about five days behind the calendar (see below)
 
-## Licence
+## License
 
-**The source states no licence.** Neither the item's metadata (it has no `licenseurl` or `rights`
+**The source states no license.** Neither the item's metadata (it has no `licenseurl` or `rights`
 field) nor the services page says anything about terms of reuse. What the archive does say, on the
 item page, is what the data is for:
 

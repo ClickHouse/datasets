@@ -5,9 +5,9 @@
 # one-off per version: populate takes the newest version file in stats/, and update only checks
 # whether a newer one has appeared.
 #
-# Licence: the AWS Open Data registry entry (pasteur-logan) gives "NCBI Policy and NIH Genomic Data
+# License: the AWS Open Data registry entry (pasteur-logan) gives "NCBI Policy and NIH Genomic Data
 # Sharing Policy", i.e. the terms of the SRA data it was assembled from. The Logan repository has
-# no licence file of its own.
+# no license file of its own.
 
 LOGAN_BUCKET="https://logan-pub.s3.amazonaws.com"
 

@@ -1,4 +1,4 @@
-# The Movebank Data Repository: published animal-tracking data packages, each with a DOI and a licence.
+# The Movebank Data Repository: published animal-tracking data packages, each with a DOI and a license.
 # https://datarepository.movebank.org/  (DSpace 7; the REST API needs no account for these.)
 MOVEBANK_INDEX_COLS="study_id String, title String, doi String, handle String, license String,
     license_uri String, authors String, subjects String, issued String, url String, file String"

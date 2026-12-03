@@ -4,7 +4,7 @@
 #
 #    https://transition.fcc.gov/Bureaus/MB/Databases/cdbs/all-cdbs-files.zip - 177 MB, 55
 #    pipe-delimited .dat files, 1.19 GB unpacked. CDBS was where every broadcast application,
-#    licence and engineering record lived from the late 1990s; on 1 October 2023 the FCC moved
+#    license and engineering record lived from the late 1990s; on 1 October 2023 the FCC moved
 #    broadcast filings to LMS, its Licensing and Management System, and the CDBS files stopped
 #    being updated. The last dump is stamped 10 January 2024 and is what is loaded here. It is the
 #    deep history: 1.1 million applications, every FM, TV and AM engineering record, call sign
@@ -19,7 +19,7 @@
 # 2. The live station directory, from the FCC's public inspection file system.
 #
 #    https://publicfiles.fcc.gov/api/service/{tv,fm,am}/facility/getall, then one request per
-#    facility. About 19,000 stations, each with its current licence status, channel, community,
+#    facility. About 19,000 stations, each with its current license status, channel, community,
 #    licensee and, for television, network and Nielsen market. Refreshed weekly by replacing the
 #    table; harvest.py does the fetching.
 #
@@ -45,8 +45,8 @@ FCC_PF_URL="${FCC_PF_URL:-https://publicfiles.fcc.gov/api/service}"
 export FCC_PF_URL
 
 # The licensee's name is kept when it names an organisation and withheld when it may name a
-# person. A broadcast licence can be held by an individual - about a quarter of the licensees in
-# CDBS's party table are - and "Shirley W. Evans" is a person's name however public the licence
+# person. A broadcast license can be held by an individual - about a quarter of the licensees in
+# CDBS's party table are - and "Shirley W. Evans" is a person's name however public the license
 # is. Organisations announce themselves: a legal form (LLC, Inc., Corporation), a public body
 # (University, County, Board), a church, or the trade itself (Broadcasting, Media, Radio). So a
 # name is kept if it carries one of those words and none of the words that mark a person acting
@@ -54,7 +54,7 @@ export FCC_PF_URL
 # "Trustee", "Debtor in possession" - and withheld otherwise. Measured against the 49,945
 # licensee parties in CDBS: 38,081 kept, 11,864 withheld. The error runs the safe way: some
 # organisations are withheld ("CSN International", "WNET"), and what is withheld is the name
-# alone - the station, its licence and its licensee's city and state are all still there.
+# alone - the station, its license and its licensee's city and state are all still there.
 # RE2 syntax, matched case-insensitively.
 FCC_ORG_RE='(?i)\b(LLC|L\.L\.C|INC|INCORPORATED|CORP|CORPORATION|COMPANY|CO|LTD|LP|L\.P|LLP|PLLC|FOUNDATION|ASSOCIATION|ASSN|SOCIETY|UNIVERSITY|COLLEGE|SCHOOLS?|ACADEMY|INSTITUTE|BOARD|DISTRICT|COUNTY|CITY|TOWN|VILLAGE|STATE|COMMONWEALTH|AUTHORITY|COMMISSION|DEPARTMENT|TRIBE|TRIBAL|NATION|CHURCH|MINISTRY|MINISTRIES|FELLOWSHIP|TEMPLE|PARISH|DIOCESE|MISSION|CHAPEL|ASSEMBLY|CONGREGATION|BROADCASTING|BROADCASTERS|BROADCAST|COMMUNICATIONS|MEDIA|RADIO|TELEVISION|TV|NETWORKS?|ENTERPRISES|GROUP|HOLDINGS|PARTNERS|PARTNERSHIP|VENTURES|COOPERATIVE|COUNCIL|CENTER|CENTRE|CLUB|LEAGUE|ALLIANCE|PROJECT|SERVICES|SYSTEMS|PUBLIC|EDUCATIONAL|COMMUNITY|PBS|NPR)\b'
 FCC_PERSON_RE='(?i)(\bD/?B/?A\b|\bT/?A\b|\bESTATE OF\b|\bEXECUT(OR|RIX)\b|\bRECEIVER\b|\bTRUSTEES?\b|\bDEBTOR\b|\bMRS?\.|\bMS\.|\bDR\.)'
@@ -101,7 +101,7 @@ cdbs_source() {
 
 # cdbs_date <expression> - "MM/DD/YYYY" to a Date32, or NULL.
 #
-# Date32, not Date: CDBS has licence and call sign dates back to 1900, which a Date would clamp to
+# Date32, not Date: CDBS has license and call sign dates back to 1900, which a Date would clamp to
 # 1970. Strict shape, then a round trip, as fcc_amateur does it: a date that is not real, or one
 # outside Date32's 1900-2299 (the data has a few: a call sign effective in 3017, a cut-off date in
 # 9696), comes back as NULL rather than as some other day.

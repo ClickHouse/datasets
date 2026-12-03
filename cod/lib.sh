@@ -28,7 +28,7 @@
 # "auth failed") raises a marker that stops every worker, and the run dies. COD's HTTPS port
 # reset our connections intermittently on 2026-11-29 (plain HTTP answered); nothing here uses it.
 #
-# Licence: CC0. "All data in the COD and the database itself are dedicated to the public domain
+# License: CC0. "All data in the COD and the database itself are dedicated to the public domain
 # and licensed under the CC0 License. Users of the data should acknowledge the original authors
 # of the structural data." (https://www.crystallography.net/cod/)
 

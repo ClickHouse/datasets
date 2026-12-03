@@ -19,7 +19,7 @@ so it holds counts, never the transcript.
   datasets in any form. However, any use or redistribution of the data must include a citation to
   the GDELT Project and a link to this website (https://www.gdeltproject.org/)" — the project's
   [terms of use](https://www.gdeltproject.org/about.html#termsofuse). The dataset's own page states
-  no separate licence. The captions behind it are the Internet Archive's; the n-grams are GDELT's
+  no separate license. The captions behind it are the Internet Archive's; the n-grams are GDELT's
   non-consumptive derivative of them.
 
 ## Tables

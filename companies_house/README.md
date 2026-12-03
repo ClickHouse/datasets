@@ -11,7 +11,7 @@ beneficial owners of the overseas entities that own UK property.
   (monthly) and [People with significant control snapshot](https://download.companieshouse.gov.uk/en_pscdata.html)
   (daily); the company fields are listed in [freeDataProductDataset.pdf](https://resources.companieshouse.gov.uk/toolsToHelp/pdf/freeDataProductDataset.pdf),
   and the PSC records have the shape of the PSC resources of the Companies House public data API
-- Licence: [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- License: [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
   for Companies House's own material, and the register itself is made available with no
   conditions: "Companies House imposes no rules or requirements on how the information on the
   public register is used" ([Our public task, copyright and Crown

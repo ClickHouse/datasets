@@ -84,8 +84,8 @@ not fingerprint as complete.
 
 These are other people's copyrighted works, redistributed in full. `pypi_projects.license`
 records the declared string unmodified, and it is **a mess by nature**: PyPI's metadata lets
-that field be an SPDX identifier, a licence name, or the entire text of the licence pasted in.
-It is truncated at 200 characters. The licence on a package governs its code here exactly as it
+that field be an SPDX identifier, a license name, or the entire text of the license pasted in.
+It is truncated at 200 characters. The license on a package governs its code here exactly as it
 does on PyPI.
 
 ## What a line is

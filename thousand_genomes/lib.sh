@@ -4,7 +4,7 @@
 # - one VCF per chromosome, ~33 GB. (The s3://1000genomes copies of these files are 0-byte
 # placeholders; the EBI FTP is the source.)
 #
-# Licence: no restriction on use; the data reuse README asks for the Coriell acknowledgement and a
+# License: no restriction on use; the data reuse README asks for the Coriell acknowledgement and a
 # citation of Byrska-Bishop et al. A frozen release: populate only.
 #
 # Genotypes are stored sparsely: lib/bio/vcf2tsv's genotype mode lists, per variant, the indexes of

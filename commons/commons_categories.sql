@@ -2,7 +2,7 @@
 --
 -- Commons has no tags and no subject index. Everything findable about a file is findable
 -- because somebody put it in a category, and a well-described photograph is in a dozen -
--- the place, the year, the subject, the author, the licence, the maintenance backlog it is
+-- the place, the year, the subject, the author, the license, the maintenance backlog it is
 -- waiting in. That is why this table is eight times the size of the file table.
 --
 -- `category` is the category's page title, underscored and without the `Category:` prefix.

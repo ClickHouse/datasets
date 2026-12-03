@@ -31,7 +31,7 @@ A handful of sequences in NCBI's bulk FASTA differ from the record they belong t
 OQ352141.1, for instance, is 183,466 bp at NCBI and 6,942 bp in `AllNucleotide.fa`. They are kept
 as published; filter on `length = length(sequence)` if it matters.
 
-## Licence
+## License
 
 Public domain in the US as a work of the US government. NCBI's policy: *"NCBI itself places no
 restrictions on the use or distribution of the data contained therein. Nor do we accept data when

@@ -3,7 +3,7 @@
 
 The v1 endpoints return parallel arrays - a vector of unix seconds and, beside it, one vector per
 series identified by its human-readable name. v2 returns the same numbers as a list of objects
-carrying stable ids, units and a licence, and serialises them thirty times more slowly: measured
+carrying stable ids, units and a license, and serialises them thirty times more slowly: measured
 2026-10-17, a year of German public power is 5.4 MB in 2.9 s from v1 and 21 MB in 93 s from v2.
 
 So the loader takes the metadata from v2 once per country and the data from v1 every time, and

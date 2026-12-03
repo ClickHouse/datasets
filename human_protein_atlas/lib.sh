@@ -2,7 +2,7 @@
 # transcript expression, immunohistochemistry and subcellular location, from
 # https://www.proteinatlas.org/download/ (proteinatlas.json.gz and download/tsv/*.tsv.zip).
 #
-# Licence: "The Human Protein Atlas is licensed under the Creative Commons Attribution 4.0
+# License: "The Human Protein Atlas is licensed under the Creative Commons Attribution 4.0
 # International License for all copyrightable parts of our database." Releases come about yearly;
 # a release is identified by the Last-Modified of proteinatlas.json.gz. Every table is replaced.
 #

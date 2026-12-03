@@ -8,7 +8,7 @@ cross-country development and growth econometrics.
   one 283 MB zip, six CSVs, no credentials and no rate limit
 - Coverage: **1960 to 2025**, annual, 34% populated — see *Absence is not zero*
 - Updates: checked weekly; the Bank releases quarterly (April, July, September, December)
-- License: CC BY 4.0, **except** six SIPRI series which are not loaded — see *The licence is per
+- License: CC BY 4.0, **except** six SIPRI series which are not loaded — see *The license is per
   indicator*
 
 ## Tables
@@ -57,7 +57,7 @@ SELECT countIf(indicator_code = 'SE.XPD.TOTL.GD.ZS') AS education_spending_years
 FROM datasets.world_bank_wdi WHERE country_code = 'LIE' AND year >= 1996;   -- 6 of 30
 ```
 
-## The licence is per indicator
+## The license is per indicator
 
 WDI is CC BY 4.0, and 1,489 of the 1,498 indicators say so in `world_bank_wdi_series.license_type`.
 Three are CC BY 3.0 IGO. Six carry *SIPRI terms and conditions* — military expenditure and arms
@@ -69,7 +69,7 @@ SELECT indicator_code, indicator_name FROM datasets.world_bank_wdi_series
 WHERE NOT startsWith(upper(license_type), 'CC BY');
 ```
 
-The loader does not hardcode the six codes. It excludes every indicator whose licence does not
+The loader does not hardcode the six codes. It excludes every indicator whose license does not
 begin "CC BY", so a series the Bank restricts in a future release is excluded the first time it is
 loaded rather than the first time somebody notices. The monitor asserts no restricted observation
 or note is present, and that the restricted rows are still described — the absence should be

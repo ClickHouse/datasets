@@ -11,7 +11,7 @@
 ATTACH TABLE datasets.tvmaze_shows UUID '607375a3-99df-55f3-a66a-b4c17b0458fb'
 (
     id UInt32 COMMENT 'TVmaze show id',
-    url String COMMENT 'The show''s page on tvmaze.com - the attribution link TVmaze''s licence asks for',
+    url String COMMENT 'The show''s page on tvmaze.com - the attribution link TVmaze''s license asks for',
     name String,
     type LowCardinality(String) COMMENT 'Scripted, Reality, Animation, Documentary, Talk Show, News, Sports, Game Show, Variety, Award Show, Panel Show',
     language LowCardinality(String) COMMENT 'Empty when not known',

@@ -8,7 +8,7 @@ monthly from 1959. This is where the GDP number comes from.
   flat files, 85 MB, no key and no registration
 - Coverage: **1929 to the latest estimate**, every NIPA series BEA publishes for machines
 - Updates: daily, reloading everything — the whole download is a minute
-- Licence: **public domain**, as a work of the United States government
+- License: **public domain**, as a work of the United States government
 
 BEA's documented route is its API, which needs a free key. These files need nothing, hold the
 same numbers, and are what BEA's own interactive tables are built from.

@@ -6,4 +6,4 @@ the Internet Archive has not changed since 2022. There is nothing to poll.
 
 Later Usenet is a different problem and would be a different dataset: the Internet Archive holds
 about a terabyte of text-group backups under `textusenet-backup_*` and far more binary groups
-besides, none of it with a clear licence.
+besides, none of it with a clear license.

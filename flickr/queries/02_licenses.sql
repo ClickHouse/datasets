@@ -1,4 +1,4 @@
--- How photographers licence their work. 0 is All Rights Reserved and dominates; 4 is CC BY and
+-- How photographers license their work. 0 is All Rights Reserved and dominates; 4 is CC BY and
 -- 1-3 the non-commercial variants, which is the practical dividing line if you plan to use the
 -- images rather than the metadata.
 SELECT license,

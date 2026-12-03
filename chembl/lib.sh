@@ -2,9 +2,9 @@
 # activities, drugs and their mechanisms and indications - every table of the release, copied from
 # the SQLite distribution at https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/.
 #
-# Licence: Creative Commons Attribution-ShareAlike 3.0 Unported (the release's LICENSE file). It
+# License: Creative Commons Attribution-ShareAlike 3.0 Unported (the release's LICENSE file). It
 # allows commercial use; derivative databases must be shared alike, which is why these tables are
-# offered under the same licence.
+# offered under the same license.
 #
 # The tarball is downloaded and unpacked locally (5.4 GB -> ~28 GB) because sqlite() needs a file;
 # each table is then copied with SELECT * into a staging table and checked against the SQLite count.

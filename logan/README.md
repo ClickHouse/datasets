@@ -16,9 +16,9 @@ petabase of reads really contains, and where in the archive the long contigs are
   [github.com/IndexThePlanet/Logan](https://github.com/IndexThePlanet/Logan) and Chikhi et al.,
   *Logan: planetary-scale genome assembly surveys life's diversity*, bioRxiv 2024,
   doi:10.1101/2024.07.30.605881.
-- Licence: the AWS Open Data registry entry for Logan gives *"NCBI Policy and NIH Genomic Data
+- License: the AWS Open Data registry entry for Logan gives *"NCBI Policy and NIH Genomic Data
   Sharing Policy"* — the terms of the public SRA data it was assembled from. The project's
-  repository has no licence file of its own.
+  repository has no license file of its own.
 
 ## Tables
 
