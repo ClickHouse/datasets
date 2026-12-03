@@ -47,9 +47,11 @@ assert_query "tor_exit_lists: each month holds as many hourly lists as its archi
     LEFT JOIN (SELECT archive, uniqExact(list_time) AS n FROM \`$DB\`.tor_exit_lists GROUP BY archive) AS e USING (archive)
     WHERE l.tbl = 'tor_exit_lists' AND l.files != e.n"
 # A descriptor in two neighbouring archives is kept once, so an archive may contribute fewer rows
-# than it has files, never more, and never far fewer: 5.5% of 2026-10 overlapped its neighbours.
+# than it staged, never more, and never far fewer than it has files: 5.5% of 2026-10 overlapped
+# its neighbours. Staged, not files, is the upper bound: a file can hold many descriptors (one in
+# 2026-04 holds 320,861, so that archive stages 851,207 rows from 530,412 files).
 assert_query "tor_server_descriptors: every archive contributed its files, less overlap with its neighbours" "
-    SELECT countIf(present > files OR present < files * 0.8) = 0 FROM ($LATEST) WHERE tbl = 'tor_server_descriptors'"
+    SELECT countIf(present > staged OR present < files * 0.8) = 0 FROM ($LATEST) WHERE tbl = 'tor_server_descriptors'"
 
 # No row twice. Each of these is the natural key the update's anti-join relies on.
 assert_unique tor_consensus_entries "fingerprint, valid_after"

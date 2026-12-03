@@ -80,9 +80,10 @@ consensuses carry no bandwidth-weights line (35 of 641 in November 2026, all con
 
 One unit of work is one monthly archive of one type, 683 archives in all (230 consensus, 251
 server-descriptor, 202 exit-list; 59 GB of xz). Each is downloaded, streamed through
-`xz -dc | python3 -I tar2tsv.py` - one TSV line per file in the archive - into clickhouse-local,
+`xz -dc | python3 -I tar2tsv.py` - one TSV line per file in the archive, or per complete server
+descriptor - into clickhouse-local,
 which parses the descriptor text in SQL, and staged in a table of its own. The staged counts are
-checked against the archive (every consensus file and every server descriptor is one row; every
+checked against the archive (every consensus file and every complete server descriptor is one row; every
 relay a consensus lists is one entry; every exit list is one `list_time`) before anything moves
 into the tables readers see. Nothing is unpacked to disk.
 
@@ -96,7 +97,23 @@ archives overlap, and a descriptor in both is kept once. Re-running a unit there
 nothing, and a crash between the load and the ledger row costs a repeated download, not a double
 count.
 
-Five source traps, all handled:
+Six source traps, all handled:
+
+- A server-descriptor file does not always hold exactly one descriptor. Each file is cut at its
+  lines starting `router `, and every piece that carries a signature block is one row, ending at
+  that block (CollecTor's `@type` and `@downloaded-at` annotations around it are dropped). Three
+  shapes need this:
+  - Spliced files: the head of one descriptor, cut off mid-line, then `@uploaded-at` / `@source`,
+    then a second, complete descriptor (193 of 612,066 files in 2016-09, e.g.
+    `bandwidth 10023553@uploaded-at 2016-09-15 09:05:15`; 125 more in 2016-10..2026-11). The
+    head's full text is not in the archive. The file name is the head's digest, so for these rows
+    `descriptor_digest` differs from the file name.
+  - Concatenated files: one file in 2026-04 is 2.0 GB of 320,861 complete descriptors, all of
+    them rows (138,468 distinct; 39,208 are in no other file).
+  - Truncated files: 65 files in 2026-04 end before their signature and give no row.
+
+  Pieces without a signature are dropped; a load stops if they exceed 1% of an archive's files.
+  So `file` is not a unique key, and `bytes` is the length of the descriptor, not of the file.
 
 - Some archives contain zero-byte files: 32 of 827,997 in server-descriptors-2015-11. They hold
   no descriptor and are skipped; `tor_archives.files` counts the members with content. A load
