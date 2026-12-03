@@ -162,7 +162,9 @@ per worker), so more workers would only help with a faster source. With AWS cred
 account in the environment the loader downloads from `s3://commoncrawl` instead (signed requests
 are required; the machine is in us-east-1 with the bucket), and the load becomes bound by
 inserting: perhaps ten days at `CCI_JOBS=4`. The ranks take about a day (684 GB at one
-connection). The run is resumable at any point; it is heavy, and is the kind of load that belongs
+connection), and stream from S3 too when it is available. The writer has had an instance role
+for this since 2026-12-03 (`datasets-commoncrawl-read`: read-only, any bucket outside its own
+account); 115 MB of index came down in one second. The run is resumable at any point; it is heavy, and is the kind of load that belongs
 in `systemd-run`.
 
 ## Source traps

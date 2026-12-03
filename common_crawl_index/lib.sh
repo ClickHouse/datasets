@@ -535,6 +535,15 @@ SQL
 # ranked every host ever seen, 5 billion of them), far more than the machine's scratch disk. A
 # broken stream is a curl or gzip error under pipefail, and a complete one is proved afterwards by
 # the ranks themselves: a whole ranking runs 1..N in both orders, and a file cut short does not.
+# cci_ranks_stream <url> - the whole file on stdout, from s3://commoncrawl when the transport is S3
+cci_ranks_stream() {
+    if [ "$CCI_TRANSPORT_RESOLVED" = s3 ]; then
+        aws s3 cp --only-show-errors "$CCI_S3/${1#"$CCI_BASE"/}" -
+    else
+        curl -fsS -A "$CCI_UA" --connect-timeout 30 --max-time 86400 "$1"
+    fi
+}
+
 cci_load_ranks() {
     local r="$1" level="$2" u="$3" t s rows header bytes qid ledger rc attempt streamed=0
     local probe="$WORK_DIR/ranks-probe"
@@ -542,16 +551,28 @@ cci_load_ranks() {
     s="common_crawl_ranks_stage_${level}_$(printf '%s' "$r" | md5sum | cut -c1-12)"
     # Every request through cci_get, so a 503 is waited out and a 403 stops everything - the
     # first writer run (2026-12-01) took a 503 on the header read for an empty header and died.
+    # Over S3 (the instance role, CCI_TRANSPORT=auto) the same three reads go to s3://commoncrawl:
+    # the CDN's 503s cost hours of the ranks load on 2026-12-03, the bucket has none.
+    if [ "$CCI_TRANSPORT_RESOLVED" = s3 ]; then
+        bytes="$(aws s3api head-object --bucket "${CCI_S3#s3://}" --key "${u#"$CCI_BASE"/}" --query ContentLength --output text)" \
+            || { warn "$r $level: head-object ${u#"$CCI_BASE"/} failed"; return 1; }
+    else
     rc=0; cci_get "$u" "$probe" head || rc=$?
     [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
     [ "$rc" = 0 ] || { warn "$r $level: HEAD $u failed ($rc)"; return 1; }
     bytes="$(tr -d '\r' < "$probe" | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' | tail -n1)"
+    fi
     [ -n "$bytes" ] || { warn "$r $level: no Content-Length for $u"; return 1; }
     # The header, from the first 64 KB. Positions are what is read; the names say whether the
     # columns are still the ones expected. The 2017 files say hc_pos, later ones harmonicc_pos.
+    if [ "$CCI_TRANSPORT_RESOLVED" = s3 ]; then
+        aws s3api get-object --bucket "${CCI_S3#s3://}" --key "${u#"$CCI_BASE"/}" --range bytes=0-65535 "$probe" >/dev/null \
+            || { warn "$r $level: could not read the first 64 KB of ${u#"$CCI_BASE"/}"; return 1; }
+    else
     rc=0; cci_get "$u" "$probe" 0-65535 || rc=$?
     [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
     [ "$rc" = 0 ] || { warn "$r $level: could not read the first 64 KB of $u ($rc)"; return 1; }
+    fi
     # gzip complains about the cut-off stream; the first line is all that is wanted.
     header="$(gzip -dc < "$probe" 2>/dev/null | head -n1 || true)"
     rm -f "$probe"
@@ -566,7 +587,7 @@ cci_load_ranks() {
         create_staging "$t" "$s" >/dev/null
         qid="ccr-$level-$(printf '%s' "$r" | md5sum | cut -c1-12)-$(date -u +%s)"
         log "$r $level: streaming $(numfmt --to=iec "$bytes") from $u (attempt $attempt)"
-        if curl -fsS -A "$CCI_UA" --connect-timeout 30 --max-time 86400 "$u" | gzip -dc \
+        if cci_ranks_stream "$u" | gzip -dc \
              | ch_local --input-format LineAsString --structure 'line String' \
                         --query "$(cci_ranks_select "$r" "$level") FORMAT Native" \
              | ch --max_insert_threads 2 --query_id "$qid" --query "INSERT INTO \`$DB\`.\`$s\` FORMAT Native"; then
@@ -574,9 +595,11 @@ cci_load_ranks() {
         fi
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS" || true
         warn "$r $level: the stream or the insert failed (attempt $attempt)"
-        rc=0; cci_get "$u" "$probe" head || rc=$?
-        rm -f "$probe"
-        [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
+        if [ "$CCI_TRANSPORT_RESOLVED" != s3 ]; then
+            rc=0; cci_get "$u" "$probe" head || rc=$?
+            rm -f "$probe"
+            [ "$rc" != 2 ] || die "Common Crawl answered 403 (blocked); stopped. Rerun later to resume."
+        fi
         sleep $((attempt * 60))
     done
     [ "$streamed" = 1 ] || { warn "$r $level: three streams failed; the next run retries it"; return 1; }
@@ -645,7 +668,8 @@ cci_settle_ranks() {
 # cci_run_ranks - every release and level not yet loaded, one at a time
 cci_run_ranks() {
     local files="$WORK_DIR/rank-files.tsv" have="$WORK_DIR/ranks-have.tsv" r level u
-    CCI_TRANSPORT_RESOLVED=https; export CCI_TRANSPORT_RESOLVED
+    CCI_TRANSPORT_RESOLVED="$(cci_transport)"; export CCI_TRANSPORT_RESOLVED
+    log "web graph ranks: streaming over $CCI_TRANSPORT_RESOLVED"
     export CCI_RUN_DIR="$WORK_DIR"
     cci_rank_files "$files"
     cci_settle_ranks
