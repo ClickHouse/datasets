@@ -471,14 +471,16 @@ awsbc_load_unit() {
         || { awsbc_fail "$name" "$t: could not count the source rows: $(head -c 300 "$u/err")"; return 1; }
 
     create_staging "$t" "$s" >/dev/null
-    # Merges stay off until the counts are taken, so the per-day counts below are the raw insert:
-    # a ReplacingMergeTree merge would already be collapsing any duplicate the source carries.
+    # Merges stay off until the counts are taken, and optimize_on_insert is off, so the per-day
+    # counts below are the raw insert: a ReplacingMergeTree merge - or, with optimize_on_insert
+    # on (the default), the insert itself, within one block - would already be collapsing any
+    # duplicate the source carries. ethereum_contracts 2017-02-14 has one row twice in one file.
     # The reader hands over blocks of awsbc_block_rows rows rather than its default 65,409 - see
     # ethereum/lib.sh for the row group that needs it.
     ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`"
     if ! ch --query_id "$qid" --max_query_size 16777216 --query "
             INSERT INTO \`$DB\`.\`$s\` $(awsbc_select "$t" "$paths")
-            SETTINGS $AWSBC_READ_SETTINGS, max_threads = $AWSBC_THREADS, max_insert_threads = 2,
+            SETTINGS $AWSBC_READ_SETTINGS, max_threads = $AWSBC_THREADS, max_insert_threads = 2, optimize_on_insert = 0,
                      input_format_parquet_max_block_size = $(awsbc_block_rows "$t"),
                      min_insert_block_size_rows = 4000000, min_insert_block_size_bytes = 536870912,
                      max_memory_usage = $AWSBC_MAX_MEMORY, s3_max_single_read_retries = 10" \

@@ -85,7 +85,10 @@ Each run lists the whole archive (about 25,000 objects, under a minute) and load
 day whose file names, sizes and ETags differ from the ledger's. AWS rewrites past days - some 25
 since its bulk export of 2025-09-30, most within a few days, 2025-01-13 a whole year later - and
 the tables are ReplacingMergeTree on their keys, so a reloaded day replaces rather than adds;
-until the background merge it is counted twice and `FINAL` is exact.
+until the background merge it is counted twice and `FINAL` is exact. The same keys collapse a row
+the source carries twice: `ethereum_contracts` has one on 2017-02-14 (contract
+`0x0a5d5219346f18c045e16f35cc5d7ed49f0a93da`, twice in one file, 22 µs apart), and the ledger
+counts it once. The load logs every such repeat.
 
 One file needs care: a row group of 2017-06-01's traces is 100,003 calls and 9.2 GiB uncompressed,
 with inputs up to a megabyte each. Traces are read in blocks of 1,024 rows for that reason, and
