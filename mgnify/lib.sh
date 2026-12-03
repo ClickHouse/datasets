@@ -14,6 +14,65 @@ source "$REPO_ROOT/lib/bio/tools.sh"
 MG_BASE="${MG_BASE:-https://ftp.ebi.ac.uk/pub/databases/metagenomics/peptide_database/current_release}"
 MG_THREADS="${MG_THREADS:-8}"
 MG_HTTP="http_connection_timeout = 60, http_receive_timeout = 600, http_max_tries = 30, max_download_threads = $MG_THREADS"
+# The two largest tables are downloaded first and loaded from disk in slices of their id column. Read
+# from ftp.ebi.ac.uk, mgy_proteins_metadata (8.55 B rows) was one insert of two days, and on
+# 2026-12-03 a writer restart and then the memory limit killed it 36 hours and 4.9 B rows in.
+MG_LOCAL="${MG_LOCAL:-proteins_metadata:occurrence_id protein_sequences:protein_id}"
+MG_SLICE="${MG_SLICE:-250000000}"        # ids per slice
+MG_DIR="${MG_DIR:-$WORK_DIR}"
+
+# mg_local <name> <id column> <modified epoch> <bytes> - download mgy_<name>.parquet, then load it in
+# id ranges of MG_SLICE, each through its own staging table. A slice's ledger row is written before
+# its rows are moved in, and the table must end with exactly the file's rows: an interrupted move
+# then shows as a count mismatch, never as rows loaded twice in silence.
+mg_local() {
+    local name="$1" key="$2" modified="$3" bytes="$4" f src max nulls lo hi unit s n want staged pre
+    f="$MG_DIR/mgy_$name.parquet"
+    bio_download "$MG_BASE/mgy_$name.parquet" "$f" "$bytes"
+    src="$(ch_local --query "SELECT count() FROM file('$f', Parquet)")" || die "$name: could not read $f"
+    nulls="$(ch_local --query "SELECT countIf($key IS NULL) FROM file('$f', Parquet)")"
+    [ "$nulls" = 0 ] || die "$name: $nulls rows without $key; slicing by it would lose them"
+    max="$(ch_local --query "SELECT max($key) FROM file('$f', Parquet)")"
+    log "mgnify_$name: $src rows, $key up to $max, slices of $MG_SLICE"
+    # A previous streamed run left a staging table; if it holds exactly the file's rows up to its
+    # largest id, it is the first slice.
+    if [ "$(ch_query "SELECT count() FROM system.tables WHERE database = '$DB' AND name = 'mgnify_${name}_staging'")" = 1 ] \
+       && [ "$(ch_query "SELECT count() FROM \`$DB\`.mgnify_files FINAL WHERE startsWith(file, 'mgy_$name.parquet#') AND modified = toDateTime($modified)")" = 0 ] \
+       && [ "$(table_rows "mgnify_$name")" = 0 ]; then
+        staged="$(table_rows "mgnify_${name}_staging")"
+        pre="$(ch_query "SELECT max($key) FROM \`$DB\`.mgnify_${name}_staging")"
+        if [ "$staged" -gt 0 ] && [ "$(ch_local --query "SELECT count() FROM file('$f', Parquet) WHERE $key <= $pre")" = "$staged" ]; then
+            log "mgnify_$name: the staged $staged rows are exactly the file's rows up to $key $pre; keeping them"
+            ch_query "INSERT INTO \`$DB\`.mgnify_files VALUES ('mgy_$name.parquet#0-$pre', toDateTime($modified), $staged, now())"
+            append_from_staging "mgnify_$name" "mgnify_${name}_staging"
+        fi
+    fi
+    lo=0
+    while [ "$lo" -le "$max" ]; do
+        hi=$((lo + MG_SLICE - 1))
+        # Slices already loaded may have used other bounds (the kept prefix): start after the last.
+        pre="$(ch_query "SELECT max(toUInt64(splitByChar('-', splitByChar('#', file)[2])[2])) FROM \`$DB\`.mgnify_files FINAL WHERE startsWith(file, 'mgy_$name.parquet#') AND modified = toDateTime($modified)")"
+        if [ -n "$pre" ] && [ "$pre" != 0 ] && [ "$lo" -le "$pre" ]; then lo=$((pre + 1)); continue; fi
+        unit="mgy_$name.parquet#$lo-$hi"
+        want="$(ch_local --query "SELECT count() FROM file('$f', Parquet) WHERE $key BETWEEN $lo AND $hi")"
+        s="$(create_staging "mgnify_$name" "mgnify_${name}_slice")"
+        if [ "$want" -gt 0 ]; then
+            local CH_INSERT_ARGS=(--min_insert_block_size_bytes 268435456 --max_insert_threads 1)
+            ch_insert_local "$s" "SELECT * FROM file('$f', Parquet) WHERE $key BETWEEN $lo AND $hi" || die "$unit: the insert failed"
+        fi
+        n="$(table_rows "$s")"
+        [ "$n" = "$want" ] || die "$unit: staged $n of $want rows"
+        ch_query "INSERT INTO \`$DB\`.mgnify_files VALUES ('$unit', toDateTime($modified), $n, now())"
+        append_from_staging "mgnify_$name" "$s"
+        log "$unit: $n rows"
+        lo=$((hi + 1))
+    done
+    n="$(table_rows "mgnify_$name")"
+    [ "$n" = "$src" ] || die "mgnify_$name holds $n rows, the file $src - a slice was moved in twice or not at all; compare the slices in mgnify_files"
+    ch_query "INSERT INTO \`$DB\`.mgnify_files VALUES ('mgy_$name.parquet', toDateTime($modified), $src, now())"
+    rm -f "$f"
+    log "mgnify_$name: $n rows"
+}
 
 mg_run() {
     local f name h modified src s n
@@ -25,6 +84,12 @@ mg_run() {
     done | sort -n | while IFS=$'\t' read -r _ name; do
         h="$(bio_head "$MG_BASE/mgy_$name.parquet")"; modified="${h%%$'\t'*}"
         if [ "$(ch_query "SELECT count() FROM \`$DB\`.mgnify_files FINAL WHERE file = 'mgy_$name.parquet' AND modified = toDateTime($modified)")" != 0 ]; then
+            continue
+        fi
+        local spec key=""
+        for spec in $MG_LOCAL; do [ "${spec%%:*}" = "$name" ] && key="${spec#*:}"; done
+        if [ -n "$key" ]; then
+            mg_local "$name" "$key" "$modified" "${h##*$'\t'}"
             continue
         fi
         src="$(ch_query "SELECT count() FROM url('$MG_BASE/mgy_$name.parquet', Parquet) SETTINGS $MG_HTTP")" || die "$name: could not count"
