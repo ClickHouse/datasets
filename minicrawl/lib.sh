@@ -90,13 +90,13 @@ cloud_check() {
         SELECT $MC_CHECKED FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$1") $MC_DEDUP) FORMAT TSV"
 }
 
-# local_check <table> <condition> -> the same over our table; not deduplicated, so a row copied
-# twice shows up rather than being hidden.
+# local_check <qualified table> <condition> -> the same over a table here (ours or a stage); not
+# deduplicated, so a row copied twice shows up rather than being hidden.
 local_check() {
-    ch_query "SELECT count(), sum(cityHash64(*)) FROM (SELECT $MC_CHECKED FROM \`$DB\`.\`$1\` WHERE $2) FORMAT TSV"
+    ch_query "SELECT count(), sum(cityHash64(*)) FROM (SELECT $MC_CHECKED FROM $1 WHERE $2) FORMAT TSV"
 }
 
-# cloud_copy_into <table> <condition>
+# cloud_copy_into <qualified table> <condition>
 # A row is about 225 KB uncompressed on average and pages run to 357 MiB, so blocks are sized by
 # bytes: a million-row default would be a quarter of a terabyte.
 #
@@ -135,5 +135,71 @@ cloud_copy_into() {
         --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
         | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
              --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
-             --query "INSERT INTO \`$DB\`.\`$1\` FORMAT Native"
+             --query "INSERT INTO $1 FORMAT Native"
+}
+
+# mc_load_range <tag> <condition> <want>: brings the source rows matching <condition> into our
+# table, in two phases, and returns 0 once our table matches <want> (cloud_check of it) there.
+#
+# STAGED, BECAUSE THE WRITER IS SHARED. Copying straight from Cloud into the table, as this did up
+# to 2026-12-03, failed 23 of 27 slices on a day the writer was also running the fineweb, cpp and
+# ethereum_logs loads: at ~150 GiB of RSS the overcommit tracker stops the largest query, and an
+# insert building a text index is the largest. Every failure left a partial range behind, and
+# clearing those ranges with one lightweight DELETE took 19 hours (38 slices, 2026-12-02/03). So:
+#
+#   copy:    the range streams from Cloud into a stage table on the local disk - plain MergeTree,
+#            no indexes, merges off - and is checked there against <want>. A Cloud memory cap
+#            (cloud_copy_into shrinks its blocks per attempt) or a dropped connection costs a
+#            re-copy onto local disk and nothing in our table.
+#   top-up:  one INSERT ... SELECT from the stage of the pairs our table does not hold in the
+#            range yet. A killed insert keeps the parts it committed, each of whole rows, and the
+#            next attempt adds the rest - so it is simply retried, and the partial ranges earlier
+#            runs left are completed rather than deleted.
+#
+# The top-up is only right if what is already there is right, which the final check establishes:
+# on a mismatch (rows of an older pick, or doubled) the range is cleared and inserted again.
+MC_STAGE_DB="${CLOUD_STAGE_DB:-cloud_stage}"
+mc_load_range() {
+    local tag="$1" cond="$2" want="$3" n got
+    local s="\`$MC_STAGE_DB\`.\`minicrawl_$tag\`" t="\`$DB\`.minicrawl" ok="$STATE_DIR/staged.d/$tag"
+    mkdir -p "$STATE_DIR/staged.d"
+    ch_query "CREATE DATABASE IF NOT EXISTS \`$MC_STAGE_DB\`" || return 1
+    if [ ! -e "$ok" ] || [ "$(ch_query "EXISTS TABLE $s")" != 1 ]; then
+        rm -f "$ok"
+        for n in 1 2 3; do
+            [ "$n" = 1 ] || { warn "$tag: staging attempt $((n - 1)) failed; retrying in 60 s"; sleep 60; }
+            ch_query "DROP TABLE IF EXISTS $s SYNC $DROP_LIMITS" || continue
+            ch_query "CREATE TABLE $s ENGINE = MergeTree ORDER BY (domain, date)
+                      SETTINGS disk = 'default', max_bytes_to_merge_at_max_space_in_pool = 1,
+                               max_bytes_to_merge_at_min_space_in_pool = 1
+                      EMPTY AS SELECT * FROM $t" || continue
+            cloud_copy_into "$s" "$cond" </dev/null || continue
+            got="$(local_check "$s" 1)"
+            [ "$got" = "$want" ] && { printf '%s\n' "$got" > "$ok"; break; }
+            warn "$tag: staged [$got], the source has [$want]"
+        done
+        [ -e "$ok" ] || { ch_query "DROP TABLE IF EXISTS $s SYNC $DROP_LIMITS"; return 1; }
+    fi
+    # Small read blocks: rows average 225 KB and run past a gigabyte, and the default 65,409-row
+    # block of a SELECT would be gigabytes before the insert squashes anything.
+    local insert="INSERT INTO $t SELECT * FROM $s
+        WHERE (domain, date) NOT IN (SELECT domain, date FROM $t WHERE $cond)
+        SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 64,
+                 min_insert_block_size_rows = 0, min_insert_block_size_bytes = ${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}"
+    for n in 1 2 3 4 5; do
+        ch_query "$insert" </dev/null && break
+        [ "$n" -lt 5 ] || { warn "$tag: the insert failed five times; the stage is kept for the next run"; return 1; }
+        warn "$tag: the insert failed (attempt $n); the next one adds what is missing, in $((n * 120)) s"
+        sleep $((n * 120))
+    done
+    got="$(local_check "$t" "$cond")"
+    if [ "$got" != "$want" ]; then
+        warn "$tag: our table holds [$got] after the top-up, the source [$want]; clearing the range and inserting it again"
+        ch_query "DELETE FROM $t WHERE $cond" --max_execution_time 0 </dev/null || return 1
+        ch_query "$insert" </dev/null || return 1
+        got="$(local_check "$t" "$cond")"
+        [ "$got" = "$want" ] || { warn "$tag: still [$got] against [$want]"; return 1; }
+    fi
+    ch_query "DROP TABLE IF EXISTS $s SYNC $DROP_LIMITS"
+    rm -f "$ok"
 }

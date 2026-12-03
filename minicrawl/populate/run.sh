@@ -31,19 +31,15 @@
 # and is ruinous: the source cannot prune on the second key column, so each day would read all
 # 18 TiB. The boundaries come from a deterministic sample and are cached.
 #
-# NO STAGING TABLE, against the usual rule for long inserts, and the reason is measured. A slice
-# staged and compacted before its move spent 29 minutes copying and then 2 h 6 min in
-# compact_staging: every merge rebuilds the text index of converted_content, and HTML split on
-# non-alphanumerics has an enormous vocabulary (one merge of 5.4 GiB took 16 minutes and 12 GiB).
-# Compaction bought nothing else - the source's own 6-day parts hold converted_content at 11.8:1,
-# so compression does not need a domain's days side by side. So slices insert straight into the
-# table, as lib/cloud-import.sh does for adsb, and the merges happen in the background at the
-# pool's pace instead of in front of each slice.
+# A slice goes through a stage on the local disk and is topped up into the table from there -
+# mc_load_range in lib.sh, which says why. Not the usual staging table moved in whole: that was
+# measured first, and a slice staged in our table's shape and compacted before its move spent
+# 29 minutes copying and then 2 h 6 min in compact_staging, every merge rebuilding the text index
+# of converted_content (HTML split on non-alphanumerics has an enormous vocabulary; one merge of
+# 5.4 GiB took 16 minutes and 12 GiB). The stage here has no index and never merges, and the
+# index is built once, by the insert into the table.
 #
-# What staging gave - a failure leaves nothing behind - comes from the same two phases as
-# cloud_copy: a slice is marked done only after its range here matches the source by count and
-# hash, and before any copying starts, every unmarked slice that holds rows (an interrupted run)
-# has its range cleared with a lightweight DELETE, serially, with nothing else writing. The
+# A slice is marked done only after its range here matches the source by count and hash. The
 # ranges are disjoint, so a slice's check sees only its own rows.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
@@ -90,36 +86,19 @@ load_slice() {
     want="$(cloud_check "$cond")" || { warn "slice $i: could not check the source"; return 1; }
     if [ "$(cut -f1 <<<"$want")" = 0 ]; then touch "$marks/$i"; log "slice $i: empty"; return 0; fi
     log "slice $i/$N: copying $(printf "%'d" "$(cut -f1 <<<"$want")") rows"
-    cloud_copy_into minicrawl "$cond" \
-        || { warn "slice $i: the copy failed; its range is cleared and copied again on the next run"; return 1; }
-    got="$(local_check minicrawl "$cond")"
-    [ "$got" = "$want" ] || { warn "slice $i: copied [$got], the source has [$want]; cleared and copied again on the next run"; return 1; }
+    mc_load_range "s$i" "$cond" "$want" \
+        || { warn "slice $i: not loaded; the next run picks it up where this one stopped"; return 1; }
     touch "$marks/$i"
-    log "slice $i/$N: done, $(printf "%'d" "$(cut -f1 <<<"$got")") rows"
+    log "slice $i/$N: done, $(printf "%'d" "$(cut -f1 <<<"$want")") rows"
 }
 
-# Repair, before anything writes, and in ONE statement. A lightweight DELETE is a mutation over
-# every part that overlaps its range, and on this disk rewriting a part costs a CopyObject per
-# file (~0.3 s each, ~250 files); once merges have mixed the slices, every range overlaps most of
-# the table's parts. Fifteen separate DELETEs after the 2026-11-27 interruption would each have
-# walked the same few hundred parts; one DELETE over the union walks them once.
-pending=(); dirty=()
+# No repair phase. Until 2026-12-03 every unmarked slice holding rows was cleared with a DELETE
+# before anything else started (19 hours for 38 slices the last time); mc_load_range now tops a
+# partial range up instead, and clears a range only if what is there does not check out.
+pending=()
 for (( i = 0; i < N; i++ )); do
-    [ ! -e "$marks/$i" ] || continue
-    pending+=("$i")
-    got="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $(slice_cond "$i")")"
-    [ "${got:-0}" != 0 ] || continue
-    warn "slice $i: $got rows left by an interrupted run, clearing before the copy starts"
-    dirty+=("($(slice_cond "$i"))")
+    [ -e "$marks/$i" ] || pending+=("$i")
 done
-if [ ${#dirty[@]} -gt 0 ]; then
-    union="$(printf '%s OR ' "${dirty[@]}")"; union="${union% OR }"
-    log "clearing ${#dirty[@]} interrupted slices in one DELETE"
-    ch_query "DELETE FROM \`$DB\`.minicrawl WHERE $union" --max_execution_time 0 \
-        || die "could not clear the interrupted slices"
-    left="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $union")"
-    [ "$left" = 0 ] || die "$left rows of interrupted slices are still there after the DELETE"
-fi
 
 # MINICRAWL_ONLY=<i> loads that one slice and stops: a smoke test of the whole path on 1/N of the data.
 if [ -n "${MINICRAWL_ONLY:-}" ]; then
@@ -166,6 +145,6 @@ done_n="$(find "$marks" -type f | wc -l)"
 [ "$done_n" = "$N" ] || die "$done_n of $N slices are done; re-run to continue"
 
 want="$(cloud_check "date <= '$CUTOFF'")" || die "could not check the source"
-got="$(local_check minicrawl "date <= '$CUTOFF'")"
+got="$(local_check "\`$DB\`.minicrawl" "date <= '$CUTOFF'")"
 [ "$got" = "$want" ] || die "the table has [$got], the source [$want]"
 log "done: $(printf "%'d" "$(cut -f1 <<<"$got")") rows up to $CUTOFF, count and hash equal to the source"
