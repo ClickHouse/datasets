@@ -117,6 +117,9 @@ package carries its license in `/usr/share/doc/<package>/copyright`, which is it
 
 ## Example queries
 
+Queries 07 to 14 draw pictures: they end in `FORMAT PNG` (13 is an animated PNG), so redirect
+the client's output to a file, as each one's first comment shows.
+
 | | |
 |---|---|
 | `01_every_setuid_binary_in_debian.sql` | the privileged programs of a default install |
@@ -125,3 +128,11 @@ package carries its license in `/usr/share/doc/<package>/copyright`, which is it
 | `04_the_same_bytes_in_many_packages.sql` | identical files shipped by the most packages |
 | `05_maintainer_scripts_that_touch_the_network.sql` | install scripts that call wget or curl |
 | `06_from_source_to_binary.sql` | source lines in, installed bytes out, joined to `debian` |
+| `07_a_binary_byte_by_byte.sql` | `/usr/bin/ls` as an image, one pixel per byte, coloured by byte class |
+| `08_the_same_binary_on_a_hilbert_curve.sql` | the same, along a Hilbert curve so each section is one region |
+| `09_entropy_on_a_hilbert_curve.sql` | busybox coloured by the entropy of each 64-byte block |
+| `10_trigrams_as_colours.sql` | each overlapping byte trigram painted as its own RGB colour |
+| `11_trigrams_on_a_hilbert_curve.sql` | the trigram colours along a Hilbert curve |
+| `12_digram_fingerprints.sql` | byte-pair dot plots of x86-64 and AArch64 libc, a JPEG and the GPL |
+| `13_trigram_cloud.sql` | libc's trigrams as a rotating 3-D point cloud, an animated PNG |
+| `14_instruction_sets_by_their_bytes.sql` | byte histograms of 512 programs for eight ISAs, one row each |
