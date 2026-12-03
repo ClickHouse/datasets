@@ -103,8 +103,21 @@ oc_insert_batch() {
 oc_check_meta() {
     local source="$1" dir="$2" bad
     [ -d "$dir" ] || return 0
+    # system.txt of slab_trajectories: only the system ids (a bare slab has no adsorption reference),
+    # one per trajectory - they must be exactly the systems loaded from that archive.
+    if [ -f "$dir/system.txt" ] && ! head -1 "$dir/system.txt" | grep -q ,; then
+        ch_query "SELECT DISTINCT system_id FROM \`$DB\`.open_catalyst_frames WHERE source = '$source' FORMAT TSV" > "$dir/loaded.tsv" \
+            || die "$source: could not read the loaded systems"
+        bad="$(clickhouse local --query "
+            SELECT (SELECT count() FROM file('$dir/system.txt', LineAsString, 'id String') WHERE id NOT IN
+                        (SELECT id FROM file('$dir/loaded.tsv', TSV, 'id String')))
+                 + abs((SELECT uniqExact(id) FROM file('$dir/system.txt', LineAsString, 'id String'))
+                       - (SELECT count() FROM file('$dir/loaded.tsv', TSV, 'id String')))")" \
+            || die "$source: could not check system.txt"
+        [ "$bad" = 0 ] || die "$source: system.txt and the loaded systems differ ($bad)"
+        log "$source: system.txt lists exactly the loaded systems ($(grep -c . "$dir/system.txt"))"
     # system.txt: system_id,reference_energy - the oc20_ref.pkl numbers open_catalyst_systems holds.
-    if [ -f "$dir/system.txt" ]; then
+    elif [ -f "$dir/system.txt" ]; then
         ch_query "SELECT system_id, reference_energy FROM \`$DB\`.open_catalyst_systems
                   WHERE project = 'OC20' AND reference_energy IS NOT NULL FORMAT TSV" > "$dir/ref.tsv" \
             || die "$source: could not read the reference energies"
