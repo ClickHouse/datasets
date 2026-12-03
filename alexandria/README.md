@@ -46,6 +46,9 @@ The "complete database" downloads at
 bzip2'd JSON under `https://alexandria.icams.rub.de/data/{pbe/<release>,pbe_2d,pbe_1d,pbesol,scan}/`,
 each file one object holding a list of pymatgen `ComputedStructureEntry` records (100,000 per file).
 The newest dated directory under `data/pbe/` is the current PBE release; older ones are not loaded.
+PBEsol and SCAN were computed from an older PBE release: 6,446 of their 415,419 ids (the same ones
+in both) are no longer in the current PBE set, so a join to PBE loses 1.55% of them. One 2D entry
+(a Rb monolayer in `alexandria_2d_000`) has an empty `material_id` in the source; it is kept.
 
 Not loaded: the geometry-optimisation trajectories (`data/geo_opt_paths/`, 136 GB of bzip2 — every
 ionic step of every relaxation, a separate machine-learning training set), the convex-hull-only
