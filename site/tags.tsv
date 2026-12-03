@@ -8,6 +8,7 @@ ais	transport,geo,osint
 alexandria	science,materials
 alphafold	science,biology
 amazon_reviews	reviews,text
+amcsd	science,materials,minerals
 amplab	benchmark,synthetic
 anime_offline_database	media
 ao3	media

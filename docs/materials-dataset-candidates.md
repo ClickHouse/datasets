@@ -26,6 +26,7 @@ first probe on 2026-11-11 had found Materials Project (API key), JARVIS (figshar
 | [`georoc`](../georoc/) | GEOROC (DIGIS) precompiled files on GRO.data | one rock or mineral analysis; long table of values | ~5 M samples, 50-60 M values (estimated) | CC BY-SA 4.0 |
 | [`earthchem`](../earthchem/) | PetDB 2.0 search API | one PetDB analysis; long table of values | ~756 k analyses, 7.3 M values (estimated) | varying CC, redistribution with citation |
 | [`aflow`](../aflow/) | AFLOW AFLUX API | one AFLOW entry, all 209 properties | 2.98 M entries | non-commercial (see below) |
+| [`amcsd`](../amcsd/) | AMCSD cif.zip + dif.zip, saved by hand (rruff.net CAPTCHA) | one CIF; one computed powder pattern | 22,030 CIFs, 21,611 patterns | none stated, citation asked |
 
 Each dataset's README carries the detail. The findings worth knowing up front:
 
@@ -84,10 +85,6 @@ CC license and silent on redistribution; added under the NC policy with `LICENSE
 
 ## Probed and not added
 
-- **AMCSD** (American Mineralogist Crystal Structure Database, 21,720 CIFs). No license stated,
-  only a citation request. Its host has moved to rruff.net, which since about October 2026 answers
-  every automated client with a reCAPTCHA page (HTTP 403). A loader was built (PR #74) with an
-  Internet Archive fallback; dropped by decision on 2026-12-03 rather than loaded from Wayback.
 - **RRUFF** (Raman, infrared, powder XRD, microprobe, IMA mineral list): behind the same rruff.net
   reCAPTCHA; the old hosts rruff.info and rruff.geo.arizona.edu are offline. Wayback has only the
   powder-XRD zips. The only explicit terms cover reference PDFs and require permission for
