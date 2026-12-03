@@ -49,9 +49,14 @@ assert_query "tor_exit_lists: each month holds as many hourly lists as its archi
 # A descriptor in two neighbouring archives is kept once, so an archive may contribute fewer rows
 # than it staged, never more, and never far fewer than it has files: 5.5% of 2026-10 overlapped
 # its neighbours. Staged, not files, is the upper bound: a file can hold many descriptors (one in
-# 2026-04 holds 320,861, so that archive stages 851,207 rows from 530,412 files).
+# 2026-04 holds 320,861, so that archive stages 851,207 rows from 530,412 files). The lower bound
+# is for finished months only: CollecTor files a descriptor by the month it collected it, and early
+# in a month most of what it has collected was published the month before and is already loaded
+# from that archive - on 2026-12-03 the 2026-12 archive held 55,585 descriptors, 34,575 of them
+# published 2026-11-25..30 and present from 2026-11, so it contributed 38% of its files.
 assert_query "tor_server_descriptors: every archive contributed its files, less overlap with its neighbours" "
-    SELECT countIf(present > staged OR present < files * 0.8) = 0 FROM ($LATEST) WHERE tbl = 'tor_server_descriptors'"
+    SELECT countIf(present > staged OR (present < files * 0.8 AND month < toStartOfMonth(today()))) = 0
+    FROM ($LATEST) WHERE tbl = 'tor_server_descriptors'"
 
 # No row twice. Each of these is the natural key the update's anti-join relies on.
 assert_unique tor_consensus_entries "fingerprint, valid_after"
@@ -82,12 +87,13 @@ assert_query "the last 30 days have an hourly consensus for at least 95% of hour
 assert_query "fingerprints and digests are 40 hex digits" "
     SELECT countIf(NOT match(fingerprint, '^[0-9A-F]{40}\$') OR NOT match(descriptor_digest, '^[0-9A-F]{40}\$')) = 0
     FROM \`$DB\`.tor_consensus_entries WHERE valid_after >= now() - INTERVAL 40 DAY"
-# A consensus with no signatures is a truncated copy in CollecTor (one known: 2020-11-23 06:00,
-# 2,300 relays); more than a handful means the footer parse is wrong.
+# A consensus with no signatures is a truncated copy in CollecTor (two known: 2020-11-23 06:00,
+# 2,300 relays, and 2026-01-29 10:00, 136); more than a handful means the footer parse is wrong.
 assert_query "truncated consensuses (no signatures) are rare" "
     SELECT countIf(signatures = 0) <= 10 FROM \`$DB\`.tor_consensuses"
-assert_query "every consensus since 2009 lists at least 1,000 relays" "
-    SELECT countIf(relays < 1000) = 0 FROM \`$DB\`.tor_consensuses WHERE valid_after >= '2009-01-01'"
+# Signed ones: a truncated copy lists what it kept (2026-01-29 10:00 has 136 relays).
+assert_query "every signed consensus since 2009 lists at least 1,000 relays" "
+    SELECT countIf(relays < 1000) = 0 FROM \`$DB\`.tor_consensuses WHERE valid_after >= '2009-01-01' AND signatures > 0"
 # Not all: 35 of the 641 consensuses of 2026-11 (consensus method 38) have a directory footer
 # with no bandwidth-weights line in the source itself.
 assert_query "nearly every consensus since 2012 has bandwidth weights" "
