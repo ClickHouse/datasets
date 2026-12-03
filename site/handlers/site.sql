@@ -270,15 +270,23 @@ WITH
         FROM datasets.site_datasets AS d FINAL
         LEFT JOIN __STARS__ AS k ON k.dataset = d.name
         WHERE d.name = {ds:String}
-    )
--- The name is substituted first and everywhere (it appears in the title and the heading),
+    ),
+    ifNull((SELECT any(title) FROM datasets.site_datasets FINAL WHERE name = {ds:String}), '')
+        AS page_title
+-- The <title> is the name and the README's title, as "cpp: C and C++ on GitHub - ...", so a
+-- tab, a bookmark or a search result says what the dataset is. It goes in first, as a README
+-- title is entitled to contain __NAME__; escaped, being text inside an element. A dataset with
+-- no row (or an empty title) gets the bare name.
+-- The name is substituted next and everywhere (it appears in the heading),
 -- the data last - the README in that data may itself contain the text __NAME__.
 --
 -- The page object is three queries stitched together: the dataset's own row, its tables and its
 -- examples. Stitching the JSON rather than building one nested value keeps each part a plain,
 -- readable SELECT.
-SELECT replaceOne(replaceAll(replaceAll(
+SELECT replaceOne(replaceAll(replaceAll(replaceOne(
            tpl,
+           '__TITLE__', encodeXMLComponent(concat({ds:String}, if(page_title = '', '',
+                                                     concat(': ', page_title))))),
            '__V__',    ver),
            '__NAME__', {ds:String}),
            '__DATA__',
