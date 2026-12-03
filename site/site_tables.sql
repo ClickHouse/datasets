@@ -29,4 +29,7 @@ ATTACH TABLE datasets.site_tables UUID 'e195105b-2ed4-50d2-a93c-00fc467a652b'
 )
 ENGINE = ReplacingMergeTree(loaded_at)
 ORDER BY (dataset, name)
-SETTINGS disk = 'datasets', refresh_parts_interval = 300;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300,
+    -- The prune is a DELETE mutation, which by default waits for 20 free merge slots; on a busy
+    -- writer that was 40 minutes and a failed populate (2026-12-03). These tables are tiny.
+    number_of_free_entries_in_pool_to_execute_mutation = 0;
