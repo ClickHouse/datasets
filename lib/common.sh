@@ -596,7 +596,11 @@ replace_from_staging() {
         grep -qx "$p" <<<"$new" || ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p' $DROP_LIMITS"
     done
     # Asynchronous drop: removing the objects of a big table can take a long time.
-    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    # With the size exemption: in copy mode REPLACE PARTITION leaves the staging table as full as
+    # the table it was copied into, and a staging table over 50 GB is otherwise refused (code 359)
+    # after the swap has happened - which is how debian_binary's weekly update of 2026-12-03 died
+    # with debian_binary_files replaced and debian_binary_packages not, 212 GB of staging left.
+    ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
 }
 
 # resume_staging <table> <keys file: key<TAB>version per line>
