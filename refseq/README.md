@@ -31,7 +31,7 @@ The release flat files at [ftp.ncbi.nlm.nih.gov/refseq/release/complete](https:/
 monitor checks each table against the accession counts and total lengths in the release's own
 statistics file.
 
-## Licence
+## License
 
 Public domain (NCBI places no restrictions on the use or distribution of RefSeq).
 

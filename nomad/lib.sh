@@ -21,7 +21,7 @@
 # 3) shards in flight means three requests at a time. A 401/403/429 raises a marker that stops
 # every worker without another request, and the run dies.
 #
-# Licence: CC BY 4.0 for all data published in NOMAD (https://nomad-lab.eu/nomad-lab/terms.html).
+# License: CC BY 4.0 for all data published in NOMAD (https://nomad-lab.eu/nomad-lab/terms.html).
 
 export NOMAD_API="${NOMAD_API:-https://nomad-lab.eu/prod/v1/api/v1}"
 NOMAD_UA="ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/datasets)"

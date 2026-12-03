@@ -23,7 +23,7 @@ exports; the release number from Reactome's content service. Not loaded: the phy
 variants of the mappings, complex participants, IntAct interactions and the cross-mappings to
 PubMed, OMIM and GO.
 
-## Licence
+## License
 
 CC0 (reactome.org/license). Cite Milacic et al., *The Reactome Pathway Knowledgebase 2024*,
 Nucleic Acids Research.

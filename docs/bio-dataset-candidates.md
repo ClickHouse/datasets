@@ -1,7 +1,7 @@
 # Genomics, sequence, protein and pathogen datasets we don't have yet
 
 A survey, probed 2026-11-26/27 from this machine: sizes come from HEAD requests, FTP/S3/GCS
-listings and parquet footers (`count()` via `clickhouse-local` with `NOSIGN`), licences are quoted
+listings and parquet footers (`count()` via `clickhouse-local` with `NOSIGN`), licenses are quoted
 from the source's own page. **Nothing below has been downloaded or parsed**, so a row count marked
 *(est.)* is an estimate and one marked *(stated)* comes from the source's release notes. It extends
 the 2026-11-11 pass that covered PubChem (since loaded), UniProt, ClinVar, dbSNP, PDB, AlphaFold,
@@ -13,20 +13,20 @@ the sequences), `covid19` (Google's epidemiology table), and biodiversity observ
 `inaturalist`, `birds`, `movebank`, mostly unloaded). There is **no sequence data, no human
 variation, no protein, no expression and no pathogen surveillance** at all.
 
-Licences: NCBI's policy covers everything from NCBI below - *"NCBI itself places no restrictions on
+Licenses: NCBI's policy covers everything from NCBI below - *"NCBI itself places no restrictions on
 the use or distribution of the data contained therein"*, with the caveat that submitters may claim
-IP (this matters mainly for GenBank's patent division). Since 2026-11-27 an NC licence is not a
-reason to skip: such data is catalogued and redistributed under its own terms, with the licence
+IP (this matters mainly for GenBank's patent division). Since 2026-11-27 an NC license is not a
+reason to skip: such data is catalogued and redistributed under its own terms, with the license
 shipped in the dataset directory (as for OONI).
 
 ## Tier 1 - recommended, a direct load
 
-| Dataset | Source | Size | Rows | Licence |
+| Dataset | Source | Size | Rows | License |
 |---|---|---|---|---|
 | **NCBI Virus** sequence metadata | `ftp.ncbi.nlm.nih.gov/genomes/Viruses/AllNuclMetadata/AllNuclMetadata.csv.zst` | 203 MB | 15.2 M (Datasets API count for taxon 10239) | NCBI |
 | ... and the sequences | `genomes/Viruses/AllNucleotide/AllNucleotide.fa.zst`, header = bare accession | 6.2 GiB (279 GiB raw) | 15.2 M | NCBI |
 | **SRA run metadata** | `s3://sra-pub-metadata-us-east-1/sra/metadata/` - 30 parquet files, rewritten daily | 14.1 GB | **45,566,977** (counted) | NCBI / NIH GDS |
-| **Logan** assembly stats for all of SRA | `s3://logan-pub/stats/logan-seqstats-contigs-v1.2.parquet` | 2.0 GB | **38,124,741** (counted) | AWS registry: NCBI policy (repo has no licence file) |
+| **Logan** assembly stats for all of SRA | `s3://logan-pub/stats/logan-seqstats-contigs-v1.2.parquet` | 2.0 GB | **38,124,741** (counted) | AWS registry: NCBI policy (repo has no license file) |
 | **gnomAD v4.1** sites | `s3://gnomad-public-us-east-1/release/4.1.1/vcf/{exomes,genomes}/` + constraint, SV, CNV | 186 + 527 GiB VCF | ~183 M exome + ~760-850 M genome variants (est.) | CC0 |
 | **AlphaFold DB v6** metadata | `ftp.ebi.ac.uk/pub/databases/alphafold/release/metadata/gdm_2025_09.csv` (+ `atbc_2026_02.csv` etc.) | 95 GB CSV | 241,070,489 (stated) | CC BY 4.0 |
 | **ESM Metagenomic Atlas** metadata | `dl.fbaipublicfiles.com/esmatlas/v2023_02/metadata-rc2.parquet` | 16.9 GB | 773,846,840 (stated) | CC BY 4.0, "academic and commercial use" |
@@ -46,7 +46,7 @@ Notes:
 - **Nextstrain** `data.nextstrain.org/files/ncov/open/metadata.tsv.zst` (954 MB) and
   `nextclade.tsv.zst` (2.42 GB) are the curated, Pango-lineage-annotated view of the same
   SARS-CoV-2 GenBank records, refreshed daily; small per-pathogen metadata exists for mpox, H3N2,
-  H5N1, dengue, measles and zika. No licence is stated on the files; the open set is GenBank + RKI
+  H5N1, dengue, measles and zika. No license is stated on the files; the open set is GenBank + RKI
   (GISAID data is withheld). Good as a companion to NCBI Virus, not instead of it.
 - **SRA** is the metadata layer over ~87 petabases of reads: one row per run with organism, assay,
   platform, library fields, sizes, country and a BioSample `attributes` array. `s3()` reads it
@@ -65,9 +65,9 @@ Notes:
 
 ## Tier 2 - worth adding, needs a schema decision or a large load
 
-| Dataset | Source | Size | Rows | Licence / catch |
+| Dataset | Source | Size | Rows | License / catch |
 |---|---|---|---|---|
-| **1000 Genomes 30x** phased panel | EBI FTP `1000G_2504_high_coverage/.../20220422_3202_phased_SNV_INDEL_SV/` (the `s3://1000genomes` copies are **0-byte placeholders**) | 33 GB | ~73 M variants x 3,202 samples = 234 B genotypes | "available without embargo"; no formal licence file |
+| **1000 Genomes 30x** phased panel | EBI FTP `1000G_2504_high_coverage/.../20220422_3202_phased_SNV_INDEL_SV/` (the `s3://1000genomes` copies are **0-byte placeholders**) | 33 GB | ~73 M variants x 3,202 samples = 234 B genotypes | "available without embargo"; no formal license file |
 | **MGnify** proteins 2026_07 | `ftp.ebi.ac.uk/pub/databases/metagenomics/peptide_database/current_release/` parquet | ~2 TB total; clusters 11 GB, biomes 24 GB, counts 22 GB | 5.74 B proteins (stated) | CC0 |
 | **UniRef 50/90/100**, UniParc, idmapping | `ftp.uniprot.org/pub/databases/uniprot/uniref/`, `.../uniparc/` | 9 + 33 + 63 GB; UniParc 244 GiB FASTA / 700 GiB XML; idmapping 6.3 GB | 41 M / 126 M / 227 M clusters; UniParc 1.26 B | CC BY 4.0 |
 | **CELLxGENE Census** cell metadata | `s3://cellxgene-census-public-us-west-2/cell-census/2025-11-08/` | obs 4.3 + 1.2 GB | ~218 M cells (162 M human) | CC BY; TileDB-SOMA, needs `tiledbsoma` to read - no parquet |
@@ -76,7 +76,7 @@ Notes:
 | **GenBank** release 274 | `ftp.ncbi.nlm.nih.gov/genbank/`, 9,613 `*.seq.gz` | 3.74 TiB | 270 M records, 9.38 Tbases (+6.74 B WGS/TSA records separately) | NCBI; patent division has IP caveat; flat files need a parser |
 | **RefSeq** release 238 | `refseq/release/complete/` | protein 101 GiB + RNA 49 GiB (genomic 1.84 TiB) | 514.5 M proteins, 88.3 M RNA, 64.9 M genomic | NCBI |
 | **Ensembl 116 / GENCODE 50** annotation | `ftp.ensembl.org/pub/release-116/gtf/homo_sapiens/`, `gencode.v50.annotation.gtf.gz` | 135 + 119 MB | millions of features | Ensembl: "no restrictions"; GENCODE statement not found |
-| **GTEx v10** expression | `gs://adult-gtex/bulk-gex/v10/rna-seq/` gene TPM 2.1 GiB; eQTL/sQTL 4.3 GiB | 39 GiB | 59 k genes x 19.6 k samples = 1.2 B (est.) | **no licence text found** - confirm first; genotypes are dbGaP (out) |
+| **GTEx v10** expression | `gs://adult-gtex/bulk-gex/v10/rna-seq/` gene TPM 2.1 GiB; eQTL/sQTL 4.3 GiB | 39 GiB | 59 k genes x 19.6 k samples = 1.2 B (est.) | **no license text found** - confirm first; genotypes are dbGaP (out) |
 | **GTDB** R232 | `data.gtdb.ecogenomic.org/releases/latest/bac120_metadata.tsv.gz` | 276 MB | 901,341 genomes | CC BY-SA 4.0; overlaps `ncbi_genomes` |
 | Reactome, Rhea, BioGRID | `reactome.org/download/current/`, `ftp.expasy.org/databases/rhea/tsv/`, `BIOGRID-ALL-LATEST.tab3.zip` | small (118 MB for BioGRID) | millions | CC0 / CC BY 4.0 / MIT |
 
@@ -96,15 +96,15 @@ ancestries as columns for Pan-UKB; for 1000 Genomes either a variants table with
 - **FinnGen R12/R13** (`gs://finngen-public-data-r13/summary_stats/`, 1.81 TiB, ~53 B rows): "freely
   used" but "not intended to serve as a basis for product development"; no redistribution grant.
 - **GWAS Catalog full summary statistics**: 162,542 harmonised files, ~52 TiB (est.), ~1-2 T rows;
-  CC0 unless the study page says otherwise - would need per-study licence checks.
+  CC0 unless the study page says otherwise - would need per-study license checks.
 - **HPRC release 2** (`s3://human-pangenomics`, CC0): 465 assemblies; graph-decomposed VCFs 7 GiB.
 - **UCSC hg38** `goldenPath/hg38/database/`: 2,960 tables, 165 GiB; mixed provenance, take only
   UCSC-computed tables (rmsk, simpleRepeat, cpgIslandExt, chains).
 - **Pfam 39** regions (7.9 GB, CC0; overlaps InterPro), **Rfam 15.1** (120 MB, CC0).
 - **NCBI GEO** RNA-seq counts (`geo/rnaseq_counts/`, ~25 GB, ~30 k series); no bulk metadata dump
   (GEOmetadb stopped 2024-03).
-- **IntAct** (11.6 GB MITAB), **WikiPathways**: licence statement not verified.
-- **BV-BRC**: 17.1 M genomes, 18.0 M AMR rows via API; FTP timed out from here, licence not
+- **IntAct** (11.6 GB MITAB), **WikiPathways**: license statement not verified.
+- **BV-BRC**: 17.1 M genomes, 18.0 M AMR rows via API; FTP timed out from here, license not
   verified, much of the AMR is model predictions.
 
 ## Non-commercial - publishable under their own terms

@@ -29,8 +29,8 @@ assert_query "no unit was recorded twice" "
 
 # LICENSING. Day-ahead prices are CC BY only for the zones Bundesnetzagentur republishes; for the
 # rest the source states "private and internal use only ... external or commercial purposes is
-# expressly prohibited". Nothing with that licence may be in a table this collection publishes,
-# and this is the check that says so. It reads the licence the source itself returned, stored in
+# expressly prohibited". Nothing with that license may be in a table this collection publishes,
+# and this is the check that says so. It reads the license the source itself returned, stored in
 # energy_charts_series, rather than a list written here.
 assert_query "every published price zone is licensed CC BY" "
     SELECT countIf(license NOT LIKE 'CC BY%') = 0

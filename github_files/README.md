@@ -8,7 +8,7 @@ UTF-8, and the bytes themselves. 472 TiB of file content: 9.03 billion text file
   copied unit by unit and checked against it by count and content hash
 - Coverage: 10,912,921,624 files
 - Updates: none; a fixed snapshot, with no upstream to reload it from
-- License: each file keeps the licence of its repository, which this table does not record
+- License: each file keeps the license of its repository, which this table does not record
 
 ## Tables
 

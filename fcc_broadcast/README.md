@@ -17,7 +17,7 @@ call sign histories, AM tower arrays and directional antenna patterns. The two j
   column descriptions from the FCC's
   [Engineering Data Description](https://transition.fcc.gov/Bureaus/MB/Databases/cdbs/_Engineering_Data_Description.pdf)
 - Updates: the directory weekly (Wednesdays); CDBS never - it is frozen
-- License: US Government work. The FCC states no licence for either source; works of the US
+- License: US Government work. The FCC states no license for either source; works of the US
   federal government are not subject to copyright in the United States (17 U.S.C. § 105), and
   broadcast licensing records are public by statute.
 
@@ -28,7 +28,7 @@ call sign histories, AM tower arrays and directional antenna patterns. The two j
 | `fcc_broadcast_facilities` | ~19,000 (18,991 listed on 2026-11-28) | the live directory: one station, as it stands this week |
 | `fcc_broadcast_facility_snapshots` | 1 per week | ledger of the directory harvests |
 | `fcc_broadcast_cdbs_facility` | 109,812 | every facility CDBS knew, alive or dead |
-| `fcc_broadcast_cdbs_application` | 1,124,480 | every application: permits, licences, renewals, sales |
+| `fcc_broadcast_cdbs_application` | 1,124,480 | every application: permits, licenses, renewals, sales |
 | `fcc_broadcast_cdbs_app_tracking` | 981,090 | the status and dates of each application |
 | `fcc_broadcast_cdbs_call_sign_history` | 147,764 | every call sign each facility has had |
 | `fcc_broadcast_cdbs_frn_history` | 139,580 | which FCC Registration Number held each facility, and when |
@@ -63,14 +63,14 @@ republished in bulk behind an anonymous SQL endpoint.
 | licensee names that may be a person's | see below |
 
 **The licensee's name** in the live directory is kept when it plainly names an organisation and
-withheld otherwise. A broadcast licence can be held by an individual, and about a quarter of the
+withheld otherwise. A broadcast license can be held by an individual, and about a quarter of the
 licensees in CDBS are. The rule, in `lib.sh`: keep a name carrying a legal form (LLC, Inc., Corp.),
 a public body (University, County, Board), a church or ministry, or the trade itself
 (Broadcasting, Media, Radio), unless it also carries a word that marks a person acting in a
 capacity (d/b/a, Estate of, Receiver, Trustee). Against the 49,945 licensee parties in CDBS it
 keeps 38,081 and withholds 11,864. It errs the safe way: some organisations ("WNET", "CSN
 International") are withheld too. `licensee_withheld = 1` says a name exists and is not shown; the
-licensee's city and state, the licence and the station are all still there. `frn_history` and
+licensee's city and state, the license and the station are all still there. `frn_history` and
 `ownership_report.lic_frn` carry the FCC Registration Number, an opaque per-entity id, so "which
 stations changed hands" is answerable without names.
 

@@ -38,7 +38,7 @@ and much larger archive — but their ids, sizes and dates are, and an image is 
 `https://covers.openlibrary.org/b/id/<id>-L.jpg`. The scanned books' text is not part of Open
 Library's catalogue either; `ocaid` names the Internet Archive item that holds a scan.
 
-## Licence
+## License
 
 Open Library's data is dedicated to the public domain under
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The Wikidata entities are CC0 as well.

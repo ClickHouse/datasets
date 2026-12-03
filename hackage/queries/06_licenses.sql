@@ -1,6 +1,6 @@
 -- What Hackage is licensed under, and the migration that is still half-finished.
 --
--- Cabal used to have its own small list of licence names - `BSD3`, `GPL-3`, `PublicDomain` -
+-- Cabal used to have its own small list of license names - `BSD3`, `GPL-3`, `PublicDomain` -
 -- and in 2017 it moved to SPDX identifiers, where the same three are `BSD-3-Clause`,
 -- `GPL-3.0-only` and `CC0-1.0`. Nothing rewrote the packages already published, so the archive
 -- holds both spellings and will for as long as it exists. The `spdx` column below groups them.

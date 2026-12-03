@@ -15,8 +15,8 @@ paid for, and it is in here as a table you can join to.
 - Coverage: **all fifty chunks**, 10,000,000,000 base vectors, plus the 99 M training split,
   the query set and all sixteen ground-truth files
 - Updates: none. A published artefact
-- Licence: derived from the **Creative Commons** subset of YFCC100M; the descriptors are
-  numbers computed from those images and Meta publishes them for open download. No licence is
+- License: derived from the **Creative Commons** subset of YFCC100M; the descriptors are
+  numbers computed from those images and Meta publishes them for open download. No license is
   stated on the files themselves
 
 ## Tables

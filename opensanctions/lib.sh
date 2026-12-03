@@ -3,8 +3,8 @@
 #
 # https://www.opensanctions.org - CC BY-NC 4.0: "The data is licensed under the terms of
 # Creative Commons 4.0 Attribution NonCommercial" (footer of every page, linking
-# https://creativecommons.org/licenses/by-nc/4.0/). Businesses need a commercial licence from
-# OpenSanctions to use it; this collection redistributes it under the same terms, and the licence
+# https://creativecommons.org/licenses/by-nc/4.0/). Businesses need a commercial license from
+# OpenSanctions to use it; this collection redistributes it under the same terms, and the license
 # text is in opensanctions/LICENSE-opensanctions.txt.
 #
 # The `default` collection - everything OpenSanctions considers fit for screening or

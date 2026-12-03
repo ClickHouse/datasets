@@ -16,7 +16,7 @@ The USGS National Minerals Information Center's historical statistics, one numbe
   — one `.xlsx` per commodity, linked from those pages
 - Rows: **~137 k** values from 136 worksheets; 98 workbooks, 5 MB, a few minutes to load
 - Updates: monthly full reload (the USGS revises a few workbooks a year, each under a new file name)
-- Licence: **public domain** (works of the United States government)
+- License: **public domain** (works of the United States government)
 
 ## Tables
 

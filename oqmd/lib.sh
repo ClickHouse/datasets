@@ -1,6 +1,6 @@
 # OQMD, the Open Quantum Materials Database (Wolverton group, Northwestern): the full MySQL dump of
 # the qmpy database, https://oqmd.org/download/ -> https://static.oqmd.org/static/downloads/
-# qmdb__v<major>_<minor>__<MMYYYY>.sql.gz. Licence: CC BY 4.0 (the download page).
+# qmdb__v<major>_<minor>__<MMYYYY>.sql.gz. License: CC BY 4.0 (the download page).
 #
 # No MySQL server is involved. The dump is read once, `split.awk` cuts it at mysqldump's
 # "-- Table structure for table" comments into one zstd file per wanted table, and each file is read

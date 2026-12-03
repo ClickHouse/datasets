@@ -4,7 +4,7 @@
 --     SELECT toYear(time) AS y, countIf(price < 0) AS negative_hours, round(min(price)) AS floor
 --     FROM datasets.energy_charts_price WHERE bidding_zone = 'DE-LU' GROUP BY y ORDER BY y
 --
--- Not every zone is here, and that is a licence question. The API returns a `license` field with
+-- Not every zone is here, and that is a license question. The API returns a `license` field with
 -- every price response, and for most bidding zones it reads:
 --
 --     "The data provided herein is for private and internal use only. The utilization of any
@@ -14,7 +14,7 @@
 -- That is EPEX SPOT's terms coming through, and it rules those zones out of a public dataset. For
 -- the zones Bundesnetzagentur republishes through SMARD the same field reads CC BY 4.0, and those
 -- are the ones loaded here. The loader reads the field per zone on every run rather than carrying
--- a list, so a zone that changes licence either way is followed rather than guessed at; the
+-- a list, so a zone that changes license either way is followed rather than guessed at; the
 -- monitor asserts that nothing restricted is in the table.
 ATTACH TABLE datasets.energy_charts_price UUID '93542dab-666a-595e-bbe6-8d54cc81910a'
 (

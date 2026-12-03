@@ -9,7 +9,7 @@ text of the book.
 - Coverage: the whole catalogue; plain text wherever Gutenberg has one
 - Updates: weekly
 - License: the texts are public domain in the USA and the catalogue data is explicitly placed in the
-  public domain. Each book keeps Gutenberg's own header and licence footer — see below.
+  public domain. Each book keeps Gutenberg's own header and license footer — see below.
 
 ## One table
 
@@ -40,7 +40,7 @@ WHERE position(text, 'whale') > 0 ORDER BY n DESC LIMIT 10;
 
 ## The header and footer are left in
 
-Gutenberg wraps each work in a header and a licence footer. They are not noise: that licence is what
+Gutenberg wraps each work in a header and a license footer. They are not noise: that license is what
 permits redistributing the packaged edition, and stripping it changes what a reader is allowed to do
 with the result. So the text is the file as the mirror holds it, and `header_end` and `footer_start`
 mark where the work itself begins and ends:

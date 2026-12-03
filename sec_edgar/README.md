@@ -15,7 +15,7 @@ The parts of SEC EDGAR that [`sec_financials`](../sec_financials/) (the numbers 
 - **private placements**: every Form D since 2008 — who raised how much, under which exemption,
   through which brokers, with which executives named.
 
-- Licence: **public domain** (works of the US government). The SEC's own statement: "Information
+- License: **public domain** (works of the US government). The SEC's own statement: "Information
   presented on www.sec.gov is considered public information and may be copied or further
   distributed by users of the web site without the SEC's permission"
   ([sec.gov/privacy](https://www.sec.gov/privacy)).

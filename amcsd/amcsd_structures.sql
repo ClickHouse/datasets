@@ -12,7 +12,7 @@
 -- whole file is in `cif`, so anything not broken out here (anisotropic displacement, refinement
 -- statistics in the originals) is still available.
 --
--- Licence: none stated by the AMCSD. The site asks for a citation: Downs, R.T. and Hall-Wallace,
+-- License: none stated by the AMCSD. The site asks for a citation: Downs, R.T. and Hall-Wallace,
 -- M. (2003) The American Mineralogist Crystal Structure Database. American Mineralogist 88, 247-250.
 ATTACH TABLE datasets.amcsd_structures UUID '15f7f1c1-7f81-5bf7-9ec3-454570cda2f3'
 (

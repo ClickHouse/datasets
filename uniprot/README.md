@@ -41,7 +41,7 @@ UniParc (1.26 billion sequences, the archive of every protein sequence ever seen
 member lists (in the 140 GB of UniRef XML) are not loaded; UniRef membership of UniProtKB entries
 is in `uniprot_idmapping`.
 
-## Licence
+## License
 
 [CC BY 4.0](https://www.uniprot.org/help/license): *"Copyrighted by the UniProt Consortium ...
 Distributed under the Creative Commons Attribution (CC BY 4.0) License"*. Cite The UniProt

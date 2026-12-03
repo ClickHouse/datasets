@@ -9,7 +9,7 @@ retries, timeouts, and a long tail of rare messages.
 
 - Source: `s3://public-pme/text_bench/`, 50 Parquet files of a billion rows each (~41 GB apiece,
   2.05 TB in total), public and unsigned, region `eu-west-3`.
-- Licence: Apache-2.0. The data is **synthetic** — nobody's production traffic, which is why a log
+- License: Apache-2.0. The data is **synthetic** — nobody's production traffic, which is why a log
   corpus this size can be published at all.
 - Updates: static. One day, generated once.
 

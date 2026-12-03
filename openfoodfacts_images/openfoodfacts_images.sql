@@ -25,7 +25,7 @@
 -- Facts started running OCR, or that it never processed, have none.
 --
 -- The bucket is synchronised with Open Food Facts once a month, so the newest few weeks of uploads
--- are missing until the next sync. Licence: the photos are CC BY-SA 3.0, as Open Food Facts
+-- are missing until the next sync. License: the photos are CC BY-SA 3.0, as Open Food Facts
 -- publishes them.
 ATTACH TABLE datasets.openfoodfacts_images UUID 'bada264f-517d-5fa4-982a-6347234144d3'
 (

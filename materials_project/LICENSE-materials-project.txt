@@ -1,4 +1,4 @@
-The Materials Project's data is distributed under two licences, and this dataset carries both. Every
+The Materials Project's data is distributed under two licenses, and this dataset carries both. Every
 row of materials_project_summary, _thermo, _elasticity and _robocrys says which in its `license`
 column (builder_meta.license in the source):
 
@@ -22,7 +22,7 @@ D. Skinner, G. Ceder, K.A. Persson, "The Materials Project: A materials genome a
 accelerating materials innovation", APL Materials 1, 011002 (2013), doi:10.1063/1.4812323. GNoME:
 A. Merchant et al., "Scaling deep learning for materials discovery", Nature 624, 80-85 (2023).
 
-Both licence texts follow, verbatim from creativecommons.org, retrieved 2026-11-29.
+Both license texts follow, verbatim from creativecommons.org, retrieved 2026-11-29.
 
 ================================================================================
 

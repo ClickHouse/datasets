@@ -4,7 +4,7 @@
 # zip holding one "normalized" CSV and a few companion lookup files. 1.5 GB compressed, about
 # 171 million observations. No key, no registration.
 #
-# Licence: CC BY 4.0 (https://www.fao.org/contact-us/terms/en/). FAO asks to be cited as the
+# License: CC BY 4.0 (https://www.fao.org/contact-us/terms/en/). FAO asks to be cited as the
 # source and that nothing imply FAO endorses the user.
 #
 # ## The shape of a domain

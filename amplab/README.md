@@ -14,7 +14,7 @@ worse than one with no data at all.
   the generator Berkeley used
 - Coverage: `rankings` and `uservisits` at all three scales — 109,001,200 and 940,010,000 rows
 - Updates: none. A generator with no seed to change
-- Licence: nobody's. These are pseudorandom numbers
+- License: nobody's. These are pseudorandom numbers
 
 ## The source bucket is closed, and there is no copy of it anywhere
 

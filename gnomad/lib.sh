@@ -5,7 +5,7 @@
 #   release/4.1.1/vcf/exomes/    ~186 GiB, 730,947 exomes   -> gnomad_exomes
 #   release/4.1/vcf/joint/       ~817 GiB, both combined    -> gnomad_joint
 #
-# One file per chromosome. Licence: "The primary data from the gnomAD exomes and genomes are
+# One file per chromosome. License: "The primary data from the gnomAD exomes and genomes are
 # available free of restrictions under the Creative Commons Zero Public Domain Dedication", except
 # SpliceAI annotations (CC BY-NC 4.0), which are therefore not loaded - see gen-schema.py. Users
 # also agree not to attempt to re-identify participants; the sites files hold no individual data.

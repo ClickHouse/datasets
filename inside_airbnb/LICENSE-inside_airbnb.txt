@@ -3,7 +3,7 @@ Inside Airbnb data
 
 Source:   Inside Airbnb, http://insideairbnb.com - a project of the Housing Justice Data Lab.
 Files:    https://data.insideairbnb.com/<area>/<snapshot date>/data/{listings,calendar,reviews}.csv.gz
-Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+License:  Creative Commons Attribution 4.0 International (CC BY 4.0)
           https://creativecommons.org/licenses/by/4.0/
 Terms:    https://insideairbnb.com/data-policies/ (read 2026-11-27)
 
@@ -23,7 +23,7 @@ From the data policies page, 2026-11-27:
   the data as publicly available data, not simply as "free data".
 
 The same page's community guidelines also ask: "Do not republish the data. We think this site
-provides the best context for the data." That is a request alongside the licence, not a licence
+provides the best context for the data." That is a request alongside the license, not a license
 term; it is recorded here so that anyone using this copy sees it.
 
 Modifications made by this collection (the indication of changes CC BY 4.0 requires):

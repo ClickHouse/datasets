@@ -73,11 +73,11 @@ on a 1980s terminal.
 
 ## On copyright
 
-These are posts written by individuals between 1982 and 1991, and **no licence was ever granted
+These are posts written by individuals between 1982 and 1991, and **no license was ever granted
 for them** — Usenet predates the idea. The archive has nonetheless been public for about
 twenty-five years: the University of Toronto released the tapes, Google hosted them from 2001,
 and the Internet Archive hosts them now. It is treated here as the established public historical
-record that it is, and it is not offered under any licence this collection can grant.
+record that it is, and it is not offered under any license this collection can grant.
 
 The Internet Archive upload is titled *"NOT the UtZoo usenet archive"* and its description reads
 *"This is absolutely \*NOT\* the utzoo usenet archive... I certainly didn't unpack them all and
@@ -95,7 +95,7 @@ Searched and rejected, for the record:
 |---|---|
 | Internet Archive `usenet-*` (giganews) | Terabytes, but overwhelmingly **binaries** — `alt.sex` alone is 1.77 TB. |
 | `OwnedByDanes/Usenet-Corpus-1980-2013` (HF) | 7.4 GB covering 1980–2013, but **gated**: manual approval required. |
-| `mrinaldi/UsenetArchiveIT` (HF) | 50 GB, keeps author and timestamp — but Italian-only and no licence stated. |
+| `mrinaldi/UsenetArchiveIT` (HF) | 50 GB, keeps author and timestamp — but Italian-only and no license stated. |
 | `mii-community/UsenetArchiveIT-conversations` (HF) | Apache-2.0 and 18 GB, but reshaped into LLM chat turns: **authors, dates and threading are gone**. A training corpus, not an archive. |
 
 ## Loading

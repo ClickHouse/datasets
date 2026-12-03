@@ -1,7 +1,7 @@
 # Hansard: the official report of what was said in the United Kingdom's parliaments.
 #
 # https://www.theyworkforyou.com/pwdata/scrapedxml/ - mySociety's scrape of the official
-# record. The record itself is Crown copyright under the Open Parliament Licence, which
+# record. The record itself is Crown copyright under the Open Parliament License, which
 # requires attribution; see the README.
 #
 # 52,000 small XML files across nine series, about 20 GB. The cost here is not bytes but

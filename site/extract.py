@@ -106,7 +106,7 @@ def datasets():
         # away any paragraph that opened in bold or italic and showed the next one instead, and
         # the next one is rarely an introduction: fourchan_pol's entry read "`thread` joins all
         # three. `no` is the post number", nflverse's "`epa` is expected points added" and
-        # soccer's was two sentences about StatsBomb's licence - a dataset it does not contain.
+        # soccer's was two sentences about StatsBomb's license - a dataset it does not contain.
         body = readme.split('\n', 1)[1] if '\n' in readme else ''
         summary = ''
         for para in re.split(r'\n\s*\n', body):
@@ -117,14 +117,14 @@ def datasets():
         up = os.path.join(path, 'update', 'run.sh')
         mode = script_meta(up, 'mode') if os.path.exists(up) else ''
         mode = mode if mode in ('cron', 'daemon') else 'static'
-        licence = ''
+        license = ''
         for f in sorted(glob.glob(f'{path}/LICEN[CS]E*')):
-            licence = os.path.basename(f)
+            license = os.path.basename(f)
             break
         yield tsv(d, title, site_links(summary), site_links(readme),
                   '[' + ','.join(f"'{t}'" for t in tags[d]) + ']',
                   '[' + ','.join(f"'{t}'" for t in sqls) + ']',
-                  mode, script_meta(up, 'schedule') if mode == 'cron' else '', licence)
+                  mode, script_meta(up, 'schedule') if mode == 'cron' else '', license)
 
 
 LIST_ITEM = re.compile(r'^\s*([-*+]|\d+[.)])\s+')

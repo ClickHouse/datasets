@@ -88,9 +88,9 @@ entries that produced no rows, checked against the index before the tables are s
 
 These are other people's copyrighted works, redistributed in full.
 `hackage_packages.license` records the declared string for each, unmodified. Note that it is
-**not** normalised: Cabal moved from its own licence names to SPDX identifiers in 2017 and
+**not** normalised: Cabal moved from its own license names to SPDX identifiers in 2017 and
 nothing rewrote the packages already published, so `BSD3` and `BSD-3-Clause` are both present
-and mean the same thing. `06_licences.sql` shows the grouping. The licence on a package governs
+and mean the same thing. `06_licenses.sql` shows the grouping. The license on a package governs
 its code here exactly as it does on Hackage.
 
 ## What a line is
@@ -153,7 +153,7 @@ the hundreds, because Hackage has no routine yanking for it to absorb.
 | `03_operators.sql` | the homemade punctuation, and who coined it |
 | `04_escaping_purity.sql` | `unsafePerformIO` and friends: where the type system gets overruled |
 | `05_cabal_revisions.sql` | the releases whose bounds were renegotiated most |
-| `06_licences.sql` | licences, and the half-finished migration to SPDX |
+| `06_licenses.sql` | licenses, and the half-finished migration to SPDX |
 
 ## Two bugs this dataset found in the shared extractor
 

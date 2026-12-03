@@ -32,7 +32,7 @@ given measurement was made. It is a vast and irreplaceable sample; it is not a c
   609 GB packed and 9.7 TB unpacked; this takes them from the Internet Archive's copy
   (`archive.org/details/Carna_Internet_Census`), which serves the same bytes over HTTP with the
   service probes bundled into one tar per probe.
-- Licence: CC0 1.0 Universal (public domain dedication), as shipped with the data
+- License: CC0 1.0 Universal (public domain dedication), as shipped with the data
 - Updates: none, and there never will be - this is a 2012 snapshot
 
 ## Tables

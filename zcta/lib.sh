@@ -8,7 +8,7 @@
 # ZCTA5 directory but only per-state files, so the national series starts at 2012.
 #
 # The USPS product this approximates is at postalpro.usps.com/zcb and cannot be added here:
-# it is a paid subscription whose licence forbids distributing the data, publishing any
+# it is a paid subscription whose license forbids distributing the data, publishing any
 # compilation of it, or building a database from it. See the note in zcta.sql.
 
 ZCTA_BASE="${ZCTA_BASE:-https://www2.census.gov/geo/tiger}"

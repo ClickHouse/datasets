@@ -12,7 +12,7 @@
 -- that say something new are the ones worth knowing:
 --
 --   P180  depicts            what is in the picture, as a Wikidata item
---   P275  copyright licence  the licence as a Q-id rather than as a template name
+--   P275  copyright license  the license as a Q-id rather than as a template name
 --   P6216 copyright status   copyrighted, public domain, ...
 --   P170  creator            who made the work, as an item where one exists
 --   P195  collection         the museum or archive it comes from
@@ -25,7 +25,7 @@
 -- Qualifiers and references are not loaded - Commons structured data carries few of either.
 ATTACH TABLE datasets.commons_statements UUID 'a52bad4b-4046-5f6f-b079-6d3ad5041ae3'
 (
-    property LowCardinality(String) COMMENT 'P180 depicts, P275 licence, P6216 copyright status - join to datasets.wikidata_entities.id for the name',
+    property LowCardinality(String) COMMENT 'P180 depicts, P275 license, P6216 copyright status - join to datasets.wikidata_entities.id for the name',
     page_id UInt64 COMMENT 'The Commons page; the mediainfo entity was M<page_id>',
     statement UInt16 COMMENT 'Index of the statement within the entity, in dump order',
     rank LowCardinality(String) COMMENT 'preferred, normal or deprecated',

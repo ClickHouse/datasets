@@ -103,14 +103,14 @@ assert_query "every history row names a repository" "
 assert_query "every tracked version names a repository" "
     SELECT countIf(startsWith(repo, '#')) = 0 FROM \`$DB\`.repology_repo_versions"
 
-# Array parsing. Maintainers and licences come out of PostgreSQL array literals, and a parser
+# Array parsing. Maintainers and licenses come out of PostgreSQL array literals, and a parser
 # that lost its quoting would leave braces and quotes inside the elements.
 assert_query "maintainer arrays parsed" "
     SELECT countIf(arrayExists(m -> startsWith(m, '{') OR endsWith(m, '}'), maintainers)) = 0
     FROM \`$DB\`.repology_packages WHERE notEmpty(maintainers)"
 assert_query "most packages name a maintainer" "
     SELECT countIf(notEmpty(maintainers)) / count() > 0.3 FROM \`$DB\`.repology_packages"
-assert_query "licences are populated" "
+assert_query "licenses are populated" "
     SELECT countIf(notEmpty(licenses)) > 500000 FROM \`$DB\`.repology_packages"
 
 monitor_finish

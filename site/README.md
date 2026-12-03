@@ -199,7 +199,7 @@ example answers without touching the data.
 
 **Ioskeley Mono**, self-hosted: four faces — regular, italic, bold, bold italic — 408 KB of
 woff2 under the [SIL Open Font License 1.1](static/IoskeleyMono-LICENSE.txt), which is served
-beside them because the licence asks for it to travel with the font. It is an
+beside them because the license asks for it to travel with the font. It is an
 [Iosevka configuration](https://github.com/ahatem/IoskeleyMono) built to mimic Berkeley Mono.
 
 Before this the stylesheet asked for `"IBM Plex Mono", "Liberation Mono", Hack, monospace` and

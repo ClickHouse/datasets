@@ -2,7 +2,7 @@
 
 Where individual animals actually went. Every published data package of the
 [Movebank Data Repository](https://datarepository.movebank.org/) — 436 of them, each with a DOI and an
-open licence — holding the GPS and satellite fixes of tagged birds, mammals, fish and insects, minute by
+open license — holding the GPS and satellite fixes of tagged birds, mammals, fish and insects, minute by
 minute for as long as the tag kept reporting.
 
 This is the trajectory counterpart to [`birds`](../birds/): eBird records that somebody saw a bird
@@ -18,7 +18,7 @@ somewhere, this records one bird's whole journey.
 | Table | Rows | Description |
 |---|---|---|
 | `movebank_events` | ~33 M | one location fix: `study_id`, `taxon`, `individual`, `tag`, `sensor`, `time`, `lon`/`lat` |
-| `movebank_studies` | 410 | one package: title, DOI, licence, authors, subjects, publication date, the files it came from and how many events were loaded |
+| `movebank_studies` | 410 | one package: title, DOI, license, authors, subjects, publication date, the files it came from and how many events were loaded |
 
 `mercator_x` and `mercator_y` are materialized with minmax indices, and the events are ordered by
 `(study_id, individual, time)` — one animal's track is a contiguous range.

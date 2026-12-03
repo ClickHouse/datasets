@@ -17,7 +17,7 @@
 --
 -- The Dataverse record has not changed since 2024-08-16, and its 2024 file ends mid-year.
 --
--- Licence: CC0 1.0 (public domain dedication), as stated on the Dataverse record. Cite: POLECAT
+-- License: CC0 1.0 (public domain dedication), as stated on the Dataverse record. Cite: POLECAT
 -- Weekly Data, Harvard Dataverse, doi:10.7910/DVN/AJGVIT.
 ATTACH TABLE datasets.polecat_events UUID '7ec5aa02-8c41-50a0-a621-290d586f795f'
 (

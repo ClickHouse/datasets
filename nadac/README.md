@@ -6,7 +6,7 @@ since November 2013. Every one of the 679 weekly lists is kept, not just the lat
 
 - Source: [data.medicaid.gov](https://data.medicaid.gov/), one dataset per calendar year
   ("NADAC (National Average Drug Acquisition Cost) 2013" to the current year)
-- Licence: public domain, [US Government Works](https://www.usa.gov/publicdomain/label/1.0/)
+- License: public domain, [US Government Works](https://www.usa.gov/publicdomain/label/1.0/)
 - Updates: daily check; CMS re-issues the current year once a week
 
 ## Tables

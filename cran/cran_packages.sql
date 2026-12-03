@@ -5,7 +5,7 @@
 -- not that: one row per package, the version R would install this morning. `published` is when
 -- that version went up, so the table is a snapshot with dates in it rather than a history.
 --
--- `license` is the declared string and nothing more. CRAN requires a licence and checks it
+-- `license` is the declared string and nothing more. CRAN requires a license and checks it
 -- against a list of known ones, but the field is prose - "GPL-2 | GPL-3", "MIT + file LICENSE",
 -- "Apache License (>= 2)" - and anything that wants to reason about it has to parse it.
 --

@@ -24,7 +24,7 @@ Meta's public CDN: `esmatlas/v2023_02/metadata-rc2.parquet` (16.9 GB) and
 [github.com/facebookresearch/esm](https://github.com/facebookresearch/esm). Not loaded: the
 structures (15 TB of PDB files for v0) and the ESM-2 embeddings.
 
-## Licence
+## License
 
 *"ESM Metagenomic Atlas ... data is available under a CC BY 4.0 license for academic and commercial
 use."* Cite Lin et al., *Evolutionary-scale prediction of atomic-level protein structure with a

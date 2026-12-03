@@ -4,7 +4,7 @@
 -- the changelog, and - under `debian/patches/` - every change the distribution carries against
 -- the upstream release. That patch queue is a corpus that exists nowhere else. It is the
 -- accumulated difference between what upstreams ship and what an operating system can actually
--- integrate: portability fixes, security backports, hard-coded paths, licence problems removed.
+-- integrate: portability fixes, security backports, hard-coded paths, license problems removed.
 --
 -- The packages at the top of this list are the ones Debian has to work hardest to carry.
 -- Grouped by (package, version), not by package: sid carries several source versions of 1,527

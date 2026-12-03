@@ -7,7 +7,7 @@
 
     mrf.py parse <file> <member> <file_id> <meta.json>
         Writes hospital_prices_charges rows to stdout as TabSeparated, in the column order of
-        COLUMNS, and the file's own header - hospital name, version, licence, attestation - to
+        COLUMNS, and the file's own header - hospital name, version, license, attestation - to
         <meta.json>. Exit 0 with format 'unsupported' in the metadata for a file that is not one
         of the CMS templates; exit non-zero only for a bug or an unreadable file.
 

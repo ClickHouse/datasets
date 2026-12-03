@@ -29,7 +29,7 @@ read positionally after a header check, with each file's line count checked agai
 loaded. Not loaded: the pairwise SNP distances within clusters (27 GB of Parquet for Salmonella
 alone), the SNP trees, and MicroBIGG-E's per-gene hit table (BigQuery only).
 
-## Licence
+## License
 
 Public domain (NCBI places no restrictions on the use or distribution of the data).
 

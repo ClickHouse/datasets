@@ -12,7 +12,7 @@ vacancies, surfaces and interfaces — and a training set of 829,576 Quantum ESP
 - Source: the JARVIS datasets on figshare ([Kamal Choudhary's figshare](https://figshare.com/authors/Kamal_Choudhary/4445539)),
   through the same `https://ndownloader.figshare.com/files/<id>` links
   [jarvis-tools](https://github.com/usnistgov/jarvis) uses (`jarvis.db.figshare`)
-- Licence: CC BY 4.0, every dataset ([`LICENSE-jarvis.txt`](LICENSE-jarvis.txt)); cite Choudhary et
+- License: CC BY 4.0, every dataset ([`LICENSE-jarvis.txt`](LICENSE-jarvis.txt)); cite Choudhary et
   al., npj Comput. Mater. 6, 173 (2020)
 - Updates: monthly check of each dataset's figshare article; a table is rebuilt when a new release
   appears (dft_3d had releases in 2021-08, 2022-12 and 2025-09)

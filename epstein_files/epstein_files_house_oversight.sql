@@ -18,10 +18,10 @@
 -- one ('jeevacation@gmail.com' where the OCR of the image reads 'jeeyacation'); pick one per
 -- document with `ORDER BY source = 'TEXT' DESC LIMIT 1 BY bates_number`.
 --
--- LICENCE. None is granted. The text comes from tensonaut/EPSTEIN_FILES_20K on Hugging Face, since
+-- LICENSE. None is granted. The text comes from tensonaut/EPSTEIN_FILES_20K on Hugging Face, since
 -- withdrawn, here as re-uploaded verbatim to teyler/epstein-files-20k (revision pinned; identical,
 -- by content hash, to the copy on the ClickHouse Cloud service in AI_CH_*). Its card states that it
--- grants no licence and that the underlying documents remain the copyright of their authors; the
+-- grants no license and that the underlying documents remain the copyright of their authors; the
 -- release itself is a public record of a congressional committee. Redactions are the Committee's.
 ATTACH TABLE datasets.epstein_files_house_oversight UUID '576ec49f-4a6c-50a6-8139-97f9ed34ab03'
 (

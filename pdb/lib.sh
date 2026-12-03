@@ -7,7 +7,7 @@
 #   pdb_seqres.txt.gz     ~69 MB, FASTA of every chain: >101m_A mol:protein length:154  MYOGLOBIN
 #
 # Dates in entries.idx are MM/DD/YY: parsed with that format, because best-effort parsing read
-# 12/05/94 as the 12th of May. Licence: CC0 1.0 (wwPDB data usage policy: "the PDB archive ... available under the CC0 1.0
+# 12/05/94 as the 12th of May. License: CC0 1.0 (wwPDB data usage policy: "the PDB archive ... available under the CC0 1.0
 # Universal Public Domain Dedication"). Both tables are replaced on each load.
 
 source "$REPO_ROOT/lib/bio/tools.sh"

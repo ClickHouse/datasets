@@ -3,7 +3,7 @@
 #
 # https://openpolicing.stanford.edu/data/ - Open Data Commons Attribution License (ODC-BY 1.0),
 # stated on the data page ("The Stanford Open Policing Project data are made available under the
-# Open Data Commons Attribution License") and as the licence of both Stanford Digital Repository
+# Open Data Commons Attribution License") and as the license of both Stanford Digital Repository
 # items the files live in.
 #
 # The files are in two items of the Stanford Digital Repository (SDR):

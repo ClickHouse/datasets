@@ -7,7 +7,7 @@
 -- A ZCTA IS NOT A ZIP CODE, and the difference matters for anything that has to be right.
 -- A ZIP Code is a set of delivery routes, not an area: it is a property of addresses, and
 -- the Postal Service does not publish it as a polygon except as a paid, non-redistributable
--- product (postalpro.usps.com/zcb, whose licence forbids republishing the data or any
+-- product (postalpro.usps.com/zcb, whose license forbids republishing the data or any
 -- database derived from it). A ZCTA is built the other way round - the Census Bureau takes
 -- census blocks and assigns each to the ZIP Code most of its addresses use - so it is an
 -- approximation, it lags the Postal Service by years, and ZIP Codes that are only PO boxes

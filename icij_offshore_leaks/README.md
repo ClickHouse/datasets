@@ -9,7 +9,7 @@ and 3.3 million relationships.
 - Source: [offshoreleaks.icij.org](https://offshoreleaks.icij.org/pages/database), the CSV export
   [`full-oldb.LATEST.zip`](https://offshoreleaks-data.icij.org/offshoreleaks/csv/full-oldb.LATEST.zip)
   (73 MB)
-- Licence: **Open Database License 1.0** for the database, **CC BY-SA 3.0** for its contents.
+- License: **Open Database License 1.0** for the database, **CC BY-SA 3.0** for its contents.
   In ICIJ's words: "The ICIJ Offshore Leaks Database is licensed under the Open Database License
   and its contents under Creative Commons Attribution-ShareAlike license. Always cite the
   International Consortium of Investigative Journalists when using this data." Both texts are in

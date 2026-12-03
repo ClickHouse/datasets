@@ -54,10 +54,10 @@ Every edition is a full snapshot. A copy of every document as downloaded is kept
 - **Sizes are compressed, as served**, from the insurer's listing where it has one and from a HEAD
   request otherwise. A file that answered a HEAD with an error has no size and its `http_status`.
 
-## Licence
+## License
 
 The rule requires the files to be public and free to access without conditions; no insurer page
-we read states a licence or restricts reuse. They are published here as facts.
+we read states a license or restricts reuse. They are published here as facts.
 
 ## The rates (phase 2)
 

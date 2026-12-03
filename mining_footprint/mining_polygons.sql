@@ -15,7 +15,7 @@
 --                leach pad - and leave out the ground between them, where Maus draws one polygon
 --                round the lot. That is why it has more polygons and less area.
 --
--- Licences differ by source: Maus is CC BY-SA 4.0 (adaptations must be shared alike), Tang &
+-- Licenses differ by source: Maus is CC BY-SA 4.0 (adaptations must be shared alike), Tang &
 -- Werner CC BY 4.0. Cite the papers - see the README.
 --
 -- **The geometry is WGS 84 longitude/latitude for all three.** Maus ships it that way. Tang &

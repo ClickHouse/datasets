@@ -3,7 +3,7 @@
 -- settings) confirmed as stable or nearly so, one row per material. The summary table from
 -- stable_materials_summary.csv joined with each material's relaxed cell from by_id.zip.
 --
--- Licence: CC BY-NC 4.0 (LICENSE-gnome.txt beside this file). Redistributed here under the same terms:
+-- License: CC BY-NC 4.0 (LICENSE-gnome.txt beside this file). Redistributed here under the same terms:
 -- credit Google DeepMind and the paper above, and no commercial use.
 --
 -- Column names follow the alexandria and oqmd tables (formula, elements, nsites, spacegroup, lattice,

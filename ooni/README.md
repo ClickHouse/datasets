@@ -14,9 +14,9 @@ internet shutdowns around elections and protests.
 - Test lists: [github.com/citizenlab/test-lists](https://github.com/citizenlab/test-lists)
 - Updates: daily. Probes upload late, so the last few days fill in over the following weeks.
 
-## Licence
+## License
 
-**CC BY-NC-SA 4.0** — non-commercial, share-alike, attribution required. That is OONI's licence
+**CC BY-NC-SA 4.0** — non-commercial, share-alike, attribution required. That is OONI's license
 for all the data it publishes ([`LICENSE-ooni.md`](LICENSE-ooni.md), full text in
 [`CC4.0-BY-NC-SA.md`](CC4.0-BY-NC-SA.md)), and the Citizen Lab test lists are under the same
 terms. This collection redistributes the data under those terms; it does not change them. If you

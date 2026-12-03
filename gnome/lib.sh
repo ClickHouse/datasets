@@ -1,6 +1,6 @@
 # GNoME (Graph Networks for Materials Exploration), Google DeepMind: the public bucket
 # gs://gdm_materials_discovery, read anonymously over https://storage.googleapis.com.
-# Licence: CC BY-NC 4.0 - the bucket's LICENSE, shipped verbatim as LICENSE-gnome.txt.
+# License: CC BY-NC 4.0 - the bucket's LICENSE, shipped verbatim as LICENSE-gnome.txt.
 #
 #   gnome_data/stable_materials_summary.csv      151 MB, 554,054 materials, one row each
 #   gnome_data/by_id.zip                         455 MB, one CIF per material, named <material_id>.CIF

@@ -2,7 +2,7 @@
 # runner: inline
 # mode: once
 # timeout: 72h
-# Every measurement in OpenAQ's open archive whose licence allows commercial use and
+# Every measurement in OpenAQ's open archive whose license allows commercial use and
 # redistribution: 25.7 million daily files, 3.14 billion rows, since 2006. Safe to interrupt and
 # re-run - openaq_files records what landed, and a re-run loads only what it does not hold.
 #

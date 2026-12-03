@@ -6,7 +6,7 @@
 #   atbc_*.csv        5 GB, AllTheBacteria genomes, outside UniProt
 #   bfvd_*.csv, ntdx_*.csv, vr3d_*.csv   small community sets
 #
-# Licence: CC BY 4.0, per the AlphaFold DB terms (https://alphafold.ebi.ac.uk/faq). The listing is
+# License: CC BY 4.0, per the AlphaFold DB terms (https://alphafold.ebi.ac.uk/faq). The listing is
 # read on every run, so a new provider file is picked up without a code change - provided its
 # columns are one of the two layouts below; anything else stops the load.
 #

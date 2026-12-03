@@ -8,7 +8,7 @@ political contributions lobbyists and their firms made.
 
 - Source: the [Lobbying Disclosure REST API](https://lda.gov/api/redoc/v1/) at `lda.gov`,
   Senate Office of Public Records
-- Licence: **public domain** — records the Secretary of the Senate is required by law to make
+- License: **public domain** — records the Secretary of the Senate is required by law to make
   public, a work of the US Government. The API's
   [terms](https://lda.gov/api/tos/) ask for a citation: data retrieved from LDA.gov (the date is
   `fetched_at` on every row), and "Senate Office of Public Records cannot vouch for the data or

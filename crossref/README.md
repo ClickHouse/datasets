@@ -2,7 +2,7 @@
 
 The metadata behind DOIs. Every journal article, book chapter, preprint, dataset, dissertation,
 standard and peer review that a publisher has registered with Crossref — titles, authors, venues,
-dates, funders, licences, and the reference lists that make it a citation graph. It is the closest
+dates, funders, licenses, and the reference lists that make it a citation graph. It is the closest
 thing to an index of the scholarly record, and it is CC0.
 
 - Source: https://api.crossref.org/ (REST API) and the annual public data file, https://doi.org/10.13003/nggf-vt1j
@@ -17,7 +17,7 @@ thing to an index of the scholarly record, and it is CC0.
 | `crossref_references` | ~2 B | one citation from a work's reference list: `doi` of the citing work, `sequence`, `ref_doi` of the cited work where it was deposited as a DOI, and the free-text `unstructured`/`article_title`/`journal_title`/`year`/`author` for everything else |
 
 Both are `ReplacingMergeTree` — `crossref_works` on `indexed`. Publishers revise deposits
-indefinitely: a title is corrected, an ORCID is added, a licence changes, and Crossref returns the
+indefinitely: a title is corrected, an ORCID is added, a license changes, and Crossref returns the
 same DOI with a later `indexed` time. Use `FINAL` when a query must not see a superseded version.
 
 `doi` and `ref_doi` are lowercased, so `crossref_references` joins to `crossref_works` on either side

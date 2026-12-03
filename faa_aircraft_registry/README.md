@@ -11,7 +11,7 @@ address is written the way ADS-B receivers report it, so the register joins stra
   Download](https://www.faa.gov/licenses_certificates/aircraft_certification/aircraft_registry/releasable_aircraft_download),
   <https://registry.faa.gov/database/ReleasableAircraft.zip>; layout in
   [ardata.pdf](https://registry.faa.gov/database/ardata.pdf)
-- Licence: public domain — a work of the US government
+- License: public domain — a work of the US government
   ([17 U.S.C. 105](https://www.law.cornell.edu/uscode/text/17/105)), published by the FAA for
   download without conditions
 - Updates: daily; the FAA regenerates the files every night at 23:30 US Central

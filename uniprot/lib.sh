@@ -8,7 +8,7 @@
 #   uniref/uniref{100,90,50}/uniref*.fasta.gz         ~63/33/9 GB
 #
 # UniProt releases every eight weeks; relnotes.txt names the release and states the entry counts,
-# which are what each load is checked against. Licence: CC BY 4.0 - "Copyrighted by the UniProt
+# which are what each load is checked against. License: CC BY 4.0 - "Copyrighted by the UniProt
 # Consortium ... Distributed under the Creative Commons Attribution (CC BY 4.0) License".
 #
 # Everything streams: curl | pigz | parser | clickhouse-local | writer. Nothing is written to the

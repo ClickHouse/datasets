@@ -36,7 +36,7 @@ on a separate pass and refuses to swap unless the table has exactly that many ro
 The other reports there — `hgvs4variation`, `variation_allele`, `allele_gene`,
 `cross_references`, and the full XML release with its evidence structure — are not loaded.
 
-## Licence
+## License
 
 Public domain in the US as a work of the US government; NCBI places no restrictions on the use or
 redistribution of ClinVar data. Submitters' interpretations are their own, and ClinVar asks that

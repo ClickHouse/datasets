@@ -1,4 +1,4 @@
-MangaBaka data licence, as stated at
+MangaBaka data license, as stated at
 https://mangabaka.org/developers/concepts/license-and-attribution (retrieved 2026-11-28):
 
   MangaBaka-original data is licensed under CC BY-NC-SA 4.0: free for personal and

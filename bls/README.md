@@ -10,7 +10,7 @@ observations of 184 million series, in the public domain.
 - Coverage: **1913 to last month**, every series BLS publishes in its time-series format
 - Updates: daily. BLS has no single release calendar, so each run compares the directory listing
   against what it has and re-reads only the files that changed
-- Licence: **public domain**, as a work of the United States government. [BLS asks for
+- License: **public domain**, as a work of the United States government. [BLS asks for
   citation](https://www.bls.gov/bls/linksite.htm) and for a descriptive User-Agent on automated
   requests, which this loader sends
 

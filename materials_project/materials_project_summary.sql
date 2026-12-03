@@ -6,7 +6,7 @@
 -- material_id is MP's new alphabetical form (mp-aaaaaaft); legacy_material_id is the integer form
 -- everyone cites (mp-149, silicon) for the materials that have one - see the README.
 --
--- Two licences live in this table: `license` is 'BY-C' (CC BY 4.0) for MP's own materials and
+-- Two licenses live in this table: `license` is 'BY-C' (CC BY 4.0) for MP's own materials and
 -- 'BY-NC' (CC BY-NC 4.0, non-commercial) for the 117 k materials from Google DeepMind's GNoME.
 ATTACH TABLE datasets.materials_project_summary UUID '0425835d-6831-5e74-882c-224b80240971'
 (

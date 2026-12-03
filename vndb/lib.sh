@@ -12,7 +12,7 @@
 # data that is not present anymore" (README.txt in the export). A daily full replace does exactly
 # that; an append would not.
 #
-# Licence: ODbL 1.0 for the database, DbCL for its contents, with two exceptions - vndb_anime is
+# License: ODbL 1.0 for the database, DbCL for its contents, with two exceptions - vndb_anime is
 # from the AniDB API and is CC BY-NC-SA 4.0, vndb_wikidata is CC0. All four texts are shipped here.
 
 VNDB_DUMPS="${VNDB_DUMPS:-https://dl.vndb.org/dump}"

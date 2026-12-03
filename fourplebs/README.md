@@ -15,7 +15,7 @@ text database to the Internet Archive roughly once a year.
   it; /tv/, /sp/ and /tg/ are most of the rest
 - Updates: twice-yearly check; a new dump replaces everything, because each is the whole
   archive again rather than an increment
-- Licence: **none** — see [On copyright](#on-copyright)
+- License: **none** — see [On copyright](#on-copyright)
 
 ## Tables
 
@@ -105,14 +105,14 @@ has been filtered, scored or classified.
 
 ## On copyright
 
-These are posts written by anonymous individuals and **no licence was ever granted for them**.
-4chan's terms claim a licence for 4chan; the posters granted nothing to anybody else; 4plebs
-asserts nothing over the archive and attaches no licence to the dump.
+These are posts written by anonymous individuals and **no license was ever granted for them**.
+4chan's terms claim a license for 4chan; the posters granted nothing to anybody else; 4plebs
+asserts nothing over the archive and attaches no license to the dump.
 
 It is treated here the way [`usenet`](../usenet/) is treated, and for the same reasons: the
 archive has been public for more than a decade, it is published deliberately by its operator on
 the Internet Archive, it is the established record that the research literature is built on, and
-it is not offered under any licence this collection can grant.
+it is not offered under any license this collection can grant.
 
 4plebs' own site returns 403 to us, so nothing here was scraped from it. The only requests this
 dataset makes are to archive.org, for files that 4plebs put there to be downloaded.

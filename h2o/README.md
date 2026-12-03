@@ -15,7 +15,7 @@ anywhere. This is that generator's output, run once, with the seed the script ha
   `_data/groupby-datagen.R`, about forty lines of **data.table**, with `set.seed(108)` in it
 - Coverage: the **five datasets `_control/data.csv` marks active**, all of them a billion rows
 - Updates: none. A fixed seed and a fixed generator make this a constant
-- Licence: the generator is **MPL-2.0**; its output is numbers from a pseudorandom number
+- License: the generator is **MPL-2.0**; its output is numbers from a pseudorandom number
   generator and is not anybody's copyright
 
 ## Tables

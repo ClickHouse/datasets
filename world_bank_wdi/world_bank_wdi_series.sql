@@ -12,7 +12,7 @@
 --     SELECT indicator_name, unit_of_measure, periodicity, source
 --     FROM datasets.world_bank_wdi_series WHERE indicator_code = 'NY.GDP.PCAP.KD'
 --
--- The licence is per indicator, which is why it is a column. WDI as a whole is CC BY 4.0 and
+-- The license is per indicator, which is why it is a column. WDI as a whole is CC BY 4.0 and
 -- 1,489 of these say so, three are CC BY 3.0 IGO, and six carry "SIPRI terms and conditions" -
 -- the military expenditure and arms transfer series. SIPRI's terms do not grant redistribution,
 -- so those six are described here and their observations are not loaded; see world_bank_wdi.sql.

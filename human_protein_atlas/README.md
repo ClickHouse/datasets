@@ -26,7 +26,7 @@ RNA-seq, nCPM for single-cell data).
 and the `tsv/*.tsv.zip` tables, each read positionally after a header check. Not loaded: the
 cancer and pathology data, the mouse and pig brain atlases, and the image archives.
 
-## Licence
+## License
 
 *"The Human Protein Atlas is licensed under the Creative Commons Attribution 4.0 International
 License for all copyrightable parts of our database."* Cite Uhlén et al., *Tissue-based map of the

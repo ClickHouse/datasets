@@ -2,7 +2,7 @@
 
 Every National Provider Identifier CMS has ever issued: 9.9 million doctors, nurses,
 pharmacists, therapists, counselors, and the hospitals, clinics, pharmacies, labs and suppliers
-they work for, with their credentials, specialties, state licences, practice addresses, other
+they work for, with their credentials, specialties, state licenses, practice addresses, other
 names, secondary locations and the electronic endpoints (Direct mailboxes, FHIR servers) at which
 they receive records. Anyone who bills a US health plan electronically must have an NPI, so this
 is close to a census of who provides care in the United States, and where.
@@ -10,7 +10,7 @@ is close to a census of who provides care in the United States, and where.
 - Source: CMS, National Plan and Provider Enumeration System, [NPI
   Files](https://download.cms.gov/nppes/NPI_Files.html) — the monthly full file and the weekly
   incremental files, version 2
-- Licence: public domain — a work of the US government, released for public download under the
+- License: public domain — a work of the US government, released for public download under the
   NPPES Data Dissemination Notice (CMS-6060-N, 72 FR 30011, 30 May 2007)
 - Updates: daily check; CMS posts a weekly file every Monday and a new monthly file in the first
   days of each month
@@ -19,7 +19,7 @@ is close to a census of who provides care in the United States, and where.
 
 | Table | Rows | Description |
 |---|---|---|
-| `nppes_providers` | 9,922,896 | one row per NPI: names, credential, addresses, taxonomies and licences, identifiers, dates |
+| `nppes_providers` | 9,922,896 | one row per NPI: names, credential, addresses, taxonomies and licenses, identifiers, dates |
 | `nppes_practice_locations` | 1,297,169 | secondary practice locations, beyond the primary one in `nppes_providers` |
 | `nppes_other_names` | 868,509 | additional names of organisations: doing-business-as, former legal names |
 | `nppes_endpoints` | 611,655 | Direct addresses, FHIR, CONNECT, SOAP and other URLs at which an NPI receives health information |
@@ -31,12 +31,12 @@ Row counts are of the November 2026 monthly file (to 2026-11-02) with the three 
 ## The shape of the provider table
 
 CMS's file has 330 columns. Most of them are two repeating groups: fifteen taxonomy slots
-(taxonomy code, licence number, licence state, primary switch, and a group taxonomy in a separate
+(taxonomy code, license number, license state, primary switch, and a group taxonomy in a separate
 block) and fifty "other identifier" slots (identifier, type, state, issuer). Here each group is a
 set of parallel arrays holding only the filled slots, so the table has 65 columns:
 
 ```sql
-SELECT npi, t.1 AS taxonomy, t.2 AS licence, t.3 AS state, t.4 AS is_primary
+SELECT npi, t.1 AS taxonomy, t.2 AS license, t.3 AS state, t.4 AS is_primary
 FROM nppes_providers
 ARRAY JOIN arrayZip(taxonomy_codes, taxonomy_licenses, taxonomy_license_states, taxonomy_primary) AS t
 WHERE npi = 1922074434   -- Mayo Clinic
@@ -44,7 +44,7 @@ WHERE npi = 1922074434   -- Mayo Clinic
 
 `primary_taxonomy` is the code marked primary (or the only one). Taxonomy codes are from the
 [NUCC Health Care Provider Taxonomy](https://www.nucc.org/index.php/code-sets-mainmenu-41/provider-taxonomy-mainmenu-40);
-their names are not included, because the NUCC code set requires a licence for commercial
+their names are not included, because the NUCC code set requires a license for commercial
 use. The first characters carry the broad class — `207`/`208` physicians, `363L` nurse
 practitioners, `363A` physician assistants, `1835` pharmacists, `3902` students in training,
 `282N` general acute care hospitals, `3336` pharmacies.
@@ -60,7 +60,7 @@ a deactivated NPI); `sex` M, F, or U/X undisclosed; `is_sole_proprietor` and
   publishes a monthly Deactivated NPI Report (an XLSX of NPI and date); it is not loaded, because
   the same deactivations are already in the provider file and in the weekly files.
 - **Masked and suppressed numbers.** CMS masks SSNs, ITINs and EINs that providers typed into
-  identifier or licence fields (`$$$$$$$$$`, `*********`, `=========`) and suppresses the EIN and
+  identifier or license fields (`$$$$$$$$$`, `*********`, `=========`) and suppresses the EIN and
   the parent organisation's TIN altogether (`<UNAVAIL>`).
 - **History.** Each monthly file replaces the last; CMS keeps no archive of past months. What the
   table holds is the registry as of the newest weekly file. `enumeration_date`,

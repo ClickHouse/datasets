@@ -24,7 +24,7 @@ file: A-B and B-A can both appear.
 [downloads.thebiogrid.org](https://downloads.thebiogrid.org/BioGRID/Release-Archive/), monthly,
 read positionally after a header check, with the line count checked against the rows loaded.
 
-## Licence
+## License
 
 The MIT License (thebiogrid.org/terms). Cite Oughtred et al., *The BioGRID database*, Protein
 Science 2021.

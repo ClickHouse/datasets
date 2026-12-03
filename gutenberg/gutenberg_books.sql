@@ -34,8 +34,8 @@ ATTACH TABLE datasets.gutenberg_books UUID '42d3f7be-7628-51fe-8c92-e2dab0f17a37
     -- recordings and images - and for anything not yet fetched.
     filename String,                       -- '1342-0.txt'; the -0 suffix is Gutenberg's UTF-8 edition
     text String CODEC(ZSTD(6)),            -- prose, which unlike astrometry compresses very well
-    -- Gutenberg wraps each work in a header and a licence footer. Those are not incidental - the
-    -- licence is what permits redistributing the packaged edition - so they are left in place and
+    -- Gutenberg wraps each work in a header and a license footer. Those are not incidental - the
+    -- license is what permits redistributing the packaged edition - so they are left in place and
     -- these mark where the work itself begins and ends. Both zero when there is no text.
     header_end UInt32,
     footer_start UInt32,

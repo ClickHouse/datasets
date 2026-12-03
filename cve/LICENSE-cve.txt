@@ -27,6 +27,6 @@ A work of the United States government and therefore in the public domain.
 --------------------------
 Retrieved from https://epss.empiricalsecurity.com/ and published by the Forum of Incident
 Response and Security Teams under the Creative Commons Attribution 4.0 International
-licence (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+license (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 
     EPSS data courtesy of FIRST.org — https://www.first.org/epss/

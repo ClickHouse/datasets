@@ -2,7 +2,7 @@
 
 ~220 million tagged facts from the 10-K, 10-Q and 20-F filings of every SEC registrant since
 2009, derived by the SEC from the XBRL that filers are required to submit. The open substitute
-for Compustat: no licence, no vendor, no seat count.
+for Compustat: no license, no vendor, no seat count.
 
 - Source: [sec.gov/dera/data/financial-statement-data-sets](https://www.sec.gov/dera/data/financial-statement-data-sets) —
   one zip per quarter, ~8 GB in total

@@ -31,7 +31,7 @@ read with `url()` — `gdm_2025_09.csv` alone is 95 GB, because each row carries
 listing is read on every load, so a new provider is picked up without a code change. The GCS
 bucket and the BigQuery table are older (v4, 214 M models) and not used.
 
-## Licence
+## License
 
 [CC BY 4.0](https://alphafold.ebi.ac.uk/faq). Cite Jumper et al., *Highly accurate protein
 structure prediction with AlphaFold*, Nature 2021, and Varadi et al., *AlphaFold Protein Structure

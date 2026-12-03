@@ -14,7 +14,7 @@ eleven.
   [McKay's published census](https://users.cecs.anu.edu.au/~bdm/data/graphcounts.txt)
 - Coverage: n = 1 to 11, complete; the census table goes to n = 30
 - Updates: none. This is a theorem, not a feed
-- Licence: nauty is under the **Apache 2.0** licence. Its output is the set of all graphs of a
+- License: nauty is under the **Apache 2.0** license. Its output is the set of all graphs of a
   given size, which is not anybody's property
 
 ## Tables

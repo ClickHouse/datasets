@@ -4,7 +4,7 @@
 -- hull, by that much below the competing phases.
 --
 -- A faithful copy of the `formation_energies` table of the OQMD MySQL dump: the columns and types the dump's own CREATE
--- TABLE declares. Licence: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
+-- TABLE declares. License: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
 ATTACH TABLE datasets.oqmd_formation_energies UUID '56c5ac79-5393-57cd-978a-01a81e286cef'
 (
     id Int32,

@@ -10,7 +10,7 @@ Before this the collection held nothing about broadcasting. The nearest neighbou
 
 ## Added
 
-| Dataset | Source | What one row is | Size | Licence |
+| Dataset | Source | What one row is | Size | License |
 |---|---|---|---|---|
 | [`gdelt_tv`](../gdelt_tv/) | GDELT Television News Ngrams 2.0 | an n-gram's count in a 10-minute block of one show's captions | ~30 B rows, 2009-07 to 2024-10 | GDELT's open terms, as `gdelt` |
 | [`third_eye`](../third_eye/) | Internet Archive TV News Archive, Third Eye | one OCR read of a cable-news chyron, about once a second | 55 GB of TSV, 2017-08 to today | none stated |
@@ -47,7 +47,7 @@ Each dataset's README carries the detail; the traps worth knowing up front:
   organisation. Worth a closer look.
 - **IMDb datasets** — the daily TSVs are for personal and non-commercial use only and may not be
   republished. Out.
-- **TheTVDB** requires a commercial licence; **TMDB**'s terms restrict redistribution; **Schedules
+- **TheTVDB** requires a commercial license; **TMDB**'s terms restrict redistribution; **Schedules
   Direct** is a paid service whose data may not be republished. Out.
 - **Nielsen, BARB and other audience ratings** — not open anywhere.
 - **Vanderbilt Television News Archive** (abstracts of network evening news since 1968) — by

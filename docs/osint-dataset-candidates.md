@@ -12,7 +12,7 @@ source files in clickhouse-local, with its row counts checked against the source
 
 ## Added
 
-| Dataset | What | Size | Licence | Load |
+| Dataset | What | Size | License | Load |
 |---|---|---|---|---|
 | `opensanctions` | Sanctions, PEPs, wanted lists, debarments from ~470 sources | 3.93 M entities, 38.4 M statements | **CC BY-NC 4.0** (shipped) | light, daily |
 | `gleif` | Legal Entity Identifiers, parent relationships, ISIN/BIC/MIC/OpenCorporates mappings | 3.51 M LEIs, 11.3 M mappings | CC0; SWIFT notices for BIC/MIC | light, daily |
@@ -56,14 +56,14 @@ source files in clickhouse-local, with its row counts checked against the source
   (`publicgemdata.nyc3.digitaloceanspaces.com`) but it is GEM's internal map-building area, not a
   release, so it was not used. Needs a request to GEM for bulk access.
 
-## Licence notes
+## License notes
 
 - **ICEWS** is "research and educational purposes ... may not be used or copied for any commercial
   purposes. All rights reserved." That is stricter than CC BY-NC: it grants no explicit right to
   redistribute. Loaded under the non-commercial policy with the terms shipped; worth a second look.
 - **Common Crawl's** terms have no redistribution clause either way, but grant a
-  "non-sublicensable" licence and reserve all other rights.
-- **GLEIF's ISIN (ANNA) and OpenCorporates mapping files** state no licence of their own; they are
+  "non-sublicensable" license and reserve all other rights.
+- **GLEIF's ISIN (ANNA) and OpenCorporates mapping files** state no license of their own; they are
   treated as covered by GLEIF's CC0 terms of use.
 
 ## Blocked on terms or access

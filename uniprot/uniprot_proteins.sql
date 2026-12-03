@@ -36,7 +36,7 @@ ATTACH TABLE datasets.uniprot_proteins UUID '5ea18294-29b5-50e8-86ae-85ed72c224f
     entry_updated Date32,
     entry_version UInt16,
     comment_topics Array(Tuple(topic LowCardinality(String), text String)) COMMENT 'The -!- blocks: FUNCTION, SUBCELLULAR LOCATION, DISEASE, CATALYTIC ACTIVITY, ...',
-    comments String COMMENT 'The CC block as published, without the licence footer',
+    comments String COMMENT 'The CC block as published, without the license footer',
     features Array(Tuple(type LowCardinality(String), location String, qualifiers String)) COMMENT 'FT lines: domains, sites, variants, modified residues, chains, ...',
     cross_references Array(Tuple(database LowCardinality(String), id String, extra Array(String))) COMMENT 'DR lines: EMBL, PDB, GO, Pfam, Ensembl, RefSeq, AlphaFoldDB, ...',
     pubmed_ids Array(UInt32) COMMENT 'PubMed ids of the cited references',

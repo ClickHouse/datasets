@@ -24,7 +24,7 @@ ATTACH TABLE datasets.mangabaka_series UUID 'ca045d6f-e8f6-5701-8e94-7fdecf2bb02
     published_start_date_is_estimated Nullable(Bool),
     published_end_date Nullable(Date32),
     published_end_date_is_estimated Nullable(Bool),
-    is_licensed Bool COMMENT 'Has an official English licence',
+    is_licensed Bool COMMENT 'Has an official English license',
     has_anime Bool,
     anime_start Nullable(String) COMMENT 'Where the anime adaptation starts, free text: Vol 1, Chap 1',
     anime_end Nullable(String),

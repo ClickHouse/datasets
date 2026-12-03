@@ -41,9 +41,9 @@ Things about the API that shaped the loader, all checked on 2026-11-28:
   always returns the newest first.
 - A request with `limit=1000` takes 1.5 to 3.5 s. A request for one day takes about 1.6 s.
 
-## Licence
+## License
 
-**KEXP states no licence or terms of use for its API.** None appears in the API responses or at
+**KEXP states no license or terms of use for its API.** None appears in the API responses or at
 api.kexp.org, and we could not find a published policy on reusing the playlist data. The data is
 factual (what aired, when) along with DJ-written notes (`comment`, `tagline`), which are KEXP's
 text. It is loaded here because the collection's coordinator decided to load it. If KEXP publishes

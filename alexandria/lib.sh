@@ -1,5 +1,5 @@
 # Alexandria (https://alexandria.icams.rub.de), the DFT database of Schmidt, Marques and colleagues
-# at Ruhr-Universität Bochum. Licence: CC BY 4.0 (the site's About page).
+# at Ruhr-Universität Bochum. License: CC BY 4.0 (the site's About page).
 #
 # The "complete database" downloads are bzip2'd JSON files, each one object
 # {"entries": [ComputedStructureEntry, ...]} as pymatgen serialises it:

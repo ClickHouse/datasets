@@ -56,7 +56,7 @@ through, and `www.cpan.org` redirects to one of them. Six parallel streams, once
 ### On reuse
 
 These are other people's copyrighted works, redistributed in full. Perl distributions are
-conventionally licensed under the same terms as Perl itself — Artistic or GPL — but the licence
+conventionally licensed under the same terms as Perl itself — Artistic or GPL — but the license
 is declared in each distribution's metadata rather than in the index, so unlike CRAN there is no
 `license` column here. The `META.json` and `META.yml` of every distribution are in
 `cpan_lines`, which is where that information lives.

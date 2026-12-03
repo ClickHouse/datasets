@@ -13,7 +13,7 @@
 # Note the http:// in the published links 301s to https://. curl follows it with -L; without that
 # the "download" is a 169-byte redirect page that then fails to decompress.
 #
-# Licence: Apache 2.0.
+# License: Apache 2.0.
 
 SNOWSET_BASE="${SNOWSET_BASE:-https://www.cs.cornell.edu/~midhul/snowset}"
 

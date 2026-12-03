@@ -19,8 +19,8 @@ roughly the area of Iceland.
   300 MB shapefile, which arrives at about 0.5 MB/s)
 - Updates: none. Each source is a DOI-registered version that never changes in place; a new
   version would be a new DOI and a new `source` here
-- Licence: **Maus v1 and v2: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)** —
-  attribution, and anything you derive from them and distribute must carry the same licence.
+- License: **Maus v1 and v2: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)** —
+  attribution, and anything you derive from them and distribute must carry the same license.
   **Tang & Werner: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. Cite the papers above.
 
 ## Tables

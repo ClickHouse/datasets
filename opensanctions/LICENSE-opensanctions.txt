@@ -1,10 +1,10 @@
-Licence of the OpenSanctions data, as stated on every page of https://www.opensanctions.org
+License of the OpenSanctions data, as stated on every page of https://www.opensanctions.org
 (retrieved 2026-11-28):
 
   "The data is licensed under the terms of Creative Commons 4.0 Attribution NonCommercial"
 
 linking https://creativecommons.org/licenses/by-nc/4.0/. OpenSanctions adds, at
-https://www.opensanctions.org/licensing/, that businesses must acquire a data licence to use the
+https://www.opensanctions.org/licensing/, that businesses must acquire a data license to use the
 dataset, and, at https://www.opensanctions.org/docs/commercial/exemption/, that "any use inside a
 for-profit business requires a data license" and that "compliance screening is a commercial use
 even though it generates no revenue".

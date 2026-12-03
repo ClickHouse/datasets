@@ -8,7 +8,7 @@
 #   protein.aliases.v12.0.txt.gz               3.5 GB                  -> string_aliases
 #   species.v12.0.txt                                                  -> string_species
 #
-# Licence: CC BY 4.0 (string-db.org/cgi/access: "freely available under a 'Creative Commons BY 4.0'
+# License: CC BY 4.0 (string-db.org/cgi/access: "freely available under a 'Creative Commons BY 4.0'
 # license"). The server gives ~4.5 MB/s to this host, so the links file is a stream of about 13
 # hours. It is made resumable: the stream is one record per line, the insert runs on one thread,
 # so the staging table always holds an exact prefix of the file - a rerun counts those rows and

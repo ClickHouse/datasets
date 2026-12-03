@@ -10,7 +10,7 @@ fiscal years 2001-2006 that the archive leaves out.
   (FY2007 onwards) and USAspending's
   [bulk download API](https://api.usaspending.gov/docs/endpoints) (FY2001-2006), US Department of
   the Treasury, Bureau of the Fiscal Service
-- Licence: **public domain** — works of the US Government (17 U.S.C. 105), published by the
+- License: **public domain** — works of the US Government (17 U.S.C. 105), published by the
   Treasury under the DATA Act for public use; USAspending's own code is released under
   [CC0](https://github.com/fedspendingtransparency/usaspending-api/blob/master/LICENSE). No
   registration or key.

@@ -28,7 +28,7 @@ position, so one phenotype's Manhattan plot is a contiguous range; a variant acr
 in the same pass that loads it. Not loaded: the per-variant QC metrics, LD matrices and the Hail
 tables.
 
-## Licence
+## License
 
 CC BY 4.0: *"The GWAS results data produced by the Pan-UKB are available free of restrictions under
 the Creative Commons Attribution 4.0 International (CC BY 4.0)"*, with two conditions from the same

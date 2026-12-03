@@ -12,7 +12,7 @@ scan.
   `logs/`, `token_transfers/`, `traces/`, `contracts/`, one snappy Parquet file per UTC day; field
   layout of [ethereum-etl](https://github.com/blockchain-etl/ethereum-etl), schema in
   [digital-assets-examples](https://github.com/aws-samples/digital-assets-examples/blob/main/analytics/consumer/schema/eth.md)
-- Licence: **MIT No Attribution** (MIT-0). The registry entry gives its licence as
+- License: **MIT No Attribution** (MIT-0). The registry entry gives its license as
   [digital-assets-examples/LICENSE](https://github.com/aws-samples/digital-assets-examples/blob/main/LICENSE):
   "Permission is hereby granted, free of charge, to any person obtaining a copy of this software
   and associated documentation files (the "Software"), to deal in the Software without

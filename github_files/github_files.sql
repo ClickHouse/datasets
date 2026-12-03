@@ -12,7 +12,7 @@
 --     LIMIT 20
 --
 -- `path` is '/<owner>@<repository>.zip::<repository>-<branch>/<path inside the repository>', so a
--- repository is a prefix and, path being the sort key, one range. Each file keeps the licence of
+-- repository is a prefix and, path being the sort key, one range. Each file keeps the license of
 -- the repository it came from; the table says nothing about which that is.
 ATTACH TABLE datasets.github_files UUID '3ff4754b-86ed-57dc-9648-7dd1aade02f2'
 (

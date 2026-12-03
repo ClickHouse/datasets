@@ -11,7 +11,7 @@ rest are predictions — 116,948 of them from Google DeepMind's GNoME.
 - Source: the public AWS Open Data bucket [`s3://materialsproject-build`](https://materialsproject-build.s3.amazonaws.com/index.html)
   (us-east-1, anonymous), `current-build/collections/<collection>/`, which holds the builds behind
   the MP API as Delta Lake tables ([MP docs](https://docs.materialsproject.org/downloading-data/aws-opendata))
-- Licence: **two of them** — CC BY 4.0 for MP's own data, **CC BY-NC 4.0 (non-commercial)** for the
+- License: **two of them** — CC BY 4.0 for MP's own data, **CC BY-NC 4.0 (non-commercial)** for the
   GNoME materials; every table that holds both says which in its `license` column. See
   [`LICENSE-materials-project.txt`](LICENSE-materials-project.txt)
 - Updates: weekly check of each collection's Delta log; a collection is reloaded whole when its
@@ -46,7 +46,7 @@ SELECT material_id, formula_pretty, spacegroup_symbol, band_gap, energy_above_hu
 FROM datasets.materials_project_summary WHERE legacy_material_id IN ('mp-149', 'mp-19017', 'mp-66')
 ```
 
-## Two licences in one table
+## Two licenses in one table
 
 The materials from GNoME (Merchant et al., Nature 2023) are licensed **CC BY-NC 4.0**, the rest
 CC BY 4.0. They are mixed in `summary`, `thermo` and `robocrys` (none of the GNoME materials has an

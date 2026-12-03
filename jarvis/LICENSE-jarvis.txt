@@ -1,5 +1,5 @@
 The JARVIS datasets in this directory are published by the National Institute of Standards and
-Technology on figshare, each under the Creative Commons Attribution 4.0 International licence
+Technology on figshare, each under the Creative Commons Attribution 4.0 International license
 (CC BY 4.0), as figshare's record of each article states (retrieved 2026-11-29):
 
   dft_3d       https://doi.org/10.6084/m9.figshare.6815699    CC BY 4.0
@@ -15,7 +15,7 @@ Attribution: K. Choudhary et al., "The joint automated repository for various in
 simulations (JARVIS) for data-driven materials design", npj Computational Materials 6, 173 (2020),
 doi:10.1038/s41524-020-00440-1; and the paper cited on each figshare article.
 
-The licence text follows, verbatim from creativecommons.org, retrieved 2026-11-29.
+The license text follows, verbatim from creativecommons.org, retrieved 2026-11-29.
 
 ================================================================================
 

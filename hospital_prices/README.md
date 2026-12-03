@@ -65,12 +65,12 @@ Not included at all, on purpose:
   consolidated DuckDB database cover similar ground; their terms of service forbid scraping and
   redistribution, so nothing here comes from them. Everything is fetched from the hospitals.
 
-## Licence
+## License
 
 The files are published by the hospitals because federal regulation requires it, and requires
 them to be accessible "free of charge", without a user account, without giving personal
 information, and "to automated searches and direct file downloads" (45 CFR 180.50(d)(3)). They
-carry no licence of their own, and what they contain is prices — facts. This dataset republishes
+carry no license of their own, and what they contain is prices — facts. This dataset republishes
 them as such.
 
 Contact names and email addresses in `hospital_prices_locations` (and `attester_name` in the
@@ -82,7 +82,7 @@ and are kept as published.
 | Table | Description |
 |---|---|
 | `hospital_prices_charges` | one row per item, setting, payer and plan, in every version of every file |
-| `hospital_prices_files` | one row per distinct file content: its header (hospital, licence, attestation, template version), format, size, row count, or why it could not be read |
+| `hospital_prices_files` | one row per distinct file content: its header (hospital, license, attestation, template version), format, size, row count, or why it could not be read |
 | `hospital_prices_fetches` | every download attempt, per run: status, validators, content hash |
 | `hospital_prices_locations` | every entry of every `cms-hpt.txt`, per run |
 | `hospital_prices_domains` | every website asked for a `cms-hpt.txt`, per run, and the file as served |
@@ -127,7 +127,7 @@ original name, and so does the text of any number that would not parse.
 - **One file often covers several hospitals**, and one hospital can appear in several health
   systems' lists. `hospital_name` is the name in the file's header; `hospital_prices_files` has
   every location and address the file says it covers.
-- **`state` is the state of the licence in the file header**, which is almost always where the
+- **`state` is the state of the license in the file header**, which is almost always where the
   hospital is.
 
 ## How it is kept up to date

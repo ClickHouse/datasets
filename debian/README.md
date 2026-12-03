@@ -100,7 +100,7 @@ package, version, archive, path` on `debian_files` gives it.
 ## On reuse
 
 These are other people's copyrighted works redistributed in full. Everything in `main` is
-DFSG-free by Debian's own definition and policy requires `debian/copyright` to record the licence
+DFSG-free by Debian's own definition and policy requires `debian/copyright` to record the license
 of every file — that file is itself in this dataset, at `archive = 'debian'`, `path =
 'debian/copyright'`. `contrib` and `non-free` are not free, and `component` is how you exclude
 them.

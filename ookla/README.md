@@ -15,9 +15,9 @@ fast the internet actually is, almost everywhere, over seven years.
 | `ookla_performance` | one tile, one quarter, one access type: mean download, upload and latency |
 | `ookla_files` | the load ledger, one row per published file |
 
-## The licence is the thing to know
+## The license is the thing to know
 
-This is the only dataset in the collection published under a **non-commercial** licence. Ookla
+This is the only dataset in the collection published under a **non-commercial** license. Ookla
 releases it as CC BY-NC-SA 4.0: you may use and redistribute it with attribution, you must share
 derivatives under the same terms, and you may not use it commercially. That restriction travels
 with the data, and it does not become void by being queryable here.

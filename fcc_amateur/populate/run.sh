@@ -2,7 +2,7 @@
 # runner: inline
 # mode: once
 # timeout: 6h
-# The current weekly file, which is all the FCC serves: 197 MB of zip, 1.7 million licences and
+# The current weekly file, which is all the FCC serves: 197 MB of zip, 1.7 million licenses and
 # 5.2 million history rows. There is no backfill to do - past weeks are not published - so this is
 # the same work the updater does, and running it twice on the same snapshot is a no-op.
 #
@@ -13,4 +13,4 @@ source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse curl wget unzip python3
 create_tables
 fcc_load
-log "done: $(table_rows fcc_amateur_licenses) licences, $(table_rows fcc_amateur_history) history rows"
+log "done: $(table_rows fcc_amateur_licenses) licenses, $(table_rows fcc_amateur_history) history rows"

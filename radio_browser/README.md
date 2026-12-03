@@ -12,7 +12,7 @@ periodically, counts clicks when an app starts one, and lets listeners vote.
   from 2026-01-14, checks for 14 days, clicks for 24 hours (see below)
 - Updates: every six hours (clicks and edits); the station snapshot, the checks and the backups once
   a day within those runs
-- Licence: the station data is **public domain**; the server software is AGPL-3.0. See below.
+- License: the station data is **public domain**; the server software is AGPL-3.0. See below.
 
 ## Tables
 
@@ -77,13 +77,13 @@ and a run that stops (`die`) when a request fails five times with growing pauses
 on through its work list. A typical six-hourly run is about ten requests; the daily one adds about
 twenty more and ~140 MB.
 
-## Licence
+## License
 
 The **station data is public domain.** The maintainer (segler-alex) stated on the project's site:
 "Data license: public domain, software license: GPL, server software: open source" and "I give all
 the rights I have at the accumulated data to the public domain" — quoted in the
 [moOde audio forum, 2024-01-25](https://moodeaudio.org/forum/showthread.php?pid=51463), when moOde
-asked whether there was a licence for the API. [DOKK's entry for the site](https://dokk.org/radio-browser.info)
+asked whether there was a license for the API. [DOKK's entry for the site](https://dokk.org/radio-browser.info)
 says the same: "All the data is released in the public domain." The current site
 (radio-browser.info) is a JavaScript application and its text could not be checked directly on
 2026-11-28; the API documentation says only that the service "can be used freely but without

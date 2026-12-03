@@ -31,11 +31,11 @@
 -- rather than dropped, because the article is still the archive's content - but a time series
 -- must exclude them, which is what `date > '1979-01-01'` is for.
 --
--- ON COPYRIGHT. These are posts written by individuals between 1982 and 1991, and no licence
+-- ON COPYRIGHT. These are posts written by individuals between 1982 and 1991, and no license
 -- was ever granted for them; Usenet predates the idea. The archive has nonetheless been public
 -- for about twenty-five years - the University of Toronto released the tapes, Google hosted
 -- them from 2001, and the Internet Archive hosts them now - and it is treated here as the
--- established public historical record that it is. It is not offered under any licence this
+-- established public historical record that it is. It is not offered under any license this
 -- collection can grant.
 ATTACH TABLE datasets.usenet_articles UUID 'eb0a2c14-5281-57b4-b632-b546c9ac0f54'
 (

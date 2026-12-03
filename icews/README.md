@@ -6,7 +6,7 @@ events, 2018 to mid 2024), both from Harvard Dataverse.
 
 - Sources: [ICEWS Coded Event Data](https://doi.org/10.7910/DVN/28075) and
   [POLECAT Weekly Data](https://doi.org/10.7910/DVN/AJGVIT), Harvard Dataverse
-- Licences - **they differ**, and both are in [LICENSE-icews.txt](LICENSE-icews.txt) verbatim:
+- Licenses - **they differ**, and both are in [LICENSE-icews.txt](LICENSE-icews.txt) verbatim:
   - **ICEWS is not openly licensed.** Its record says the materials are subject to copyright
     protection, may only be used and copied for research and educational purposes, and may not
     be used or copied for any commercial purposes; © 2015 Lockheed Martin Corporation and

@@ -59,7 +59,7 @@ ATTACH TABLE datasets.repology_packages UUID '18551258-0b46-5195-ac4a-7e5e826771
     maintainers Array(String) COMMENT 'The addresses the repository names - see the note on these in the README',
     category LowCardinality(String) COMMENT 'The repository own section - devel/libs, Development/Tools',
     summary String COMMENT 'The one-line description, as the repository wrote it',
-    licenses Array(String) COMMENT 'The licence strings the repository published, unnormalised',
+    licenses Array(String) COMMENT 'The license strings the repository published, unnormalised',
     cpe_vendor String COMMENT 'The Common Platform Enumeration identity, where one is known - this is what matches the CVE catalogue',
     cpe_product String,
     cpe_edition String,

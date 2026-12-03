@@ -23,10 +23,10 @@ generated from the release by `gen-schema.sh`.
 [ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest](https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/),
 every table copied with `SELECT * FROM sqlite(...)` and checked against the SQLite row count.
 
-## Licence
+## License
 
 [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/):
-commercial use is allowed; databases derived from ChEMBL must be shared under the same licence,
+commercial use is allowed; databases derived from ChEMBL must be shared under the same license,
 which these tables are. Cite Zdrazil et al., *The ChEMBL Database in 2023*, Nucleic Acids Research.
 
 ## Updates

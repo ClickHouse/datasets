@@ -9,7 +9,7 @@ four hundred languages, with a citation on most of it. CC0, in full, as one dump
 - Coverage: **every item and property**, 124 million entities. Lexemes are a separate dump and
   are not here
 - Updates: weekly, Monday 02:00 UTC, replacing every table
-- Licence: **CC0**. Wikimedia waives copyright on structured data in exactly the namespaces this
+- License: **CC0**. Wikimedia waives copyright on structured data in exactly the namespaces this
   dump contains
 
 ## The model, in four sentences

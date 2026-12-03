@@ -21,9 +21,9 @@
 # - The robocrys collection holds 1,000 materials twice (identical text, written hours apart).
 #   The newest of each is kept and the ledger records how many were dropped.
 #
-# Licence: CC BY 4.0 for MP's own data (builder_meta.license = 'BY-C'); CC BY-NC 4.0 for the
+# License: CC BY 4.0 for MP's own data (builder_meta.license = 'BY-C'); CC BY-NC 4.0 for the
 # 117 k materials from GNoME ('BY-NC', batch_id gnome_r2scan_statics). Both are kept, with the
-# licence in a column of every table that has it. See README.md.
+# license in a column of every table that has it. See README.md.
 #
 # Smoke tests: MP_COLLECTIONS="summary robocrys" loads only those; MP_LIMIT=<n> loads n rows of
 # each, skips the count check and writes no ledger row. MP_FORCE=1 reloads unchanged collections.

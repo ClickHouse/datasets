@@ -30,7 +30,7 @@ representatives of `nr`). Their catalogue rows are in `blast_databases`.
 joined on the entry's ordinal id — and checked against `blastdbcmd -info`. About 1.6 TB of
 archives; the load runs for days and resumes by volume.
 
-## Licence
+## License
 
 Public domain (NCBI policy).
 

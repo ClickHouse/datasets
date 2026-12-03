@@ -2,7 +2,7 @@
 #
 # https://www.gleif.org/en/lei-data/gleif-golden-copy-and-delta-files - CC0 1.0, per GLEIF's
 # terms of use: "The data available through the Access Service are provided under the CC0
-# licence". The BIC-to-LEI and MIC-to-LEI mapping files are SWIFT's, under SWIFT's own licence,
+# licence". The BIC-to-LEI and MIC-to-LEI mapping files are SWIFT's, under SWIFT's own license,
 # which allows any use provided the copyright notice travels with the data; see
 # gleif/LICENSE-gleif.txt.
 #

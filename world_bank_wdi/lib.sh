@@ -19,7 +19,7 @@
 # table would have loaded as empty strings with nothing to show for it. wdi_unpack strips it, and
 # wdi_check_header fails the load if the header is not what this code was written against.
 #
-# The licence is per indicator and is read from the data. WDI is CC BY 4.0 except where a third
+# The license is per indicator and is read from the data. WDI is CC BY 4.0 except where a third
 # party's terms apply - today that is six SIPRI military series. Rather than hardcode six codes,
 # wdi_restricted_codes takes every indicator whose License Type does not begin "CC BY" and the
 # unpivot excludes them, so a series the Bank restricts next year is excluded the first time it is
@@ -63,7 +63,7 @@ wdi_years() {
     head -1 "$1" | tr -d '\r' | sed 's/"//g' | cut -d, -f5- | tr ',' '\n' | grep -E '^[0-9]{4}$'
 }
 
-# wdi_restricted_codes <series csv> - indicators whose licence does not permit redistribution.
+# wdi_restricted_codes <series csv> - indicators whose license does not permit redistribution.
 #
 # "CC BY-4.0" and "CC BY 3.0 IGO" do; "SIPRI terms and conditions" does not. The test is the
 # prefix, so anything the Bank adds that is not a CC BY variant is excluded by default - the safe
@@ -281,7 +281,7 @@ wdi_load() {
     n_restricted="$(grep -c . <<<"$restricted" || true)"
     log "$(wdi_years "$dir/WDICSV.csv" | wc -l) year columns, $(( $(wc -l < "$dir/WDICSV.csv") - 1 )) series-country rows"
     [ "${n_restricted:-0}" = 0 ] \
-        || log "excluding $n_restricted indicator(s) whose licence is not CC BY: $(tr '\n' ' ' <<<"$restricted")"
+        || log "excluding $n_restricted indicator(s) whose license is not CC BY: $(tr '\n' ' ' <<<"$restricted")"
 
     # Metadata first, so that if the observation load fails the series table still explains what
     # is missing and why.

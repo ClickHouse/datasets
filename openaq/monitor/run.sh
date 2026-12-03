@@ -21,10 +21,10 @@ listed="$(state_get loadable_files 0)"
 assert_query "the ledger holds the files the archive listed for loadable locations ($listed)" "
     SELECT $listed > 0 AND uniqExact(path) >= 0.995 * $listed FROM $F"
 
-# The licence gate: nothing from a location whose recorded licence forbids commercial use or
+# The license gate: nothing from a location whose recorded license forbids commercial use or
 # redistribution. A location the API later re-licenses leaves its old rows behind, and this is
 # what notices. (Locations the API does not know are loaded by decision - see lib.sh.)
-assert_query "no measurements from locations excluded by licence" "
+assert_query "no measurements from locations excluded by license" "
     SELECT count() = 0 FROM $M
     WHERE location_id IN (SELECT id FROM $L WHERE NOT included)"
 

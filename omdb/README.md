@@ -11,7 +11,7 @@ when the dump was taken.
 - Loaded here from `omdb_full_2026-03-16.tar`, a PostgreSQL 15 dump, mirrored at
   [archive.org/details/omdb_full_dataset_2026](https://archive.org/details/omdb_full_dataset_2026) —
   see *Getting the dump* below
-- Licence: the repository is MIT. The data carries its own notice, quoted in full:
+- License: the repository is MIT. The data carries its own notice, quoted in full:
 
   > The OMDB is for research purposes only. Public use of the database is permitted, however it is
   > your responsibility to ensure that copyright laws for your country are followed. Failure to do

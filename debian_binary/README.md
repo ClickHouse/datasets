@@ -111,7 +111,7 @@ each run is a full reload.
 ## On reuse
 
 These are other people's works, redistributed in full, exactly as Debian redistributes them. Every
-package carries its licence in `/usr/share/doc/<package>/copyright`, which is itself a row here:
+package carries its license in `/usr/share/doc/<package>/copyright`, which is itself a row here:
 `WHERE path = concat('/usr/share/doc/', package, '/copyright')`. `main` is DFSG-free; `contrib`,
 `non-free` and `non-free-firmware` are not, and `component` is how to exclude them.
 

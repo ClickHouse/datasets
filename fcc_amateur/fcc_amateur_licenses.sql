@@ -1,10 +1,10 @@
--- Every US amateur radio licence the FCC has on file: 1.7 million of them, active and dead.
+-- Every US amateur radio license the FCC has on file: 1.7 million of them, active and dead.
 --
--- One row is one licence, which is not quite one person - a licensee may hold several over a
+-- One row is one license, which is not quite one person - a licensee may hold several over a
 -- lifetime as calls are changed, vanity calls are taken and clubs are formed. `frn` is the FCC
 -- Registration Number, an opaque per-licensee id, and it is what links them.
 --
---     -- How the licence population grew, by operator class.
+--     -- How the license population grew, by operator class.
 --     SELECT toYear(grant_date) AS y, operator_class, count() FROM datasets.fcc_amateur_licenses
 --     WHERE grant_date IS NOT NULL GROUP BY y, operator_class ORDER BY y
 --
@@ -20,13 +20,13 @@
 -- a hundred thousand people or more. The columns that were dropped are listed in the loader, and
 -- the monitor asserts that none of them has crept back in.
 --
--- Everything else is as the FCC publishes it, including the parts that look wrong: licences
--- cancelled before they were granted, expiry dates in 2099, and 52,313 licences whose operator
+-- Everything else is as the FCC publishes it, including the parts that look wrong: licenses
+-- cancelled before they were granted, expiry dates in 2099, and 52,313 licenses whose operator
 -- class is 'P', a code the FCC's own documentation does not define.
 ATTACH TABLE datasets.fcc_amateur_licenses UUID '047f8a1c-da2f-502a-a23f-dbb451a38117'
 (
     callsign String,
-    -- The FCC's internal key for the licence, and the join key between its own files. Kept because
+    -- The FCC's internal key for the license, and the join key between its own files. Kept because
     -- it is the only stable identifier a callsign does not provide: callsigns are reissued.
     usi UInt64,
     -- A - active, E - expired, C - cancelled, T - terminated. A callsign may appear several times
@@ -36,12 +36,12 @@ ATTACH TABLE datasets.fcc_amateur_licenses UUID '047f8a1c-da2f-502a-a23f-dbb451a
     -- can have a 2015 grant date.
     radio_service LowCardinality(String),
     -- T - Technician, G - General, E - Amateur Extra, A - Advanced, N - Novice, P - undefined in
-    -- the FCC's documentation and present on 52,313 licences. Empty for club and military-recreation
-    -- licences, which have a trustee rather than a class.
+    -- the FCC's documentation and present on 52,313 licenses. Empty for club and military-recreation
+    -- licenses, which have a trustee rather than a class.
     operator_class LowCardinality(String),
     group_code LowCardinality(String),          -- A/B/C/D: the callsign format group
     region_code UInt8,                          -- the call district, 0-10
-    -- I - individual, L - limited liability, B - business, etc. This is where a club licence is
+    -- I - individual, L - limited liability, B - business, etc. This is where a club license is
     -- distinguishable from a person's.
     entity_type LowCardinality(String),
     grant_date Nullable(Date),
@@ -56,7 +56,7 @@ ATTACH TABLE datasets.fcc_amateur_licenses UUID '047f8a1c-da2f-502a-a23f-dbb451a
     -- FCC Registration Number: an opaque, stable per-licensee id. Not a name, and the only way to
     -- tell that two callsigns belong to the same holder.
     frn String,
-    trustee_callsign String,                    -- for a club licence, the callsign of its trustee
+    trustee_callsign String,                    -- for a club license, the callsign of its trustee
     previous_callsign String,                   -- what this callsign was before a vanity change
     previous_operator_class LowCardinality(String),
     -- One file per week, and this is which one. A snapshot is replaced whole, so every row in the

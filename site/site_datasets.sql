@@ -19,7 +19,7 @@ ATTACH TABLE datasets.site_datasets UUID '72452724-40fa-5db3-9d74-6a3f78a225be'
     tables Array(String) COMMENT 'Table names, from the dataset''s .sql files',
     update_mode LowCardinality(String) COMMENT 'static, cron or daemon',
     schedule String COMMENT 'The cron expression, where there is one',
-    licence String COMMENT 'Name of the LICENCE file in the dataset, where it has one',
+    licence String COMMENT 'Name of the LICENSE file in the dataset, where it has one',
     -- The ReplacingMergeTree version, and it has to default to now(): site_refresh
     -- names only the extracted columns in its INSERT, so without a default every row
     -- arrived with 1970-01-01 and every version was equal. Which row FINAL then kept

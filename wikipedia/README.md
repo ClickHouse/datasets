@@ -8,7 +8,7 @@ categories, Lua modules, and the project pages where the rules are written.
 - Coverage: **364 open Wikipedias**, 148 GB compressed in 607 files
 - Updates: new wikis monthly; a full refresh is deliberate, see below
 - License: **CC BY-SA 4.0**, parts additionally GFDL — unlike most of this collection, the
-  licence asks something of you
+  license asks something of you
 
 ## Tables
 
@@ -65,7 +65,7 @@ WIKIPEDIA_REBUILD=1 lib/run.sh wikipedia populate --local
 For what changed between dumps, [`mediawiki_history`](../mediawiki_history/) has every
 revision's metadata and [`wikipedia_edits`](../wikipedia_edits/) has the live stream.
 
-## The licence asks something of you
+## The license asks something of you
 
 Nearly everything else in this collection is public domain or near enough. This is not. The
 text is **CC BY-SA 4.0**: attribute it, and if you redistribute a derivative of the text,

@@ -13,7 +13,7 @@ measurements up to the last few days.
 - Updates: daily, reloaded whole. GML regenerates the Mauna Loa daily and weekly files and the
   global daily curve every day and the rest about monthly, and it restates the last year (now
   and then earlier ones) when a reference gas is recalibrated
-- Licence: US government work, freely available. GML asks for fair credit: cite the relevant
+- License: US government work, freely available. GML asks for fair credit: cite the relevant
   GML record in publications, and consider co-authorship where the data are central
 - Citation: Lan, X., Tans, P. and K.W. Thoning: Trends in globally-averaged CO2 determined from
   NOAA Global Monitoring Laboratory measurements. https://doi.org/10.15138/9N0H-ZH07 (and the

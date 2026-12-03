@@ -11,7 +11,7 @@ relaxation, each MD snapshot, each rattled structure, in the train and validatio
 - Papers: Chanussot et al., *ACS Catalysis* 2021 ([10.1021/acscatal.0c04525](https://doi.org/10.1021/acscatal.0c04525));
   Tran et al., *ACS Catalysis* 2023 ([10.1021/acscatal.2c05426](https://doi.org/10.1021/acscatal.2c05426));
   Sriram et al., [arXiv:2311.00341](https://arxiv.org/abs/2311.00341)
-- Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode), all three. Cite the papers above
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode), all three. Cite the papers above
 - Size: 16 archives, 774 GB compressed, about 3.6 TB of text (sizes measured with HEAD
   requests 2026-11-29; uncompressed sizes from the docs). An estimated 400 million frames;
   2.3 KB a frame in ClickHouse (measured on s2ef_val_id), so roughly 1 TB

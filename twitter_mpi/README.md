@@ -48,7 +48,7 @@ Four steps, and the citation attaches at the first:
 4. Here, loaded from LDBC's Parquet renderings for the graph and from their `tar.zst` for the
    reference outputs.
 
-**On licensing:** neither the LDBC datasets page nor the KONECT page states an explicit licence
+**On licensing:** neither the LDBC datasets page nor the KONECT page states an explicit license
 for this graph, and we could not find one. What is being redistributed is an anonymised integer
 graph — no identifiers, no content — published openly by LDBC as part of a public benchmark and
 by KONECT as a research collection. That is the basis on which it is carried here. Cite the ICWSM

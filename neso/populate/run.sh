@@ -3,7 +3,7 @@
 # mode: once
 # timeout: 6h
 # Every year of GB demand since 2001, and the whole generation-mix file. Twenty-six small CSVs,
-# about 50 MB in total, fetched one at a time - NESO's licence reserves their right to throttle a
+# about 50 MB in total, fetched one at a time - NESO's license reserves their right to throttle a
 # client that degrades the service and there is nothing here worth hurrying.
 #
 #   NESO_ONLY=demand|mix      only this half

@@ -37,7 +37,7 @@ court and most state courts, in full text, as one CSV per table.
 | size | **61 GB** bz2 for the whole snapshot |
 | the bulk of it | `opinions-2026-09-30.csv.bz2` at **55.3 GB** — the full text |
 | the rest | dockets 5.1 GB, opinion clusters 2.5 GB, oral arguments 692 MB, the citation map 533 MB, parentheticals 292 MB, the FJC integrated database 280 MB |
-| licence | **Public Domain Mark**, stated on their bulk data page; US court opinions are not copyrightable |
+| license | **Public Domain Mark**, stated on their bulk data page; US court opinions are not copyrightable |
 | access | plain HTTPS off S3 |
 
 The citation map is the interesting part: it makes the whole of American case law a graph,
@@ -53,7 +53,7 @@ The archival description of the holdings of NARA — what is in the boxes, not t
 | root | `s3://nara-national-archives-catalog/` — public, listable |
 | descriptions | **366,961 objects, 949 GB** of uncompressed JSONL under `descriptions/` |
 | authorities | 1,961 objects, 234 MB under `authority-records/` (people, organisations, geography) |
-| licence | works of the US government; public domain |
+| license | works of the US government; public domain |
 | access | anonymous S3 |
 
 949 GB of JSON is a few tens of GB once it is columnar, and it is the only machine-readable
@@ -70,7 +70,7 @@ The largest single body of OCR text any government has published.
 | files | **3,064** `.tar.bz2`, one per newspaper title |
 | size | mean 907 MB measured over a 13-file sample → **about 2.7 TB** compressed |
 | coverage | US newspapers 1756-1963, roughly 20 million pages, page images plus OCR text |
-| licence | Library of Congress, no known copyright restrictions on the digitised pages |
+| license | Library of Congress, no known copyright restrictions on the digitised pages |
 | access | plain HTTPS |
 
 The same size class as lichess and textusenet, and the same shape of job: a week of
@@ -84,7 +84,7 @@ and that is the dataset's character rather than a defect.
 | root | `https://archive.org/details/ciareadingroom` |
 | items | **1,003,512** on archive.org |
 | coverage | the CREST 25-year programme archive and the rest of the FOIA reading room |
-| licence | works of the US government; public domain |
+| license | works of the US government; public domain |
 | access | anonymous, but item by item |
 
 A million items fetched one at a time is the problem. The reading room's own bulk zip redirects
@@ -94,16 +94,16 @@ document collection there is, and it is a text corpus, which this collection is 
 
 ## Tier 2 — open and real, but small by this collection's standards
 
-| Source | Measured | Licence |
+| Source | Measured | License |
 |---|---|---|
-| **UK Hansard** (`theyworkforyou.com/pwdata/scrapedxml/`) | 20,171 debate-day XML files from 1919; mean 422 KB → **about 8 GB** | Open Parliament Licence on the underlying Hansard |
+| **UK Hansard** (`theyworkforyou.com/pwdata/scrapedxml/`) | 20,171 debate-day XML files from 1919; mean 422 KB → **about 8 GB** | Open Parliament License on the underlying Hansard |
 | **NASA technical reports** (NTRS API) | **648,559** records | US government, but individual reports can carry third-party copyright |
 | **govinfo bulk data** | 15 collections — CFR, FR, BILLS, BILLSTATUS, BILLSUM, PLAW, STATUTE, ECFR, GOVMAN, HMAN, CBD, PPP, SCD, PAI, COMPS; the Federal Register goes back to 2000 | public domain |
 | **Federal Register API** | live, 1994 onward, JSON | public domain |
 | **EU Open Data Portal** | **1,999,692** catalogue records | CC BY 4.0 on the metadata |
 
 Hansard is the most tempting of these despite the size: 107 years of verbatim parliamentary
-speech is a text corpus of real quality, and 8 GB is an afternoon. The Open Parliament Licence
+speech is a text corpus of real quality, and 8 GB is an afternoon. The Open Parliament License
 requires attribution, which is a condition this collection already meets elsewhere.
 
 ## Looked at and not pursued

@@ -89,8 +89,8 @@ not the days inside it. `start_date` and `end_date` record which window each row
 
 ### On reuse
 
-The recipes are Homebrew's own, under its BSD-2-Clause licence; `homebrew_formulae.license`
-records the licence of the *upstream software each formula builds*, which is a different thing
+The recipes are Homebrew's own, under its BSD-2-Clause license; `homebrew_formulae.license`
+records the license of the *upstream software each formula builds*, which is a different thing
 and is not a claim about the recipe.
 
 ## Example queries

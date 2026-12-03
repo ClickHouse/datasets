@@ -10,7 +10,7 @@ appear within the hour of finishing.
 
 - Source: <https://stats.tennismylife.org/tennis-match-database> (`/api/data-files` lists them;
   the CSVs are at `/data/`)
-- Licence: MIT, by Tennis My Life
+- License: MIT, by Tennis My Life
 - Updates: daily, rebuilt in full — which also picks up the corrections the source makes to matches
   already played
 

@@ -7,7 +7,7 @@ first probe on 2026-11-11 had found Materials Project (API key), JARVIS (figshar
 
 ## Added
 
-| Dataset | Source | What one row is | Size | Licence |
+| Dataset | Source | What one row is | Size | License |
 |---|---|---|---|---|
 | [`omat24`](../omat24/) | Meta FAIR OMat24 | one DFT single point of a bulk crystal (structure, energy, forces, stress) | 112.9 M rows, 206 GB of tarballs | CC BY 4.0 |
 | [`open_catalyst`](../open_catalyst/) | Meta FAIR OC20, OC22, ODAC23 | one DFT frame of an adsorbate on a surface or in a MOF | ~400 M frames, 774 GB of archives | CC BY 4.0 |
@@ -74,17 +74,17 @@ duplicate of the tectonic files; the GEOROC 2.0 API needs a personal key. GRO.da
 reachable on 2026-11-29 (about 15 KB/s), so the loader caches by MD5 and resumes. EarthChem's
 Portal and old PetDB were taken offline over PHP vulnerabilities, so SedDB and the portal's
 federation cannot be had; PetDB 2.0's search API serves about 756 k analyses in ~260 requests.
-Its terms give no single licence ("varying Creative Commons licenses") and allow redistribution
+Its terms give no single license ("varying Creative Commons licenses") and allow redistribution
 with citation.
 
 **AFLOW.** No bulk export; AFLUX auid-prefix slices with `$paging(0)` fetch all 2.98 M entries in
 about 5 h over one connection (offset paging dies at the server's 30 s limit). AFLUX's terms:
 "free for scientific, academic and non-commercial purposes. Any other use is prohibited." Not a
-CC licence and silent on redistribution; added under the NC policy with `LICENSE-aflow.txt`.
+CC license and silent on redistribution; added under the NC policy with `LICENSE-aflow.txt`.
 
 ## Built, waiting on a decision
 
-- **`amcsd`** (American Mineralogist Crystal Structure Database, 21,720 CIFs). No licence stated,
+- **`amcsd`** (American Mineralogist Crystal Structure Database, 21,720 CIFs). No license stated,
   only a citation request. Its host has moved to rruff.net, which since about October 2026 answers
   every automated client with a reCAPTCHA page (HTTP 403). The loader stops on the gate;
   `AMCSD_WAYBACK=1` loads the Internet Archive's 2026-10-21 capture instead, off by default.

@@ -4,7 +4,7 @@
 # 2021-03-21) links one zip of two CSVs, 417 MB, made on 2021-02-26. AO3 said it hoped to release
 # data regularly one day and has not, so this is frozen: there is no update, only the populate.
 #
-# No licence is stated. AO3 offered it as "a one-time release of data for all of our users" and
+# No license is stated. AO3 offered it as "a one-time release of data for all of our users" and
 # asked to hear about projects that use it; the README says so.
 
 AO3_ZIP_URL="${AO3_ZIP_URL:-https://media.archiveofourown.org/ao3/stats/2021/02/26/20210226-stats.zip}"

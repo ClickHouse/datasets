@@ -18,7 +18,7 @@ violations and penalties on `violation_no`.
   files of 2026-11-27)
 - Updates: weekly. MSHA regenerates every file on Friday as a complete replacement; the update runs
   on Saturday and reloads each table whose zip changed
-- Licence: US federal government work, public domain (17 U.S.C. § 105). MSHA publishes these
+- License: US federal government work, public domain (17 U.S.C. § 105). MSHA publishes these
   under the Open Government Directive for exactly this kind of reuse
 
 ## Tables

@@ -2,7 +2,7 @@
 -- (HHI_P) and reserves (HHI_R) used to judge supply risk.
 --
 -- A faithful copy of the `elements` table of the OQMD MySQL dump: the columns and types the dump's own CREATE
--- TABLE declares. Licence: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
+-- TABLE declares. License: CC BY 4.0 (oqmd.org/download). See oqmd/README.md for how the tables connect.
 ATTACH TABLE datasets.oqmd_elements UUID 'b0aa3982-cb1d-5e33-86c6-0ccbf9a3ed4f'
 (
     z Int32,

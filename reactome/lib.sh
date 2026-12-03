@@ -1,5 +1,5 @@
 # Reactome: pathways, their hierarchy, and what takes part in them, from
-# https://reactome.org/download/current/ (headerless TSVs). Licence: CC0 - "All data in the Reactome
+# https://reactome.org/download/current/ (headerless TSVs). License: CC0 - "All data in the Reactome
 # database and files derived from that data are licensed under the Creative Commons Public Domain
 # Dedication (CC0)" (reactome.org/license). Quarterly releases; the release number comes from the
 # content service. Every table is replaced.

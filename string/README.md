@@ -31,7 +31,7 @@ full links (214 GB, all channels; the plain and detailed links files are subsets
 info, sequences, aliases and species. The server gives about 4.5 MB/s here, so the links stream
 for about thirteen hours; it resumes after an interruption from the rows already staged.
 
-## Licence
+## License
 
 CC BY 4.0. Cite Szklarczyk et al., *The STRING database in 2023*, Nucleic Acids Research.
 

@@ -33,7 +33,7 @@ The underlying material is podcast RSS feeds, which are published openly by thei
 exactly this kind of retrieval; the index is an aggregation of them. We treat republishing that
 aggregation as fair use, which is the basis on which this table is here.
 
-Worth knowing, because it is not a licence grant: Podcast Index's
+Worth knowing, because it is not a license grant: Podcast Index's
 [Terms of Service](https://github.com/Podcastindex-org/legal/blob/main/TermsOfService.md) govern
 "the APIs" and say that, unless permitted by the content owner or by applicable law, you will not
 "[s]crape, build databases, or otherwise create permanent copies" of content returned from them,

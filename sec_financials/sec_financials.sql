@@ -2,7 +2,7 @@
 --
 -- The SEC derives these from the XBRL that 10-K and 10-Q filers are required to tag, and
 -- publishes them quarterly as flat files. It is the open substitute for Compustat: ~220 million
--- facts, every filer, no licence, no vendor. One row is one tagged number from one filing.
+-- facts, every filer, no license, no vendor. One row is one tagged number from one filing.
 --
 --     -- Apple's revenue, as reported, by fiscal period.
 --     SELECT n.ddate, n.qtrs, n.value / 1e9 AS billion_usd

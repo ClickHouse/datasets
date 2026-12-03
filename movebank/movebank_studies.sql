@@ -1,4 +1,4 @@
--- One row per published data package: what it is, who made it, and under which licence.
+-- One row per published data package: what it is, who made it, and under which license.
 ATTACH TABLE datasets.movebank_studies UUID '26bac65c-75a6-53dd-9596-4b6cad38c449'
 (
     study_id LowCardinality(String),

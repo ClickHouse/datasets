@@ -29,7 +29,7 @@
 # A refusal is not a per-unit problem here: the loader is sequential and dies on the first request
 # that fails after retries, or that returns anything but a JSON array.
 #
-# Licence: "The data included within the aflow.org repository is free for scientific, academic and
+# License: "The data included within the aflow.org repository is free for scientific, academic and
 # non-commercial purposes. Any other use is prohibited." (AFLUX help). See LICENSE-aflow.txt.
 #
 # Smoke tests: AFLOW_PREFIXES="0a 0b" loads only those units and does not swap; AFLOW_PAUSE=<s>.

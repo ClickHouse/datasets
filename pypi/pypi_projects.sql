@@ -11,7 +11,7 @@
 -- install foo` would not give you 2.0rc1 while 1.9 exists.
 --
 -- `license` is the declared string and it is a mess by nature: PyPI's metadata lets it be an
--- SPDX identifier, a licence name, or the entire text of the licence pasted into the field.
+-- SPDX identifier, a license name, or the entire text of the license pasted into the field.
 -- It is truncated at 200 characters. `classifiers` would be the structured answer and is not
 -- carried here; the BigQuery table has it if it is ever wanted.
 --

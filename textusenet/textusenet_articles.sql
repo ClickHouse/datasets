@@ -56,7 +56,7 @@
 -- which group a malformed header meant is an edit to the record.
 --
 -- On copyright and content. Same position as [usenet](../usenet/): these are posts by
--- individuals, no licence was ever granted, and the archive is a long-public historical record.
+-- individuals, no license was ever granted, and the archive is a long-public historical record.
 -- Unlike UTZOO this is recent enough that some authors are alive and findable, and it is a
 -- complete spool rather than a curated one - it carries the spam, the flamewars and the adult
 -- discussion groups exactly as the server received them. `sexzilla` is a 23 GB hierarchy.

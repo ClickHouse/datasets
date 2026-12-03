@@ -11,7 +11,7 @@ Every row of every published train and validation file is loaded.
   `dl.fbaipublicfiles.com/opencatalystproject/data/omat/`, which is where the loader reads them
 - Paper: Barroso-Luque et al., *Open Materials 2024 (OMat24) Inorganic Materials Dataset and
   Models*, [arXiv:2410.12771](https://arxiv.org/abs/2410.12771)
-- Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Cite the paper above
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Cite the paper above
 - Size: 206.1 GB of gzip (measured with HEAD requests, 2026-11-29); about 460 bytes a row
   in ClickHouse, so roughly 50 GB for the whole table
 - Updates: none expected. The training files date from 2024-10-18 and the corrected validation

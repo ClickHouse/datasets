@@ -4,8 +4,8 @@
 #   ICEWS Coded Event Data   doi:10.7910/DVN/28075    1995-01-01 to 2023-04-10, 20.4 M events
 #   POLECAT Weekly Data      doi:10.7910/DVN/AJGVIT   2018-01-01 to mid 2024, 2.2 M events
 #
-# Licences differ, and both are quoted verbatim in icews/LICENSE-icews.txt:
-#   - ICEWS carries no open licence. Its Dataverse record's restrictions say the materials are
+# Licenses differ, and both are quoted verbatim in icews/LICENSE-icews.txt:
+#   - ICEWS carries no open license. Its Dataverse record's restrictions say the materials are
 #     subject to copyright protection, may only be used and copied for research and educational
 #     purposes, and may not be used or copied for any commercial purposes; (c) 2015 Lockheed
 #     Martin Corporation and BBN-Raytheon, all rights reserved. It is redistributed here under
