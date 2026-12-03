@@ -20,7 +20,8 @@
 #
 # Unit of work: one archive. It is staged into tables of its own (`<table>_stage_<YYYYMM>`), the
 # staged counts are checked against what the archive holds (its member count, read by Python's
-# tarfile; and for the entries, the relay count every consensus row carries), and then moved in. Two ways in:
+# tarfile; for the server descriptors, the complete descriptors it cut; and for the entries, the
+# relay count every consensus row carries), and then moved in. Two ways in:
 #
 #   - The target has nothing in the staged time window: append_from_staging, one compacted part,
 #     atomic. This is the backfill.
@@ -232,8 +233,29 @@ SQL
 
 # tor_server_descriptors_select <archive file> <month YYYY-MM> <archive name>
 #
-# One descriptor per file (measured: 0 of 676,383 files in two months hold more than one). The
-# digest is computed, not taken from the file name: CollecTor named files by the SHA-1 digest until
+# One row per complete descriptor. tar2tsv.py --server-descriptors does the cut: each TSV line is
+# one descriptor, from its "router " line through its signature block, with CollecTor's annotations
+# around it removed. A file normally holds one, but the source has three other shapes:
+#   - Spliced files. 193 of 612,066 files in 2016-09 hold the head of one descriptor, cut off at
+#     an arbitrary byte, with "@uploaded-at <time>" and "@source" glued on, and then a complete
+#     descriptor:
+#         bandwidth 10023553@uploaded-at 2016-09-15 09:05:15
+#         @source "158.69.102.208"
+#         router tor2goddardnetnz 158.69.102.208 443 0 80 ...
+#     The file is named after the head, but the head's text is gone - no other file in the archive
+#     has it - so the complete descriptor after it is the file's one row. 160 of the 193 are also
+#     archived as files of their own (the digest dedup keeps one). Parsing the file whole is what
+#     failed on 2016-09 ("Cannot parse string '10023553@uploaded-at' as UInt64").
+#   - Concatenated files. One file in 2026-04 is 2,005,764,222 bytes of 320,881 descriptors one
+#     after another: 320,861 complete (138,468 distinct, 39,208 of them in no other file) and 20
+#     cut off before their signature.
+#   - Truncated files. 65 more files in 2026-04 end inside their descriptor (the shortest, 88
+#     bytes, is a router line and the first bytes of its certificate), so they give no row.
+# Pieces without a signature block are dropped and counted, and the loader bounds them: 2016-09
+# drops 193, 2026-04 drops 85. Scanned 2016-09..2026-11 on 2026-12-03 (63.4 M files): 125 more
+# spliced files in 2016-10..2026-11, and the concatenated and truncated files only in 2026-04.
+#
+# The digest is computed, not taken from the file name: CollecTor named files by the SHA-1 digest until
 # about 2019 and by the SHA-256 of the whole file since, and the consensus `r` line carries the
 # SHA-1, which is over "router " through "router-signature\n". The fingerprint is computed too,
 # as the SHA-1 of the DER signing key: the `fingerprint` line is optional and the oldest
@@ -278,7 +300,7 @@ FROM
 (
     SELECT
         path,
-        if(startsWith(raw_blob, 'router '), raw_blob, substring(raw_blob, position(raw_blob, '\nrouter ') + 1)) AS d,
+        raw_blob AS d,
         arrayMap(l -> if(startsWith(l, 'opt '), substring(l, 5), l), splitByChar('\n', d)) AS lines,
         splitByChar(' ', lines[1]) AS router,
         splitByChar(' ', kw('bandwidth')) AS bw
@@ -322,6 +344,12 @@ FROM
     FROM file('/dev/stdin', TabSeparated, 'path String, raw_blob String')
 )
 SQL
+}
+
+# tor_tar2tsv_args <table> -> how tar2tsv.py cuts the archive for this table: one line per
+# descriptor for the server descriptors, one per file otherwise.
+tor_tar2tsv_args() {
+    [ "$1" != tor_server_descriptors ] || echo --server-descriptors
 }
 
 # tor_select <table> <archive file> <month> <archive name> -> the transform for one table
@@ -428,14 +456,14 @@ tor_load_archive() {
 
     declare -A staged_rows=() added_rows=() present_rows=()
     local -a CH_INSERT_ARGS=("${TOR_INSERT_SETTINGS[@]}")
-    local counted="$WORK_DIR/members-$ym-$type" files="" empty=""
+    local counted="$WORK_DIR/members-$ym-$type" files="" empty="" sd_sent="" sd_incomplete=""
     for t in $(tor_type_tables "$type"); do
         s="$(create_staging "$t" "${t}_stage_${ym}")"
         qid="tor-$s-$(date -u +%s)"
         log "$name: parsing into $s"
         # Streamed: xz into tar2tsv.py (one TSV line per archive member) into clickhouse-local.
         # Nothing is unpacked to disk. tar2tsv.py prints the member count on stderr.
-        if ! xz -dc "$f" | python3 -I "$DATASET_DIR/tar2tsv.py" 2>"$counted" \
+        if ! xz -dc "$f" | python3 -I "$DATASET_DIR/tar2tsv.py" $(tor_tar2tsv_args "$t") 2>"$counted" \
              | INSERT_QUERY_ID="$qid" ch_insert_local "$s" "$(tor_select "$t" "$f" "$month" "$name")"; then
             ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS"
             rm -f "$f"
@@ -452,6 +480,12 @@ tor_load_archive() {
         if [ "$empty" -gt 0 ]; then
             [ $((empty * 100)) -le "$files" ] || die "$name: $empty empty members against $files with content"
             log "$name: skipped $empty empty member(s)"
+        fi
+        if [ "$t" = tor_server_descriptors ]; then
+            sd_sent="$(sed -n 's/^descriptors \([0-9][0-9]*\)$/\1/p' "$counted" | tail -n 1)"
+            sd_incomplete="$(sed -n 's/^incomplete \([0-9][0-9]*\)$/\1/p' "$counted" | tail -n 1)"
+            [[ "$sd_sent" =~ ^[0-9]+$ && "$sd_incomplete" =~ ^[0-9]+$ ]] \
+                || die "$name: tar2tsv.py did not report its descriptor counts"
         fi
         staged="$(inserted_rows "$qid")"
         rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
@@ -472,8 +506,14 @@ tor_load_archive() {
                 || die "$name: the consensuses list $want relays but ${staged_rows[tor_consensus_entries]} entries were staged"
             ;;
         server-descriptors)
-            [ "${staged_rows[tor_server_descriptors]}" = "$files" ] \
-                || die "$name: $files descriptor files but ${staged_rows[tor_server_descriptors]} staged"
+            # tar2tsv.py's counts, kept from the read above (it ran once for the one table).
+            [ "${staged_rows[tor_server_descriptors]}" = "$sd_sent" ] \
+                || die "$name: tar2tsv.py sent $sd_sent descriptors but ${staged_rows[tor_server_descriptors]} were staged"
+            # Descriptors the source cut off: 193 in 2016-09, 85 in 2026-04. Many would be a
+            # broken archive or a broken cut.
+            [ $((sd_incomplete * 100)) -le "$files" ] \
+                || die "$name: $sd_incomplete incomplete descriptors against $files files"
+            [ "$sd_incomplete" = 0 ] || log "$name: dropped $sd_incomplete incomplete descriptor(s)"
             ;;
         exit-lists)
             local lists
