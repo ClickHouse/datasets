@@ -21,6 +21,83 @@ BL_BASE="${BL_BASE:-https://ftp.ncbi.nlm.nih.gov/blast/db}"
 BL_SKIP="${BL_SKIP:-core_nt nt_euk nt_prok nt_viruses nt_others clustered_nr}"
 BL_SCRATCH="${BL_SCRATCH:-/dev/shm/datasets-blast}"
 BL_SHARED="${BL_SHARED:-$WORK_DIR}"      # a multi-volume database's database-wide files: on disk
+# Databases loaded from a pinned build: every volume downloaded first, then loaded from disk. nt is
+# rebuilt every few days (11-25, 11-28) and its 419 volumes take longer than that to load; a volume
+# of one build holds different sequences from the same-numbered volume of the next, so streaming it
+# volume by volume leaves a half-loaded old build that can never be completed.
+BL_PIN="${BL_PIN:-nt}"
+BL_PIN_JOBS="${BL_PIN_JOBS:-3}"          # NCBI asks for at most three connections
+
+# bl_src <url> - the archive on stdout: the pinned copy if there is one, else a resumable stream.
+bl_src() {
+    if [ -n "${BL_PINNED_DIR:-}" ] && [ -f "$BL_PINNED_DIR/$(basename "$1")" ]; then
+        cat "$BL_PINNED_DIR/$(basename "$1")"
+    else
+        bio_stream "$1"
+    fi
+}
+
+# bl_fetch <url> <dir> - download one archive into <dir>, checked against NCBI's <file>.md5; a copy
+# already there and matching is kept.
+bl_fetch() {
+    local url="$1" dir="$2" f want got
+    f="$dir/$(basename "$url")"
+    want="$(curl -fsS --max-time 120 -A "$BIO_UA" "$url.md5" | awk '{print $1}')" || return 1
+    [ -n "$want" ] || return 1
+    if [ -f "$f" ] && [ "$(md5sum "$f" | awk '{print $1}')" = "$want" ]; then return 0; fi
+    bio_stream "$url" > "$f.part" || { rm -f "$f.part"; return 1; }
+    got="$(md5sum "$f.part" | awk '{print $1}')"
+    [ "$got" = "$want" ] || { warn "$(basename "$url"): md5 $got, NCBI says $want"; rm -f "$f.part"; return 1; }
+    mv -f "$f.part" "$f"
+}
+
+# bl_pinned <db> <molecule> - load <db> from one build, whole: download every volume of the current
+# build (BL_PIN_JOBS at a time), and accept the download only if the metadata names the same build
+# afterwards; then replace whatever another build left in the tables, and load from disk.
+bl_pinned() {
+    local db="$1" mol="$2" js js2 updated updated2 urls url dir try n free need failed
+    dir="$BL_SHARED/pinned-$db"; mkdir -p "$dir"
+    for try in 1 2 3; do
+        js="$(curl -fsS -A "$BIO_UA" "$BL_BASE/$db-$mol-metadata.json")" || die "$db: no metadata"
+        updated="$(date -u -d "$(grep -oE '"last-updated": *"[^"]+"' <<<"$js" | cut -d'"' -f4)" +%s)"
+        urls="$(grep -oE '"ftp://[^"]+\.tar\.gz"' <<<"$js" | tr -d '"' | sed 's#^ftp://#https://#')"
+        n="$(grep -c . <<<"$urls")"
+        [ "$(cat "$dir/BUILD" 2>/dev/null)" = "$updated" ] || { find "$dir" -maxdepth 1 -name '*.tar.gz*' -delete; echo "$updated" > "$dir/BUILD"; }
+        need="$(grep -oE '"bytes-total-compressed": *[0-9]+' <<<"$js" | grep -oE '[0-9]+$')"
+        free="$(df -B1 --output=avail "$dir" | tail -1 | tr -d ' ')"
+        [ "$free" -gt $(( ${need:-0} * 3 / 2 )) ] || die "$db: $(( ${need:-0} >> 30 )) GiB to download, $((free >> 30)) GiB free under $dir"
+        log "$db: pinning build $(date -u -d "@$updated" +%F), $n volumes, $(( ${need:-0} >> 30 )) GiB, $BL_PIN_JOBS at a time"
+        failed=0
+        for url in $urls; do
+            [ "$(ch_query "SELECT count() FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND volume = '$(basename "$url" .tar.gz)' AND db_updated = toDateTime($updated)")" = 0 ] || continue
+            while [ "$(jobs -rp | wc -l)" -ge "$BL_PIN_JOBS" ]; do wait -n || failed=$((failed + 1)); done
+            bl_fetch "$url" "$dir" &
+        done
+        while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n || failed=$((failed + 1)); done
+        js2="$(curl -fsS -A "$BIO_UA" "$BL_BASE/$db-$mol-metadata.json")" || die "$db: no metadata"
+        updated2="$(date -u -d "$(grep -oE '"last-updated": *"[^"]+"' <<<"$js2" | cut -d'"' -f4)" +%s)"
+        if [ "$updated2" != "$updated" ]; then
+            warn "$db: build changed from $(date -u -d "@$updated" +%F) to $(date -u -d "@$updated2" +%F) during the download; again"
+            continue
+        fi
+        [ "$failed" = 0 ] || die "$db: $failed volume(s) failed to download; run again to resume"
+        # The download is one whole build. Rows of any other build go now.
+        if [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND db_updated != toDateTime($updated) LIMIT 1")" ]; then
+            log "$db: removing the volumes of earlier builds"
+            ch_query "DELETE FROM \`$DB\`.blast_sequences WHERE db = '$db' AND volume NOT IN (SELECT volume FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND db_updated = toDateTime($updated)) SETTINGS mutations_sync = 2" || die "$db: could not remove old rows"
+            ch_query "DELETE FROM \`$DB\`.blast_volumes WHERE db = '$db' AND db_updated != toDateTime($updated) SETTINGS mutations_sync = 2" || die "$db: could not remove old ledger rows"
+        fi
+        for url in $urls; do
+            [ "$(ch_query "SELECT count() FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND volume = '$(basename "$url" .tar.gz)'")" = 0 ] || { rm -f "$dir/$(basename "$url")"; continue; }
+            BL_PINNED_DIR="$dir" bl_volume "$db" "$mol" "$url" "$updated"
+            rm -f "$dir/$(basename "$url")"
+        done
+        rm -rf "$dir" "$BL_SHARED/shared-$db"
+        log "$db: build $(date -u -d "@$updated" +%F) loaded, $n volumes"
+        return 0
+    done
+    die "$db: the build kept changing during the download"
+}
 
 # bl_room <url> - dies unless the disk under $BL_SHARED has four times the archive's compressed size
 # free: nr's first volume is 52.8 GB compressed and holds the whole database's indexes.
@@ -75,7 +152,7 @@ bl_volume() {
     if [ -n "$first" ] && [ "$vol" = "$first" ]; then
         bl_room "$url"
         unpack="$shared.unpack"; rm -rf "$unpack"; mkdir -p "$unpack"
-        bio_stream "$url" | tar -xz -C "$unpack" || { rm -rf "$unpack" "$dir"; die "$vol: download failed"; }
+        bl_src "$url" | tar -xz -C "$unpack" || { rm -rf "$unpack" "$dir"; die "$vol: download failed"; }
         # The volume's own files (one .nin/.pin and its siblings) to $BL_SCRATCH, the rest to $shared.
 
         own="$(find "$unpack" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
@@ -84,7 +161,7 @@ bl_volume() {
         find "$unpack" -maxdepth 1 -type f -exec mv -f -t "$shared" {} +
         rmdir "$unpack"
     else
-        bio_stream "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
+        bl_src "$url" | tar -xz -C "$dir" || { rm -rf "$dir"; die "$vol: download failed"; }
     fi
     inner="$(find "$dir" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
     [ -n "$inner" ] && [ "$(grep -c . <<<"$inner")" = 1 ] || die "$vol: expected one .nin or .pin, found: $(tr '\n' ' ' <<<"$inner")"
@@ -97,7 +174,7 @@ bl_volume() {
                 || die "$vol: blastdbcmd cannot open it, even with the database-wide files"
             bl_room "${url%/*}/$first.tar.gz"
             unpack="$shared.unpack"; rm -rf "$unpack"; mkdir -p "$unpack"
-            bio_stream "${url%/*}/$first.tar.gz" | tar -xz -C "$unpack" \
+            bl_src "${url%/*}/$first.tar.gz" | tar -xz -C "$unpack" \
                 || die "$vol: could not fetch the database-wide files from $first"
             own="$(find "$unpack" -maxdepth 1 -type f -name '*.[np]in' -printf '%f\n')"
             [ -z "$own" ] || find "$unpack" -maxdepth 1 -type f -name "${own%.?in}.*" -delete
@@ -147,6 +224,13 @@ bl_run() {
         [ -z "${BL_ONLY:-}" ] || case " $BL_ONLY " in *" $db "*) ;; *) continue ;; esac
         js="$(curl -fsS -A "$BIO_UA" "$BL_BASE/$db-$mol-metadata.json")"
         updated="$(date -u -d "$(grep -oE '"last-updated": *"[^"]+"' <<<"$js" | cut -d'"' -f4)" +%s)"
+        case " $BL_PIN " in *" $db "*)
+            local nvol have
+            nvol="$(grep -oE '"ftp://[^"]+\.tar\.gz"' <<<"$js" | grep -c .)"
+            have="$(ch_query "SELECT count() FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND db_updated = toDateTime($updated)")"
+            [ "$have" = "$nvol" ] || bl_pinned "$db" "$mol"
+            continue ;;
+        esac
         if [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.blast_volumes FINAL WHERE db = '$db' AND db_updated != toDateTime($updated) LIMIT 1")" ]; then
             warn "$db has been updated since it was loaded; reloading a database is not automated - its old volumes stay"
             continue
