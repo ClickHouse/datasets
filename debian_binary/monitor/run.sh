@@ -58,6 +58,44 @@ assert_query "files match the MD5s dpkg recorded at build time, on a hundred pac
           AND size <= 1073741824) AS f
     USING (package, version, architecture, file_path)"
 
+# THE ELF TABLES. One row per distinct object, and every ELF file and every ELF archive member
+# has one.
+assert_min_rows debian_binary_elf 2000000
+assert_unique debian_binary_elf "sha256"
+assert_query "every ELF file has its debian_binary_elf row" "
+    SELECT count() = 0 FROM (
+        SELECT DISTINCT sha256 FROM \`$DB\`.debian_binary_files
+        WHERE member = 'data' AND type = 'file' AND startsWith(head, '\x7fELF'))
+    WHERE sha256 NOT IN (SELECT sha256 FROM \`$DB\`.debian_binary_elf)"
+assert_query "every ELF member of an archive has its debian_binary_elf row" "
+    SELECT count() = 0 FROM \`$DB\`.debian_binary_archive_members
+    WHERE kind = 'elf' AND sha256 NOT IN (SELECT sha256 FROM \`$DB\`.debian_binary_elf)"
+# AN INDEPENDENT READING. The parser is pyelftools; this is SQL on the raw header bytes in
+# debian_binary_files.head, for every 64-bit little-endian ELF file: e_entry at 24, e_phnum at
+# 56, e_shnum at 60. e_shnum 0 means extended numbering, which only the parser follows.
+assert_query "the ELF header fields agree with the raw bytes" "
+    SELECT count() > 100000 AND countIf(
+               e.entry != reinterpretAsUInt64(substring(f.head, 25, 8))
+            OR e.segments != reinterpretAsUInt16(substring(f.head, 57, 2))
+            OR (reinterpretAsUInt16(substring(f.head, 61, 2)) != 0
+                AND e.sections != reinterpretAsUInt16(substring(f.head, 61, 2)))) = 0
+    FROM (SELECT DISTINCT sha256, head FROM \`$DB\`.debian_binary_files
+          WHERE member = 'data' AND type = 'file' AND startsWith(head, '\x7fELF\x02\x01')
+            AND length(head) = 64) AS f
+    INNER JOIN \`$DB\`.debian_binary_elf AS e USING (sha256)"
+# The detail tables against each other: a symbol table section holds size / entry_size symbols.
+assert_query "every complete symbol table has as many rows as its section has entries" "
+    SELECT countIf(s.n != intDiv(x.size, x.entry_size)) = 0
+    FROM (SELECT sha256, name, size, entry_size FROM \`$DB\`.debian_binary_elf_sections
+          WHERE type IN ('SYMTAB', 'DYNSYM') AND entry_size > 0) AS x
+    INNER JOIN (SELECT sha256, table AS name, count() AS n FROM \`$DB\`.debian_binary_elf_symbols
+                GROUP BY ALL) AS s USING (sha256, name)
+    INNER JOIN (SELECT sha256 FROM \`$DB\`.debian_binary_elf WHERE error = '' AND NOT truncated) USING (sha256)"
+# The loader refuses to swap above 1%; DWARF that pyelftools cannot relocate does not count.
+assert_query "under 1% of ELF objects have errors other than DWARF" "
+    SELECT countIf(error != '' AND NOT startsWith(error, 'dwarf:')) < count() / 100
+    FROM \`$DB\`.debian_binary_elf"
+
 log "entries by type: $(ch_query "
     SELECT arrayStringConcat(arrayMap(x -> concat(x.1, ' ', formatReadableQuantity(x.2)),
            arraySort(x -> -x.2, groupArray((type, n)))), ', ')
