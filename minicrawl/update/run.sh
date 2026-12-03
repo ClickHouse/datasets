@@ -10,9 +10,8 @@
 # day this script verified, kept in the state dir - never max(date) of the table, because a day
 # interrupted halfway would then look loaded and never be finished.
 #
-# Days insert straight into the table, for the reason populate/run.sh gives (compacting a staged
-# unit costs hours of text index rebuilding and buys nothing). A day that holds rows without
-# being verified is a day an earlier run broke off, and is cleared first.
+# Days go through a local stage and are topped up into the table (mc_load_range in lib.sh), so a
+# day an earlier run broke off is completed by the next one, not cleared and copied again.
 #
 # Reading one day out of the source is affordable for a reason worth knowing: its sort key is
 # (domain, date), so a date filter prunes nothing by index, but the PREWHERE on date reads only
@@ -38,15 +37,8 @@ log "${#days[@]} new days after $last (up to $upper)"
 
 for d in "${days[@]}"; do
     cond="date = '$d'"
-    have="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE $cond")"
-    if [ "${have:-0}" != 0 ]; then
-        warn "$d: $have rows left by an interrupted run, clearing them first"
-        ch_query "DELETE FROM \`$DB\`.minicrawl WHERE $cond" || die "$d: could not clear the day"
-    fi
     want="$(cloud_check "$cond")" || die "$d: could not check the source"
-    cloud_copy_into minicrawl "$cond" || die "$d: the copy failed; the next run clears the day and copies it again"
-    got="$(local_check minicrawl "$cond")"
-    [ "$got" = "$want" ] || die "$d: copied [$got], the source has [$want]; the next run clears the day and copies it again"
+    mc_load_range "d${d//-/}" "$cond" "$want" || die "$d: not loaded; the next run picks it up where this one stopped"
     state_set last_day "$d"
-    log "$d: $(printf "%'d" "$(cut -f1 <<<"$got")") pages"
+    log "$d: $(printf "%'d" "$(cut -f1 <<<"$want")") pages"
 done
