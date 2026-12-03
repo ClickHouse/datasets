@@ -512,10 +512,19 @@ usaspending_build_kind() {
         fi
         # The archive is a snapshot and the API is live: a closed year differs by the corrections of
         # the weeks between them (99 in 4.5 million for FY2008 contracts), the current year by
-        # everything reported since. Closed years have to agree to within half a per cent.
+        # everything reported since. Closed years have to agree to within half a per cent - except
+        # one that closed less than 180 days before the archive was generated, which agencies are
+        # still reporting into (DoD reports contracts 90 days late): FY2026 contracts were 5,492,319
+        # in the 2026-11-06 archive and 5,926,356 in the API on 2026-12-03, 7.3% short. Such a year
+        # may be up to 15% short of the API, never over it.
         if [ -n "$api" ] && [ "$fy" -lt "$cur" ]; then
-            python3 -I -c 'import sys; r, a = int(sys.argv[1]), int(sys.argv[2]); sys.exit(0 if abs(r - a) <= max(1000, a * 0.005) else 1)' "$rows" "$api" \
-                || die "FY$fy $kind: loaded $rows rows but USAspending counts $api"
+            python3 -I -c '
+import datetime as dt, sys
+r, a, fy, gd = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), dt.date.fromisoformat(sys.argv[4])
+if gd < dt.date(fy, 9, 30) + dt.timedelta(days=180):
+    sys.exit(0 if a * 0.85 <= r <= a + max(1000, a * 0.005) else 1)
+sys.exit(0 if abs(r - a) <= max(1000, a * 0.005) else 1)' "$rows" "$api" "$fy" "$gd" \
+                || die "FY$fy $kind: loaded $rows rows but USAspending counts $api (archive generated $gd)"
         fi
         append_from_staging "$build" "$stage"
         ch_query "INSERT INTO \`$DB\`.usaspending_files (generation, kind, fiscal_year, file, zip_bytes, csv_files, rows, api_count, status, updated_at)

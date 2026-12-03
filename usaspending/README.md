@@ -86,8 +86,10 @@ downloaded (and checked against the size in the listing — truncated downloads 
 successfully happen here), every CSV member's header is compared name for name with the table
 definition and then streamed by position through clickhouse-local into a staging table of the
 year's own, every value converted explicitly with any failed conversion stopping the load, and the
-year's count compared with USAspending's own count from its API (closed years agree to within
-0.005%). The year then moves into the build table and is recorded in `usaspending_files`. When
+year's count compared with USAspending's own count from its API (closed years must agree to within
+0.5%; FY2008 contracts differed by 99 rows in 4.5 million. A year that closed less than 180 days
+before the archive was generated may be up to 15% short, never over: agencies are still reporting
+into it, and FY2026 contracts were 7.3% short in the 2026-11-06 archive). The year then moves into the build table and is recorded in `usaspending_files`. When
 every year is in, the build table replaces the live one and the ledger rows become `live`. A run
 that stops resumes at the first year without a ledger row.
 
