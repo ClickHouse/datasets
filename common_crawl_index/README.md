@@ -131,8 +131,11 @@ captures next to each other and should shrink `url`, `url_surtkey` and `content_
 
 ## Loading
 
-`populate/run.sh` loads the ranks first (one file at a time, streamed - the largest is 79 GB),
-then the index:
+`populate/run.sh` (and the weekly update) runs two loads side by side, under the one dataset lock:
+the ranks (one file at a time, streamed - the largest is 79 GB) and the index. Neither waits for
+the other, a failure of either does not stop the other, and the run exits non-zero at the end if
+either failed; a 403 to either stops both. They used to run one after the other, ranks first, and
+the first writer run (2026-12-01) died in the ranks step without starting the index. The index:
 
 1. the crawl list from collinfo.json and each crawl's file list from
    `crawl-data/<crawl>/cc-index-table.paths.gz` (the bucket cannot be listed anonymously);
@@ -165,9 +168,12 @@ in `systemd-run`.
 - **The CDN blocks.** data.commoncrawl.org is CloudFront in front of the bucket, and it throttles
   everyone at once: 503 "Slow Down" to single requests under load, and a 403 "Request blocked" to
   every request from this machine for about four minutes - twice on 2026-11-28, once after 24
-  concurrent Parquet readers and once after ~2,000 HEAD requests at 1.5 a second. The loader
-  retries a 503 with a growing pause and stops on the first 403, with the marker that tells every
-  worker to stop too. Files are downloaded with curl, never read with `url()`: the Parquet reader
+  concurrent Parquet readers and once after ~2,000 HEAD requests at 1.5 a second. Every request
+  the loader makes to it - downloads, HEADs, the 64 KB header reads of the ranks files - goes
+  through one function that retries a 503 with a growing pause and stops on the first 403, with the
+  marker that tells every worker to stop too. (The first writer run read a ranks file's header with
+  a bare curl, got a 503, and died on an "unexpected header" that was empty.) A ranks stream that
+  breaks is dropped and started again, up to three times. Files are downloaded with curl, never read with `url()`: the Parquet reader
   makes many parallel range requests per file, which is what set off the first block.
 - **The bucket refuses anonymous S3.** `aws s3 ls --no-sign-request` is AccessDenied and an
   unsigned GET is 403; only HTTPS through the CDN is anonymous.
@@ -182,8 +188,10 @@ in `systemd-run`.
 - **The 2017 web graph files are different**: `hc_pos` for `harmonicc_pos` in the header, no
   `n_hosts` in the domain files, ranks files at `hostgraph/ranks.txt.gz` instead of
   `host/<release>-host-ranks.txt.gz`, and one file pads its rank with spaces (`1     `). The
-  files are read by position, the header checked against the two known spellings, and the URLs
-  taken from each release's index.html.
+  files are read by position and the header checked against the two known spellings. Each
+  release's files are found with a HEAD on the modern layout, and index.html is read only for the
+  three releases where that is a 404: reading all 56 index pages cost the first writer run 32
+  minutes of 503 back-offs, the HEADs take under four, and the result is cached for reruns.
 - **The 2008-2012 crawls** (ARC format) have no columnar index; they are in
   `common_crawl_crawls` with zero files.
 
