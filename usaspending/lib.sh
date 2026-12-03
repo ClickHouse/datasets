@@ -33,9 +33,10 @@
 # 116 columns in the same order. Those years are requested once, cached in $STATE_DIR (and
 # mirrored to raw/usaspending/ when R2 is configured, because generated downloads expire), and
 # requested again when the cached copy is older than USASPENDING_EARLY_MAX_AGE_DAYS. The
-# generator fails on big requests (FY2005 contracts, after half an hour), so a year it cannot
-# produce whole is asked for by quarter, and a quarter by month; the pieces must tile the year,
-# and each must load exactly the rows USAspending reported for it.
+# generator fails on big requests (FY2005 contracts, after half an hour) and on some small ones,
+# so a year it cannot produce whole is asked for by quarter, a quarter by month, a month in halves
+# down to single days, and a day by award type; the pieces must tile the year, and each must load
+# exactly the rows USAspending reported for it.
 #
 # Traps, each handled below:
 #   - A download can end early and look complete. curl exited 0 on 853 MB of a 1,225 MB zip and on
@@ -60,6 +61,8 @@ USASPENDING_EARLY_MAX_AGE_DAYS="${USASPENDING_EARLY_MAX_AGE_DAYS:-90}"
 # USAspending's side after half an hour on 2026-11-30 (FY2004, 2.0 M rows, was the largest year it
 # produced), and every failed attempt costs them that much again.
 USASPENDING_SPLIT_FROM_FY="${USASPENDING_SPLIT_FROM_FY:-2005}"
+# A month or less that USAspending fails to generate is asked for once more after this pause.
+USASPENDING_EARLY_RETRY_WAIT="${USASPENDING_EARLY_RETRY_WAIT:-900}"
 # One kind at a time by default; 2 builds contracts and assistance side by side. Each is a single
 # stream of inserts into a wide table, so two is the most the shared writer should see from here.
 USASPENDING_JOBS="${USASPENDING_JOBS:-1}"
@@ -227,50 +230,68 @@ usaspending_api_count() {
         || die "could not ask the API how many $kind transactions FY$fy has"
 }
 
-# usaspending_early_request <kind> <start> <end> <dest zip> - asks the bulk_download API for every
-# <kind> transaction with an action date from <start> to <end>, both inclusive, waits for it and
-# downloads it whole to <dest zip>, with the row count USAspending reported in <dest zip>.rows.
+# usaspending_early_request <kind> <start> <end> <dest zip> [award type] - asks the bulk_download
+# API for every <kind> transaction (or only those of one award type code) with an action date from
+# <start> to <end>, both inclusive, waits for it and downloads it whole to <dest zip>, with the row
+# count USAspending reported in <dest zip>.rows.
 # Returns 2 when USAspending's job fails (it does for big periods; see usaspending_early_pieces)
 # and dies on anything else.
 usaspending_early_request() {
-    local kind="$1" s="$2" e="$3" dest="$4" req status file url rows state size t0
-    log "$kind $s..$e: asking USAspending to generate a custom download"
+    local kind="$1" s="$2" e="$3" dest="$4" type="${5:-}" req status file url rows state size t0 ok types what
+    types="$(usaspending_award_types "$kind")"
+    what="$kind $s..$e"
+    if [ -n "$type" ]; then types="\"$type\""; what="$kind of type $type $s..$e"; fi
+    log "$what: asking USAspending to generate a custom download"
     req="$(curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" \
         -H 'Content-Type: application/json' -X POST "$USASPENDING_API/bulk_download/awards/" \
-        -d "{\"filters\":{\"prime_award_types\":[$(usaspending_award_types "$kind")],\"date_type\":\"action_date\",\"date_range\":{\"start_date\":\"$s\",\"end_date\":\"$e\"},\"agencies\":[{\"type\":\"awarding\",\"tier\":\"toptier\",\"name\":\"All\"}]},\"file_format\":\"csv\"}")" \
-        || die "$kind $s..$e: the bulk_download request failed"
+        -d "{\"filters\":{\"prime_award_types\":[$types],\"date_type\":\"action_date\",\"date_range\":{\"start_date\":\"$s\",\"end_date\":\"$e\"},\"agencies\":[{\"type\":\"awarding\",\"tier\":\"toptier\",\"name\":\"All\"}]},\"file_format\":\"csv\"}")" \
+        || die "$what: the bulk_download request failed"
     file="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["file_name"])' "$req")" \
-        || die "$kind $s..$e: unexpected answer to the bulk_download request: $(head -c 300 <<<"$req")"
-    t0="$(date +%s)"
+        || die "$what: unexpected answer to the bulk_download request: $(head -c 300 <<<"$req")"
+    t0="$(date +%s)" ok="$(date +%s)"
     while :; do
         sleep 60
-        status="$(curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" \
-                  "$USASPENDING_API/download/status?file_name=$file")" || die "$kind $s..$e: the status request failed"
+        # The API itself goes away now and then (TLS connections cut on 2026-12-03, for everyone);
+        # the job carries on meanwhile, so an hour of failed polls is waited out, not a reason to
+        # throw away half an hour of USAspending's work.
+        if ! status="$(curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 300 -A "$USASPENDING_UA" \
+                       "$USASPENDING_API/download/status?file_name=$file")"; then
+            [ $(( $(date +%s) - ok )) -lt 3600 ] || die "$what: the status request has failed for an hour"
+            continue
+        fi
+        ok="$(date +%s)"
         state="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["status"])' "$status")"
         case "$state" in
             finished) break ;;
             failed)
-                warn "$kind $s..$e: USAspending could not generate the download after $(( $(date +%s) - t0 ))s: $(head -c 300 <<<"$status")"
+                warn "$what: USAspending could not generate the download after $(( $(date +%s) - t0 ))s: $(head -c 300 <<<"$status")"
                 return 2 ;;
         esac
-        [ $(( $(date +%s) - t0 )) -lt $((12 * 3600)) ] || die "$kind $s..$e: the download was not ready after 12 hours"
+        [ $(( $(date +%s) - t0 )) -lt $((12 * 3600)) ] || die "$what: the download was not ready after 12 hours"
     done
     url="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["file_url"])' "$status")"
     rows="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["total_rows"])' "$status")"
     size="$(curl -fsSI -A "$USASPENDING_UA" "$url" | tr -d '\r' | sed -n -E 's/^[Cc]ontent-[Ll]ength: *([0-9]+)$/\1/p' | tail -1)"
-    [ -n "$size" ] || die "$kind $s..$e: no size for $url"
+    [ -n "$size" ] || die "$what: no size for $url"
     usaspending_download "$url" "$dest.part" "$size"
     mv -f "$dest.part" "$dest"
     echo "$rows" > "$dest.rows"
-    log "$kind $s..$e: $(printf "%'d" "$rows") rows generated in $(( $(date +%s) - t0 ))s"
+    log "$what: $(printf "%'d" "$rows") rows generated in $(( $(date +%s) - t0 ))s"
 }
 
-# usaspending_split <start> <end> <depth> -> "<start>,<end>" sub-periods: calendar quarters (three
-# months from <start>) at depth 0, calendar months at depth 1. They tile the period exactly.
+# usaspending_split <start> <end> <depth> -> "<start>,<end>" sub-periods that tile the period
+# exactly: calendar quarters (three months from <start>) at depth 0, calendar months at depth 1,
+# and two halves from depth 2 on, down to single days.
 usaspending_split() {
     python3 -I - "$@" <<'PY'
 import datetime as dt, sys
 s, e = dt.date.fromisoformat(sys.argv[1]), dt.date.fromisoformat(sys.argv[2])
+if int(sys.argv[3]) >= 2:
+    mid = s + (e - s) // 2
+    print("%s,%s" % (s, mid))
+    if mid < e:
+        print("%s,%s" % (mid + dt.timedelta(days=1), e))
+    sys.exit(0)
 step = 3 if sys.argv[3] == "0" else 1
 cur = s
 while cur <= e:
@@ -281,49 +302,76 @@ while cur <= e:
 PY
 }
 
-# usaspending_early_piece <kind> <fiscal year> <start> <end> <depth> -> one
-# "<zip>\t<rows>\t<start>\t<end>" line per piece that covers the period, cached.
+# usaspending_early_piece <kind> <fiscal year> <start> <end> <depth> [award type] -> one
+# "<zip>\t<rows>\t<start>\t<end>\t<award type or All>" line per piece that covers the period, cached.
 #
 # A whole fiscal year is asked for first. USAspending's generator fails on the bigger ones -
 # FY2001-2004 contracts (0.6 to 2.0 M rows) came back, FY2005 failed after half an hour with
-# "An error occurred." and total_rows 0 - so a failed period is split into quarters, and a failed
-# quarter into months; a month that fails stops the load. A failure is remembered for
-# USASPENDING_EARLY_MAX_AGE_DAYS, so a rerun goes straight to the pieces instead of making
-# USAspending spend another half hour on a job that will fail again.
+# "An error occurred." and total_rows 0 - so a failed period is split into quarters, a failed
+# quarter into months, and a failed month in halves, down to single days. Not every failure is
+# size, or even lasting: August 2006 contracts failed after seven minutes on 2026-12-01 and came
+# back whole (436,750 rows, eleven minutes) on 2026-12-03. So a month or less that fails is asked
+# for once more, USASPENDING_EARLY_RETRY_WAIT seconds later, before it is split. A day that still
+# fails is asked for one award type at a time - every transaction has exactly one, so the union
+# of the types is the day - and a day and type that fails twice stops the load, naming both. The
+# failure of a year or a quarter is remembered for USASPENDING_EARLY_MAX_AGE_DAYS, so a rerun goes
+# straight to the pieces instead of making USAspending spend another half hour on a job that will
+# probably fail again; a smaller period is cheap to ask for, so its failures are not remembered.
 usaspending_early_piece() {
-    local kind="$1" fy="$2" s="$3" e="$4" depth="$5" dir name cached dest rc sub tried
+    local kind="$1" fy="$2" s="$3" e="$4" depth="$5" type="${6:-}" dir name cached dest rc sub tried what t
     dir="$STATE_DIR/early"; mkdir -p "$dir"
-    name="FY${fy}_${kind}_${s}_${e}"
-    cached="$(find "$dir" -name "${name}_*.zip" -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS" | sort | tail -1)"
+    name="FY${fy}_${kind}_${s}_${e}${type:+_type$type}"
+    what="$kind $s..$e${type:+ of type $type}"
+    cached="$(find "$dir" -name "${name}_[0-9]*.zip" -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS" | sort | tail -1)"
     # Whole years cached before the loader split periods were named FY<year>_<kind>_<YYYYMMDD>.zip.
     if [ -z "$cached" ] && [ "$depth" = 0 ]; then
         cached="$(find "$dir" -regextype posix-extended -regex ".*/FY${fy}_${kind}_[0-9]{8}\.zip" \
                   -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS" | sort | tail -1)"
     fi
     if [ -n "$cached" ] && [ -s "$cached.rows" ]; then
-        printf '%s\t%s\t%s\t%s\n' "$cached" "$(cat "$cached.rows")" "$s" "$e"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$cached" "$(cat "$cached.rows")" "$s" "$e" "${type:-All}"
         return 0
     fi
     rc=2 tried=0
     if [ "$depth" = 0 ] && [ "$fy" -ge "$USASPENDING_SPLIT_FROM_FY" ]; then
         log "$kind FY$fy: asking for quarters rather than the whole year (USASPENDING_SPLIT_FROM_FY=$USASPENDING_SPLIT_FROM_FY)"
-    elif [ -n "$(find "$dir" -name "$name.failed" -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS")" ]; then
-        log "$kind $s..$e: USAspending failed to generate this period on $(date -u -r "$dir/$name.failed" +%F); splitting it"
+    elif [ "$depth" -le 1 ] && [ -n "$(find "$dir" -name "$name.failed" -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS")" ]; then
+        log "$what: USAspending failed to generate this on $(date -u -r "$dir/$name.failed" +%F); splitting it"
+    elif [ -z "$type" ] && [ -n "$(find "$dir" -name "FY${fy}_${kind}_${s}_*.zip" ! -name "${name}_[0-9]*" \
+                                      -mtime "-$USASPENDING_EARLY_MAX_AGE_DAYS" | head -1)" ]; then
+        # Smaller pieces from this day on are cached: this period was split before. Split it again
+        # rather than ask for it whole; whatever is not cached is asked for below.
+        log "$what: already cached in smaller pieces; splitting it"
     else
         dest="$dir/${name}_$(date -u +%Y%m%d).zip"
         tried=1
-        usaspending_early_request "$kind" "$s" "$e" "$dest" && rc=0 || rc=$?
-        [ "$rc" = 0 ] || [ "$rc" = 2 ] || die "$kind $s..$e: the custom download failed"
+        usaspending_early_request "$kind" "$s" "$e" "$dest" "$type" && rc=0 || rc=$?
+        if [ "$rc" = 2 ] && [ "$depth" -ge 2 ]; then
+            log "$what: asking once more in $USASPENDING_EARLY_RETRY_WAIT s"
+            sleep "$USASPENDING_EARLY_RETRY_WAIT"
+            dest="$dir/${name}_$(date -u +%Y%m%d).zip"
+            usaspending_early_request "$kind" "$s" "$e" "$dest" "$type" && rc=0 || rc=$?
+        fi
+        [ "$rc" = 0 ] || [ "$rc" = 2 ] || die "$what: the custom download failed"
     fi
     if [ "$rc" = 0 ]; then
         rm -f "$dir/$name.failed"
-        find "$dir" -name "${name}_*.zip*" ! -name "$(basename "$dest")*" -delete
+        find "$dir" -name "${name}_[0-9]*.zip*" ! -name "$(basename "$dest")*" -delete
         r2_upload "$dest" "$(r2_raw_prefix "early/$(basename "$dest")")" || warn "could not mirror $(basename "$dest")"
-        printf '%s\t%s\t%s\t%s\n' "$dest" "$(cat "$dest.rows")" "$s" "$e"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$dest" "$(cat "$dest.rows")" "$s" "$e" "${type:-All}"
         return 0
     fi
-    [ "$tried" = 0 ] || touch "$dir/$name.failed"
-    [ "$depth" -lt 2 ] || die "$kind $s..$e: USAspending cannot generate even a month of it"
+    if [ "$tried" = 1 ] && [ "$depth" -le 1 ]; then touch "$dir/$name.failed"; fi
+    if [ -n "$type" ]; then
+        die "$kind: USAspending failed twice to generate the transactions of award type $type dated $s, alone. The search API starts at 2007-10-01; the only other complete source is the full database dump (files.usaspending.gov/database_download/usaspending-db_<date>.zip, a 177 GB PostgreSQL archive), which this loader does not read"
+    fi
+    if [ "$s" = "$e" ]; then
+        log "$what: a single day USAspending cannot generate; asking for it one award type at a time"
+        for t in $(usaspending_award_types "$kind" | tr -d '"' | tr ',' ' '); do
+            usaspending_early_piece "$kind" "$fy" "$s" "$e" $((depth + 1)) "$t"
+        done
+        return 0
+    fi
     for sub in $(usaspending_split "$s" "$e" "$depth"); do
         usaspending_early_piece "$kind" "$fy" "${sub%,*}" "${sub#*,}" $((depth + 1))
     done
@@ -331,20 +379,26 @@ usaspending_early_piece() {
 
 # usaspending_early_pieces <kind> <fiscal year> -> the pieces of the year, checked to tile it: the
 # first starts on 1 October, each starts the day after the one before it ends (the API's date
-# range includes both ends), and the last ends on 30 September.
+# range includes both ends), and the last ends on 30 September; a day asked for by award type has
+# one piece for each type of the kind and nothing else.
 usaspending_early_pieces() {
     local kind="$1" fy="$2" out
     out="$(usaspending_early_piece "$kind" "$fy" "$((fy - 1))-10-01" "$fy-09-30" 0)" || die "FY$fy $kind: no custom download"
     python3 -I -c '
-import datetime as dt, sys
-fy = int(sys.argv[1])
-pieces = sorted((dt.date.fromisoformat(l.split("\t")[2]), dt.date.fromisoformat(l.split("\t")[3]))
-                for l in sys.argv[2].splitlines() if l)
+import collections, datetime as dt, sys
+fy, types = int(sys.argv[1]), sorted(sys.argv[3].replace("\"", "").split(","))
+groups = collections.defaultdict(list)
+for l in sys.argv[2].splitlines():
+    if l:
+        f = l.split("\t")
+        groups[(dt.date.fromisoformat(f[2]), dt.date.fromisoformat(f[3]))].append(f[4])
+pieces = sorted(groups)
 ok = bool(pieces) and pieces[0][0] == dt.date(fy - 1, 10, 1) and pieces[-1][1] == dt.date(fy, 9, 30)
 ok = ok and all(s <= e for s, e in pieces)
 ok = ok and all(b[0] == a[1] + dt.timedelta(days=1) for a, b in zip(pieces, pieces[1:]))
-sys.exit(0 if ok else 1)' "$fy" "$out" \
-        || die "FY$fy $kind: the pieces do not tile the fiscal year: $(cut -f3,4 <<<"$out" | tr '\n\t' ' -')"
+ok = ok and all(g == ["All"] or (sorted(g) == types and s == e) for (s, e), g in groups.items())
+sys.exit(0 if ok else 1)' "$fy" "$out" "$(usaspending_award_types "$kind")" \
+        || die "FY$fy $kind: the pieces do not tile the fiscal year: $(cut -f3,4,5 <<<"$out" | tr '\n\t' ' -')"
     printf '%s\n' "$out"
 }
 
@@ -406,24 +460,32 @@ usaspending_build_kind() {
         api_rows=""
         if [ "$fy" -lt "$USASPENDING_ARCHIVE_FIRST_FY" ]; then
             # Custom downloads, one or more pieces that tile the year. Each piece must load exactly
-            # the rows USAspending said it generated, and after all of them each piece's date range
-            # must hold exactly its own rows - so no piece overlapped another or strayed outside.
-            local pieces piece_out prows ps pe r n i=0
+            # the rows USAspending said it generated, and after all of them each date range must
+            # hold exactly the rows of its pieces (several for a day asked for by award type) - so
+            # no piece overlapped another or strayed outside.
+            local pieces piece_out prows ps pe ptype r n i=0
             pieces="$(usaspending_early_pieces "$kind" "$fy")" || die "FY$fy $kind: no custom download"
             rows=0; ncsv=0; api_rows=0; size=0; file=""
-            while IFS=$'\t' read -r zip prows ps pe; do
+            while IFS=$'\t' read -r zip prows ps pe ptype; do
                 i=$((i + 1))
+                # A day, or a day's award type, can be empty; its CSV is a header alone.
+                if [ "$prows" = 0 ]; then
+                    file="${file:+$file }$(basename "$zip")"
+                    continue
+                fi
                 piece_out="$(usaspending_load_zip "$kind" "$fy" "$zip" "$stage" "usaspending-$kind-$gen-$fy-p$i-$(date -u +%s)")" \
                     || die "FY$fy $kind: the load of $(basename "$zip") failed"
                 read -r r n <<<"$piece_out"
                 [ "$r" = "$prows" ] || die "FY$fy $kind: $(basename "$zip") loaded $r rows; USAspending generated $prows"
-                [ "$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\` WHERE action_date BETWEEN '$ps' AND '$pe'")" = "$prows" ] \
-                    || die "FY$fy $kind: $stage does not hold exactly $prows rows dated $ps..$pe"
                 rows=$((rows + r)); ncsv=$((ncsv + n)); api_rows=$((api_rows + prows))
                 size=$((size + $(stat -c %s "$zip")))
                 file="${file:+$file }$(basename "$zip")"
             done <<<"$pieces"
             [ "$rows" = "$api_rows" ] || die "FY$fy $kind: loaded $rows rows; the pieces' counts sum to $api_rows"
+            while IFS=$'\t' read -r ps pe prows; do
+                [ "$(ch_query "SELECT count() FROM \`$DB\`.\`$stage\` WHERE action_date BETWEEN '$ps' AND '$pe'")" = "$prows" ] \
+                    || die "FY$fy $kind: $stage does not hold exactly $prows rows dated $ps..$pe"
+            done < <(awk -F'\t' '{ n[$3 "\t" $4] += $2 } END { for (k in n) print k "\t" n[k] }' <<<"$pieces")
             [ "$i" = 1 ] || log "FY$fy $kind: $i pieces, $(printf "%'d" "$rows") rows"
         else
             file="FY${fy}_All_${tag}_Full_$gen.zip"
