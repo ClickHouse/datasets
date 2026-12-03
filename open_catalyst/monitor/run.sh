@@ -50,4 +50,8 @@ assert_query "OC20 S2EF reference energies agree with the mapping's" "
     FROM (SELECT system_id, any(reference_energy) AS reference_energy FROM \`$DB\`.open_catalyst_frames
           WHERE project = 'OC20' AND source = 's2ef_val_id' GROUP BY system_id) AS f
     INNER JOIN \`$DB\`.open_catalyst_systems AS s ON s.project = 'OC20' AND s.system_id = f.system_id"
+assert_query "open_catalyst_oc22_splits has OC22's six split lists, every entry a loaded trajectory" "
+    SELECT count() = 106660 AND uniqExact(task, split) = 6
+       AND countIf(member NOT IN (SELECT DISTINCT member FROM \`$DB\`.open_catalyst_frames WHERE source = 'oc22_trajectories')) = 0
+    FROM \`$DB\`.open_catalyst_oc22_splits"
 monitor_finish

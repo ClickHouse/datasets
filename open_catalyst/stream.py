@@ -24,8 +24,18 @@ lists members already loaded (the `member` column: the extxyz or traj path); the
 --base-offset is where in the archive the stream starts (an HTTP range resume), so that
 `archive_offset` - the member's tar header position - stays absolute. Parsing runs in --procs
 worker processes; a bounded number of members are in flight, so memory stays flat.
+
+--resume-file names where, after each batch is in, the offset a broken stream may safely restart
+from is written. It is not the last member's offset: the two halves of an S2EF member need not be
+adjacent (s2ef_train_all has 1081.extxyz.xz, then all of 6466, then 1081.txt.xz), so a member can
+start before one that a committed batch holds and still be unfinished; restarting past its first
+half lost it for good - four members of s2ef_train_all on 2026-12-02. The safe offset is the first
+half of the earliest member still waiting for its partner when the batch's last member was sent.
+
+--meta-dir: small metadata files the archives carry besides their members (system.txt, OC22's
+split lists) are written there for the loader to check, instead of being refused as unknown.
 """
-import argparse, json, lzma, multiprocessing as mp, os, queue, re, struct, subprocess, sys, tarfile, threading
+import argparse, collections, json, lzma, multiprocessing as mp, os, queue, re, struct, subprocess, sys, tarfile, threading
 
 FIELDS = ['member', 'member_index', 'archive_offset', 'system_id', 'frame', 'reference_energy',
           'energy', 'total_energy', 'free_energy', 'symbols', 'positions', 'forces', 'move_mask',
@@ -38,6 +48,14 @@ NUM = re.compile(r'^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$')
 
 class Bad(Exception):
     pass
+
+
+def is_meta(kind, name):
+    """Metadata files that come with the members: every OC20 trajectory archive has a system.txt
+    (system_id,reference_energy - the same numbers as oc20_ref.pkl), and OC22's has the split
+    lists in trajectories/oc22/*.txt."""
+    base = os.path.basename(name)
+    return (kind == 'traj' and base == 'system.txt') or (kind == 'ulm' and base.endswith('.txt'))
 
 
 def num(s, what):
@@ -284,6 +302,8 @@ def main():
     p.add_argument('--batch-bytes', type=int, default=2 << 30)
     p.add_argument('--procs', type=int, default=4)
     p.add_argument('--max-members', type=int, default=0, help='stop after this many new members (smoke tests only)')
+    p.add_argument('--resume-file', help='where the safe restart offset is written after each batch')
+    p.add_argument('--meta-dir', help='where known metadata files are saved')
     p.add_argument('--insert', nargs=argparse.REMAINDER, required=True,
                    help='command, called as CMD <batch file> <frames> <members> <seq>')
     a = p.parse_args()
@@ -291,7 +311,9 @@ def main():
     done = set(l.rstrip('\n') for l in open(a.done) if l.strip())
     done_keys = {d[:-len('.extxyz.xz')] for d in done if d.endswith('.extxyz.xz')} if a.kind == 's2ef' else set()
     os.makedirs(a.workdir, exist_ok=True)
-    stats = {'members': 0, 'skipped': 0, 'frames': 0, 'readme': {}, 'other_members': [], 'unpaired': []}
+    stats = {'members': 0, 'skipped': 0, 'frames': 0, 'readme': {}, 'meta': [], 'other_members': [], 'unpaired': []}
+    # The safe restart offset of each member sent to the pool, in the order imap returns them.
+    lows = collections.deque()
 
     q = queue.Queue(maxsize=1)
     failure = []
@@ -301,7 +323,7 @@ def main():
             item = q.get()
             if item is None:
                 return
-            path, frames, members, seq = item
+            path, frames, members, seq, low = item
             if failure:
                 continue
             r = subprocess.run(a.insert + [path, str(frames), str(members), str(seq)])
@@ -309,6 +331,10 @@ def main():
                 failure.append('insert of batch %d exited with %d' % (seq, r.returncode))
             else:
                 os.unlink(path)
+                if a.resume_file and low is not None:
+                    with open(a.resume_file + '.tmp', 'w') as f:
+                        f.write('%d\n' % low)
+                    os.replace(a.resume_file + '.tmp', a.resume_file)
 
     th = threading.Thread(target=inserter, daemon=True)
     th.start()
@@ -335,6 +361,12 @@ def main():
                 with open(os.path.join(a.workdir, 'README.%d' % len(stats['readme'])), 'w') as f:
                     f.write(stats['readme'][name])
                 continue
+            if a.meta_dir and is_meta(a.kind, name):
+                os.makedirs(a.meta_dir, exist_ok=True)
+                with open(os.path.join(a.meta_dir, base), 'wb') as f:
+                    f.write(tf.extractfile(m).read())
+                stats['meta'].append(name)
+                continue
             if a.kind == 's2ef' and (name.endswith('.extxyz.xz') or name.endswith('.txt.xz')):
                 key = name.rsplit('.', 2)[0]
                 if key in done_keys:
@@ -346,6 +378,7 @@ def main():
                 if 'x' in ent and 't' in ent:
                     del pending[key]
                     inflight.acquire()
+                    lows.append(min([ent['off']] + [e['off'] for e in pending.values()]))
                     yield ('s2ef', (key + '.extxyz.xz', ent['off'], ent['x'], ent['t']))
                     new += 1
             elif (a.kind == 'traj' and name.endswith('.extxyz.xz')) or (a.kind == 'odac' and name.endswith('.extxyz')) \
@@ -354,6 +387,7 @@ def main():
                     stats['skipped'] += 1
                     continue
                 inflight.acquire()
+                lows.append(off)
                 yield (a.kind, (name, off, tf.extractfile(m).read()))
                 new += 1
             else:
@@ -365,10 +399,12 @@ def main():
     seq = 0
     batch = None
     bf = bm = bb = 0
+    low = None
     ctx = mp.get_context('fork')
     with ctx.Pool(a.procs) as pool:
         for text, frames, err in pool.imap(work, tasks(), chunksize=1):
             inflight.release()
+            low = lows.popleft()
             if err:
                 stop.set()
                 sys.exit('stream.py: ' + err)
@@ -388,12 +424,12 @@ def main():
             stats['frames'] += frames
             if bb >= a.batch_bytes:
                 batch.close()
-                q.put((batch.name, bf, bm, seq))
+                q.put((batch.name, bf, bm, seq, low))
                 seq += 1
                 batch, bf, bm, bb = None, 0, 0, 0
     if batch is not None:
         batch.close()
-        q.put((batch.name, bf, bm, seq))
+        q.put((batch.name, bf, bm, seq, low))
     q.put(None)
     th.join()
     if failure:

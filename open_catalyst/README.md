@@ -24,6 +24,7 @@ relaxation, each MD snapshot, each rattled structure, in the train and validatio
 |---|---|---|
 | `open_catalyst_frames` | ~400 M (est.) | one per DFT frame: atoms, positions, forces, cell, energies, tags, fixed atoms |
 | `open_catalyst_systems` | 1,343,372 | one per OC20/OC22 system: bulk, surface, adsorbate, site, anomaly flag, reference energy |
+| `open_catalyst_oc22_splits` | 106,660 | OC22's official train/val_id/val_ood lists for the IS2RE and S2EF tasks, one row per trajectory and list |
 | `open_catalyst_archives` | 16 | one per release archive loaded, with its size, member and frame counts and its README |
 
 ## The archives, and how they overlap
