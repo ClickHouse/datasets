@@ -455,7 +455,17 @@ compact_staging() {
     # the function idempotent; if they were already running this is a no-op.
     ch_query "SYSTEM START MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
     parts="$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")"
-    if [ "${parts:-0}" -le 1 ]; then
+    # FEW ENOUGH IS ENOUGH. This used to compact to exactly one part whatever the size, and the
+    # point of compacting is only to make the MOVE PARTITION that follows cheap - that copies an
+    # object per file per part against R2, and tpch_sf100's lineitem measured the difference as
+    # 506 parts costing over an hour. Perhaps seven seconds a part, so a couple of dozen parts
+    # cost a couple of minutes and merging them costs far more than that: npm staged 34.58
+    # billion rows in 18 parts and OPTIMIZE FINAL on it was running at a hundredth of its work in
+    # five minutes, some eight hours to save two. go's staging will be nearer a hundred billion.
+    # Above the threshold the old behaviour is unchanged, because hundreds of parts really do
+    # make the swap unbearable.
+    if [ "${parts:-0}" -le "${COMPACT_STAGING_MAX_PARTS:-32}" ]; then
+        [ "${parts:-0}" -le 1 ] || log "$s: $parts part(s), few enough to move without compacting"
         ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`" >/dev/null 2>&1 || true
         return 0
     fi
