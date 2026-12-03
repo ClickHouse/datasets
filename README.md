@@ -167,6 +167,7 @@ this project writes to the bucket.
 | [alexandria](alexandria/) | Alexandria — 6.8 million DFT-relaxed crystals, under three functionals | `alexandria`, `alexandria_files` | cron `40 5 3 * *` |
 | [alphafold](alphafold/) | AlphaFold DB — a predicted 3D structure for nearly every known protein | `alphafold_models`, `alphafold_snapshots` | cron `0 4 * * 2` |
 | [amazon_reviews](amazon_reviews/) | Amazon customer reviews — 151 million of them, 1995 to 2015, with the full text | `amazon_reviews` | static |
+| [amcsd](amcsd/) | amcsd — American Mineralogist Crystal Structure Database, every structure and its powder pattern | `amcsd_powder_patterns`, `amcsd_structures` | manual |
 | [amplab](amplab/) | AMPLab Big Data Benchmark, resurrected | `amplab_rankings_1node`, `amplab_rankings_5nodes`, `amplab_rankings_tiny`, `amplab_uservisits_1node`, `amplab_uservisits_5nodes`, `amplab_uservisits_tiny` | static |
 | [anime_offline_database](anime_offline_database/) | anime-offline-database — every anime, matched across ten sites | `anime_offline_database` | cron `20 6 * * 0` |
 | [ao3](ao3/) | AO3 — every fan work on Archive of Our Own, as of February 2021 | `ao3_tags`, `ao3_works` | static |
