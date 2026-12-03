@@ -98,6 +98,48 @@ oc_insert_batch() {
     log "$OC_SOURCE batch $seq: $n frames from $m members"
 }
 
+# oc_check_meta <source> <dir>: the metadata files stream.py set aside must agree with what is loaded.
+# A resumed stream may have passed them already; then there is nothing here, which is fine.
+oc_check_meta() {
+    local source="$1" dir="$2" bad
+    [ -d "$dir" ] || return 0
+    # system.txt: system_id,reference_energy - the oc20_ref.pkl numbers open_catalyst_systems holds.
+    if [ -f "$dir/system.txt" ]; then
+        ch_query "SELECT system_id, reference_energy FROM \`$DB\`.open_catalyst_systems
+                  WHERE project = 'OC20' AND reference_energy IS NOT NULL FORMAT TSV" > "$dir/ref.tsv" \
+            || die "$source: could not read the reference energies"
+        bad="$(clickhouse local --query "
+            SELECT count() FROM file('$dir/system.txt', CSV, 'system_id String, e Float64') AS t
+            LEFT JOIN file('$dir/ref.tsv', TSV, 'system_id String, e Float64') AS s ON s.system_id = t.system_id
+            WHERE s.system_id = '' OR abs(s.e - t.e) > 1e-6
+            SETTINGS join_use_nulls = 0")" || die "$source: could not check system.txt"
+        [ "$bad" = 0 ] || die "$source: $bad system.txt entries disagree with open_catalyst_systems"
+        log "$source: system.txt agrees with open_catalyst_systems ($(grep -c . "$dir/system.txt") systems)"
+    fi
+    # OC22's split lists -> open_catalyst_oc22_splits, replaced whole. Every listed file must be a
+    # loaded trajectory.
+    if compgen -G "$dir/*_t.txt" >/dev/null; then
+        local q expect missing st n
+        ch_query "SELECT DISTINCT member, system_id FROM \`$DB\`.open_catalyst_frames
+                  WHERE source = '$source' FORMAT TSV" > "$dir/members.tsv" \
+            || die "$source: could not read the loaded members"
+        q="SELECT t.task AS task, t.split AS split, s.member AS member, s.system_id AS system_id
+           FROM (SELECT extract(_file, '_(is2re|s2ef)_t[.]txt\$') AS task, extract(_file, '^(.+)_(?:is2re|s2ef)_t[.]txt\$') AS split, line
+                 FROM file('$dir/*_t.txt', LineAsString, 'line String') WHERE line != '') AS t
+           LEFT JOIN (SELECT member, system_id, basename(member) AS b
+                      FROM file('$dir/members.tsv', TSV, 'member String, system_id String')) AS s ON s.b = t.line"
+        read -r expect missing < <(ch_local --query "SELECT count(), countIf(member = '' OR task = '' OR split = '') FROM ($q)") \
+            || die "$source: could not read the split lists"
+        [ "$missing" = 0 ] || die "$source: $missing entries of the split lists are not loaded trajectories (or not named <split>_<task>_t.txt)"
+        st="$(create_staging open_catalyst_oc22_splits)"
+        ch_insert_local "$st" "$q" || die "$source: the split insert failed"
+        n="$(table_rows "$st")"
+        [ "$n" = "$expect" ] || die "open_catalyst_oc22_splits: staged $n of $expect"
+        replace_from_staging open_catalyst_oc22_splits "$st"
+        log "open_catalyst_oc22_splits: $n entries from $(compgen -G "$dir/*_t.txt" | wc -l) lists"
+    fi
+}
+
 # oc_load_archive <project> <source> <split> <kind> <compression> <path>
 oc_load_archive() {
     local project="$1" source="$2" split="$3" kind="$4" comp="$5" path="$6"
@@ -132,9 +174,12 @@ oc_load_archive() {
     #   downloaded to local disk first, with byte-range resume, and read from there; it is deleted
     #   once recorded. The sidecar names the size and date it belongs to, so a re-release is not
     #   appended to an old partial file. It refuses to start without the space plus a margin.
-    # - a plain tar resumes at the last loaded member's byte offset, so a break costs only the
-    #   batch in flight. The stream is simply restarted from there, up to OC_STREAM_TRIES times.
-    local src="" st tries=0 size free
+    # - a plain tar resumes where stream.py says it safely can (the resume file, written after each
+    #   batch is in), so a break costs only the batch in flight. The stream is simply restarted
+    #   from there, up to OC_STREAM_TRIES times. Not from the last loaded member's offset: S2EF
+    #   halves are not always adjacent, and that lost four s2ef_train_all members (see stream.py).
+    #   The file is named for the archive's size, so a re-release does not inherit it.
+    local src="" st tries=0 size free resume="$WORK_DIR/$tag.resume.$len" meta="$WORK_DIR/$tag.meta"
     if [ "$comp" = gzip ]; then
         src="$WORK_DIR/$tag.gz"
         if [ "$(cat "$src.src" 2>/dev/null)" != "$len $mod" ]; then
@@ -174,7 +219,11 @@ oc_load_archive() {
         ch_query "SELECT DISTINCT member FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'" > "$work/done"
         have="$(grep -c . "$work/done" || true)"
         offset=0
-        if [ "$comp" = tar ] && [ "$have" -gt 0 ]; then
+        if [ "$comp" = tar ] && [ -s "$resume" ]; then
+            offset="$(cat "$resume")"
+        elif [ "$comp" = tar ] && [ "$have" -gt 0 ] && [ "$kind" != s2ef ]; then
+            # One member per file, nothing to pair: the last loaded member is a safe place. An S2EF
+            # archive without a resume file starts from the top; loaded members are skipped.
             offset="$(ch_query "SELECT max(archive_offset) FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'")"
         fi
         log "$source: $have members already loaded, reading $url ($((len / 1000000)) MB) from byte $offset"
@@ -184,6 +233,7 @@ oc_load_archive() {
             pigz -dc "$src" \
                 | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
                     --base-offset 0 --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
+                    --meta-dir "$meta" \
                     ${OC_MAX_MEMBERS:+--max-members "$OC_MAX_MEMBERS"} \
                     --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
             st=("${PIPESTATUS[@]}")
@@ -191,6 +241,7 @@ oc_load_archive() {
             curl -fsS --http1.1 -A "$OC_UA" --speed-limit 1000000 --speed-time 300 -r "$offset-" "$url" \
                 | python3 -E -P "$DATASET_DIR/stream.py" --kind "$kind" --workdir "$work" --done "$work/done" \
                     --base-offset "$offset" --procs "${OC_PROCS:-4}" --batch-bytes "${OC_BATCH_BYTES:-2147483648}" \
+                    --resume-file "$resume" --meta-dir "$meta" \
                     ${OC_MAX_MEMBERS:+--max-members "$OC_MAX_MEMBERS"} \
                     --insert bash "$DATASET_DIR/insert-batch.sh" > "$work/stats"
             st=("${PIPESTATUS[@]}")
@@ -220,6 +271,7 @@ oc_load_archive() {
     [ -z "${OC_MAX_MEMBERS:-}" ] || return 0
     [ "$(jq '.other_members | length' <<<"$stats")" = 0 ] || die "$source: the archive holds files the loader does not know: $(jq -c '.other_members[:10]' <<<"$stats")"
     [ "$(jq '.unpaired | length' <<<"$stats")" = 0 ] || die "$source: S2EF files without their other half: $(jq -c '.unpaired' <<<"$stats")"
+    oc_check_meta "$source" "$meta"
 
     read -r members frames < <(ch_query "SELECT uniqExact(member), count() FROM \`$DB\`.open_catalyst_frames WHERE project = '$project' AND source = '$source'")
     readme="$(jq -r '.readme | to_entries | map(.value) | join("\n\n")' <<<"$stats")"
@@ -242,7 +294,8 @@ oc_load_archive() {
                '$mod' AS last_modified, $members AS members, $frames AS frames,
                (SELECT * FROM file('$work/readme.txt', RawBLOB)) AS readme, now() AS loaded_at"
     log "$source: complete, $frames frames from $members members"
-    rm -rf "$work" "$WORK_DIR/$tag.readmes"
+    rm -rf "$work" "$WORK_DIR/$tag.readmes" "$meta"
+    rm -f "$WORK_DIR/$tag".resume.*
     [ -z "$src" ] || rm -f "$src" "$src.src"
 }
 
