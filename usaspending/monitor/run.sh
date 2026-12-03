@@ -37,9 +37,13 @@ for kind in contracts assistance; do
 
     # Against the source's own count. USAspending's API counts transactions for a fiscal year and
     # award type; the archive is a few weeks older than the API, so a closed year may differ by its
-    # late corrections and nothing more.
-    assert_query "$t: closed fiscal years agree with USAspending's own counts to 0.5%" "
-        SELECT countIf(abs(toInt64(rows) - toInt64(api_count)) > greatest(1000, api_count * 0.005)) = 0
+    # late corrections and nothing more - except a year that closed less than 180 days before the
+    # archive was generated, which agencies are still reporting into: it may be up to 15% short,
+    # never over (FY2026 contracts were 7.3% short in the 2026-11-06 archive). The loader's rule.
+    assert_query "$t: closed fiscal years agree with USAspending's own counts (0.5%; 15% short for a just-closed year)" "
+        SELECT countIf(if(generation < makeDate(fiscal_year, 9, 30) + 180,
+                          NOT (rows >= api_count * 0.85 AND rows <= api_count + greatest(1000, api_count * 0.005)),
+                          abs(toInt64(rows) - toInt64(api_count)) > greatest(1000, api_count * 0.005))) = 0
         FROM \`$DB\`.usaspending_files FINAL
         WHERE kind = '$kind' AND status = 'live' AND generation = $(live "$kind")
           AND api_count IS NOT NULL AND fiscal_year < toYear(today()) + (toMonth(today()) >= 10)"
