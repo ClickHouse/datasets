@@ -67,3 +67,44 @@ epstein_load() {
                       $documents, $pages, $rows, ${empty:-0}, now())" >/dev/null
     log "epstein_files: $(printf "%'d" "$rows") pages"
 }
+
+# The House Oversight Committee's release of 12 November 2025 (epstein_files_house_oversight):
+# one CSV of (filename, text), 25,800 files. The original upload, tensonaut/EPSTEIN_FILES_20K, has
+# been withdrawn from Hugging Face; this is a verbatim re-upload of it, pinned. Checked 2026-12-03:
+# the same 25,800 rows, by sum(cityHash64(filename, text)), as default.epstein on the AI_CH_* service.
+EPSTEIN_HO_REPO="${EPSTEIN_HO_REPO:-teyler/epstein-files-20k}"
+EPSTEIN_HO_REVISION="${EPSTEIN_HO_REVISION:-1e669c107a8351eed3f28e99e727249d40b393ea}"
+EPSTEIN_HO_FILE="${EPSTEIN_HO_FILE:-EPS_FILES_20K_NOV2025.txt}"
+EPSTEIN_HO_ROWS="${EPSTEIN_HO_ROWS:-25800}"
+
+epstein_ho_url() {
+    printf 'https://huggingface.co/datasets/%s/resolve/%s/%s' \
+        "$EPSTEIN_HO_REPO" "$EPSTEIN_HO_REVISION" "$EPSTEIN_HO_FILE"
+}
+
+epstein_ho_load() {
+    local src="$1" bytes s rows bad empty docs
+    bytes="$(stat -c%s "$src")"
+    s="$(create_staging epstein_files_house_oversight)"
+    # Every filename is '<IMAGES|TEXT>-<volume>-HOUSE_OVERSIGHT_<n>.txt'; one that is not makes
+    # extract() return '' or 0, and the check below fails the load.
+    ch --query "INSERT INTO \`$DB\`.\`$s\` (bates_number, source, volume, filename, text)
+                SELECT extract(filename, 'HOUSE_OVERSIGHT_[0-9]+'), extract(filename, '^(IMAGES|TEXT)-'),
+                       toUInt8OrZero(extract(filename, '^[A-Z]+-([0-9]{3})-')), filename, text
+                FROM input('filename String, text String') FORMAT CSVWithNames" < "$src" \
+        || { ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"; die "the House Oversight insert failed"; }
+    rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$s\`")"
+    bad="$(ch_query "SELECT countIf(bates_number = '' OR source = '' OR volume = 0) + (count() - uniqExact(bates_number, source)) FROM \`$DB\`.\`$s\`")"
+    empty="$(ch_query "SELECT countIf(text = '') FROM \`$DB\`.\`$s\`")"
+    docs="$(ch_query "SELECT uniqExact(bates_number) FROM \`$DB\`.\`$s\`")"
+    if [ "$rows" != "$EPSTEIN_HO_ROWS" ] || [ "$bad" != 0 ]; then
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\`"
+        die "House Oversight: $rows rows (expected $EPSTEIN_HO_ROWS), $bad with an unparsed filename or a repeated (stamp, folder)"
+    fi
+    replace_from_staging epstein_files_house_oversight "$s"
+    ch_query "INSERT INTO \`$DB\`.epstein_files_sources
+              (repo, revision, file, bytes, documents, pages, rows_loaded, empty_pages, loaded_at)
+              VALUES ('$EPSTEIN_HO_REPO', '$EPSTEIN_HO_REVISION', '$EPSTEIN_HO_FILE', $bytes,
+                      $docs, $rows, $rows, $empty, now())" >/dev/null
+    log "epstein_files_house_oversight: $(printf "%'d" "$rows") files, $(printf "%'d" "$docs") documents"
+}

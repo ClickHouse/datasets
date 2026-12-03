@@ -8,14 +8,14 @@ assert_min_rows epstein_files_sources 1
 
 assert_query "the table holds what the ledger says was inserted" "
     SELECT (SELECT count() FROM \`$DB\`.epstein_files)
-         = (SELECT sum(rows_loaded) FROM \`$DB\`.epstein_files_sources FINAL)"
+         = (SELECT sum(rows_loaded) FROM \`$DB\`.epstein_files_sources FINAL WHERE repo = 'svetfm/epstein-fbi-files')"
 assert_query "every page the converter produced became a row" "
-    SELECT countIf(pages != rows_loaded) = 0 FROM \`$DB\`.epstein_files_sources FINAL"
+    SELECT countIf(pages != rows_loaded) = 0 FROM \`$DB\`.epstein_files_sources FINAL WHERE repo = 'svetfm/epstein-fbi-files'"
 # The source is a git repository whose main branch moves. The load pins a commit, and a table
 # built from two different commits would be two different OCRs of the same scans.
 assert_query "every row comes from one pinned revision" "
     SELECT uniqExact(revision) = 1 AND countIf(length(revision) != 40) = 0
-    FROM \`$DB\`.epstein_files_sources FINAL"
+    FROM \`$DB\`.epstein_files_sources FINAL WHERE repo = 'svetfm/epstein-fbi-files'"
 
 # IDENTITY. A page is cited as (bates_number, page) and that has to be unique, or a citation
 # points at two different things.
@@ -49,5 +49,21 @@ assert_query "there are several thousand documents" "
     SELECT uniqExact(bates_number) BETWEEN 5000 AND 20000 FROM \`$DB\`.epstein_files"
 assert_query "the readable pages carry real text" "
     SELECT avg(length(text)) > 500 FROM \`$DB\`.epstein_files WHERE ocr_confidence > 0.9"
+
+# The House Oversight release, a second source with a ledger row of its own.
+assert_min_rows epstein_files_house_oversight 25800
+assert_query "House Oversight: the table holds what its ledger row says" "
+    SELECT (SELECT count() FROM \`$DB\`.epstein_files_house_oversight)
+         = (SELECT sum(rows_loaded) FROM \`$DB\`.epstein_files_sources FINAL WHERE repo = 'teyler/epstein-files-20k')"
+assert_query "House Oversight: a file appears once per stamp and folder" "
+    SELECT count() = uniqExact(bates_number, source) FROM \`$DB\`.epstein_files_house_oversight"
+assert_query "House Oversight: every row carries a HOUSE_OVERSIGHT stamp in the release's range" "
+    SELECT countIf(NOT match(bates_number, '^HOUSE_OVERSIGHT_[0-9]{6}$')) = 0
+       AND min(bates_number) = 'HOUSE_OVERSIGHT_010477' AND max(bates_number) = 'HOUSE_OVERSIGHT_033600'
+    FROM \`$DB\`.epstein_files_house_oversight"
+assert_query "House Oversight: both folders, mostly images" "
+    SELECT countIf(source = 'IMAGES') = 22903 AND countIf(source = 'TEXT') = 2897 FROM \`$DB\`.epstein_files_house_oversight"
+assert_query "the two productions share no stamp" "
+    SELECT count() = 0 FROM \`$DB\`.epstein_files WHERE bates_number LIKE 'HOUSE_OVERSIGHT%'"
 
 monitor_finish

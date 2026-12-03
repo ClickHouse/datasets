@@ -230,7 +230,7 @@ this project writes to the bucket.
 | [enron](enron/) | Enron — half a million real corporate emails | `enron_emails`, `enron_files` | static |
 | [environmental_sensors](environmental_sensors/) | Sensor.Community environmental sensors — citizen-run air quality readings worldwide | `sensors` | cron `0 14 * * *` |
 | [epc](epc/) | epc — every Energy Performance Certificate in England and Wales, mapped | `epc` | static |
-| [epstein_files](epstein_files/) | Epstein files — the DOJ production, OCR'd | `epstein_files`, `epstein_files_sources` | static |
+| [epstein_files](epstein_files/) | Epstein files — the DOJ production and the House Oversight release, as text | `epstein_files`, `epstein_files_house_oversight`, `epstein_files_sources` | static |
 | [esm_atlas](esm_atlas/) | ESM Metagenomic Atlas — 774 million predicted protein structures from environmental DNA | `esm_atlas_hq_clusters`, `esm_atlas_structures` | static |
 | [ethereum](ethereum/) | ethereum — every block, transaction, log, token transfer, trace and contract of Ethereum since 2015 | `ethereum_blocks`, `ethereum_contracts`, `ethereum_days`, `ethereum_logs`, `ethereum_token_transfers`, `ethereum_traces`, `ethereum_transactions` | cron `45 7 * * *` |
 | [eubucco](eubucco/) | eubucco — 200 million European buildings, with height, age and use | `eubucco` | static |
