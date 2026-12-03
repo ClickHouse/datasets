@@ -205,6 +205,7 @@ this project writes to the bucket.
 | [courtlistener](courtlistener/) | American case law — every opinion CourtListener holds, Supreme Court to state trial courts | `courtlistener_citation_map`, `courtlistener_citations`, `courtlistener_clusters`, `courtlistener_courts`, `courtlistener_dockets`, `courtlistener_opinions` | cron `0 5 12 1,4,7,10 *` |
 | [covid19](covid19/) | COVID-19 Open Data — daily cases, deaths and tests for every country and region | `covid19` | static |
 | [cpan](cpan/) | CPAN — every line of every Perl distribution | `cpan_distributions`, `cpan_files`, `cpan_lines` | cron `10 4 * * 3` |
+| [cpp](cpp/) | C and C++ on GitHub — 1.68 billion source files of 2.64 million repositories | `cpp` | static |
 | [cran](cran/) | CRAN — every line of every R package | `cran_files`, `cran_lines`, `cran_packages` | cron `20 3 * * 1` |
 | [crates_io](crates_io/) | crates.io — every line of every Rust crate | `crates_io_crates`, `crates_io_files`, `crates_io_lines` | cron `50 2 * * 4` |
 | [cricsheet](cricsheet/) | Cricsheet — ball by ball for 23,216 cricket matches, transcribed by volunteers | `cricsheet_deliveries`, `cricsheet_matches` | cron `0 5 * * *` |
@@ -212,6 +213,7 @@ this project writes to the bucket.
 | [crossref](crossref/) | Crossref — the metadata behind DOIs: every article, chapter, preprint and dataset | `crossref_references`, `crossref_works` | cron `0 5 * * *` |
 | [crux](crux/) | CrUX — the Chrome User Experience Report | `crux_months`, `crux_origins` | cron `30 4 15 * *` |
 | [cve](cve/) | cve — every CVE ever issued, and whether anyone is actually using it | `cve`, `cve_affected`, `cve_epss`, `cve_kev`, `cve_metrics`, `cve_references` | cron `25 * * * *` |
+| [datacomp](datacomp/) | DataComp CommonPool — 12.8 billion image-text pairs from Common Crawl | `datacomp`, `datacomp_files` | static |
 | [db1b](db1b/) | db1b — what Americans paid to fly, every quarter since 1993 | `db1b_coupons`, `db1b_markets`, `db1b_quarters`, `db1b_tickets` | cron `40 6 * * 2` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings — a million Wikipedia abstracts as 1536-dimension vectors | `dbpedia` | static |
 | [dbsnp](dbsnp/) | dbSNP — every catalogued human genetic variant and its rs number | `dbsnp_files`, `dbsnp_variants` | cron `0 5 1 * *` |
@@ -241,6 +243,7 @@ this project writes to the bucket.
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licences — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |
 | [fcc_broadcast](fcc_broadcast/) | FCC broadcast stations — every US TV, FM and AM station, live, with the CDBS engineering history | `fcc_broadcast_cdbs_am_ant_sys`, `fcc_broadcast_cdbs_am_augs`, `fcc_broadcast_cdbs_am_eng_data`, `fcc_broadcast_cdbs_am_towers`, `fcc_broadcast_cdbs_ant_make`, `fcc_broadcast_cdbs_ant_pattern`, `fcc_broadcast_cdbs_app_tracking`, `fcc_broadcast_cdbs_application`, `fcc_broadcast_cdbs_call_sign_history`, `fcc_broadcast_cdbs_facility`, `fcc_broadcast_cdbs_files`, `fcc_broadcast_cdbs_fm_eng_data`, `fcc_broadcast_cdbs_frn_history`, `fcc_broadcast_cdbs_int_translator`, `fcc_broadcast_cdbs_ownership_group`, `fcc_broadcast_cdbs_ownership_report`, `fcc_broadcast_cdbs_tv_eng_data`, `fcc_broadcast_facilities`, `fcc_broadcast_facility_snapshots` | cron `40 9 * * 3` |
 | [fec](fec/) | US campaign finance — every contribution and expenditure the FEC has published since 1980 | `fec_candidate_committee_links`, `fec_candidates`, `fec_committee_contributions`, `fec_committee_transfers`, `fec_committees`, `fec_files`, `fec_individual_contributions`, `fec_operating_expenditures` | cron `0 6 * * 1` |
+| [fineweb](fineweb/) | FineWeb — 25.9 billion English web pages from Common Crawl | `fineweb`, `fineweb_files` | static |
 | [flickr](flickr/) | Flickr — 217 million geotagged photos, with their metadata | `flickr_photos` | static |
 | [fourchan_pol](fourchan_pol/) | 4chan /pol/ — 134.5 million posts, scored for toxicity and tagged for entities | `fourchan_pol_chunks`, `fourchan_pol_entities`, `fourchan_pol_posts`, `fourchan_pol_threads` | static |
 | [fourplebs](fourplebs/) | 4plebs — a billion 4chan posts from eleven boards, including the deleted ones | `fourplebs_boards`, `fourplebs_files`, `fourplebs_image_files`, `fourplebs_images`, `fourplebs_posts` | cron `0 4 20 2,8 *` |
@@ -258,6 +261,7 @@ this project writes to the bucket.
 | [georoc](georoc/) | georoc — GEOROC: the geochemistry of volcanic rocks, mantle xenoliths, minerals and melt inclusions, from the literature | `georoc_files`, `georoc_references`, `georoc_samples`, `georoc_values` | cron `20 6 12 * *` |
 | [github_api](github_api/) | GitHub repository and user metadata — REST API snapshots of the public graph | `github_repos`, `github_users` | cron `0 2 * * *` |
 | [github_events](github_events/) | GitHub events — an archive for the past, a collector for the present | `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
+| [github_files](github_files/) | GitHub files — 10.9 billion files from repository archives, binary included | `github_files` | static |
 | [github_repositories](github_repositories/) | GitHub repository archives — the source trees themselves | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [glam](glam/) | GLAM — aggregated Firefox telemetry | `glam_metrics`, `glam_requests` | cron `40 7 * * *` |
 | [gleif](gleif/) | gleif — every Legal Entity Identifier, who owns whom, and who will not say | `gleif_files`, `gleif_lei`, `gleif_lei_mappings`, `gleif_relationships`, `gleif_reporting_exceptions` | cron `30 19 * * *` |
