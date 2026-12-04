@@ -1,16 +1,16 @@
 # ClickHouse binaries — every byte of every release
 
-Every ClickHouse server binary ever packaged, **one row per byte**: about 2,500 binaries — every
+Every ClickHouse server binary ever packaged, **one row per byte**: 2,532 binaries as of December 2026 — every
 release from 1.1.54019 (September 2016) to today, amd64 for all of them and arm64 from 22.x —
-1.4 TB of executable and so about 1.4 trillion rows. Each byte carries the symbol and the ELF
+1.23 TB of executable and so 1.23 trillion rows. Each byte carries the symbol and the ELF
 section it belongs to, so a binary can be drawn as a picture, measured section by section, or
 compared with any other release, all in SQL.
 
 | Table | Rows | Description |
 |---|---|---|
-| `clickhouse_binary_bytes` | ~1.4 trillion | one row per byte: `offset`, `byte`, `symbol`, `section` |
-| `clickhouse_binary_symbols` | ~1.5 billion | one row per symbol: file offset, address, size, type |
-| `clickhouse_binary_versions` | ~2,500 | one row per binary: source, size, SHA256, symbol totals, ELF metadata |
+| `clickhouse_binary_bytes` | 1.23 trillion | one row per byte: `offset`, `byte`, `symbol`, `section` |
+| `clickhouse_binary_symbols` | 1.79 billion | one row per symbol: file offset, address, size, type |
+| `clickhouse_binary_versions` | 2,532 | one row per binary: source, size, SHA256, symbol totals, ELF metadata |
 
 All three are keyed by `(version_major, version_minor, version_patch, version_addendum, arch)`:
 `26.11.9.22` is `(26, 11, 9, 22)`, and a three-part version — `18.14.12`, `1.1.54318` — has
@@ -51,12 +51,13 @@ says which:
 
 | `symbol_source` | Releases | What it is |
 |---|---|---|
-| `symtab` | 1.1.540xx images, 23.x – 25.x | the full static symbol table |
-| `dynsym` | 1.1.54318 – 22.x | no `.symtab`, but the binary was linked with `-rdynamic`, so the dynamic table exports most functions — the global ones only, a third to a half of a full table |
-| `clickhouse.symbols` | 26.x | ClickHouse's own compact table (`src/Common/CompactSymbols.cpp`, decoded here): address, size and name, no type or binding |
+| `symtab` | 1.1.54019 – 1.1.54198 (the 2016 images), 23.8 – 26.10 | the full static symbol table |
+| `dynsym` | 1.1.54231 – 23.7 | no `.symtab`, but the binary was linked with `-rdynamic`, so the dynamic table exports most functions — the global ones only, a third to a half of a full table |
+| `clickhouse.symbols` | 26.11 on | ClickHouse's own compact table (`src/Common/CompactSymbols.cpp`, decoded here): address, size and name, no type or binding |
 | `gnu_debugdata` | — | MiniDebugInfo, an xz-compressed `.symtab`; supported, not yet seen in a release |
 
-So a jump in symbol counts at 23.x is the build, not the code, and `type`/`bind` are empty for 26.x.
+So the jump in symbol counts between 23.7 and 23.8 is the build, not the code, and `type`/`bind`
+are empty from 26.11.
 AArch64 mapping symbols (`$x`, `$d`), which mark where code and data start and outnumber the real
 symbols in an arm64 `.symtab`, are left out, as `nm` leaves them out.
 
@@ -86,6 +87,9 @@ only this table.
 - **Two builds of one version are one binary.** Three versions — 19.1.15, 19.3.8 and
   21.7.1.7110 — were published twice with different contents; the first listing wins: the live
   repository, then stable, lts, prestable, testing.
+- **One package is broken at the source.** `clickhouse-common-static_22.7.5.13_amd64.deb` matches
+  the SHA256 its index lists but is truncated (47.9 MB of a declared 268 MB), so that binary comes
+  from the `clickhouse/clickhouse-server:22.7.5.13` image instead, and its versions row says so.
 - Two test builds with non-numeric versions in the old testing channel (`18.1.0-testing`,
   `18.14.17-low-cardinality-b2b`) are not releases and are left out.
 - Other architectures (ppc64le, riscv64, s390x, FreeBSD, macOS) were built in CI but never packaged.
