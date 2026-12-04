@@ -1,5 +1,4 @@
--- The size of one function in every release that has it: `DB::executeQuery`, the entry point of
--- every query.
+-- The size of `DB::executeQuery`, the entry point of every query, in every release that has it.
 --
 -- A symbol is matched by its mangled name, which is stable as long as the signature is; when
 -- the signature changes, the mangled name does too, and the function appears to stop and a new
