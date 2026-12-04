@@ -78,6 +78,22 @@ cci_transport() {
     esac
 }
 
+# cci_prefer_instance_role - drop exported credentials when the instance profile can read S3.
+# common.sh exports DATASETS_AWS_PROFILE's Identity Center credentials once, at startup; they last
+# hours, and a run lasts days, so on 2026-12-04 every head-object after 14:59 failed with
+#     Credentials were refreshed, but the refreshed credentials are still expired.
+# The instance role (datasets-commoncrawl-read) is refreshed by the CLI itself, and it is all
+# s3://commoncrawl needs. Called in this shell, before anything is forked, so workers inherit it.
+cci_prefer_instance_role() {
+    [ -n "${AWS_ACCESS_KEY_ID:-}" ] || return 0
+    command -v aws >/dev/null 2>&1 || return 0
+    if env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN -u AWS_CREDENTIAL_EXPIRATION -u AWS_PROFILE \
+           aws sts get-caller-identity >/dev/null 2>&1; then
+        unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION AWS_PROFILE
+        log "S3: using the instance role rather than the exported (expiring) credentials"
+    fi
+}
+
 # cci_get <key or absolute URL> <output file> [head | <byte range>]
 # One file, one connection, whole - or only its headers (head: the response headers are written
 # to <output file>), or one byte range (e.g. 0-65535; a 206 is success). Every request to
@@ -95,10 +111,16 @@ cci_get() {
     esac
     rm -f "$out"
     if [ -z "$mode" ] && [ "${CCI_TRANSPORT_RESOLVED:-https}" = s3 ] && [ "${url#"$CCI_BASE"/}" != "$url" ]; then
+        # A missing key is 4, as over HTTPS: CC-MAIN-2012 has no cc-index-table.paths.gz, and a 1
+        # there stopped the whole index on 2026-12-04. The CLI only says so in its message:
+        #     fatal error: An error occurred (404) when calling the HeadObject operation: Key ... does not exist
         for attempt in 1 2 3 4 5; do
-            aws s3 cp --only-show-errors "$CCI_S3/${url#"$CCI_BASE"/}" "$out" && return 0
+            aws s3 cp --only-show-errors "$CCI_S3/${url#"$CCI_BASE"/}" "$out" 2> "$out.err" && { rm -f "$out.err"; return 0; }
+            if grep -q 'An error occurred (404)' "$out.err"; then rm -f "$out" "$out.err"; return 4; fi
+            cat "$out.err" >&2
             sleep $((attempt * 20))
         done
+        rm -f "$out.err"
         return 1
     fi
     for attempt in 1 2 3 4 5 6; do
@@ -414,6 +436,7 @@ cci_plan() {
 cci_run_index() {
     local info="$WORK_DIR/collinfo.tsv" listing="$WORK_DIR/listing.tsv" units="$WORK_DIR/units"
     export CCI_RUN_DIR="$WORK_DIR"
+    cci_prefer_instance_role
     CCI_TRANSPORT_RESOLVED="$(cci_transport)"; export CCI_TRANSPORT_RESOLVED
     log "downloading over $CCI_TRANSPORT_RESOLVED, $CCI_JOBS at a time"
     # Not the blocked marker: cci_run_all clears it once, because the ranks run beside this.
@@ -668,6 +691,7 @@ cci_settle_ranks() {
 # cci_run_ranks - every release and level not yet loaded, one at a time
 cci_run_ranks() {
     local files="$WORK_DIR/rank-files.tsv" have="$WORK_DIR/ranks-have.tsv" r level u
+    cci_prefer_instance_role
     CCI_TRANSPORT_RESOLVED="$(cci_transport)"; export CCI_TRANSPORT_RESOLVED
     log "web graph ranks: streaming over $CCI_TRANSPORT_RESOLVED"
     export CCI_RUN_DIR="$WORK_DIR"
