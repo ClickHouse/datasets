@@ -130,8 +130,14 @@ cloud_copy_into() {
     n="$(cat "$STATE_DIR/copy-attempts/$key" 2>/dev/null || echo 0)"
     echo $(( n + 1 )) > "$STATE_DIR/copy-attempts/$key"
     rows=$(( ${MINICRAWL_BLOCK_ROWS:-64} >> (3 * n) )); [ "$rows" -ge 1 ] || rows=1
-    [ "$n" = 0 ] || log "attempt $(( n + 1 )) at this range: $rows-row blocks"
-    cloud_client --max_block_size "$rows" --max_memory_usage "${MINICRAWL_CLOUD_MEMORY:-8000000000}" \
+    # One row can still exceed the cap: ten domains serve pages of 0.76-2.4 GB (alaxsa.in,
+    # ggc-project.de, mn1c.com, ...), and reading one row means text, converted_content and log
+    # each in a buffer that grew by doubling - over 8 GB for 120, 199, 218 and 233 on 2026-12-04.
+    # So once 1-row blocks have failed too, the cap goes up for that range alone.
+    local mem="${MINICRAWL_CLOUD_MEMORY:-8000000000}"
+    [ "$n" -lt 3 ] || mem="${MINICRAWL_CLOUD_MEMORY_LARGE:-20000000000}"
+    [ "$n" = 0 ] || log "attempt $(( n + 1 )) at this range: $rows-row blocks, $((mem / 1000000000)) GB at the source"
+    cloud_client --max_block_size "$rows" --max_memory_usage "$mem" \
         --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
         | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
              --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
