@@ -1,0 +1,18 @@
+CIFAR-10 and CIFAR-100 - terms
+==============================
+
+Source: https://www.cs.toronto.edu/~kriz/cifar.html (Alex Krizhevsky, Vinod Nair, Geoffrey Hinton).
+
+No licence is stated. The only condition the page sets is a request:
+
+    If you're going to use this dataset, please cite the tech report at the bottom of this page.
+
+    This tech report (Chapter 3) describes the dataset and the methodology followed when
+    collecting it in much greater detail. Please cite it if you intend to use this dataset.
+
+The tables are redistributed unchanged, as torchvision, TensorFlow Datasets, Keras and Hugging
+Face redistribute them. The images themselves were gathered from the web for the 80 Million Tiny
+Images collection, and their copyright is not stated.
+
+Alex Krizhevsky. Learning Multiple Layers of Features from Tiny Images. Technical report,
+University of Toronto, 2009.

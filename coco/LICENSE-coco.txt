@@ -1,0 +1,36 @@
+Microsoft COCO 2017 - terms
+==========================
+
+COCO's terms of use (https://cocodataset.org/#termsofuse):
+
+    The annotations in this dataset along with this website belong to the COCO Consortium and
+    are licensed under a Creative Commons Attribution 4.0 License.
+
+    The COCO Consortium does not own the copyright of the images. Use of the images must abide
+    by the Flickr Terms of Use. The users of the images accept full responsibility for the use
+    of the dataset, including but not limited to the use of any copies of copyrighted images
+    that they may create from the dataset.
+
+So the annotation tables (coco_annotations, coco_captions, coco_stuff, coco_panoptic_segments,
+coco_panoptic_masks, coco_categories) are CC BY 4.0, https://creativecommons.org/licenses/by/4.0/,
+and each image in coco_images is under the licence its Flickr owner chose, recorded in its
+`license` column. These are the eight licences the annotation files list - the coco_licenses
+table - with their URLs as the source gives them:
+
+    1  Attribution-NonCommercial-ShareAlike License     http://creativecommons.org/licenses/by-nc-sa/2.0/
+    2  Attribution-NonCommercial License                http://creativecommons.org/licenses/by-nc/2.0/
+    3  Attribution-NonCommercial-NoDerivs License       http://creativecommons.org/licenses/by-nc-nd/2.0/
+    4  Attribution License                              http://creativecommons.org/licenses/by/2.0/
+    5  Attribution-ShareAlike License                   http://creativecommons.org/licenses/by-sa/2.0/
+    6  Attribution-NoDerivs License                     http://creativecommons.org/licenses/by-nd/2.0/
+    7  No known copyright restrictions                  http://flickr.com/commons/usage/
+    8  United States Government Work                    http://www.usa.gov/copyright.shtml
+
+Licences 1-3 are non-commercial and cover 68.9% of the images; no image carries licence 8. The
+images are redistributed unmodified, each under its own licence, and those terms bind anyone who
+uses them: attribute the photographer (flickr_url), and do not use a non-commercial image
+commercially. Annotations should be cited as:
+
+Tsung-Yi Lin, Michael Maire, Serge Belongie, Lubomir Bourdev, Ross Girshick, James Hays, Pietro
+Perona, Deva Ramanan, C. Lawrence Zitnick, Piotr Dollar. Microsoft COCO: Common Objects in
+Context. ECCV 2014. arXiv:1405.0312.

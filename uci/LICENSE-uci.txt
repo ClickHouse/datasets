@@ -1,0 +1,16 @@
+UCI Machine Learning Repository - licences
+==========================================
+
+Source: https://archive.ics.uci.edu (University of California, Irvine).
+
+Every dataset in the repository states its own licence, recorded in uci_datasets.licence. Of the
+690 in the catalogue (2026-12-03), 674 say "Creative Commons Attribution 4.0 International
+(CC BY 4.0)" and 16 say "See linked dataset for licensing information."
+
+Every dataset loaded here as a uci_<name> table is one of the 674 under CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/ - attribution is required. Cite the donors: the
+catalogue's citation, creators and intro_paper columns say whom, per dataset, and the repository
+asks to be cited as
+
+Markelle Kelly, Rachel Longjohn, Kolby Nottingham. The UCI Machine Learning Repository.
+https://archive.ics.uci.edu

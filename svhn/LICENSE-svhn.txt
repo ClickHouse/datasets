@@ -1,0 +1,18 @@
+The Street View House Numbers (SVHN) Dataset - terms
+====================================================
+
+Source: http://ufldl.stanford.edu/housenumbers/ (Netzer, Wang, Coates, Bissacco, Wu, Ng).
+
+The dataset page marks both formats, including the "Format 2: Cropped Digits" files
+(train_32x32.mat, test_32x32.mat, extra_32x32.mat) this table is made from, with the note:
+
+    (Note: for non-commercial use only)
+
+No other licence is stated. The table is redistributed for non-commercial use under that same
+restriction, and it binds anyone who uses it.
+
+The authors ask that work using the dataset cite:
+
+Yuval Netzer, Tao Wang, Adam Coates, Alessandro Bissacco, Bo Wu, Andrew Y. Ng. Reading Digits in
+Natural Images with Unsupervised Feature Learning. NIPS Workshop on Deep Learning and
+Unsupervised Feature Learning 2011.
