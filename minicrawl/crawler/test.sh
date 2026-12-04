@@ -9,7 +9,9 @@ bin="$1"; sites="$2"; d="${3:-$(mktemp -d)}"
 rm -rf "$d/cli"; mkdir -p "$d/cli"
 UA='User-Agent: Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:84.0) Gecko/20100101 Firefox/84.0'
 cut -f2 "$sites" | xargs -P 20 -I{} sh -c "curl -v -s -S --compressed --max-redirs 10 --max-time 10 -H '$UA' -L 'http://{}' -o '$d/cli/{}.out' 2> '$d/cli/{}.log'; true"
-"$bin" --threads 2 --parallel 20 < "$sites" > "$d/rows.bin"
+# CRAWLER_ARGS: more options for the crawler, e.g. "--doh https://1.1.1.1/dns-query".
+# shellcheck disable=SC2086
+"$bin" --threads 2 --parallel 20 ${CRAWLER_ARGS:-} < "$sites" > "$d/rows.bin"
 clickhouse local --input-format RowBinary --structure 'date Date, rank UInt32, domain String, log String, content String' \
     --query "SELECT domain, base64Encode(log) FROM table FORMAT TSV" < "$d/rows.bin" > "$d/crawler.tsv"
 python3 -I - "$d" <<'EOF'

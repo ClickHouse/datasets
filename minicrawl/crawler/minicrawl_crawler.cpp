@@ -56,6 +56,9 @@ struct Options
     long ip_resolve = CURL_IPRESOLVE_WHATEVER;
     std::string user_agent = "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:84.0) Gecko/20100101 Firefox/84.0";
     double rate = 0;                     // new sites per second, all threads; 0: no limit
+    // DNS-over-HTTPS by default: it takes the system resolver's budget out of the way (see
+    // RateLimiter) and the lookups are encrypted. Empty: the system resolver.
+    std::string doh_url = "https://1.1.1.1/dns-query";
     bool verbose_progress = false;
 };
 
@@ -159,9 +162,14 @@ struct Transfer
 const char * const infotype_prefix[] = {"* ", "< ", "> ", "{ ", "} ", "{ ", "} "};
 
 // src/tool_cb_dbg.c of curl, tracetype TRACE_PLAIN, without timestamps or transfer ids.
-int debugCallback(CURL *, curl_infotype type, char * data, size_t size, void * userp)
+int debugCallback(CURL * handle, curl_infotype type, char * data, size_t size, void * userp)
 {
     auto & t = *static_cast<Transfer *>(userp);
+    // Only the site's own transfer. libcurl runs a DoH lookup as transfers of its own, which
+    // inherit this callback; libcurl 8.18 keeps them quiet unless DoH tracing is on, but should
+    // one write here, Cloudflare's connection and certificate would read as the site's.
+    if (handle != t.easy)
+        return 0;
     std::string & out = t.log;
     if (type > CURLINFO_SSL_DATA_OUT)
         return 0;
@@ -250,7 +258,8 @@ size_t writeCallback(char * data, size_t size, size_t nmemb, void * userp)
 
 // ---- Sites started per second, across all threads ------------------------------------------
 
-// THE RESOLVER IS THE LIMIT, NOT THE SLOTS. Each site costs two to four DNS queries (A and AAAA,
+// THE RESOLVER IS THE LIMIT, NOT THE SLOTS - with the system resolver, that is; with DoH (the
+// default) no limit showed up at 4,000 in flight, and the cap is for politeness only. Each site costs two to four DNS queries (A and AAAA,
 // again after a redirect to another host), and the resolver a host is given has a budget of its
 // own: on EC2 the VPC resolver drops what an interface asks beyond ~1,024 packets a second. On
 // 2026-12-04, 5,000 sites at 4,000 in flight lost 3,339 of them to "Resolving timed out" -
@@ -372,6 +381,8 @@ private:
         curl_easy_setopt(easy, CURLOPT_NOPROGRESS, 1L);
         curl_easy_setopt(easy, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(easy, CURLOPT_IPRESOLVE, options.ip_resolve);
+        if (!options.doh_url.empty())
+            curl_easy_setopt(easy, CURLOPT_DOH_URL, options.doh_url.c_str());
         if (options.max_body)
             curl_easy_setopt(easy, CURLOPT_MAXFILESIZE_LARGE, options.max_body);
         curl_easy_setopt(easy, CURLOPT_VERBOSE, 1L);
@@ -450,6 +461,8 @@ void usage()
         "  --ipv4 | --ipv6          resolve names to one family only (default: both)\n"
         "  --rate N                 start at most N sites a second, all threads together (default 0: no limit);\n"
         "                           keep it within what the resolver answers - see RateLimiter\n"
+        "  --doh URL                DNS-over-HTTPS server (default https://1.1.1.1/dns-query, Cloudflare)\n"
+        "  --system-resolver        resolve with the system resolver instead\n"
         "  --user-agent STRING\n"
         "  --progress               a progress line on stderr every 10 s\n";
 }
@@ -482,6 +495,8 @@ int main(int argc, char ** argv)
         else if (a == "--ipv6") options.ip_resolve = CURL_IPRESOLVE_V6;
         else if (a == "--user-agent") options.user_agent = value();
         else if (a == "--rate") options.rate = std::stod(value());
+        else if (a == "--doh") options.doh_url = value();
+        else if (a == "--system-resolver") options.doh_url.clear();
         else if (a == "--progress") options.verbose_progress = true;
         else
         {
@@ -522,6 +537,7 @@ int main(int argc, char ** argv)
     }
     const curl_version_info_data * v = curl_version_info(CURLVERSION_NOW);
     std::cerr << "minicrawl-crawler: libcurl " << v->version << ", " << (v->ssl_version ? v->ssl_version : "no TLS")
+              << "; DNS " << (options.doh_url.empty() ? std::string("system resolver") : "DoH " + options.doh_url)
               << "; " << sites.size() << " sites, " << options.threads << " x " << options.parallel << " in flight\n";
 
     Output output;
