@@ -17,6 +17,7 @@ joins to the code it was built from.
 |---|---|---|
 | `debian_binary_files` | 12,257,400 | one row per tar member of every `.deb`, with `content` |
 | `debian_binary_packages` | 79,642 | one row per `.deb`, from the `Packages` index, with totals from the files |
+| `debian_binary_elf` and seven more | | every ELF object read apart - see [The ELF tables](#the-elf-tables) |
 
 As loaded on 2026-12-02: 9.78 million regular files, 1.84 million directories, 631 thousand
 symlinks and 8 thousand hard links. **565 GiB of file content, 198 GiB on disk.** 197 thousand ELF
@@ -73,6 +74,102 @@ package can.
 Architecture-independent packages are listed in `binary-amd64/Packages` **and** in
 `binary-all/Packages` (38,081 of 38,883 on that day), and 802 are only in the second. Both are
 read, and the `.deb`'s pool path decides what is the same package, so each is here once.
+
+## The ELF tables
+
+Every ELF object in the archive, read apart: what `readelf -h -S -l -d -s -n -V`, `checksec` and the
+first DIE of each DWARF unit would say, in eight tables. The objects are every ELF file in
+`debian_binary_files`, every ELF member of a static library (`.a`), and every compressed kernel
+module (`.ko.xz`), decompressed.
+
+| Table | Rows | One row per |
+|---|---|---|
+| `debian_binary_elf` | 1,565,379 | ELF object, with the header, dynamic-linking and hardening facts as columns |
+| `debian_binary_elf_sections` | 151,615,641 | section header |
+| `debian_binary_elf_segments` | 1,327,686 | program header, with the sections inside it |
+| `debian_binary_elf_dynamic` | 3,431,168 | dynamic section entry |
+| `debian_binary_elf_symbols` | 528,270,061 | symbol of `.dynsym` or `.symtab`, with its size and GNU version |
+| `debian_binary_elf_notes` | 763,443 | ELF note: build IDs, ABI tags, GNU properties, USDT probes, ... |
+| `debian_binary_elf_dwarf_units` | 628,940 | DWARF compile unit: source file, directory, compiler and flags, language |
+| `debian_binary_archive_members` | 2,832,735 | member of a `.a`, or the payload of a `.ko.xz` |
+
+**Keyed by content.** `sha256` is the SHA-256 of the object's bytes. For a file it equals
+`debian_binary_files.sha256`, and for an archive member or a decompressed module it equals
+`debian_binary_archive_members.sha256`. Identical bytes are one object, however many packages ship
+them. From a package to its objects:
+
+```sql
+SELECT f.path, e.type, e.soname, e.needed, e.relro, e.pie
+FROM debian_binary_files AS f INNER JOIN debian_binary_elf AS e USING (sha256)
+WHERE f.package = 'coreutils' AND f.member = 'data'
+```
+
+**`error`** is empty when the whole object was read. Otherwise it says what was not, and the
+object's rows hold everything read before that point. Most errors are DWARF that pyelftools cannot
+relocate. It applies a `.o` file's debug relocations itself, and knows how for only some machines
+(not AMDGPU, RISC-V, LoongArch or PPC64, for example). Those objects are complete except in
+`debian_binary_elf_dwarf_units`.
+
+First build, 2026-12-03:
+- **Objects.** There are 1,565,379 distinct objects: 167,908 distinct ELF files, plus the members
+  of 24,200 distinct static libraries and of the kernel modules. Together they hold 528 million
+  symbols and 7.7 GiB on disk.
+- **DWARF.** 197,983 objects (12.6%) have DWARF that could not be relocated, almost all RISC-V and
+  AMDGPU `.o` files.
+- **Other errors.** 3,307 objects (0.21%) have some other error. 2,940 of them are Guile's
+  compiled `.go` files, which are ELF containers with a dynamic section of Guile's own design.
+- **Time.** Two objects ran out of their 300 seconds.
+- **Duration.** The pass took 2 h 6 min of parsing at eight chunks at a time, then 1 h 16 min to
+  compact and swap.
+
+### Read without being trusted
+
+These are the bytes of 80,000 packages from thousands of upstreams, and ELF parsers are a
+well-worn attack surface: binutils' `readelf` and libbfd have had dozens of memory-safety CVEs
+from crafted files. So:
+
+- **The parser is memory-safe.** It is [pyelftools](https://github.com/eliben/pyelftools), pure
+  Python, pinned to 0.33 by the wheel's SHA-256 and installed into a directory of its own. The
+  `ar`, note, `.comment`, debug-link and Go build-info readers are a few lines of bounds-checked
+  slicing each (`elf_meta.py`). A hostile file can raise an exception or use up its time; it
+  cannot corrupt memory. The one native decoder is liblzma, for `.ko.xz`, with a memory limit
+  and a cap on the output.
+- **Nothing is executed.** There is no `ldd`, which runs the program's interpreter, and no
+  `readelf` or `file`.
+- **The parser runs in a sandbox.** It runs under bubblewrap:
+  - new user, network, PID, IPC, UTS and mount namespaces, no capabilities, and no way to make
+    namespaces from inside;
+  - a read-only `/usr` and nothing else of the host, so no `/home`, no `/etc`, no credentials,
+    no ClickHouse;
+  - an address-space rlimit.
+
+  It reads the files on stdin and can write only its output directory. Each object gets 300
+  seconds.
+
+### How they are built
+
+A second pass over `debian_binary_files`; nothing is fetched. One file is listed for each distinct
+content. The list is cut into chunks of about 2 GB, and eight chunks are read at a time, each by its
+own query into its own sandboxed parser. An object found in two places, such as a `.o` in two
+libraries or a file that is also an archive member, is parsed once: the parallel parsers claim
+objects through a shared directory.
+
+The pass is resumable in the same way as the load:
+
+- The list is **pinned** together with a fingerprint of the input and of the parser.
+- Inserts are recorded by query id, and a failed one is undone part by part.
+- The swap is refused unless:
+  - the staged rows equal what the chunk markers say;
+  - every listed file was read;
+  - no object appears twice;
+  - under 1% of objects have errors other than unreadable DWARF.
+
+It runs at the end of the weekly update, and is skipped when neither the files nor the parser have
+changed. `lib/run.sh debian_binary elf` runs it alone.
+
+The monitor reads e_entry, e_phnum and e_shnum straight from the raw header bytes in
+`debian_binary_files.head` for every 64-bit little-endian ELF file. It compares them with what the
+parser recorded, and checks that every symbol table has as many rows as its section has entries.
 
 ## Scope
 
@@ -136,3 +233,12 @@ the client's output to a file, as each one's first comment shows.
 | `12_digram_fingerprints.sql` | byte-pair dot plots of x86-64 and AArch64 libc, a JPEG and the GPL |
 | `13_trigram_cloud.sql` | libc's trigrams as a rotating 3-D point cloud, an animated PNG |
 | `14_instruction_sets_by_their_bytes.sql` | byte histograms of 512 programs for eight ISAs, one row each |
+| `15_how_hardened_are_debians_programs.sql` | checksec for every program in `/usr/bin` and `/usr/sbin` |
+| `16_the_newest_glibc_each_program_needs.sql` | the oldest glibc each binary runs on, from its symbol versions |
+| `17_the_libraries_everything_links_against.sql` | the most-needed shared libraries, from DT_NEEDED |
+| `18_the_biggest_functions_in_debian.sql` | the longest functions, by symbol size |
+| `19_the_compilers_that_built_debian.sql` | compilers and linkers, from `.comment` |
+| `20_who_still_calls_the_dangerous_functions.sql` | packages whose programs import gets, strcpy, system and friends |
+| `21_go_toolchains_in_the_archive.sql` | the Go toolchains the Go programs were built with |
+| `22_optimisation_levels_from_debug_info.sql` | `-O` levels and languages, from DWARF producers |
+| `23_tracing_probes_compiled_into_binaries.sql` | USDT probes by provider, decoded from ELF notes |

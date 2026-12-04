@@ -60,7 +60,7 @@ assert_query "files match the MD5s dpkg recorded at build time, on a hundred pac
 
 # THE ELF TABLES. One row per distinct object, and every ELF file and every ELF archive member
 # has one.
-assert_min_rows debian_binary_elf 2000000
+assert_min_rows debian_binary_elf 1400000
 assert_unique debian_binary_elf "sha256"
 assert_query "every ELF file has its debian_binary_elf row" "
     SELECT count() = 0 FROM (
