@@ -124,8 +124,8 @@ libraries under their own permissive licences; the list is in the ClickHouse rep
 
 ## Example queries
 
-Queries 05 to 09 draw pictures: they end in `FORMAT PNG`, so redirect the client's output to a
-file, as each one's first comment shows.
+Queries 05 to 10 draw pictures, and 10 an animated one: they end in `FORMAT PNG`, so redirect the
+client's output to a file, as each one's first comment shows.
 
 | | |
 |---|---|
@@ -138,3 +138,4 @@ file, as each one's first comment shows.
 | `07_ten_years_of_layout.sql` | one band per minor release, sections to scale — how the build changed |
 | `08_every_symbol_on_a_hilbert_curve.sql` | every function and object as a patch of its own |
 | `09_two_instruction_sets_by_their_bytes.sql` | x86-64 and AArch64 code told apart by byte frequencies |
+| `10_every_release_as_an_animation.sql` | query 08 for every major.minor release from 1.1 to the newest, as an animated PNG |
