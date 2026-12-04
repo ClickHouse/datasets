@@ -152,8 +152,16 @@ cloud_copy_into() {
         IFS=$'\t' read -r k d <<<"$k"
         keys+="${keys:+, }(unhex('$k'), toDate('$d'))"
     done
-    [ -z "$keys" ] || { mc_copy_pipe "$1" "$2 AND (domain, date) NOT IN ($keys)" 1 "$mem" || return 1; }
-    [ -n "$keys" ] || { mc_copy_pipe "$1" "$2" 1 "$mem"; return; }
+    local huge_mem="${MINICRAWL_CLOUD_MEMORY_HUGE:-48000000000}" rest="$2"
+    [ -z "$keys" ] || rest="$2 AND (domain, date) NOT IN ($keys)"
+    # The rest is not cheap either. A gigabyte page shares its granule with the small rows around
+    # it, and a granule is read whole before anything is filtered: slice 27 without its 37 big
+    # pages still passed 20 GB with the threads reading such granules side by side (one domain of
+    # it alone took 10.8 GB). So it gets the treatment of the big pages below - one thread, their
+    # cap, and their lock.
+    ( flock 9
+      mc_copy_pipe "$1" "$rest" 1 "$huge_mem" --max_threads 1 ) 9>"$STATE_DIR/huge-read.lock" || return 1
+    [ -n "$keys" ] || return 0
     # By key is not narrow enough either: a day crawled twice has two such rows under one key, and
     # both are read in full before mc_pick drops one (alaxsa.in, 2024-10-26: 20 GB). So the kept
     # row is located first, as a part and an offset, and only that row is read. The source is
@@ -163,7 +171,7 @@ cloud_copy_into() {
     # block, so a site's consecutive gigabyte days share one (alaxsa.in, 2024-10-24..27, 1.47-1.59
     # GB each), and reading any of them reads through the others: 21.5 GB for the one row of
     # 2024-10-26, measured. Hence the cap of its own and one thread.
-    local loc p o huge_mem="${MINICRAWL_CLOUD_MEMORY_HUGE:-48000000000}"
+    local loc p o
     for k in "${huge[@]}"; do
         IFS=$'\t' read -r k d <<<"$k"
         loc="$(cloud_client --max_memory_usage "$mem" --query "
@@ -181,14 +189,15 @@ cloud_copy_into() {
     done
 }
 
-# mc_copy_pipe <qualified table> <condition> <block rows> <source memory cap>: one read, one insert.
+# mc_copy_pipe <qualified table> <condition> <block rows> <source memory cap> [client args]: one read, one insert.
 # The condition is a PREWHERE as well: the mc_pick IN is not moved there by itself, and without
 # it the big columns are read for every row of the range before anything is filtered - including
 # the gigabyte pages the large-value mode has just excluded.
 mc_copy_pipe() {
-    cloud_client --max_block_size "$3" --max_memory_usage "$4" \
-        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` PREWHERE $2 WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
-        | mc_insert_native "$1"
+    local target="$1" cond="$2" rows="$3" mem="$4"; shift 4
+    cloud_client --max_block_size "$rows" --max_memory_usage "$mem" "$@" \
+        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` PREWHERE $cond WHERE $(mc_pick "$cond") $MC_DEDUP FORMAT Native" \
+        | mc_insert_native "$target"
 }
 mc_insert_native() {
     ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
