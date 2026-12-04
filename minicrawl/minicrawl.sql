@@ -190,8 +190,16 @@ ATTACH TABLE datasets.minicrawl UUID '86d10f50-6c7f-5fea-a3f8-60610670df40'
     nel_url String,
     nel_group LowCardinality(String),
 
-    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1,
-    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(converted_content)) GRANULARITY 1
+    -- Case-insensitive, except inside values of 100 MB and more, which are folded by lower() -
+    -- ASCII letters only. lowerUTF8 throws on a string over ~715 MB (2^31 / 3) that holds invalid
+    -- UTF-8 or a character such as Σ, İ or ẞ (the ICU path refuses what could grow past 2 GiB),
+    -- and ten domains serve pages of 0.76-2.4 GB, binary blobs mostly, so with lowerUTF8 alone
+    -- those rows could not be inserted or merged. The inner if() keeps lowerUTF8 from seeing them:
+    -- an index expression evaluates both branches of the outer one. Changed on 2026-12-04 by
+    -- swapping the definition while detached: for every value under 100 MB the two expressions
+    -- build the same index, so the parts already written did not need rebuilding.
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(text) < 100000000, lowerUTF8(if(length(text) < 100000000, text, '')), lower(text))) GRANULARITY 1,
+    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(converted_content) < 100000000, lowerUTF8(if(length(converted_content) < 100000000, converted_content, '')), lower(converted_content))) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
