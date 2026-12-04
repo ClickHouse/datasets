@@ -35,6 +35,9 @@ _spec.loader.exec_module(package_lines)
 
 UA = os.environ.get("DEB_UA", "ClickHouse public datasets (datasets@clickhouse.com)")
 MIRROR = os.environ.get("DEB_MIRROR", "https://deb.debian.org/debian")
+# The release tables have `release` in front of the key; its value goes into every row. Empty for
+# the sid tables, which have no such column.
+RELEASE = os.environ.get("DEB_ROW_RELEASE", "")
 MAX_BYTES = int(os.environ.get("DEB_MAX_FILE_BYTES", str(1 << 20)))
 package_lines.FLUSH_BYTES = int(os.environ.get("DEB_FLUSH_BYTES", str(8 << 20)))
 
@@ -56,9 +59,10 @@ def open_url(url, attempts=4):
 
 
 def emit(buf, package, version, archive, path, size, data):
-    row = {"package": package, "version": version, "archive": archive, "path": path,
+    row = {"release": RELEASE} if RELEASE else {}
+    row.update({"package": package, "version": version, "archive": archive, "path": path,
            "size": int(size), "language": package_lines.language_of(path),
-           "lines": 0, "skipped": ""}
+           "lines": 0, "skipped": ""})
     if data is None:
         row["skipped"] = "too_large"
     elif b"\x00" in data:
@@ -73,10 +77,11 @@ def emit(buf, package, version, archive, path, size, data):
             parts = text.split("\n")
             if parts and parts[-1] == "":
                 parts.pop()
+            lead = {"release": RELEASE} if RELEASE else {}
             for i, line in enumerate(parts, 1):
                 buf.add_line(json.dumps(
-                    {"package": package, "version": version, "archive": archive,
-                     "path": path, "line_number": i, "line": line},
+                    dict(lead, package=package, version=version, archive=archive,
+                         path=path, line_number=i, line=line),
                     ensure_ascii=False, separators=(",", ":")) + "\n")
             row["lines"] = len(parts)
     buf.add_file(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")

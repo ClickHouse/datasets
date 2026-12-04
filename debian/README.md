@@ -9,6 +9,10 @@ packaging beside each one.
 **135.5 GB of tarballs**, of which 128.6 GB is upstream source exactly as its authors released
 it, 4.3 GB extra upstream components, and 1.9 GB of Debian's own work.
 
+Beside unstable, the same three tables hold **every stable release**, 1.1 buzz (1996) to 13 trixie
+(2025), with a `release` column, so a file, a package or a language can be followed across thirty
+years - see [The stable releases](#the-stable-releases).
+
 ## Debian's archive really does contain the source
 
 This is worth saying because it is the thing that makes the dataset possible. Debian's `pool/`
@@ -29,6 +33,9 @@ latest; and the `.debian.tar.xz` carries a patch queue that exists nowhere else.
 | `debian_lines` | 6,261,193,611 | one row per line of every text file |
 | `debian_files` | 28,003,395 | one row per file, including those that did not become lines |
 | `debian_packages` | 43,892 | one row per source package **version**, from the `Sources` index |
+| `debian_release_lines` | | the same as `debian_lines`, for each of the eighteen stable releases |
+| `debian_release_files` | | the same as `debian_files`, per release |
+| `debian_release_packages` | | the same as `debian_packages`, with `release`, `release_version`, `release_date` |
 
 Source packages, not binary ones. `src:gcc-15` is one row and produces a hundred and forty
 `.deb`s; `binary` lists their names. A binary package has no source in it — the source package
@@ -97,6 +104,48 @@ one path somewhere appears forty-four times. Every copy is kept, with its own li
 one. 1,759 paths of 28 million files are affected. If you want the on-disk result, `LIMIT 1 BY
 package, version, archive, path` on `debian_files` gives it.
 
+## The stable releases
+
+`debian_release_lines`, `debian_release_files` and `debian_release_packages` have the columns of
+the sid tables with `release` in front: it is the partition and the start of the key. The package
+table also has `release_version` ('1.1' ... '6.0', then '7' ... '13') and `release_date`, the day
+x.0 came out. Sort by the date; the versions do not sort.
+
+- **Each release as it was left**: its last point release, or the current point release of
+  bookworm and trixie. Not the security archive, -updates or backports.
+- **From archive.debian.org**, at four streams, for the archived releases; deb.debian.org for the
+  supported ones. Which host has a release is asked each run, so a release that moves to the
+  archive is followed there.
+- **All components** each release had, as for sid.
+
+**Before hamm (1998) there is no `Sources` index.** buzz, rex and bo keep their source packages as
+files under `dists/<release>/<component>/source/<section>/`, and their index is rebuilt from the
+archive's directory listings:
+
+- a `.dsc` becomes the record a `Sources` index would have had. bo has 783 of them, rex 335 and
+  buzz 5;
+- the files no `.dsc` accounts for are the older form, a tarball and a `.diff.gz` with nothing
+  describing them. rex names them `<name>_<version>.tar.gz`. buzz names them
+  `<name>-<version>.tar.gz`, which is split at the first `-<digit>` after which the name is one
+  buzz's binary index knows. These packages have only a name, a version and their files.
+
+The tarball of such a package is `archive = 'native'` - whether it is the upstream release or the
+Debian tree, the archive does not say - and its `.diff.gz` is `archive = 'diff'`, as for format
+1.0. A few tarballs that old `.dsc`s list are gone from the archive (bo's maelstrom and kaffe);
+those packages have `files = 0`.
+
+One source package version appears once per release: buzz lists `ddd 1.4d-2` in both main and
+contrib, and it is loaded from main.
+
+**How it is loaded.** Release by release, oldest first, each with its own staging tables and an
+index pinned while they exist. Within a release the work is cut into chunks of about 400 MB of
+tarballs. Each chunk goes into a small table of its own, is counted against what the fetch wrote,
+and is then moved into the release's staging table with one `MOVE PARTITION`. A run that dies
+mid-chunk loses only that chunk's table. A run that dies between moving a chunk's lines and its
+files is told apart by the row counts against the chunk markers, and finishes the chunk without
+loading anything twice. Each release goes live as soon as it is loaded.
+`lib/run.sh debian releases` runs them alone; `DEB_RELEASES_ONLY="hamm slink"` limits it to some.
+
 ## On reuse
 
 These are other people's copyrighted works redistributed in full. Everything in `main` is
@@ -119,6 +168,10 @@ side, so a load that died half way does not fingerprint as complete.
 **Every load replaces all three tables.** Packages leave unstable, and appending would keep
 source Debian no longer ships.
 
+The stable releases come after sid in the same run. An archived release costs an index download
+and a matching fingerprint; bookworm and trixie are reloaded after a point release, their
+partitions only.
+
 ## Example queries
 
 | | |
@@ -129,3 +182,13 @@ source Debian no longer ships.
 | `04_who_maintains_debian.sql` | maintainers by packages and by lines |
 | `05_how_much_of_debian_is_debian.sql` | the ratio of packaging to upstream, per package |
 | `06_what_did_not_become_lines.sql` | the filter, measured |
+
+Queries 07 to 11 are about the stable releases.
+
+| | |
+|---|---|
+| `07_thirty_years_of_debian_source.sql` | source packages, tarballs, files and lines per release |
+| `08_languages_across_releases.sql` | C, C++, Python, Java, JavaScript, Perl, Rust and Go by share of lines |
+| `09_the_life_of_ls_c.sql` | GNU `ls` through fileutils and coreutils, with a hash of its text |
+| `10_source_formats_by_release.sql` | format 1.0, 3.0 (quilt) and 3.0 (native), release by release |
+| `11_the_kernel_over_thirty_years.sql` | the biggest kernel source package of each release, by lines |

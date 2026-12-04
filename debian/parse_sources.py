@@ -36,13 +36,30 @@ def records(text):
                     (rec[key] + " " + line.strip()).strip()
             continue
         k, _, v = line.partition(":")
-        key = k.strip()
+        # Field names are case-insensitive, and the indexes of the 1990s use that; one
+        # spelling per field, the modern one, for the fields this reads.
+        key = CANONICAL.get(k.strip().lower(), k.strip())
         rec[key] = v.strip()
     if rec:
         yield rec
 
 
+def decode(raw):
+    """UTF-8 line by line, Latin-1 for a line that is not: the old indexes predate UTF-8."""
+    out = []
+    for line in raw.split(b"\n"):
+        try:
+            out.append(line.decode("utf-8"))
+        except UnicodeDecodeError:
+            out.append(line.decode("latin-1"))
+    return "\n".join(out)
+
+
 MULTILINE = {"Files", "Checksums-Sha256", "Checksums-Sha1", "Package-List"}
+CANONICAL = {k.lower(): k for k in MULTILINE | {
+    "Package", "Version", "Directory", "Format", "Section", "Priority", "Maintainer", "Uploaders",
+    "Homepage", "Vcs-Browser", "Vcs-Git", "Standards-Version", "Architecture", "Binary",
+    "Build-Depends", "Build-Depends-Indep", "Testsuite"}}
 
 
 def comma_list(value):
@@ -102,15 +119,22 @@ def main():
     a = ap.parse_args()
 
     n = skipped = 0
+    seen = set()
     with open(a.rows, "w", encoding="utf-8") as rows, open(a.manifest, "w", encoding="utf-8") as man:
         for spec in a.sources:
             component, _, path = spec.partition(":")
-            text = open(path, encoding="utf-8", errors="replace").read()
+            text = decode(open(path, "rb").read())
             for rec in records(text):
                 name, version = rec.get("Package", ""), rec.get("Version", "")
                 directory = rec.get("Directory", "")
                 if not (name and version and directory):
                     continue
+                # ONE (package, version) ONCE. buzz has ddd 1.4d-2 in main and in contrib, and
+                # loading it twice doubles its files and lines. The first component listed wins,
+                # which is main.
+                if (name, version) in seen:
+                    continue
+                seen.add((name, version))
                 archives, total = [], 0
                 for line in rec.get("Files", "").split("\n"):
                     f = line.split()

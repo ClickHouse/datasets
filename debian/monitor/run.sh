@@ -80,3 +80,28 @@ log "lines by language: $(ch_query "
     FROM (SELECT language, sum(lines) AS n FROM \`$DB\`.debian_files
           WHERE skipped = '' AND language != '' GROUP BY language)")"
 monitor_finish
+
+# THE STABLE RELEASES. Per release, because each is its own load and its own partition. The
+# line-number check above is not repeated: over thirty billion rows it is a day of the writer.
+assert_min_rows debian_release_packages 250000
+assert_unique debian_release_packages "release, package, version"
+assert_query "all eighteen stable releases are loaded" "
+    SELECT uniqExact(release) = 18 FROM \`$DB\`.debian_release_packages"
+assert_query "the package totals match the lines, release by release" "
+    SELECT count() = 0 FROM (
+        SELECT release, sum(lines) AS n FROM \`$DB\`.debian_release_packages GROUP BY release) AS p
+    FULL OUTER JOIN (
+        SELECT release, count() AS n FROM \`$DB\`.debian_release_lines GROUP BY release) AS l
+    USING (release)
+    WHERE p.n != l.n"
+assert_query "the file inventory matches the lines, release by release" "
+    SELECT count() = 0 FROM (
+        SELECT release, sum(lines) AS n FROM \`$DB\`.debian_release_files GROUP BY release) AS f
+    FULL OUTER JOIN (
+        SELECT release, sum(lines) AS n FROM \`$DB\`.debian_release_packages GROUP BY release) AS p
+    USING (release)
+    WHERE f.n != p.n"
+# Some tarballs the old indexes list are gone from the archive (bo: maelstrom, kaffe).
+assert_query "nearly every source package of every release was read" "
+    SELECT max(c) < 50 FROM (
+        SELECT countIf(files = 0) AS c FROM \`$DB\`.debian_release_packages GROUP BY release)"

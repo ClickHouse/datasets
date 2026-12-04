@@ -386,22 +386,6 @@ debian_binary_release_indexes() {
     esac
 }
 
-# Put one release's partition live, and nothing else: replace_from_staging would drop every
-# partition the staging table does not have, which here is every other release.
-debian_binary_swap_release() {
-    local t="$1" s="$2" p old
-    compact_staging "$s"
-    old="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$t' AND active")"
-    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active"); do
-        if grep -qx "$p" <<<"$old"; then
-            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\` $DROP_LIMITS"
-        else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
-        fi
-    done
-    ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
-}
-
 # debian_binary_releases_run [<codename>...]: every release, oldest first, or the ones named.
 debian_binary_releases_run() {
     local rel ver date arch want="$*" done=0 line lines
@@ -421,7 +405,7 @@ debian_binary_releases_run() {
         BL_S_FILES="debian_binary_release_files_staging_$rel"
         BL_S_PACKAGES="debian_binary_release_packages_staging_$rel"
         BL_PIN="$STATE_DIR/release-$rel" BL_INDEXES=debian_binary_release_indexes
-        BL_WHERE="release = '$rel'" BL_QID="debian_binary-$rel" BL_SWAP=debian_binary_swap_release
+        BL_WHERE="release = '$rel'" BL_QID="debian_binary-$rel" BL_SWAP=replace_partitions_from_staging
         BL_PACKAGE_PREFIX="'$rel' AS release, '$ver' AS release_version, toDate('$date') AS release_date,"
         DEB_JOBS="$DEB_RELEASE_JOBS" debian_binary_load
         done=$((done + 1))
