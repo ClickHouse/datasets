@@ -191,3 +191,335 @@ for line in open(sys.argv[1], encoding='utf-8'):
     replace_from_staging debian_packages "$s_packages"
     log "loaded $(printf "%'d" "$(table_rows debian_lines)") lines from $(table_rows debian_packages) source packages"
 }
+
+################################################################################
+# Every stable release: debian_release_packages, debian_release_files, debian_release_lines
+################################################################################
+#
+# The same three tables for each of the eighteen stable releases, 1.1 buzz (1996) to 13 trixie
+# (2025), with `release` in front of the key and as the partition: the source of each release as
+# it was left - its last point release, or the current one of bookworm and trixie - so code can
+# be followed across thirty years. Not the security archive, -updates or backports. About 640 GB
+# of tarballs, against sid's 135.
+#
+# BEFORE HAMM THERE IS NO SOURCES INDEX. buzz, rex and bo keep their source packages as files
+# under source/<section>/, so their index is rebuilt from the directory listings and the .dsc
+# files found there; see listing_sources.py.
+#
+# The archived releases are on archive.debian.org, one host rather than a CDN: four streams.
+# Whether a release is still on deb.debian.org is asked, not assumed.
+#
+# EACH CHUNK IS ITS OWN TABLE UNTIL IT IS VERIFIED. The sid loader resumes by asking the staging
+# table which packages it holds and clears half-written ones with a mutation; that works on one
+# table of 44 thousand packages and is the part that keeps failing. Here a chunk is inserted into
+# a small table of its own, counted, and moved into the release's staging table in one MOVE
+# PARTITION - atomic, and on packed parts a copy of one object. A run that dies mid-insert loses
+# only the chunk table; one that dies between the two moves (lines, then files) is told apart by
+# the row counts against the markers, and finishes the chunk without loading it twice. Merges run
+# on the staging tables as usual; nothing ever needs to be dropped by part.
+
+DEB_ARCHIVE="${DEB_ARCHIVE:-https://archive.debian.org/debian}"
+DEB_RELEASE_JOBS="${DEB_RELEASE_JOBS:-4}"
+# Tarball bytes per chunk. A gigabyte of source is some fifty million lines and a few gigabytes of
+# JSON on local disk on the way through.
+DEB_RELEASE_CHUNK_BYTES="${DEB_RELEASE_CHUNK_BYTES:-400000000}"
+# codename, version, release date (of x.0, from the release announcements)
+DEB_RELEASES="buzz 1.1 1996-06-17
+rex 1.2 1996-12-12
+bo 1.3 1997-06-05
+hamm 2.0 1998-07-24
+slink 2.1 1999-03-09
+potato 2.2 2000-08-15
+woody 3.0 2002-07-19
+sarge 3.1 2005-06-06
+etch 4.0 2007-04-08
+lenny 5.0 2009-02-14
+squeeze 6.0 2011-02-06
+wheezy 7 2013-05-04
+jessie 8 2015-04-25
+stretch 9 2017-06-17
+buster 10 2019-07-06
+bullseye 11 2021-08-14
+bookworm 12 2023-06-10
+trixie 13 2025-08-09"
+
+# debian_fetch_index <url without extension> <out>: the first of .xz, .gz, .bz2 and no extension
+# that exists, decompressed. Returns 1 if none does; any other failure stops the run.
+debian_fetch_index() {
+    local url="$1" out="$2" ext code
+    for ext in .xz .gz .bz2 ""; do
+        code="$(curl -sSL --max-time 300 -A "$DEB_UA" -o "$out.dl" -w '%{http_code}' "$url$ext")" \
+            || die "could not fetch $url$ext"
+        case "$code" in
+            200) case "$ext" in
+                     .xz) xz -dc "$out.dl" > "$out" ;;
+                     .gz) gzip -dc "$out.dl" > "$out" ;;
+                     .bz2) bzip2 -dc "$out.dl" > "$out" ;;
+                     *) mv "$out.dl" "$out" ;;
+                 esac || die "could not decompress $url$ext"
+                 rm -f "$out.dl"
+                 return 0 ;;
+            404|403) ;;
+            *) die "$url$ext: HTTP $code" ;;
+        esac
+    done
+    rm -f "$out.dl"
+    return 1
+}
+
+# debian_release_indexes <dir> <release> <mirror> -> "<component>:<Sources file>" per line
+debian_release_indexes() {
+    local dir="$1" rel="$2" mirror="$3" comps="" c found=0
+    mkdir -p "$dir"
+    if debian_fetch_index "$mirror/dists/$rel/Release" "$dir/Release"; then
+        comps="$(sed -n 's/^Components: *//p' "$dir/Release" | tr ' ' '\n' | grep -v / | tr '\n' ' ')"
+    fi
+    [ -n "$comps" ] || comps="main contrib non-free"
+    for c in $comps; do
+        if debian_fetch_index "$mirror/dists/$rel/$c/source/Sources" "$dir/Sources.$c"; then
+            echo "$c:$dir/Sources.$c"
+            found=$((found + 1))
+        fi
+    done
+    [ "$found" = 0 ] || return 0
+    # No index: buzz, rex, bo. buzz's binary index names the packages its tarballs belong to.
+    log "$rel has no Sources index; rebuilding one from the directory listings and .dsc files"
+    local hints=()
+    if debian_fetch_index "$mirror/dists/$rel/main/binary-i386/Packages" "$dir/Packages.hints"; then
+        hints=(--hints "$dir/Packages.hints")
+    fi
+    python3 -I "$DATASET_DIR/listing_sources.py" --base "$mirror" --release "$rel" --out "$dir" \
+        "${hints[@]}" > "$dir/components" || die "$rel: could not rebuild the Sources index"
+    while read -r c; do
+        [ -n "$c" ] && echo "$c:$dir/Sources.$c"
+    done < "$dir/components"
+}
+
+debian_release_marker_sum() {   # <field 2|3> -> the sum over the done markers
+    local f="$1" pin="$2"
+    if compgen -G "$pin/done/*" >/dev/null; then
+        cat "$pin/done"/* | awk -v f="$f" '{ s += $f } END { print s + 0 }'
+    else
+        echo 0
+    fi
+}
+
+# Moves every partition of a chunk table into the staging table (there is one: the release).
+debian_release_move() {
+    local from="$1" to="$2" p
+    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                         WHERE database = '$DB' AND table = '$from' AND active"); do
+        ch_query "ALTER TABLE \`$DB\`.\`$from\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$to\`"
+    done
+}
+
+# debian_release_load <codename> <version> <date> <mirror>
+debian_release_load() {
+    local rel="$1" ver="$2" date="$3" mirror="$4"
+    local pin="$STATE_DIR/release-$rel" w="$WORK_DIR/release-$rel"
+    local sl="debian_release_lines_staging_$rel" sf="debian_release_files_staging_$rel"
+    local cl="debian_release_lines_chunk_$rel" cf="debian_release_files_chunk_$rel"
+    local sp chunk id L F total pending i specs=()
+
+    # The index is pinned for as long as the staging tables exist, so that a resumed run cuts the
+    # same chunks: bookworm's and trixie's indexes change with each point release.
+    table_exists "$sl" || rm -rf "$pin"
+    if [ ! -s "$pin/manifest.jsonl" ]; then
+        rm -rf "$pin"; mkdir -p "$pin/done" "$pin/partial"
+        log "fetching the source indexes for $ver $rel from $mirror"
+        debian_release_indexes "$pin/dists" "$rel" "$mirror" > "$pin/specs"
+        mapfile -t specs < "$pin/specs"
+        [ "${#specs[@]}" -gt 0 ] || die "$rel: no source index"
+        python3 -I "$DATASET_DIR/parse_sources.py" --rows "$pin/packages.jsonl" \
+            --manifest "$pin/manifest.jsonl.tmp" "${specs[@]}" >&2
+        if [ -n "${DEB_LIMIT:-}" ]; then
+            warn "DEB_LIMIT=$DEB_LIMIT: loading a sample of $rel, not the release"
+            awk -v n="$DEB_LIMIT" 'NR % int(n) == 1' "$pin/manifest.jsonl.tmp" > "$pin/m.s"
+            mv "$pin/m.s" "$pin/manifest.jsonl.tmp"
+        fi
+        mv "$pin/manifest.jsonl.tmp" "$pin/manifest.jsonl"
+        local live
+        live="$(ch_query "SELECT ifNull(groupBitXor(cityHash64(package, version)), 0)
+                          FROM \`$DB\`.debian_release_packages WHERE release = '$rel' AND lines > 0")"
+        if [ "$(debian_fingerprint "$pin/manifest.jsonl")" = "$live" ] && [ "${DEB_FORCE:-0}" != 1 ]; then
+            log "$rel is unchanged since it was loaded; nothing to do"
+            rm -rf "$pin"
+            return 0
+        fi
+        create_staging debian_release_lines "$sl" >/dev/null
+        create_staging debian_release_files "$sf" >/dev/null
+        mkdir -p "$pin/chunks.tmp"
+        python3 -I -c "
+import json, os, sys
+out, cap = sys.argv[2], int(sys.argv[3])
+n = acc = 0
+f = None
+for line in open(sys.argv[1], encoding='utf-8'):
+    if f is None or acc >= cap:
+        if f:
+            f.close()
+        f = open(os.path.join(out, 'c%05d.jsonl' % n), 'w', encoding='utf-8')
+        n, acc = n + 1, 0
+    f.write(line)
+    acc += sum(a['size'] for a in json.loads(line)['archives'])
+if f:
+    f.close()
+" "$pin/manifest.jsonl" "$pin/chunks.tmp" "$DEB_RELEASE_CHUNK_BYTES"
+        mv "$pin/chunks.tmp" "$pin/chunks"
+    else
+        log "$rel: resuming against the index pinned at $(date -u -r "$pin/manifest.jsonl" +%FT%TZ)"
+        table_exists "$sf" || die "$sf is gone but $sl is not; refusing to guess"
+    fi
+
+    # WHAT THE LAST RUN LEFT. The staging tables hold exactly what the markers say, plus - if a
+    # run died between moving a chunk's lines and its files - one table's share of one chunk.
+    local done_l done_f staged_l staged_f dl df
+    done_l="$(debian_release_marker_sum 2 "$pin")"; done_f="$(debian_release_marker_sum 3 "$pin")"
+    staged_l="$(table_rows "$sl")"; staged_f="$(table_rows "$sf")"
+    dl=$((staged_l - done_l)); df=$((staged_f - done_f))
+    if [ -s "$pin/inflight" ]; then
+        read -r id L F < "$pin/inflight"
+        local ml=no mf=no
+        if [ "$dl" = "$L" ] && [ "$L" != 0 ]; then ml=yes; elif [ "$dl" != 0 ]; then die "$sl: $dl unaccounted rows, the chunk in flight had $L"; fi
+        if [ "$df" = "$F" ] && [ "$F" != 0 ]; then mf=yes; elif [ "$df" != 0 ]; then die "$sf: $df unaccounted rows, the chunk in flight had $F"; fi
+        # A table with nothing to move counts as moved.
+        [ "$L" != 0 ] || ml=yes
+        [ "$F" != 0 ] || mf=yes
+        if [ "$ml" = yes ] && [ "$mf" = yes ]; then
+            echo "$id $L $F" > "$pin/done/$id"
+        elif [ "$ml" = yes ]; then
+            echo "lines $L" > "$pin/partial/$id"
+        elif [ "$mf" = yes ]; then
+            echo "files $F" > "$pin/partial/$id"
+        fi
+        rm -f "$pin/inflight"
+    elif [ "$dl" != 0 ] || [ "$df" != 0 ]; then
+        die "$rel: staging holds $dl lines and $df files no marker accounts for, and nothing was in flight"
+    fi
+
+    total="$(ls "$pin/chunks" | wc -l)"
+    pending="$(for chunk in "$pin/chunks"/c*.jsonl; do [ -e "$pin/done/$(basename "$chunk" .jsonl)" ] || echo x; done | grep -c . || true)"
+    log "$rel: $pending of $total chunk(s) to fetch, $DEB_RELEASE_JOBS at a time"
+    i=0
+    for chunk in "$pin/chunks"/c*.jsonl; do
+        id="$(basename "$chunk" .jsonl)"
+        [ ! -e "$pin/done/$id" ] || continue
+        i=$((i + 1))
+        local skip="" old=0 attempt
+        if [ -s "$pin/partial/$id" ]; then read -r skip old < "$pin/partial/$id"; fi
+        rm -rf "$w"; mkdir -p "$w"
+        DEB_JOBS="$DEB_RELEASE_JOBS" DEB_MIRROR="$mirror" DEB_ROW_RELEASE="$rel" \
+            python3 "$DATASET_DIR/fetch.py" --manifest "$chunk" \
+            --lines "$w/lines.jsonl" --files "$w/files.jsonl" --jobs "$DEB_RELEASE_JOBS" \
+            || die "$rel $id: the fetch failed"
+        L="$(grep -c . "$w/lines.jsonl" 2>/dev/null || true)"; L="${L:-0}"
+        F="$(grep -c . "$w/files.jsonl" 2>/dev/null || true)"; F="${F:-0}"
+        # The table moved by an earlier, interrupted run keeps its count: that is what is staged.
+        [ "$skip" != lines ] || L="$old"
+        [ "$skip" != files ] || F="$old"
+        for attempt in 1 2 3; do
+            create_staging debian_release_lines "$cl" >/dev/null
+            create_staging debian_release_files "$cf" >/dev/null
+            if { [ "$skip" = lines ] || ch_insert_file "$cl" "$w/lines.jsonl" JSONEachRow \
+                        --max_insert_block_size 10000000 --min_insert_block_size_bytes 1073741824; } \
+               && { [ "$skip" = files ] || ch_insert_file "$cf" "$w/files.jsonl" JSONEachRow; } \
+               && { [ "$skip" = lines ] || [ "$(table_rows "$cl")" = "$L" ]; } \
+               && { [ "$skip" = files ] || [ "$(table_rows "$cf")" = "$F" ]; }; then
+                break
+            fi
+            warn "$rel $id: insert attempt $attempt did not stage $L lines and $F files"
+            [ "$attempt" -lt 3 ] || die "$rel $id: three failed inserts"
+            sleep 60
+        done
+        echo "$id $L $F" > "$pin/inflight"
+        [ "$skip" = lines ] || debian_release_move "$cl" "$sl"
+        [ "$skip" = files ] || debian_release_move "$cf" "$sf"
+        mv "$pin/inflight" "$pin/done/$id"
+        rm -f "$pin/partial/$id"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cl\`"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cf\`"
+        rm -rf "$w"
+        log "$rel chunk $i of $pending ($id): $(printf "%'d" "$L") lines, $(printf "%'d" "$((done_l + L))") staged"
+        done_l=$((done_l + L))
+    done
+    [ "$(table_rows "$sl")" = "$(debian_release_marker_sum 2 "$pin")" ] \
+        || die "$sl does not hold the lines the markers account for"
+    [ "$(table_rows "$sf")" = "$(debian_release_marker_sum 3 "$pin")" ] \
+        || die "$sf does not hold the files the markers account for"
+
+    # The index is the only independent witness: every archive it lists should have produced at
+    # least one file row. See debian_run for why this is a threshold.
+    local exp="debian_release_archives_expected_$rel" empty narch
+    python3 -I -c "
+import json, sys
+for line in open(sys.argv[1], encoding='utf-8'):
+    d = json.loads(line)
+    for a in d['archives']:
+        print('%s\t%s\t%s' % (d['package'], d['version'], a['archive']))
+" "$pin/manifest.jsonl" > "$pin/archives.tsv"
+    narch="$(grep -c . "$pin/archives.tsv")"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$exp\`"
+    ch_query "CREATE TABLE \`$DB\`.\`$exp\` (package String, version String, archive String)
+              ENGINE = MergeTree ORDER BY (package, version) SETTINGS disk = '$(dataset_disk)'"
+    ch_insert_file "$exp" "$pin/archives.tsv" TabSeparated
+    empty="$(ch_query "
+        SELECT count() FROM \`$DB\`.\`$exp\` AS e
+        LEFT ANTI JOIN (SELECT DISTINCT package, version, archive FROM \`$DB\`.\`$sf\`) AS f
+        USING (package, version, archive)")"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$exp\`"
+    log "$rel: $empty of $narch archives produced no rows"
+    [ "${empty:-999999}" -le "${DEB_MAX_EMPTY_ARCHIVES:-300}" ] \
+        || die "$rel: $empty archives produced nothing; the load is short, refusing to swap"
+
+    log "$rel: building the package table from what was read"
+    sp="$(create_staging debian_release_packages "debian_release_packages_staging_$rel")"
+    ch --date_time_input_format best_effort --query "INSERT INTO \`$DB\`.\`$sp\`
+        SELECT '$rel', '$ver', toDate('$date'),
+               p.package, p.version, p.component, p.format, p.section, p.priority, p.maintainer,
+               p.uploaders, p.homepage, p.vcs_browser, p.vcs_git, p.standards_version,
+               p.architecture, p.binary, p.build_depends, p.build_depends_indep, p.testsuite,
+               p.directory, p.archive_bytes,
+               ifNull(f.files, 0), ifNull(f.text_files, 0), ifNull(f.lines, 0), ifNull(f.bytes, 0)
+        FROM input('package LowCardinality(String), version String, component LowCardinality(String),
+                    format LowCardinality(String), section LowCardinality(String),
+                    priority LowCardinality(String), maintainer String, uploaders Array(String),
+                    homepage String, vcs_browser String, vcs_git String,
+                    standards_version LowCardinality(String),
+                    architecture Array(LowCardinality(String)), binary Array(String),
+                    build_depends Array(String), build_depends_indep Array(String),
+                    testsuite Array(LowCardinality(String)), directory String,
+                    archive_bytes UInt64, files UInt32, text_files UInt32,
+                    lines UInt64, bytes UInt64') AS p
+        LEFT JOIN (
+            SELECT package, version, count() AS files, countIf(skipped = '') AS text_files,
+                   sum(lines) AS lines, sum(size) AS bytes
+            FROM \`$DB\`.\`$sf\` GROUP BY package, version
+        ) AS f ON f.package = p.package AND f.version = p.version
+        FORMAT JSONEachRow" < "$pin/packages.jsonl"
+
+    local nl
+    nl="$(table_rows "$sl")"
+    replace_partitions_from_staging debian_release_lines "$sl"
+    replace_partitions_from_staging debian_release_files "$sf"
+    replace_partitions_from_staging debian_release_packages "$sp"
+    rm -rf "$pin"
+    log "$ver $rel: loaded $(printf "%'d" "$nl") lines from $(ch_query "SELECT count() FROM \`$DB\`.debian_release_packages WHERE release = '$rel'") source packages"
+}
+
+# debian_releases_run [<codename>...]: every release, oldest first, or the ones named.
+debian_releases_run() {
+    local want="$*" line lines rel ver date mirror done=0
+    mapfile -t lines <<<"$DEB_RELEASES"
+    for line in "${lines[@]}"; do
+        read -r rel ver date <<<"$line"
+        if [ -n "$want" ] && ! grep -qw "$rel" <<<"$want"; then continue; fi
+        if curl -fs -o /dev/null --max-time 120 -A "$DEB_UA" "$DEB_MIRROR/dists/$rel/Release"; then
+            mirror="$DEB_MIRROR"
+        else
+            mirror="$DEB_ARCHIVE"
+        fi
+        debian_release_load "$rel" "$ver" "$date" "$mirror"
+        done=$((done + 1))
+    done
+    [ "$done" -gt 0 ] || die "no release matches '$want'"
+}

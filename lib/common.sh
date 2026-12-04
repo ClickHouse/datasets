@@ -603,6 +603,25 @@ replace_from_staging() {
     ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
 }
 
+# replace_partitions_from_staging <table> <staging>
+# Puts the staging table's partitions live and touches no other partition of <table>: each one the
+# target has is REPLACEd, each one it lacks is MOVEd in. For tables loaded a partition at a time -
+# debian_binary's and debian's per-release tables, PARTITION BY release - where
+# replace_from_staging would drop every release the staging table does not hold.
+replace_partitions_from_staging() {
+    local t="$1" s="$2" p old
+    compact_staging "$s"
+    old="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$t' AND active")"
+    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active"); do
+        if grep -qx "$p" <<<"$old"; then
+            ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\` $DROP_LIMITS"
+        else
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        fi
+    done
+    ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
+}
+
 # resume_staging <table> <keys file: key<TAB>version per line>
 #
 # Returns the name of the staging table to use, keeping an existing one when it can be trusted.
