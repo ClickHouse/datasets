@@ -15,5 +15,4 @@ INNER JOIN clickhouse_binary_versions USING (version_major, version_minor, versi
 WHERE match(symbol, '^_ZN2DB12executeQueryE.*ReadBuffer') AND type IN ('FUNC', '')
   AND arch = 'amd64'
 ORDER BY version_major, version_minor, version_patch, version_addendum, size DESC
-LIMIT 1 BY version_major, version_minor, version_patch, version_addendum
-LIMIT 200;
+LIMIT 1 BY version_major, version_minor, version_patch, version_addendum;

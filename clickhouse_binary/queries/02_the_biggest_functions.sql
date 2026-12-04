@@ -17,5 +17,4 @@ WHERE (version_major, version_minor, version_patch, version_addendum, arch) = (
     ORDER BY version_major DESC, version_minor DESC, version_patch DESC, version_addendum DESC LIMIT 1)
   AND offset IS NOT NULL  -- in the file: not .bss, which is only reserved at load time
 ORDER BY size DESC
-LIMIT 30
 SETTINGS allow_introspection_functions = 1;

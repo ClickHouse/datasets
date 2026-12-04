@@ -26,5 +26,4 @@ WHERE old.size != new.size
   -- lambdas, string literals and jump tables are named by counters that shift with any change
   AND NOT match(if(old.symbol = '', new.symbol, old.symbol), '(\\.str|\\.llvm\\.|\\$_|_ZZ.*E\\d+_\\d+|Ul\\d+_|\\.cold|\\.L)')
 ORDER BY abs(delta) DESC
-LIMIT 50
 SETTINGS allow_introspection_functions = 1, join_use_nulls = 0;
