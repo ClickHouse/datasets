@@ -7,6 +7,10 @@ whole distribution can be queried as data: grep machine code, read ELF headers, 
 setuid program, hash-match a file against everything Debian ships, or read every maintainer
 script that runs as root at install time.
 
+Beside unstable, the same two tables hold **every stable release**, 1.1 buzz (1996) to 13 trixie
+(2025), with a `release` column, so a program, a file or a whole layout can be followed across
+thirty years - see [The stable releases](#the-stable-releases).
+
 It is the companion of [debian](../debian/), which is the **source** of the same suite, one row per
 line. `source` and `source_version` here are the key of `debian_packages` there, so a binary
 joins to the code it was built from.
@@ -17,7 +21,9 @@ joins to the code it was built from.
 |---|---|---|
 | `debian_binary_files` | 12,257,400 | one row per tar member of every `.deb`, with `content` |
 | `debian_binary_packages` | 79,642 | one row per `.deb`, from the `Packages` index, with totals from the files |
-| `debian_binary_elf` and seven more | | every ELF object read apart - see [The ELF tables](#the-elf-tables) |
+| `debian_binary_release_files` | | the same as `debian_binary_files`, for each of the eighteen stable releases |
+| `debian_binary_release_packages` | | the same as `debian_binary_packages`, with `release`, `release_version`, `release_date` |
+| `debian_binary_elf` and seven more | | every ELF object of sid and of the releases read apart - see [The ELF tables](#the-elf-tables) |
 
 As loaded on 2026-12-02: 9.78 million regular files, 1.84 million directories, 631 thousand
 symlinks and 8 thousand hard links. **565 GiB of file content, 198 GiB on disk.** 197 thousand ELF
@@ -74,6 +80,50 @@ package can.
 Architecture-independent packages are listed in `binary-amd64/Packages` **and** in
 `binary-all/Packages` (38,081 of 38,883 on that day), and 802 are only in the second. Both are
 read, and the `.deb`'s pool path decides what is the same package, so each is here once.
+
+## The stable releases
+
+`debian_binary_release_files` and `debian_binary_release_packages` have the columns of the sid
+tables with `release` in front: it is the partition and the start of the key. The package table
+also has `release_version` ('1.1' ... '6.0', then '7' ... '13') and `release_date`, the day x.0
+came out. Sort by the date; the versions do not sort.
+
+| | Releases | Architecture | From |
+|---|---|---|---|
+| 1.1 buzz to 3.1 sarge | 1996-2005 | i386 | archive.debian.org |
+| 4.0 etch to 11 bullseye | 2007-2021 | amd64 | archive.debian.org |
+| 12 bookworm, 13 trixie | 2023, 2025 | amd64 | deb.debian.org |
+
+- **One architecture per release, the PC one**, plus `all`: i386 until sarge, amd64 from etch, the
+  first release that had it.
+- **Each release as it was left**: the last point release of an archived release, the current
+  point release of bookworm and trixie. Not the security archive, -updates or backports.
+- **All components** each release had: main, contrib and non-free, and non-free-firmware from
+  bookworm. Not non-US, the separate archive of cryptography that potato to sarge shipped beside.
+- **What the archive lost is missing**: 38 of buzz's 474 `.deb`s (manpages, procmail and others)
+  are listed in its index and no longer on archive.debian.org. Their package rows say
+  `entries = 0`.
+
+The old releases needed reading with care:
+
+- Half of buzz's `.deb`s are in the **0.939000 format**, dpkg's own until mid-1996: two lines of
+  text and two gzipped tarballs back to back, no `ar`. They are read into the same rows, and
+  `deb_members` says `['0.939000', 'control.tar.gz', 'data.tar.gz']`.
+- The indexes before sarge (2005) have **no SHA256**. Those `.deb`s are checked against the
+  index's MD5sum, and `deb_sha256` is the SHA256 measured while downloading.
+- **Field names** in the 1990s indexes are any case (buzz writes `filename:`), and rex and bo keep
+  the Debian revision in a field of its own (`Version: 1.9`, `Revision: 11`). The version stored is
+  `1.9-11`, the way dpkg joined them.
+- buzz and rex name their `.deb`s by where they were on the 1996 FTP site (`Debian-1.1/...`);
+  `filename` is the path they can be fetched at today.
+
+A file unchanged between releases has the same `sha256` in each, so a diff between two releases
+is a join on `(path, sha256)`, and the ELF tables describe the releases' objects as well as sid's.
+
+An archived release does not change: after its first load, the weekly run downloads its index and
+finds the fingerprint unchanged. bookworm and trixie are reloaded after a point release, their
+partitions only. `lib/run.sh debian_binary releases` runs the releases alone;
+`DEB_RELEASES_ONLY="buzz rex"` limits it to some.
 
 ## The ELF tables
 
@@ -148,8 +198,8 @@ from crafted files. So:
 
 ### How they are built
 
-A second pass over `debian_binary_files`; nothing is fetched. One file is listed for each distinct
-content. The list is cut into chunks of about 2 GB, and eight chunks are read at a time, each by its
+A second pass over `debian_binary_files` and `debian_binary_release_files`; nothing is fetched.
+One file is listed for each distinct content. The list is cut into chunks of about 2 GB, and eight chunks are read at a time, each by its
 own query into its own sandboxed parser. An object found in two places, such as a `.o` in two
 libraries or a file that is also an archive member, is parsed once: the parallel parsers claim
 objects through a shared directory.
@@ -164,6 +214,14 @@ The pass is resumable in the same way as the load:
   - no object appears twice;
   - under 1% of objects have errors other than unreadable DWARF.
 
+**Incremental.** An object's rows depend only on its bytes and the parser, so a run reads only the
+objects that are not yet in `debian_binary_elf` and appends them. The parser is given the list of
+those already there, so a new static library whose members other libraries already had adds only
+its new members. The swap is also refused if any staged object is already in the table. The
+releases' objects are read once rather than every week with sid. The price: an object that left
+sid stays in the tables until the next full rebuild, which happens when `elf_meta.py` or
+pyelftools change, or with `ELF_FORCE=1`, and keeps only what some file still has.
+
 It runs at the end of the weekly update, and is skipped when neither the files nor the parser have
 changed. `lib/run.sh debian_binary elf` runs it alone.
 
@@ -176,6 +234,7 @@ parser recorded, and checks that every symbol table has as many rows as its sect
 - **amd64 and all.** The other eight release architectures are about another 75 GB of `.deb`s
   each; `architecture` is in the key, so adding one is `DEB_ARCHES` and a reload, not a new schema.
 - **Unstable**, for the same reason as the source dataset: it is the one suite that has everything.
+  The stable releases are in tables of their own, see above.
 - **All four components.** `component` keeps `main` (free by Debian's definition) apart from
   `contrib`, `non-free` and `non-free-firmware`.
 - **`-dbgsym` packages are not in it.** They live in a separate archive, `debian-debug`, not in the
@@ -203,7 +262,9 @@ totals must equal the files table's row count. The monitor also checks a hundred
 loader did not produce.
 
 Weekly, `40 1 * * 4`, two days after the source dataset's run. sid changes every day, so in practice
-each run is a full reload.
+each run is a full reload. The stable releases come after, the same way, release by release, each
+with its own staging tables and pinned index. Each release goes live as soon as it is loaded. They
+use four streams, not six, because archive.debian.org is one host and not a CDN.
 
 ## On reuse
 
@@ -242,3 +303,15 @@ the client's output to a file, as each one's first comment shows.
 | `21_go_toolchains_in_the_archive.sql` | the Go toolchains the Go programs were built with |
 | `22_optimisation_levels_from_debug_info.sql` | `-O` levels and languages, from DWARF producers |
 | `23_tracing_probes_compiled_into_binaries.sql` | USDT probes by provider, decoded from ELF notes |
+
+Queries 24 to 30 are about the stable releases.
+
+| | |
+|---|---|
+| `24_thirty_years_of_debian_in_numbers.sql` | packages, `.deb` bytes, installed size and files per release |
+| `25_the_life_of_bin_ls.sql` | `ls` in every release: package, version, size, ELF header |
+| `26_how_debs_were_compressed.sql` | 0.939000, gzip, bzip2, xz and zstd `.deb`s, release by release |
+| `27_hardening_across_releases.sql` | checksec of every program, release by release |
+| `28_files_that_never_changed.sql` | the same bytes at the same path in the most releases |
+| `29_where_files_live_over_time.sql` | /usr/share, multiarch, X11R6 and the /usr merge, by share of files |
+| `30_setuid_programs_by_release.sql` | the setuid-root programs of each release |

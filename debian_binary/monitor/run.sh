@@ -58,6 +58,49 @@ assert_query "files match the MD5s dpkg recorded at build time, on a hundred pac
           AND size <= 1073741824) AS f
     USING (package, version, architecture, file_path)"
 
+# THE STABLE RELEASES. The same checks, per release: each release is its own load and its own
+# partition, so a total that agrees overall could still hide two releases that disagree.
+assert_min_rows debian_binary_release_packages 400000
+assert_unique debian_binary_release_packages "release, package, version, architecture"
+assert_query "all eighteen stable releases are loaded" "
+    SELECT uniqExact(release) = 18 FROM \`$DB\`.debian_binary_release_packages"
+assert_query "the package totals match the file inventory, release by release" "
+    SELECT count() = 0 FROM (
+        SELECT release, sum(entries) AS n FROM \`$DB\`.debian_binary_release_packages GROUP BY release) AS p
+    FULL OUTER JOIN (
+        SELECT release, count() AS n FROM \`$DB\`.debian_binary_release_files GROUP BY release) AS f
+    USING (release)
+    WHERE p.n != f.n"
+# buzz is 38 short: the archive no longer has them (manpages, procmail, emacs-el, ...).
+assert_query "nearly every .deb of every release was read" "
+    SELECT max(c) < 200 FROM (
+        SELECT countIf(entries = 0) AS c FROM \`$DB\`.debian_binary_release_packages GROUP BY release)"
+assert_query "every release package that was read has a control and a data half" "
+    SELECT count() = 0 FROM (
+        SELECT release, package, version, architecture FROM \`$DB\`.debian_binary_release_files
+        GROUP BY ALL HAVING countIf(member = 'control') = 0 OR countIf(member = 'data') = 0)"
+# md5sums is in nearly every package from hamm (1998) on; the older ones simply contribute no
+# lines, so a hundred packages across all releases still check thousands of files.
+assert_query "release files match the MD5s dpkg recorded at build time, on a hundred packages" "
+    WITH pick AS (
+        SELECT release, package, version, architecture FROM \`$DB\`.debian_binary_release_packages
+        WHERE entries > 0 AND bytes < 200000000 ORDER BY cityHash64(release, package, version) LIMIT 100),
+    listed AS (
+        SELECT release, package, version, architecture,
+               concat('/', trimLeft(substring(l, 35), './')) AS file_path, substring(l, 1, 32) AS md5
+        FROM \`$DB\`.debian_binary_release_files
+        ARRAY JOIN splitByChar('\n', content) AS l
+        WHERE (release, package, version, architecture) IN pick AND member = 'control' AND path = 'md5sums'
+          AND length(l) > 34)
+    SELECT count() > 1000 AND countIf(lower(hex(MD5(f.content))) != l.md5) = 0
+    FROM listed AS l
+    INNER JOIN (
+        SELECT release, package, version, architecture, path AS file_path, content
+        FROM \`$DB\`.debian_binary_release_files
+        WHERE (release, package, version, architecture) IN pick AND member = 'data' AND type = 'file'
+          AND size <= 1073741824) AS f
+    USING (release, package, version, architecture, file_path)"
+
 # THE ELF TABLES. One row per distinct object, and every ELF file and every ELF archive member
 # has one.
 assert_min_rows debian_binary_elf 1400000

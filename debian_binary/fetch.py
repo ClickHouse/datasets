@@ -44,6 +44,9 @@ import urllib.request
 UA = os.environ.get("DEB_UA", "ClickHouse public datasets (datasets@clickhouse.com)")
 MIRROR = os.environ.get("DEB_MIRROR", "https://deb.debian.org/debian")
 CAP = int(os.environ.get("DEB_MAX_CONTENT_BYTES", str(1 << 30)))
+# debian_binary_release_files has `release` in front of the key; this is its value, written
+# first in every row. Empty for the sid tables, which have no such column.
+PREFIX = os.environ.get("DEB_ROW_PREFIX", "")
 HEAD = 64           # an ELF64 header is exactly 64 bytes: class, machine, type, entry point
 BLOCK = 1 << 20
 ZERO_HASH = b"\x00" * 32
@@ -80,13 +83,23 @@ class Hashing:
     """Wraps the HTTP response: counts and hashes every byte that passes through."""
 
     def __init__(self, raw):
-        self.raw, self.h, self.n = raw, hashlib.sha256(), 0
+        self.raw, self.h, self.md5, self.n = raw, hashlib.sha256(), hashlib.md5(), 0
 
     def read(self, n):
         b = self.raw.read(n)
         self.h.update(b)
+        self.md5.update(b)
         self.n += len(b)
         return b
+
+    def line(self, limit=32):
+        out = bytearray()
+        while not out.endswith(b"\n"):
+            b = self.read(1)
+            if not b or len(out) > limit:
+                raise IOError("bad header line %r" % bytes(out))
+            out += b
+        return bytes(out[:-1])
 
     def exactly(self, n):
         out = bytearray()
@@ -103,10 +116,15 @@ class Hashing:
 
 
 class Member:
-    """One ar member, as a file object that cannot read past its end."""
+    """One ar member, as a file object that cannot read past its end.
+
+    size None is "to the end of the stream", for the last tarball of an old-format .deb.
+    """
 
     def __init__(self, src, size):
         self.src, self.left = src, size
+        if size is None:
+            self.read = src.read
 
     def read(self, n=-1):
         if self.left <= 0:
@@ -203,13 +221,42 @@ def read_deb(pkg, path):
     if resp is None:
         return None
     key = s(pkg["package"]) + s(pkg["version"]) + s(pkg["architecture"])
+    if PREFIX:
+        key = s(PREFIX) + key
     stats = {"entries": 0, "files": 0, "bytes": 0, "truncated": 0, "members": []}
+
+    def tar(out, part, m, mode):
+        e, f, b, t = write_tar(out, key, part, m, mode)
+        stats["entries"] += e
+        stats["files"] += f
+        stats["bytes"] += b
+        stats["truncated"] += t
+
     try:
         src = Hashing(resp)
-        if src.exactly(8) != b"!<arch>\n":
+        magic = src.exactly(8)
+        if magic == b"0.939000":
+            # THE OLD FORMAT, deb-old(5): dpkg's own until mid-1996, so half of buzz and a few
+            # of rex. A line with the version, a line with the length of the first tarball in
+            # decimal, then two gzipped tarballs back to back - control, then data.
+            if src.line() != b"":
+                raise IOError("bad old-format version line")
+            n = src.line()
+            if not n.isdigit():
+                raise IOError("bad old-format control length %r" % n)
+            stats["members"] = ["0.939000", "control.tar.gz", "data.tar.gz"]
+            with open(path, "wb") as out:
+                m = Member(src, int(n))
+                tar(out, "control", m, "r|gz")
+                m.drain()
+                m = Member(src, None)
+                tar(out, "data", m, "r|gz")
+            src.drain()
+            magic = None
+        elif magic != b"!<arch>\n":
             raise IOError("not an ar archive")
-        with open(path, "wb") as out:
-            while True:
+        with open(path, "ab") as out:
+            while magic:
                 hdr = src.read(60)
                 if not hdr:
                     break
@@ -226,11 +273,7 @@ def read_deb(pkg, path):
                     ext = name[len(part) + 5:] if name != part + ".tar" else ""
                     if ext not in MODES:
                         raise IOError("unknown compression in %s" % name)
-                    e, f, b, t = write_tar(out, key, part, m, MODES[ext])
-                    stats["entries"] += e
-                    stats["files"] += f
-                    stats["bytes"] += b
-                    stats["truncated"] += t
+                    tar(out, part, m, MODES[ext])
                 m.drain()
                 if size % 2:
                     src.read(1)
@@ -241,6 +284,10 @@ def read_deb(pkg, path):
         raise IOError("%d bytes, the index says %d" % (src.n, pkg["size"]))
     if pkg.get("sha256") and src.h.hexdigest() != pkg["sha256"]:
         raise IOError("SHA256 does not match the index")
+    if not pkg.get("sha256") and pkg.get("md5") and src.md5.hexdigest() != pkg["md5"]:
+        raise IOError("MD5 does not match the index")
+    # Measured, not copied from the index: the indexes before sarge (2005) have no SHA256.
+    stats["sha256"] = src.h.hexdigest()
     if "data.tar" not in "".join(stats["members"]):
         raise IOError("no data.tar member: %s" % stats["members"])
     return stats

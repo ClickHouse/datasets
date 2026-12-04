@@ -219,7 +219,7 @@ this project writes to the bucket.
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings — a million Wikipedia abstracts as 1536-dimension vectors | `dbpedia` | static |
 | [dbsnp](dbsnp/) | dbSNP — every catalogued human genetic variant and its rs number | `dbsnp_files`, `dbsnp_variants` | cron `0 5 1 * *` |
 | [debian](debian/) | Debian — every line of the source of an operating system | `debian_files`, `debian_lines`, `debian_packages` | cron `40 1 * * 2` |
-| [debian_binary](debian_binary/) | Debian binaries — every file of every package, bytes included | `debian_binary_files`, `debian_binary_packages`, `debian_binary_elf` and seven more ELF tables | cron `40 1 * * 4` |
+| [debian_binary](debian_binary/) | Debian binaries — every file of every package, bytes included | `debian_binary_files`, `debian_binary_packages`, the same two for every stable release, `debian_binary_elf` and seven more ELF tables | cron `40 1 * * 4` |
 | [dino10b](dino10b/) | DINO10B — ten billion image descriptors, and the right answers | `dino10b_files`, `dino10b_ground_truth`, `dino10b_queries`, `dino10b_train`, `dino10b_vectors` | static |
 | [discogs](discogs/) | Discogs — every pressing of every record, catalogued by the people who own them | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
 | [dvf](dvf/) | dvf — every property sale in France for the last five years | `dvf`, `dvf_files` | cron `20 5 * * 1` |

@@ -42,9 +42,35 @@ def records(text):
             continue
         k, _, v = line.partition(":")
         key = k.strip()
+        # FIELD NAMES ARE CASE-INSENSITIVE, and the indexes of the 1990s use that: buzz (1996)
+        # writes `filename:`, `size:` and `md5sum:`, and as late as slink (1999) `installed-size`
+        # and `source` are lowercase in every record. One spelling per field, the modern one.
+        key = CANONICAL.get(key.lower(), key)
         rec[key] = v.strip()
     if rec:
         yield rec
+
+
+def decode(raw):
+    """UTF-8 line by line, Latin-1 for a line that is not.
+
+    The old indexes predate UTF-8 in Debian: a maintainer's name in potato is as likely Latin-1.
+    Per line, so one such name does not turn the rest of a file into mojibake.
+    """
+    out = []
+    for line in raw.split(b"\n"):
+        try:
+            out.append(line.decode("utf-8"))
+        except UnicodeDecodeError:
+            out.append(line.decode("latin-1"))
+    return "\n".join(out)
+
+
+def number(value):
+    try:
+        return int(value.strip() or 0)
+    except ValueError:
+        return 0
 
 
 def comma_list(value):
@@ -83,13 +109,14 @@ KNOWN = {
     "Conflicts", "Replaces", "Provides", "Built-Using", "Static-Built-Using", "Tag",
     "Description", "Description-md5", "Protected",
 }
+CANONICAL = {k.lower(): k for k in KNOWN | {"Description-en"}}
 
 
 def translations(paths):
     out = {}
     for p in paths:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            for rec in records(f.read()):
+        with open(p, "rb") as f:
+            for rec in records(decode(f.read())):
                 md5, d = rec.get("Description-md5"), rec.get("Description-en")
                 if md5 and d is not None:
                     out[md5] = d
@@ -102,15 +129,32 @@ def main():
     ap.add_argument("--rows", required=True)
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--translation", action="append", default=[])
+    ap.add_argument("--rewrite", action="append", default=[],
+                    help="OLD=NEW: a Filename starting with OLD starts with NEW instead")
     a = ap.parse_args()
+    # The first two releases name their .debs by where they were on the 1996 FTP site,
+    # `Debian-1.1/binary-i386/...`; the archive has them under dists/ now. The path stored is the
+    # one that can be fetched.
+    rewrites = [r.split("=", 1) for r in a.rewrite]
 
     desc = translations(a.translation)
     seen, entries = set(), []
     for spec in a.packages:
         component, _, path = spec.partition(":")
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for rec in records(f.read()):
+        with open(path, "rb") as f:
+            for rec in records(decode(f.read())):
                 fn = rec.get("Filename", "")
+                for old, new in rewrites:
+                    if fn.startswith(old):
+                        fn = rec["Filename"] = new + fn[len(old):]
+                        break
+                # Until 1997 dpkg kept the Debian revision in a field of its own - `Version: 1.9`,
+                # `Revision: 11` is byacc_1.9-11.deb - and 68 packages of rex and bo are written
+                # that way. Joined the way dpkg joined them, so that a version means the same in
+                # every release; the field itself stays in `extra`.
+                rev = rec.get("revision", rec.get("Revision", ""))
+                if rev and rec.get("Version") and not rec["Version"].endswith("-" + rev):
+                    rec["Version"] = rec["Version"] + "-" + rev
                 if not (rec.get("Package") and rec.get("Version") and fn) or fn in seen:
                     continue
                 seen.add(fn)
@@ -141,7 +185,10 @@ def main():
             man.write(json.dumps({
                 "package": rec["Package"], "version": rec["Version"],
                 "architecture": rec.get("Architecture", ""), "filename": rec["Filename"],
-                "size": int(rec.get("Size", "0") or 0), "sha256": rec.get("SHA256", ""),
+                "size": number(rec.get("Size", "")), "sha256": rec.get("SHA256", ""),
+                # Before sarge (2005) the index has no SHA256, only MD5sum; fetch.py checks
+                # whichever there is.
+                "md5": rec.get("MD5sum", ""),
             }, separators=(",", ":")) + "\n")
             rows.write(json.dumps({
                 "package": rec["Package"], "version": rec["Version"],
@@ -152,8 +199,8 @@ def main():
                 "protected": rec.get("Protected", "").lower() == "yes",
                 "multi_arch": rec.get("Multi-Arch", ""),
                 "maintainer": rec.get("Maintainer", ""), "homepage": rec.get("Homepage", ""),
-                "installed_size": int(rec.get("Installed-Size", "0") or 0),
-                "deb_size": int(rec.get("Size", "0") or 0),
+                "installed_size": number(rec.get("Installed-Size", "")),
+                "deb_size": number(rec.get("Size", "")),
                 "deb_sha256": rec.get("SHA256", ""), "filename": rec["Filename"],
                 "depends": comma_list(rec.get("Depends", "")),
                 "pre_depends": comma_list(rec.get("Pre-Depends", "")),

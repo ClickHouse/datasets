@@ -62,6 +62,9 @@ def main():
             d = got.get(r["filename"])
             ok = d is not None and not d.get("error")
             r["deb_members"] = d["members"] if ok else []
+            # The indexes before sarge (2005) carry no SHA256; fetch.py measured it.
+            if ok and not r.get("deb_sha256"):
+                r["deb_sha256"] = d.get("sha256", "")
             for k, c in (("entries", "entries"), ("files", "files"), ("bytes", "bytes"),
                          ("truncated_files", "truncated")):
                 r[k] = d[c] if ok else 0
