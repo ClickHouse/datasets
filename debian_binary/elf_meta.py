@@ -23,13 +23,15 @@ crafted files. So:
 Objects are keyed by the SHA-256 of their bytes. A file and an archive member with the same bytes
 are one object, read once: --claims is a directory shared by the parallel chunk workers, and an
 object is emitted by the chunk that first creates claims/<hex> (O_EXCL), or by a re-run of that
-same chunk.
+same chunk. --known lists the objects an earlier run already wrote, so that an incremental run
+does not write them again: a new static library is mostly members some other one already had.
 """
 import argparse
 import hashlib
 import io
 import json
 import lzma
+import mmap
 import os
 import re
 import signal
@@ -672,16 +674,45 @@ def ar_members(data):
         pos = start + size + (size & 1)
 
 
+class Known:
+    """The objects already in the tables: a file of raw 32-byte SHA-256s in ascending order,
+    searched in place through mmap. Millions of them, and eight parsers at once - as a file in
+    the page cache they are 32 bytes each, once, where eight Python sets would be gigabytes."""
+
+    def __init__(self, path):
+        self.m, self.n = None, 0
+        if path and os.path.getsize(path):
+            with open(path, "rb") as f:
+                self.m = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+            if len(self.m) % 32:
+                raise ValueError("--known is not a list of 32-byte hashes")
+            self.n = len(self.m) // 32
+
+    def __contains__(self, sha):
+        lo, hi = 0, self.n
+        while lo < hi:
+            mid = (lo + hi) // 2
+            v = self.m[mid * 32:mid * 32 + 32]
+            if v < sha:
+                lo = mid + 1
+            elif v > sha:
+                hi = mid
+            else:
+                return True
+        return False
+
+
 class Claims:
-    def __init__(self, directory, chunk):
+    def __init__(self, directory, chunk, known):
         self.dir, self.chunk = directory, chunk.encode()
-        self.seen = set()
+        self.seen, self.known = set(), known
 
     def take(self, sha):
         """True if this chunk is the one that emits the object, and has not yet in this run.
         A claim this chunk made on an earlier, failed run is its own again; one it made a
-        moment ago - the same .o twice in a chunk's archives - is not."""
-        if sha in self.seen:
+        moment ago - the same .o twice in a chunk's archives - is not; and one an earlier run
+        already wrote is nobody's."""
+        if sha in self.seen or sha in self.known:
             return False
         self.seen.add(sha)
         return self._take(sha)
@@ -781,11 +812,12 @@ def main():
     ap.add_argument("--claims", required=True)
     ap.add_argument("--chunk", required=True)
     ap.add_argument("--lib")
+    ap.add_argument("--known")
     args = ap.parse_args()
     signal.signal(signal.SIGALRM, _alarm)
     sys.setrecursionlimit(5000)
     out = Out(args.out)
-    claims = Claims(args.claims, args.chunk)
+    claims = Claims(args.claims, args.chunk, Known(args.known))
     inp = sys.stdin.buffer
     inputs = 0
     while True:
