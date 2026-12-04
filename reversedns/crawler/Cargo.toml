@@ -1,0 +1,18 @@
+[package]
+name = "doh_crawler"
+version = "0.1.0"
+edition = "2021"
+description = "Asynchronous DNS-over-HTTPS crawler: reverse DNS for the IPv4 space, forward DNS for a list of names"
+license = "Apache-2.0"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["http2", "rustls-tls"] }
+hickory-proto = { version = "0.25", default-features = false, features = ["std"] }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+bytes = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
