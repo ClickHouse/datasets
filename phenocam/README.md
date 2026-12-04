@@ -17,7 +17,7 @@ that exposure beside it.
   include its acknowledgement text and each site's own acknowledgement, which is in
   `phenocam_cameras.site_acknowledgements`.
 - Size: about 116.5 million images (65.0 M RGB, 51.5 M infrared) and about 46 TB, 1999-12-31 to
-  the present; the load takes several days
+  the present; the load takes months at the agreed request rate (see below)
 - Updates: daily, at 07:40 UTC — the new images, and any late uploads to older days
 
 ## Tables
@@ -75,6 +75,13 @@ more images than `phenocam_images` holds, and a camera-month loads only the file
 there, by name. So an interrupted run leaves nothing to duplicate, and the same job serves as both
 the backfill and the daily update. A day the archive counts but cannot fully serve is remembered,
 with its count, and not listed again until the count changes.
+
+**The request rate is agreed with PhenoCam.** Unthrottled, the first backfill made 350–400
+requests a second and the network blocked it on 2026-12-02. It was unblocked on condition of
+staying within 10–20 requests a second (the whole site averages 30–100 thousand an hour), so the
+loader is capped at `PHENOCAM_MAX_RPS` = 12: each worker fetches serially at its share of that,
+and no number of workers can raise the total. At that rate the archive is months of transfer, not
+days.
 
 ## What is not here
 
