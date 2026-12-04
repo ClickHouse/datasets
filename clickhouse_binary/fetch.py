@@ -15,7 +15,9 @@ Nothing from a package is run or unpacked to a path the package chooses: the one
 into <out-dir>/binary by this script.
 
 A .deb is checked against the SHA256 its index lists, and a Docker layer against its digest, as
-it streams, so a truncated or stale download is retried rather than loaded short.
+it streams, so a truncated or stale download is retried rather than loaded short. A .deb that
+matches its SHA256 and still cannot be read is broken at the source; then the binary comes from
+the release's Docker image, and meta.json carries the replacement source, package, url and size.
 """
 import hashlib
 import json
@@ -114,15 +116,24 @@ def extract(tar, out_dir):
     return None
 
 
+class BrokenPackage(Exception):
+    """A .deb that matches its index's SHA256 and still cannot be read: broken at the source."""
+
+
 def fetch_deb(unit, out_dir):
     deb = os.path.join(out_dir, 'package.deb')
     download(unit['url'], deb, unit['sha256'])
     p = subprocess.Popen(['dpkg-deb', '--fsys-tarfile', deb], stdout=subprocess.PIPE)
-    with tarfile.open(fileobj=p.stdout, mode='r|') as tar:
-        got = extract(tar, out_dir)
-    p.stdout.close()
+    try:
+        with tarfile.open(fileobj=p.stdout, mode='r|') as tar:
+            got = extract(tar, out_dir)
+    except tarfile.TarError as e:
+        p.kill()
+        raise BrokenPackage(f'{unit["url"]}: {e}')
+    finally:
+        p.stdout.close()
     if p.wait() != 0:
-        sys.exit(f'fetch: dpkg-deb could not read {unit["url"]}')
+        raise BrokenPackage(f'dpkg-deb could not read {unit["url"]}')
     os.remove(deb)
     if got is None:
         sys.exit(f'fetch: no ClickHouse binary in {unit["url"]}')
@@ -163,9 +174,25 @@ def fetch_docker(unit, out_dir):
 def main():
     unit, out_dir = json.loads(sys.argv[1]), sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
-    name, mtime, digest = (fetch_docker if unit['source'] == 'docker' else fetch_deb)(unit, out_dir)
+    meta = {}
+    if unit['source'] == 'docker':
+        name, mtime, digest = fetch_docker(unit, out_dir)
+    else:
+        try:
+            name, mtime, digest = fetch_deb(unit, out_dir)
+        except BrokenPackage as e:
+            # The published .deb is itself damaged - 22.7.5.13 amd64 is 47,958,598 bytes, matching
+            # its index, while its data member declares 268,280,912 - so no retry can help. The
+            # release's Docker image carries the same build; take the binary from there, and say
+            # so in the versions row.
+            image = f'docker://clickhouse/clickhouse-server:{unit["version"]}'
+            print(f'fetch: {e}; taking the binary from {image} instead', file=sys.stderr)
+            for f in os.listdir(out_dir):
+                os.remove(os.path.join(out_dir, f))
+            name, mtime, digest = fetch_docker(dict(unit, url=image), out_dir)
+            meta = dict(source='docker', package='clickhouse/clickhouse-server', url=image, size=0)
     with open(os.path.join(out_dir, 'meta.json'), 'w') as f:
-        json.dump(dict(file_name=name, mtime=mtime, digest=digest), f)
+        json.dump(dict(meta, file_name=name, mtime=mtime, digest=digest), f)
 
 
 if __name__ == '__main__':

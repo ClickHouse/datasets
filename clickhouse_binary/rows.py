@@ -45,8 +45,9 @@ def main():
         major, minor, patch, addendum = u['v']
         row = dict(version_major=major, version_minor=minor, version_patch=patch,
                    version_addendum=addendum, arch=u['arch'], version=u['version'],
-                   source=u['source'], channels=u['channels'], package=u['package'],
-                   url=u['url'], package_size=u['size'], package_digest=meta['digest'],
+                   source=meta.get('source', u['source']), channels=u['channels'],
+                   package=meta.get('package', u['package']), url=meta.get('url', u['url']),
+                   package_size=meta.get('size', u['size']), package_digest=meta['digest'],
                    file_name=meta['file_name'], mtime=meta['mtime'])
         row.update({k: v for k, v in s.items() if k != 'ranges' and '.' not in k})
         # The writer lists `sections` and `segments` as one Nested column each, not as flattened
