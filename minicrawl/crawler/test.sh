@@ -12,7 +12,9 @@ cut -f2 "$sites" | xargs -P 20 -I{} sh -c "curl -v -s -S --compressed --max-redi
 # CRAWLER_ARGS: more options for the crawler, e.g. "--doh https://1.1.1.1/dns-query".
 # shellcheck disable=SC2086
 "$bin" --threads 2 --parallel 20 ${CRAWLER_ARGS:-} < "$sites" > "$d/rows.bin"
-clickhouse local --input-format RowBinary --structure 'date Date, rank UInt32, domain String, log String, content String' \
+structure='date Date, rank UInt32, domain String, log String, content String'
+case " ${CRAWLER_ARGS:-} " in *' --legacy-format '*) ;; *) structure="$structure, log_line_us Array(UInt32), metadata String" ;; esac
+clickhouse local --input-format RowBinary --structure "$structure" \
     --query "SELECT domain, base64Encode(log) FROM table FORMAT TSV" < "$d/rows.bin" > "$d/crawler.tsv"
 python3 -I - "$d" <<'EOF'
 import sys, os, re, base64, difflib
