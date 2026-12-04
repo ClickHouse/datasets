@@ -193,6 +193,9 @@ dataset_init() {
             monitor)     acquire_lock monitor ;;
             pagecounts)  acquire_lock pagecounts ;;
             images)      acquire_lock images ;;
+            # phenocam/daac loads the 2000-2023 backlog from NASA's copy while update keeps
+            # loading from PhenoCam; they split the site-months between them (phenocam/lib.sh).
+            daac)        acquire_lock daac ;;
             # payer_prices/rates loads the insurers' rate files - hours to days - while the daily
             # update collects their indexes, which must not wait: Anthem keeps only the current
             # month online. Different tables, its own lock.

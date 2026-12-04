@@ -188,6 +188,39 @@ phenocam_units() {
         END { if (last != "") print last, days }'
 }
 
+# phenocam_insert_files <unit> <site> <ir 0|1> <dir of .jpg/.meta> <fingerprint>
+# One insert of a directory's images, checked against what the streamer counted; sets
+# PHENOCAM_ROWS. The query id is deterministic, so a half-written attempt is removable by name.
+phenocam_insert_files() {
+    local unit="$1" site="$2" ir="$3" files="$4" qid="phenocam-$1-$5" offset err rows
+    PHENOCAM_ROWS=""
+    # Minutes, or empty for the sites the cameras API does not list - not 0, which any()
+    # over no rows would give, and which would put those images on Greenwich time.
+    offset="$(ch_query "SELECT if(count() = 0, '', toString(any(utc_offset) * 60)) FROM \`$DB\`.phenocam_cameras WHERE site = '$site'")"
+    drop_parts_of phenocam_images "$qid"
+    if ! err="$(python3 -I "$DATASET_DIR/images.py" "$site" "$ir" "$offset" "$files" 2>"$files.count" \
+                | ch --query_id "$qid" --max_insert_threads 1 --max_insert_block_size 2500 \
+                     --min_insert_block_size_rows 0 --min_insert_block_size_bytes 536870912 \
+                     --max_memory_usage 20000000000 \
+                     --query "INSERT INTO \`$DB\`.phenocam_images
+                              (site, infrared, local_time, utc_offset, file, width, height, bytes, meta, image)
+                              FORMAT RowBinary" 2>&1)"; then
+        case "$err" in
+            *NO_DATA_TO_INSERT*) ;;
+            *) warn "$unit: the insert failed: $(head -c 400 <<<"$err")"
+               drop_parts_of phenocam_images "$qid"; return 1 ;;
+        esac
+    fi
+    grep '^skipped ' "$files.count" | sed "s|^|$unit: |" >&2 || true
+    rows="$(tail -1 "$files.count" | sed -n 's/.*: \([0-9]*\) images.*/\1/p')"
+    [ -n "$rows" ] || { warn "$unit: the streamer reported no count"; return 1; }
+    if [ "$rows" -gt 0 ] && [ "$(inserted_rows "$qid")" != "$rows" ]; then
+        warn "$unit: streamed $rows images and the server wrote $(inserted_rows "$qid"); undoing"
+        drop_parts_of phenocam_images "$qid"; return 1
+    fi
+    PHENOCAM_ROWS="$rows"
+}
+
 # phenocam_load_unit <site> <ir 0|1> <YYYY-MM> <dd,dd,...>
 phenocam_load_unit() {
     local site="$1" ir="$2" month="$3" days="$4"
@@ -246,32 +279,10 @@ phenocam_load_unit() {
             fi
         fi
 
-        # 4. one insert; a deterministic id so a half-written attempt is removable by name
-        # Minutes, or empty for the sites the cameras API does not list - not 0, which any()
-        # over no rows would give, and which would put those images on Greenwich time.
-        offset="$(ch_query "SELECT if(count() = 0, '', toString(any(utc_offset) * 60)) FROM \`$DB\`.phenocam_cameras WHERE site = '$site'")"
-        qid="phenocam-$unit-$(md5sum "$dir/wanted" | cut -c1-12)"
-        drop_parts_of phenocam_images "$qid"
-        if ! err="$(python3 -I "$DATASET_DIR/images.py" "$site" "$ir" "$offset" "$dir/files" 2>"$dir/count" \
-                    | ch --query_id "$qid" --max_insert_threads 1 --max_insert_block_size 2500 \
-                         --min_insert_block_size_rows 0 --min_insert_block_size_bytes 536870912 \
-                         --max_memory_usage 20000000000 \
-                         --query "INSERT INTO \`$DB\`.phenocam_images
-                                  (site, infrared, local_time, utc_offset, file, width, height, bytes, meta, image)
-                                  FORMAT RowBinary" 2>&1)"; then
-            case "$err" in
-                *NO_DATA_TO_INSERT*) ;;
-                *) warn "$unit: the insert failed: $(head -c 400 <<<"$err")"
-                   drop_parts_of phenocam_images "$qid"; rm -rf "$dir"; return 1 ;;
-            esac
-        fi
-        grep '^skipped ' "$dir/count" | sed "s|^|$unit: |" >&2 || true
-        rows="$(tail -1 "$dir/count" | sed -n 's/.*: \([0-9]*\) images.*/\1/p')"
-        [ -n "$rows" ] || { warn "$unit: the streamer reported no count"; rm -rf "$dir"; return 1; }
-        if [ "$rows" -gt 0 ] && [ "$(inserted_rows "$qid")" != "$rows" ]; then
-            warn "$unit: streamed $rows images and the server wrote $(inserted_rows "$qid"); undoing"
-            drop_parts_of phenocam_images "$qid"; rm -rf "$dir"; return 1
-        fi
+        # 4. one insert
+        phenocam_insert_files "$unit" "$site" "$ir" "$dir/files" "$(md5sum "$dir/wanted" | cut -c1-12)" \
+            || { rm -rf "$dir"; return 1; }
+        rows="$PHENOCAM_ROWS"
     fi
 
     # 5. days still short of the archive's count are remembered, so they are not listed daily -
@@ -307,7 +318,7 @@ phenocam_run() {
     rm -f "$WORK_DIR/blocked"
     mkdir -p "$STATE_DIR/short.d"
     [ "${PHENOCAM_INVENTORY:-1}" = 0 ] || phenocam_refresh_inventory   # 0 for smoke tests only
-    phenocam_pending_days | phenocam_units > "$WORK_DIR/units.txt"
+    phenocam_pending_days | phenocam_units | phenocam_not_for_daac > "$WORK_DIR/units.txt"
     local n; n="$(wc -l < "$WORK_DIR/units.txt")"
     log "$n camera-month(s) pending, $(awk '{n += split($4, a, ",")} END {print n + 0}' "$WORK_DIR/units.txt") day(s)"
     if [ "$n" -gt 0 ]; then
@@ -316,4 +327,133 @@ phenocam_run() {
     fi
     [ ! -e "$WORK_DIR/blocked" ] || die "the archive refused requests; stopped (see the warnings above)"
     log "done: $(printf "%'d" "$(table_rows phenocam_images)") images; $(cat "$STATE_DIR"/short.d/*.tsv 2>/dev/null | wc -l) site-day(s) short of the archive's count"
+}
+
+################################################################################
+# The 2000-2023 backlog from NASA, not from PhenoCam
+################################################################################
+#
+# NASA's ORNL DAAC archives the PhenoCam imagery as "PhenoCam Dataset v3.0: Digital Camera
+# Imagery" (doi:10.3334/ORNLDAAC/2364, NASA open data policy): 49,461 tar.gz bundles, one per
+# site-month, 738 sites, 2000-02 to 2023-12, 31.3 TB. A bundle holds <site>/<YYYY>/<MM>/ with
+# every RGB and infrared JPEG of the month and its .meta - checked on bartlettir 2022-07: 2,410
+# images, the archive's count for that month exactly, and every one byte-identical to the copy
+# PhenoCam served. So the bundles replace two requests per image to phenocam.nau.edu, whose rate
+# is agreed and low (above), with one download per month from NASA's CloudFront.
+#
+# The same table-is-the-ledger rule holds: a bundle inserts only the files whose names are not
+# already in the table, so it and the PhenoCam path can never duplicate each other. Two state
+# files carry the split between them:
+#   $STATE_DIR/daac_granules.tsv  every bundle NASA has, from CMR; refreshed by each daac run
+#   $STATE_DIR/daac_done.tsv      the site-months whose bundle has been loaded
+# A site-month in the first and not the second is NASA's to load, and the PhenoCam path leaves
+# it alone; once the bundle is in, whatever the archive has beyond it (late uploads, and images
+# PhenoCam added after the 2023 snapshot) is the PhenoCam path's again. daac_done is a skip
+# list, not a ledger: losing it costs a re-download, never a duplicate.
+#
+# Downloads need an Earthdata login token, EARTHDATA_TOKEN (urs.earthdata.nasa.gov, "Generate
+# Token"; it expires after 60 days, and an expired one shows up as 401 - the run stops).
+PHENOCAM_DAAC_JOBS="${PHENOCAM_DAAC_JOBS:-3}"
+
+# phenocam_not_for_daac < units  ->  the units the PhenoCam path should load
+phenocam_not_for_daac() {
+    awk 'FILENAME == ARGV[1] { nasa[$1 " " $2] = 1; next }
+         FILENAME == ARGV[2] { done[$1 " " $2] = 1; next }
+         !(($1 " " $3) in nasa) || (($1 " " $3) in done)' \
+        <(cut -f1,2 "$STATE_DIR/daac_granules.tsv" 2>/dev/null | tr '\t' ' ') \
+        <(cat "$STATE_DIR/daac_done.tsv" 2>/dev/null | tr '\t' ' ') -
+}
+
+# phenocam_daac_unit <site> <YYYY-MM> <bytes> <sha256> <url>
+phenocam_daac_unit() {
+    local site="$1" month="$2" size="$3" sha="$4" url="$5"
+    local work="${PHENOCAM_RUN_DIR:-$WORK_DIR}" unit="${1}_${2}"
+    local dir="$work/units/${1}_${2}" code got ir sub total=0 listed=0 wanted
+    [ ! -e "$work/blocked" ] || return 1
+    rm -rf "$dir"; mkdir -p "$dir/x" "$dir/0" "$dir/1"
+
+    # 1. the bundle, checked against CMR's size and SHA-256 before anything is unpacked. The token
+    # goes in a config on stdin, not on the command line where ps shows it; curl drops it at the
+    # redirect to CloudFront, whose URL is signed.
+    code="$(printf 'header = "Authorization: Bearer %s"\n' "$EARTHDATA_TOKEN" \
+            | timeout --kill-after=30 4h curl -sS --location --retry 5 --retry-delay 30 --retry-connrefused \
+                  --max-time 10800 --user-agent "$PHENOCAM_UA" -K - -o "$dir/b.tar.gz" -w '%{http_code}' "$url" \
+            2>"$dir/curl.err" || true)"
+    got="$(stat -c %s "$dir/b.tar.gz" 2>/dev/null || echo 0)"
+    if [ "$code" != 200 ] || [ "$got" != "$size" ]; then
+        warn "$unit: HTTP $code, $got of $size bytes: $(head -c 300 "$dir/curl.err")"
+        case "$code" in 401|403|429) touch "$work/blocked" ;; esac
+        rm -rf "$dir"; return 1
+    fi
+    if [ "$(sha256sum "$dir/b.tar.gz" | cut -c1-64)" != "$sha" ]; then
+        warn "$unit: SHA-256 differs from CMR's"; rm -rf "$dir"; return 1
+    fi
+
+    # 2. unpacked flat into 0/ (RGB) and 1/ (infrared). Only regular .jpg/.meta files: anything
+    # else a tarball could carry - a link, a device, another file - is dropped before a byte of it
+    # is read. (Not tar's --wildcards '*.jpg' '*.meta': a month from before settings files has no
+    # .meta, and an unmatched pattern fails the extraction.)
+    if ! tar -xzf "$dir/b.tar.gz" -C "$dir/x" --no-same-owner --no-same-permissions 2>"$dir/tar.err"; then
+        warn "$unit: tar failed: $(head -c 300 "$dir/tar.err")"; rm -rf "$dir"; return 1
+    fi
+    rm -f "$dir/b.tar.gz"
+    find "$dir/x" ! -type d \( ! -type f -o ! \( -name '*.jpg' -o -name '*.meta' \) \) -print -delete \
+        | sed "s|^|$unit: not an image, dropped: |" >&2
+    find "$dir/x" -type f -name "${site}_IR_*" -exec mv -t "$dir/1" {} +
+    find "$dir/x" -type f -exec mv -t "$dir/0" {} +
+
+    # 3. per camera, only the files the table does not already hold, by name
+    for ir in 0 1; do
+        sub="$dir/$ir"
+        listed=$(( listed + $(find "$sub" -name '*.jpg' | wc -l) ))
+        ch_query "SELECT file FROM \`$DB\`.phenocam_images
+                  WHERE site = '$site' AND infrared = $ir
+                    AND local_time >= toDateTime('$month-01') AND local_time < toDateTime('$month-01') + INTERVAL 1 MONTH" \
+            | sed 's/\.jpg$//' | sort -u > "$dir/have$ir"
+        (cd "$sub" && find . -type f -printf '%f\n') \
+            | awk 'FILENAME == ARGV[1] { have[$0] = 1; next }   # not NR == FNR: "have" is often empty
+                   { b = $0; sub(/\.(jpg|meta)$/, "", b); if (b in have) print }' "$dir/have$ir" - \
+            | (cd "$sub" && xargs -r -d '\n' rm -f --)
+        wanted="$(find "$sub" -name '*.jpg' | wc -l)"
+        [ "$wanted" -gt 0 ] || continue
+        phenocam_insert_files "${site}_${ir}_${month}" "$site" "$ir" "$sub" \
+            "daac-$(find "$sub" -name '*.jpg' -printf '%f\n' | sort | md5sum | cut -c1-12)" \
+            || { rm -rf "$dir"; return 1; }
+        total=$(( total + PHENOCAM_ROWS ))
+    done
+
+    printf '%s\t%s\n' "$site" "$month" >> "$STATE_DIR/daac_done.tsv"
+    log "$unit: $total images loaded from NASA ($listed in the bundle)"
+    rm -rf "$dir"
+}
+
+# phenocam_daac_run - every bundle for a site-month the table is short of
+phenocam_daac_run() {
+    require_config EARTHDATA_TOKEN
+    export PHENOCAM_RUN_DIR="$WORK_DIR"
+    rm -f "$WORK_DIR/blocked"; rm -rf "$WORK_DIR/units"
+    touch "$STATE_DIR/daac_done.tsv"
+    python3 -I "$DATASET_DIR/daac_granules.py" > "$WORK_DIR/granules.tsv" 2>"$WORK_DIR/granules.err" \
+        || die "CMR: the granule listing failed: $(tail -c 300 "$WORK_DIR/granules.err")"
+    local n; n="$(wc -l < "$WORK_DIR/granules.tsv")"
+    [ "$n" -ge 49000 ] || die "CMR listed $n bundles; the collection has 49,461"
+    mv "$WORK_DIR/granules.tsv" "$STATE_DIR/daac_granules.tsv"
+
+    # pending site-months, either camera, that NASA has and that are not done
+    phenocam_pending_days | awk -F'\t' '{print $1 "\t" substr($3, 1, 7)}' | sort -u \
+        | awk -F'\t' 'FILENAME == ARGV[1] { done[$1 FS $2] = 1; next }
+                      FILENAME == ARGV[2] { if (!(($1 FS $2) in done)) g[$1 FS $2] = $3 " " $4 " " $5; next }
+                      ($1 FS $2) in g { print $1, $2, g[$1 FS $2] }' \
+            "$STATE_DIR/daac_done.tsv" "$STATE_DIR/daac_granules.tsv" - > "$WORK_DIR/units.txt"
+    n="$(wc -l < "$WORK_DIR/units.txt")"
+    log "$n bundle(s) to load, $(awk '{s += $3} END {printf "%.2f", s / 1e12}' "$WORK_DIR/units.txt") TB"
+    if [ "$n" -gt 0 ]; then
+        DATASETS_NO_LOCK=1 xargs -P "$PHENOCAM_DAAC_JOBS" -L1 "$DATASET_DIR/daac/run.sh" --unit \
+            < "$WORK_DIR/units.txt" || true
+    fi
+    [ ! -e "$WORK_DIR/blocked" ] || die "NASA refused requests (an expired EARTHDATA_TOKEN?); stopped"
+    n="$(awk 'FILENAME == ARGV[1] { done[$1 " " $2] = 1; next } !(($1 " " $2) in done)' \
+             <(tr '\t' ' ' < "$STATE_DIR/daac_done.tsv") "$WORK_DIR/units.txt" | wc -l)"
+    [ "$n" -eq 0 ] || die "$n bundle(s) failed; a rerun retries them"
+    log "done: $(printf "%'d" "$(table_rows phenocam_images)") images"
 }
