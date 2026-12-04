@@ -1,5 +1,4 @@
--- What one patch release changed, function by function: the two newest releases of the newest
--- branch, compared through their symbol tables.
+-- What the newest patch release changed, function by function, compared with the one before it.
 --
 -- A patch release is a handful of backported fixes, and the symbol tables show where they
 -- landed: functions that appeared, disappeared, or changed size. Everything else in the binary
