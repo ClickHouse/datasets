@@ -130,18 +130,70 @@ cloud_copy_into() {
     n="$(cat "$STATE_DIR/copy-attempts/$key" 2>/dev/null || echo 0)"
     echo $(( n + 1 )) > "$STATE_DIR/copy-attempts/$key"
     rows=$(( ${MINICRAWL_BLOCK_ROWS:-64} >> (3 * n) )); [ "$rows" -ge 1 ] || rows=1
-    # One row can still exceed the cap: ten domains serve pages of 0.76-2.4 GB (alaxsa.in,
-    # ggc-project.de, mn1c.com, ...), and reading one row means text, converted_content and log
-    # each in a buffer that grew by doubling - over 8 GB for 120, 199, 218 and 233 on 2026-12-04.
-    # So once 1-row blocks have failed too, the cap goes up for that range alone.
-    local mem="${MINICRAWL_CLOUD_MEMORY:-8000000000}"
-    [ "$n" -lt 3 ] || mem="${MINICRAWL_CLOUD_MEMORY_LARGE:-20000000000}"
-    [ "$n" = 0 ] || log "attempt $(( n + 1 )) at this range: $rows-row blocks, $((mem / 1000000000)) GB at the source"
-    cloud_client --max_block_size "$rows" --max_memory_usage "$mem" \
-        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
-        | ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
-             --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
-             --query "INSERT INTO $1 FORMAT Native"
+    [ "$n" = 0 ] || log "attempt $(( n + 1 )) at this range: $rows-row blocks"
+    if [ "$n" -lt 3 ]; then
+        mc_copy_pipe "$1" "$2" "$rows" "${MINICRAWL_CLOUD_MEMORY:-8000000000}"
+        return
+    fi
+    # LARGE-VALUE MODE, once 1-row blocks have failed too. Ten domains serve pages of 0.76-2.4 GB
+    # (alaxsa.in, ggc-project.de, mn1c.com, ...), and a range read packs several of them into one
+    # column buffer whatever max_block_size and max_threads say: on 2026-12-04 a read of alaxsa.in
+    # alone, one thread, 1-row blocks, asked for an 8 GiB chunk of converted_content and passed
+    # 20 GB, while one (domain, date) of it read in 2 s and 6.1 GB. So every row holding a value of
+    # MINICRAWL_HUGE_BYTES or more is read by its key, one query each, and the rest of the range
+    # in one read; all of it lands in the same table, and the caller checks the whole.
+    local huge=() k d keys="" mem="${MINICRAWL_CLOUD_MEMORY_LARGE:-20000000000}" t="${MINICRAWL_HUGE_BYTES:-100000000}"
+    mapfile -t huge < <(cloud_client --query "
+        SELECT DISTINCT hex(domain), date FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\`
+        WHERE $2 AND greatest(text.size, converted_content.size, log.size) >= $t ORDER BY 1, 2 FORMAT TSV") \
+        || return 1
+    log "large-value mode: ${#huge[@]} page(s) of $((t / 1000000)) MB or more read one at a time, the rest in one read"
+    for k in "${huge[@]}"; do
+        IFS=$'\t' read -r k d <<<"$k"
+        keys+="${keys:+, }(unhex('$k'), toDate('$d'))"
+    done
+    [ -z "$keys" ] || { mc_copy_pipe "$1" "$2 AND (domain, date) NOT IN ($keys)" 1 "$mem" || return 1; }
+    [ -n "$keys" ] || { mc_copy_pipe "$1" "$2" 1 "$mem"; return; }
+    # By key is not narrow enough either: a day crawled twice has two such rows under one key, and
+    # both are read in full before mc_pick drops one (alaxsa.in, 2024-10-26: 20 GB). So the kept
+    # row is located first, as a part and an offset, and only that row is read. The source is
+    # live; a merge renaming the part in between reads nothing, and the check then fails the try.
+    #
+    # Even one row costs its neighbours. The source's granules adapt to the average row of a
+    # block, so a site's consecutive gigabyte days share one (alaxsa.in, 2024-10-24..27, 1.47-1.59
+    # GB each), and reading any of them reads through the others: 21.5 GB for the one row of
+    # 2024-10-26, measured. Hence the cap of its own and one thread.
+    local loc p o huge_mem="${MINICRAWL_CLOUD_MEMORY_HUGE:-48000000000}"
+    for k in "${huge[@]}"; do
+        IFS=$'\t' read -r k d <<<"$k"
+        loc="$(cloud_client --max_memory_usage "$mem" --query "
+            SELECT _part, _part_offset FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\`
+            WHERE $(mc_pick "$2 AND domain = unhex('$k') AND date = '$d'") LIMIT 1 FORMAT TSV")" || return 1
+        IFS=$'\t' read -r p o <<<"$loc"
+        [ -n "$o" ] || { warn "no row to keep for $k on $d"; return 1; }
+        # Under a lock, so the slices running side by side never put two of these on the service
+        # at once.
+        ( flock 9
+          cloud_client --max_block_size 1 --max_threads 1 --max_memory_usage "$huge_mem" \
+            --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\`
+                     PREWHERE domain = unhex('$k') AND date = '$d' AND _part = '$p' AND _part_offset = $o FORMAT Native" \
+            | mc_insert_native "$1" ) 9>"$STATE_DIR/huge-read.lock" || return 1
+    done
+}
+
+# mc_copy_pipe <qualified table> <condition> <block rows> <source memory cap>: one read, one insert.
+# The condition is a PREWHERE as well: the mc_pick IN is not moved there by itself, and without
+# it the big columns are read for every row of the range before anything is filtered - including
+# the gigabyte pages the large-value mode has just excluded.
+mc_copy_pipe() {
+    cloud_client --max_block_size "$3" --max_memory_usage "$4" \
+        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` PREWHERE $2 WHERE $(mc_pick "$2") $MC_DEDUP FORMAT Native" \
+        | mc_insert_native "$1"
+}
+mc_insert_native() {
+    ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
+       --min_insert_block_size_rows 0 --min_insert_block_size_bytes "${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}" \
+       --query "INSERT INTO $1 FORMAT Native"
 }
 
 # mc_load_range <tag> <condition> <want>: brings the source rows matching <condition> into our
