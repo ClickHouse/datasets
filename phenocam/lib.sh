@@ -24,8 +24,21 @@
 # $STATE_DIR/short.d/ with the count that was short, and skipped until the count changes.
 PHENOCAM_URL="${PHENOCAM_URL:-https://phenocam.nau.edu}"
 PHENOCAM_UA="${PHENOCAM_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
-PHENOCAM_JOBS="${PHENOCAM_JOBS:-4}"                 # camera-months loading at once
-PHENOCAM_CONNECTIONS="${PHENOCAM_CONNECTIONS:-6}"   # downloads per camera-month
+# **The request rate is agreed with PhenoCam, not ours to tune.** Unthrottled, the backfill made
+# 350-400 requests a second (an image, its settings file and the day pages, at ~75 MB/s), and on
+# 2026-12-02 the network blocked this user agent with 403. They unblocked it on 2026-12-04 on
+# condition that we stay in the 10-20 requests a second range - their whole site averages 30-100
+# thousand an hour. PHENOCAM_MAX_RPS is that ceiling, with headroom for retries.
+#
+# It is enforced, not advised: every worker fetches serially, one connection, under curl --rate
+# at PHENOCAM_MAX_RPS / PHENOCAM_JOBS, so no setting of PHENOCAM_JOBS can raise the total. Not
+# --parallel: curl ignores --rate there.
+PHENOCAM_MAX_RPS="${PHENOCAM_MAX_RPS:-12}"
+PHENOCAM_JOBS="${PHENOCAM_JOBS:-3}"                 # camera-months loading at once
+PHENOCAM_WORKER_RPS=$(( PHENOCAM_MAX_RPS / PHENOCAM_JOBS ))
+[ "$PHENOCAM_WORKER_RPS" -ge 1 ] || PHENOCAM_WORKER_RPS=1
+[ $(( PHENOCAM_WORKER_RPS * PHENOCAM_JOBS )) -le 20 ] \
+    || { echo "phenocam: $PHENOCAM_JOBS jobs x $PHENOCAM_WORKER_RPS/s exceeds the 20 requests a second PhenoCam allows" >&2; exit 1; }
 # For smoke tests only - the default is the whole archive. A comma list of sites, and a date
 # range of local days.
 PHENOCAM_SITES="${PHENOCAM_SITES:-}"
@@ -36,14 +49,23 @@ PHENOCAM_TO="${PHENOCAM_TO:-2100-01-01}"
 # day pages with 504, curl went to retry them, and the four processes then sat in poll() with no
 # socket open for 16 h 40 m - every slot of the run blocked and nothing loaded until they were
 # killed by hand. So the whole invocation runs under timeout(1): a unit that hits it fails like any
-# other, stays pending, and the run moves on. An hour is far beyond a healthy camera-month (a
-# minute or two) and far below a day.
+# other, stays pending, and the run moves on. An hour by default; phenocam_fetch_list stretches it
+# for a long list, since at a few requests a second a big camera-month is itself over an hour.
 PHENOCAM_CURL_CEILING="${PHENOCAM_CURL_CEILING:-3600}"
 
 phenocam_curl() {
     timeout --kill-after=30 "$PHENOCAM_CURL_CEILING" \
         curl -sS --fail --remove-on-error --retry 4 --retry-delay 10 --retry-connrefused --max-time 600 \
              --user-agent "$PHENOCAM_UA" "$@"
+}
+
+# phenocam_fetch_list <curl config of url/output pairs> - serially, at this worker's share of the
+# agreed rate, under a ceiling of an hour plus twice the time the list takes at that rate
+phenocam_fetch_list() {
+    local cfg="$1" n
+    n="$(grep -c '^url = ' "$cfg" || true)"
+    PHENOCAM_CURL_CEILING=$(( 3600 + 2 * n / PHENOCAM_WORKER_RPS )) \
+        phenocam_curl --rate "$PHENOCAM_WORKER_RPS/s" -K "$cfg"
 }
 
 # phenocam_refresh_inventory - reloads phenocam_cameras and phenocam_daily_counts whole
@@ -184,7 +206,7 @@ phenocam_load_unit() {
         printf 'url = "%s/webcam/browse/%s/%s/%s/%s/"\noutput = "%s/pages/%s.html"\n' \
             "$PHENOCAM_URL" "$bsite" "$y" "$m" "$d" "$dir" "$d" >> "$dir/pages.cfg"
     done
-    phenocam_curl --parallel --parallel-max 4 -K "$dir/pages.cfg" 2>"$dir/pages.err" || true
+    phenocam_fetch_list "$dir/pages.cfg" 2>"$dir/pages.err" || true
     failed=$(( $(tr ',' '\n' <<<"$days" | wc -l) - $(find "$dir/pages" -name '*.html' -size +1k | wc -l) ))
     if [ "$failed" -gt 0 ]; then
         warn "$unit: $failed day page(s) did not download: $(head -c 300 "$dir/pages.err")"
@@ -211,7 +233,7 @@ phenocam_load_unit() {
         awk -v base="$PHENOCAM_URL" -v out="$dir/files" '
             { n = split($0, p, "/"); printf "url = \"%s%s\"\noutput = \"%s/%s\"\n", base, $0, out, p[n] }' \
             "$dir/wanted" > "$dir/files.cfg"
-        phenocam_curl --parallel --parallel-max "$PHENOCAM_CONNECTIONS" -K "$dir/files.cfg" \
+        phenocam_fetch_list "$dir/files.cfg" \
             2>"$dir/files.err" || true
         got="$(find "$dir/files" -name '*.jpg' -size +0 | wc -l)"
         if [ "$got" -lt "$wanted" ]; then
