@@ -293,3 +293,9 @@ world_bank_wdi	government
 wspr	radio,timeseries
 youtube_dislikes	web
 zcta	geo,government
+mnist	images,ml,benchmark
+cifar	images,ml,benchmark
+svhn	images,ml,benchmark
+coco	images,ml
+movielens	ml,reviews
+uci	ml,benchmark,science
