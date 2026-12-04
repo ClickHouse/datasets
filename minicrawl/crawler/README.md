@@ -12,13 +12,14 @@ content)` into `default.minicrawl`. The materialized view `views.minicrawl_proce
 rows into `default.minicrawl_processed`, which is what [`../populate`](../populate) copies here.
 
 This program does the same with libcurl's multi interface. Each worker thread drives hundreds of
-transfers from one event loop, DNS runs on libcurl's resolver threads, the CA store is parsed once per
-thread instead of once per site, and nothing goes through the disk. It writes the raw table's rows as
+transfers from one event loop, names are resolved with DNS-over-HTTPS (Cloudflare's 1.1.1.1 by
+default), the CA store is parsed once per thread instead of once per site, and nothing goes through
+the disk. It writes the raw table's rows as
 RowBinary:
 
 ```
 ./build.sh
-./minicrawl-crawler --threads 8 --parallel 500 --rate 200 --progress < domains.tsv |
+./minicrawl-crawler --threads 8 --parallel 500 --rate 400 --progress < domains.tsv |
     clickhouse-client --query "INSERT INTO default.minicrawl FORMAT RowBinary"
 ```
 
@@ -93,6 +94,10 @@ The parser was tested on 2,000 sites (every 500th of the 2026-12-03 Tranco list)
 | crawler, 8 × 500, `--rate 200` | 37 s | 53 s | 868 |
 | crawler, 8 × 500, `--rate 400` | 24 s | 43 s | 1,457 |
 | crawler, 8 × 500, no rate limit | 22 s | 22 s | 3,769 |
+| crawler, 8 × 500, DoH, `--rate 200` | 37 s | 55 s | 860 |
+| crawler, 8 × 500, DoH, `--rate 400` | 25 s | 50 s | 894 |
+| crawler, 8 × 500, DoH, `--rate 800` | 18 s | 43 s | 887 |
+| crawler, 8 × 500, DoH, no rate limit | 14 s | 35 s | 906 |
 
 The rate-limited runs used a fresh sample each, so the DNS cache did not help them.
 
@@ -105,9 +110,33 @@ At 200 a second the failure rate is the old crawl's (17%), the run is 1.9 times 
 million would take about 85 minutes against about 3.8 hours. Memory peaked at 2.2 GB with 4,000
 transfers in flight.
 
-Going faster needs a resolver of the crawler's own, for example a local caching recursive resolver
-(unbound) that queries authoritative servers directly instead of the VPC resolver. Nothing in the
-program would change.
+## DNS over HTTPS
+
+The fix is not to use the VPC resolver at all. libcurl resolves names itself with DNS-over-HTTPS
+(`CURLOPT_DOH_URL`): the A and AAAA lookups of a site become HTTP/2 requests on one connection per
+thread to the DoH server, encrypted and with the server's certificate verified, and no resolver
+thread or system resolver is involved. The default server is `https://1.1.1.1/dns-query`, which
+Cloudflare's certificate covers by IP, so reaching it needs no lookup of its own.
+
+Through DoH there was not a single `Resolving timed out` at any rate, unthrottled included: 5,000
+sites in 14 s, 4.9 times faster than the process-per-site crawl, with 18.1% failed against its 17.3%.
+At `--rate 400` the top million would take about 42 minutes, at about 1,600 DoH queries a second.
+Cloudflare publishes no rate limit for its resolver; the cap is there so that one crawler is not
+the reason one gets applied.
+
+Three differences from the system resolver:
+
+- A domain whose DNS is broken fails at once with `curl: (6) Could not resolve host`, where the
+  VPC resolver let it run into the 10 s timeout as `curl: (28) Resolving timed out`. So some failures
+  move from error 28 to error 6 and stop holding a slot for 10 s.
+- The answers are Cloudflare's. A CDN that picks an edge by the resolver's location sees Cloudflare's
+  resolver, not the VPC's, and may hand out a different address.
+- libcurl writes nothing of the DoH transfers into the site's log (8.18 keeps them quiet unless DoH
+  tracing is on, and the debug callback ignores any handle but the site's). The four logs that
+  mention 1.1.1.1 in these runs belong to parked domains whose A record really is 1.1.1.1.
+
+`--system-resolver` goes back to the system resolver, where `--rate 200` is the most this machine's
+VPC resolver takes.
 
 ## Options
 
@@ -116,6 +145,8 @@ program would change.
 --threads N              event loops (default 8)
 --parallel N             transfers in flight per thread (default 200)
 --rate N                 new sites a second, all threads together (default 0: no limit)
+--doh URL                DNS-over-HTTPS server (default https://1.1.1.1/dns-query, Cloudflare)
+--system-resolver        resolve with the system resolver instead (then keep --rate near 200)
 --timeout-ms N           total time per site, redirects included (default 10000, as --max-time 10)
 --connect-timeout-ms N   (default: libcurl's)
 --max-redirs N           (default 10)
