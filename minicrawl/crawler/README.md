@@ -14,8 +14,9 @@ rows into `default.minicrawl_processed`, which is what [`../populate`](../popula
 This program does the same with libcurl's multi interface. Each worker thread drives hundreds of
 transfers from one event loop, names are resolved with DNS-over-HTTPS (Cloudflare's 1.1.1.1 by
 default), the CA store is parsed once per thread instead of once per site, and nothing goes through
-the disk. It writes the raw table's rows as
-RowBinary:
+the disk. It also records much more than the log holds: every TLS connection as OpenSSL saw it, with
+the full certificate chains, and the site's DNS records (see [Metadata](#metadata)). It writes the raw
+table's rows, plus two columns, as RowBinary:
 
 ```
 ./build.sh
@@ -24,7 +25,8 @@ RowBinary:
 ```
 
 `domains.tsv` is `rank<TAB>domain`, one site per line. The live crawl is unchanged: this has been
-built and tested here only.
+built and tested here only. The raw table needs the two new columns first
+([`metadata_columns.sql`](metadata_columns.sql)); `--legacy-format` writes the five old columns only.
 
 ## The log is the curl tool's
 
@@ -40,6 +42,9 @@ printed them.
 the transcripts after masking digits, header values and address order. On two samples of 40 sites
 spread over the ranking, 35 and 36 were identical. Every other one differed only in what its server
 sent on the second fetch (an `Age` or `cf-cache-status` header, where a chunk of the body ended).
+Collecting the metadata leaves the log as it is: on three samples, 30, 36 and 31 of 40 were identical
+with it, and 35, 33 and 32 of the same sites in `--legacy-format`, minutes apart; every difference
+was again the server's.
 
 ## What changes with libcurl 8
 
@@ -138,12 +143,85 @@ Three differences from the system resolver:
 `--system-resolver` goes back to the system resolver, where `--rate 200` is the most this machine's
 VPC resolver takes.
 
+## Metadata
+
+The crawl has only ever kept what `curl -v` printed. The crawler keeps that in `log` and adds two
+columns after `content`:
+
+| Column | Type | What |
+|---|---|---|
+| `log_line_us` | `Array(UInt32)` | when each line of `log` was written, µs since the site started: every hop's lookup, connect, handshake, first byte and last byte |
+| `metadata` | `String` | JSON with three parts, below |
+
+- **`transfer`**: what libcurl reports when the fetch is done. That covers the effective URL, the
+  number of connections, the body's size on the wire before content decoding (19% of its decoded
+  size over this sample), the header and request sizes, `Last-Modified` as a time, `errno`, and
+  libcurl's own timings. Those timings describe only the last request and come out negative on a
+  reused connection; `log_line_us` is the timing to use.
+- **`tls`**: one object per TLS connection of the fetch, redirects included, from OpenSSL itself.
+  It records the address, version, cipher (OpenSSL's and IANA's name), group, the server's temporary
+  key, its signature scheme, ALPN, SNI, session reuse, the verification result, alerts, and the
+  extensions the server sent. It also records the full chain as sent: each certificate's DER and
+  SHA-256, SPKI SHA-256, serial, subject, issuer, validity, key, SANs, key usages, CA flag, policies,
+  OCSP/CRL/CA-issuer URLs, must-staple and every extension OID. It adds the chain as verified (which
+  ends at the trust anchor), a stapled OCSP response (DER and status), and every SCT with its source:
+  the certificate, the TLS extension or the OCSP response. A certificate that fails verification is
+  recorded too, because libcurl checks it after the handshake.
+- **`dns`**: eleven questions per site to the JSON form of DoH (`--dns-json`, Cloudflare's by
+  default): A, AAAA, NS, SOA, MX, TXT, CAA and HTTPS of the domain, plus TXT of `_dmarc`,
+  `_mta-sts` and `_smtp._tls`. Each answer is kept as the server sent it: status, the DNSSEC AD flag,
+  answer and authority records with TTLs, and extended DNS errors. They run on the event loop
+  alongside the fetch, and the row is written when both are done.
+
+The TLS hook is not `CURLOPT_SSL_CTX_FUNCTION`, the documented way in. With it set, libcurl loads the
+CA store before the ClientHello instead of after it, the log's `SSL Trust Anchors` lines move, and
+only 9 of 40 transcripts still matched the tool's. Instead the debug callback watches for
+`ALPN: curl offers`. By then libcurl has created the connection's SSL object (`CURLINFO_TLS_SSL_PTR`)
+and not yet sent a byte, so that is where the info callback goes on, together with the requests for
+a stapled OCSP response and for SCTs (CT validation in permissive mode, which never fails a
+handshake). Asking for OCSP adds one line to a TLS 1.2 handshake that gets a response:
+`TLS handshake, Certificate Status (22)`, in 12 of 2,000 logs. `--no-ocsp-request` leaves it out.
+
+[`processor.sql`](processor.sql) turns this into 77 typed columns. [`metadata_columns.py`](metadata_columns.py)
+holds them in one list and generates both the view's part of `processor.sql` and the ALTERs in
+[`metadata_columns.sql`](metadata_columns.sql), for the raw and processed tables on the Cloud
+service and for `datasets.minicrawl`. Over 2,000 sites (1,401 with TLS):
+
+| Columns | Filled |
+|---|---|
+| `certificate_*`, `certificate_chain`, `scts`, `certificate_trust_anchor` | 1,401: 1,328 DV, 65 OV, 8 EV |
+| `ocsp_*` (stapled) | 104 |
+| `dns_a` / `dns_aaaa` / `dns_mx` | 1,774 / 740 / 1,304 |
+| `dns_spf` / `dns_dmarc` (`p=reject`) | 1,220 / 930 (251) |
+| `dns_https`: `dns_ech` / HTTP/3 in `dns_https_alpn` | 409 / 468 |
+| `dns_caa` / `dns_dnssec` / `dns_mta_sts` / `dns_tls_rpt` | 110 / 125 / 18 / 21 |
+| `dns_extended_errors` | 76 (mostly `EDE(18): Prohibited`, the domain's own servers refusing the resolver) |
+| `body_wire_bytes` / `file_time` | 1,628 / 500 |
+| `resolved_addresses_ipv4`, `tls_server_key_type`, from libcurl 8's log | 1,773, 1,401 |
+
+Rows without metadata (the curl tool's, or `--legacy-format`) read the defaults: empty, zero, and
+`dns_rcode` −1.
+
+What it costs, 5,000 fresh sites each, 8 × 500:
+
+| Run | Wall | CPU (user + sys) | Failed |
+|---|---|---|---|
+| metadata, `--rate 400` | 25.9 s | 57 s | 897 |
+| `--legacy-format`, `--rate 400` | 25.7 s | 47 s | 901 |
+| metadata, no rate limit | 15.9 s | 41 s | 894 |
+| `--legacy-format`, no rate limit | 14.7 s | 35 s | 901 |
+
+The cost is about a fifth more CPU, and no more failures or wall time. Of the 55,000 DNS questions in
+each metadata run, 7 and 13 timed out (5 s) and none were refused. `metadata` averages 14 KB a site,
+4.2 KB compressed in a MergeTree column, of which the certificates' DER is 57%
+(`--no-certificate-der` leaves 1.8 KB); the pages of the same sites are 158 KB a site, uncompressed.
+
 ## Options
 
 ```
 --date YYYY-MM-DD        date column (default: today, UTC)
 --threads N              event loops (default 8)
---parallel N             transfers in flight per thread (default 200)
+--parallel N             sites in flight per thread (default 200)
 --rate N                 new sites a second, all threads together (default 0: no limit)
 --doh URL                DNS-over-HTTPS server (default https://1.1.1.1/dns-query, Cloudflare)
 --system-resolver        resolve with the system resolver instead (then keep --rate near 200)
@@ -154,7 +232,19 @@ VPC resolver takes.
 --ipv4 | --ipv6          one address family only (default: both)
 --user-agent STRING      (default: the Firefox 84 string the crawl has always sent)
 --progress               a progress line on stderr every 10 s
+
+--legacy-format          the five old columns only, and none of the metadata collected
+--dns-json URL           DoH server answering ?name=&type= in JSON (default https://1.1.1.1/dns-query)
+--dns LIST               DNS questions, TYPE or PREFIX:TYPE, comma-separated (default
+                         A,AAAA,NS,SOA,MX,TXT,CAA,HTTPS,_dmarc:TXT,_mta-sts:TXT,_smtp._tls:TXT)
+--no-dns                 no DNS records
+--no-tls-details         no TLS connections from OpenSSL
+--no-certificate-der     certificates parsed, without their DER
+--no-ocsp-request        do not ask for a stapled OCSP response and SCTs
 ```
+
+`build.sh` needs OpenSSL's headers now as well as libcurl's (`libssl-dev`, or `OPENSSL_INCLUDE` for an
+unpacked `.deb`), and the same OpenSSL that libcurl uses.
 
 The crawl has never capped the body. Ten sites serve front pages of 0.76-2.4 GB, and copying those
 here took most of the work in [`../lib.sh`](../lib.sh) (`cloud_copy_into`). `--max-body-bytes` would
