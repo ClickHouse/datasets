@@ -35,7 +35,8 @@ deps_dev_snapshot() {
     local f="$WORK_DIR/snapshot"
     [ ! -s "$f" ] || { cat "$f"; return 0; }
     local t
-    t="$(bq_json "SELECT CAST(MAX(Time) AS STRING) FROM \`$DEPS_DEV_PROJECT.$DEPS_DEV_DATASET.Snapshots\`")"
+    t="$(bq_json "SELECT CAST(MAX(Time) AS STRING) FROM \`$DEPS_DEV_PROJECT.$DEPS_DEV_DATASET.Snapshots\`")" \
+        || die "could not reach BigQuery for the deps.dev snapshot list"
     [ -n "$t" ] || die "could not read the deps.dev snapshot list"
     mkdir -p "$WORK_DIR"; printf '%s' "${t%% *}" > "$f"   # the date is all the range needs
     cat "$f"
@@ -78,10 +79,10 @@ deps_dev_load() {
         if [ "$s" = _all ]; then restrict="$(deps_dev_day_restriction "$day")"
         else restrict="$(deps_dev_day_restriction "$day" "System = '$s'")"; fi
         log "$dst: reading $src shard $s"
-        # The reader's status is kept: a `rm`-style cleanup must not decide this, and a shard that
-        # failed must not be marked. See the pipefail note - `ch` is the last command in the pipe,
-        # so PIPESTATUS[0] is the reader's.
-        set -o pipefail
+        # common.sh already sets `pipefail`, so the reader's failure cannot be hidden by `ch`
+        # succeeding on a short stream. That same global is why every `cmd | tail -1` in this
+        # file needs an explicit `|| die`: without one the assignment simply ends the run, and
+        # `set -e` prints nothing. Seventy restarts of this loader said only "exited with code 1".
         python3 "$DATASET_DIR/read_shard.py" --table "$src" --restriction "$restrict" \
                 --map "$map" --streams "$DEPS_DEV_STREAMS" \
             | ch --query "INSERT INTO \`$DB\`.\`$staging\` FORMAT ArrowStream" \
@@ -91,10 +92,12 @@ deps_dev_load() {
 
     local got want
     got="$(ch_query "SELECT count() FROM \`$DB\`.\`$staging\`")"
-    want="$(deps_dev_expected "$src" "$day")"
-    log "$dst: $(printf "%'d" "${got:-0}") rows staged, BigQuery reports $(printf "%'d" "${want:-0}")"
-    [ -n "$want" ] && [ "$got" = "$want" ] \
-        || die "$dst: staged $got rows against the source's $want"
+    # Not `want=$(...)` bare: if the query fails this has to say so, rather than let an empty
+    # answer read as a mismatch - or, with pipefail on, end the run with no message at all.
+    want="$(deps_dev_expected "$src" "$day")" || die "$dst: could not ask BigQuery how many rows to expect"
+    [ -n "$want" ] || die "$dst: BigQuery returned no row count for $src at $day"
+    log "$dst: $(printf "%'d" "$got") rows staged, BigQuery reports $(printf "%'d" "$want")"
+    [ "$got" = "$want" ] || die "$dst: staged $got rows against the source's $want"
     replace_from_staging "$dst" "$staging"
     rm -rf "$marks"
     log "$dst: $(printf "%'d" "$(table_rows "$dst")") rows"

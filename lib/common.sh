@@ -40,6 +40,16 @@ load_config() {
         # shellcheck disable=SC1090
         set -a; source "$f"; set +a
     fi
+    # PIN THE BIGQUERY ACCOUNT. `bq` authenticates through gcloud's *active* account, so a human
+    # running `gcloud auth login` on this box silently repoints every loader that reads BigQuery -
+    # npm, go, pypi, crux, rum_archive, deps_dev - at their own credentials. On 2026-12-05 that
+    # login also dropped the service account from `gcloud auth list` entirely, and six loaders
+    # began failing with "Reauthentication failed. cannot prompt during non-interactive
+    # execution"; deps_dev restarted seventy times before anyone looked. The key is still on disk,
+    # so naming the account per process restores it without touching the active one, and without
+    # a human's token expiring inside a day - the reason this is all service accounts, per
+    # lib/bigquery-credentials.sh.
+    [ -z "${BQ_ACCOUNT:-}" ] || export CLOUDSDK_CORE_ACCOUNT="$BQ_ACCOUNT"
     : "${CLICKHOUSE_HOST:=localhost}"
     : "${CLICKHOUSE_PORT:=9000}"
     : "${CLICKHOUSE_USER:=default}"
