@@ -94,10 +94,13 @@ in 2013 a few hundred rows per file differ from what ClickHouse's `path()` and `
 
 Types: `fetch_time` is `DateTime` because every value in the source is a whole second (the old
 files store INT96 nanoseconds, the new ones milliseconds; the loader refuses a fraction).
-`fetch_status` is `UInt16` (Int16 in the source; the loader refuses anything outside 100-999
-but 0, which is the source's own value for a response without a valid status code - six pages of
-one site in a crawldiagnostics file of CC-MAIN-2026-47),
-`warc_record_offset` and `warc_record_length` `UInt32` (Int32 in the source; files are under
+`fetch_status` is `UInt16` (Int16 in the source; the loader refuses anything outside 0-999).
+0 is the source's own value for a response without a valid status code. Values under 100 are
+real too: servers that answered with a malformed status line, recorded as sent - a 26 from
+`m.luanchuan.cc/error.aspx?code=26` (CC-MAIN-2026-39) and a 3 from `sensfigure.com/robots.txt`
+(CC-MAIN-2026-43), one row in over a million each. Filter on `fetch_status BETWEEN 100 AND 599`
+for well-formed HTTP.
+`warc_record_offset` and `warc_record_length` are `UInt32` (Int32 in the source; files are under
 2 GB). `warc_record_id` is `UUID`: the source holds the 16 raw bytes of the record's `urn:uuid`.
 
 ## Web graph ranks
