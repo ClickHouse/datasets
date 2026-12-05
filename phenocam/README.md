@@ -10,14 +10,16 @@ Every image the archive holds is here, the JPEG in the row, with the camera's se
 that exposure beside it.
 
 - Source: [phenocam.nau.edu](https://phenocam.nau.edu/webcam/) — the archive, its API and its
-  browse pages
+  browse pages; and for 2000–2023, NASA's copy of the same archive,
+  [PhenoCam Dataset v3.0: Digital Camera Imagery](https://doi.org/10.3334/ORNLDAAC/2364) at the
+  ORNL DAAC
 - License: **CC BY 4.0** ([fair use policy](https://phenocam.nau.edu/webcam/fairuse_statement/),
   updated 2026-03-03: "imagery and data from the PhenoCam archive are made publicly available,
   without restriction, following the CC BY 4.0 license"). The network asks that publications
   include its acknowledgement text and each site's own acknowledgement, which is in
   `phenocam_cameras.site_acknowledgements`.
 - Size: about 116.5 million images (65.0 M RGB, 51.5 M infrared) and about 46 TB, 1999-12-31 to
-  the present; the load takes months at the agreed request rate (see below)
+  the present; the load takes weeks (see below)
 - Updates: daily, at 07:40 UTC — the new images, and any late uploads to older days
 
 ## Tables
@@ -83,6 +85,16 @@ loader is capped at `PHENOCAM_MAX_RPS` = 12: each worker fetches serially at its
 and no number of workers can raise the total. At that rate the archive is months of transfer, not
 days.
 
+**So most of the backlog comes from NASA instead.** The ORNL DAAC holds the archive up to the end
+of 2023 as one tar.gz per site-month (49,461 of them, 738 sites, 31 TB), with every RGB and
+infrared JPEG of the month and its settings file. They are the same files: all 2,410 images of
+`bartlettir` in July 2022 are byte-identical to the copies PhenoCam serves. `daac/run.sh` loads
+the bundles for the site-months the table is short of, checking each against the size and
+SHA-256 NASA's catalogue gives and inserting only the file names the table lacks; until a
+site-month's bundle is in, the PhenoCam path leaves that month alone, and afterwards it fetches
+only what the archive has beyond the bundle. Downloading needs an Earthdata login token
+(`EARTHDATA_TOKEN`).
+
 ## What is not here
 
 - **Contacts.** The cameras API carries the names and e-mail addresses of each site's contacts;
@@ -103,4 +115,5 @@ Department of Energy, Oak Ridge National Laboratory managed by UT-Battelle, the 
 Service Inventory and Monitoring Program, the USA National Phenology Network, and the North Central
 Climate Science Center of the United States Geological Survey.* Plus the site acknowledgements, and
 Richardson et al. 2018 (doi:10.1038/sdata.2018.28), Seyednasrollah et al. 2019
-(doi:10.1038/s41597-019-0229-9) and Young et al. 2025 (doi:10.5194/essd-2025-120).
+(doi:10.1038/s41597-019-0229-9) and Young et al. 2025 (doi:10.5194/essd-2025-120); for the
+images from NASA, the ORNL DAAC dataset itself (doi:10.3334/ORNLDAAC/2364).
