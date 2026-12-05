@@ -11,7 +11,8 @@ Scott Seidenberger, Noah Pursell and Anindya Maiti at the University of Oklahoma
 - Source: `magnetdb_public.sqlite3`, a 108 GiB SQLite database, distributed by BitTorrent through
   [Academic Torrents](https://academictorrents.com/details/1ce8202af7a500469177ed99de5cd9bf66078de0);
   documentation and samples on OSF, [doi:10.17605/OSF.IO/9EH47](https://doi.org/10.17605/OSF.IO/9EH47)
-- Coverage: torrents first fetched from the DHT between DISCOVERED_MIN and DISCOVERED_MAX
+- Coverage: torrents first fetched from the DHT between 2019-01-01 and 2024-10-04 (the paper says
+  the crawl began in December 2018)
 - Updates: none yet — the authors plan a release a year (see [`update/README.md`](update/README.md))
 - License: **CC BY 4.0** — see [License and attribution](#license-and-attribution)
 
@@ -42,17 +43,24 @@ Scott Seidenberger, Noah Pursell and Anindya Maiti at the University of Oklahoma
   (by extension) into `quality`, `resolution`, `codec`, `season`, `episode`, `group`,
   `encoder`, `network` and the rest. Most are NULL for most files. `excess` holds the name parts the
   parser could not place, as a Python list literal.
+- **Sizes come from the torrents, and a few are nonsense.** `magnetdb_torrents.total_size` adds up
+  to 82.87 PB, as in the paper. File sizes are what each torrent declares: 4,038 files in 9 torrents
+  claim more than 100 TB each, so summing `magnetdb_files.size` overflows UInt64. Use `total_size`
+  for volumes, or `sum(toUInt128(size))`. In 221,880 torrents the files add up to less than
+  `total_size`, since some files are missing, and in 61 to more.
 - **IMDb matches have a score; use a threshold.** `movieMatchTitle`, `movieMatchTitleId` and
   `matchScore` are the best hit (Elasticsearch BM25) of the parsed title in an index of the IMDb
   non-commercial dataset.
   The authors publish files with `isVideo AND matchScore > 138` as their matched sample: 1,562,572
-  files. Below that, matches get unreliable fast.
+  files. 29,085,444 files have a match of some score.
 - **Columns left out:** `info_hash` (see above). `n_seeders`, `n_leechers` and `updated_on` are
   NULL in every row, and `modified_on` always equals `discovered_on`; the loader checks both before
   dropping them. Also left out: the SQLite full-text index, the empty `processed_files` table, and
-  `test_files`, a one-million-row test table with a subset of the `files` columns. The column `3d` is
+  `test_files`, a one-million-row test table with a subset of the `files` columns. `is_readme`,
+  `content`, `container`, `garbage`, `group` and `website` are kept for future releases but are
+  empty in every row of this one. The column `3d` is
   `three_d` here; every other name is the source's.
-- **About 3% of files did not parse** (`encodingError`), per the paper.
+- **8,583,857 files (0.9%) have `encodingError`**: their names could not be parsed for tags.
 
 ## How it is loaded
 
