@@ -45,6 +45,9 @@ and every version of every Dockerfile. Collected by Changyuan Lin, Sarah Nadi an
 - **5,121 repositories have only a name.** Publisher, dates and descriptions are there; status,
   counts and tag and build lists are NULL in the source, as if the request for their details failed.
   501 of them are Docker Store listings (`source` = `store` or `external`).
+- **Pull counts top out at 2,147,483,647.** The source stored them as a 32-bit integer, and three
+  repositories (portainer/portainer, v2tec/watchtower, cfcommunity/slack-notification-resource)
+  sit exactly at the limit: they had more pulls than that, and how many more is lost.
 - **Sizes are compressed bytes, as Docker Hub reports them.** `full_size` and `image_size` are
   `-1` on 165 tag rows (Docker Hub did not know) and `full_size` is 0 on 6,608,088.
 - **The id lists are the source's, and not quite complete.** `images.tags` names 30,896,423 of the
