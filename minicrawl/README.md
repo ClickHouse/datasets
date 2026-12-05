@@ -35,9 +35,11 @@ SELECT count() FROM minicrawl WHERE hasAllTokens(text, 'privacy policy');
 `hasToken` and `hasAllTokens` / `hasAnyTokens` with a string argument are lowercased for you. With an array
 argument they are not: write `hasAnyTokens(text, ['clickhouse', 'duckdb'])` in lowercase, or it matches nothing.
 
-In values of 100 MB and more only ASCII letters are folded, so `hasToken(text, 'Привет')` does not find
-`ПРИВЕТ` there. These are a few hundred pages from ten sites serving blobs of up to 2.4 GB as their front
-page, too large for `lowerUTF8`.
+Values of 100 MB and more are indexed by their first 100 MB only, and in those only ASCII letters are
+folded, so `hasToken(text, 'Привет')` does not find `ПРИВЕТ` there. These are a few thousand pages, most
+of them from sites serving blobs of up to 2.4 GB as their front page: too large for `lowerUTF8`, and
+indexing one whole took more memory than the writer has. So a token past the first 100 MB of such a
+page is not found by an indexed search; `SETTINGS use_skip_indexes = 0` scans everything instead.
 
 ## Example queries
 

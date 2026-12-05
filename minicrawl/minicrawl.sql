@@ -190,6 +190,11 @@ ATTACH TABLE datasets.minicrawl UUID '86d10f50-6c7f-5fea-a3f8-60610670df40'
     nel_url String,
     nel_group LowCardinality(String),
 
+    -- Values of 100 MB and more are indexed by their first 100 MB only (since 2026-12-05): building
+    -- the index of one 2.8 GB page needed ~36 GiB, more than the shared writer had, and four
+    -- slices could not load; capped, the same page took 9 GiB. Same swap as below, same reason it
+    -- needs no rebuild.
+    --
     -- Case-insensitive, except inside values of 100 MB and more, which are folded by lower() -
     -- ASCII letters only. lowerUTF8 throws on a string over ~715 MB (2^31 / 3) that holds invalid
     -- UTF-8 or a character such as Σ, İ or ẞ (the ICU path refuses what could grow past 2 GiB),
@@ -198,8 +203,8 @@ ATTACH TABLE datasets.minicrawl UUID '86d10f50-6c7f-5fea-a3f8-60610670df40'
     -- an index expression evaluates both branches of the outer one. Changed on 2026-12-04 by
     -- swapping the definition while detached: for every value under 100 MB the two expressions
     -- build the same index, so the parts already written did not need rebuilding.
-    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(text) < 100000000, lowerUTF8(if(length(text) < 100000000, text, '')), lower(text))) GRANULARITY 1,
-    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(converted_content) < 100000000, lowerUTF8(if(length(converted_content) < 100000000, converted_content, '')), lower(converted_content))) GRANULARITY 1
+    INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(text) < 100000000, lowerUTF8(if(length(text) < 100000000, text, '')), lower(substring(text, 1, 100000000)))) GRANULARITY 1,
+    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(converted_content) < 100000000, lowerUTF8(if(length(converted_content) < 100000000, converted_content, '')), lower(substring(converted_content, 1, 100000000)))) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
