@@ -247,11 +247,14 @@ mc_load_range() {
         done
         [ -e "$ok" ] || { ch_query "DROP TABLE IF EXISTS $s SYNC $DROP_LIMITS"; return 1; }
     fi
-    # Small read blocks: rows average 225 KB and run past a gigabyte, and the default 65,409-row
-    # block of a SELECT would be gigabytes before the insert squashes anything.
+    # One-row read blocks: rows average 225 KB but run past a gigabyte, and the slices that need the
+    # large-value mode hold hundreds of pages over 100 MB. At 64 rows a block (until 2026-12-05) a
+    # read block of those was many gigabytes, and growing the string buffer to hold it asked the
+    # writer for 4.5, 9 and 18 GiB at a time: slices 66, 178, 233 and 283 failed all five attempts
+    # on the shared memory limit. The insert still squashes the rows into 512 MB blocks.
     local insert="INSERT INTO $t SELECT * FROM $s
         WHERE (domain, date) NOT IN (SELECT domain, date FROM $t WHERE $cond)
-        SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 64,
+        SETTINGS max_threads = 1, max_insert_threads = 1, max_block_size = 1,
                  min_insert_block_size_rows = 0, min_insert_block_size_bytes = ${MINICRAWL_INSERT_BLOCK_BYTES:-536870912}"
     for n in 1 2 3 4 5; do
         ch_query "$insert" </dev/null && break
