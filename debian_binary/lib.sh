@@ -136,6 +136,13 @@ debian_binary_load() {
     fi
     rows="$pin/packages.jsonl"; man="$pin/manifest.jsonl"
     table_exists "$s_files" || create_staging "$BL_FILES" "$s_files" >/dev/null
+    # PACKED PARTS, so the swap does not need a compaction. Merges are off on staging until the
+    # swap, and each chunk's insert leaves dozens of parts: buster had 885 at the end, and as
+    # ordinary wide parts (~40 objects each on R2) moving them was too slow, so compact_staging
+    # ran an OPTIMIZE FINAL over 90 GiB that took six hours with the writer's merge pool full.
+    # A packed part is one object, so 900 of them move in minutes. New parts only: a staging
+    # table carried over from before this change keeps its parts as they are, and is compacted.
+    ch_query "ALTER TABLE \`$DB\`.\`$s_files\` MODIFY SETTING min_bytes_for_full_part_storage = 1073741824"
 
     # Cut once, from the pinned manifest, so the cut is the same on every resume.
     if [ ! -d "$pin/chunks" ]; then
@@ -275,7 +282,16 @@ debian_binary_load() {
         || die "the package table accounts for $in_packages entries and the files table holds $in_files"
 
     n="$(grep -c . "$rows")"
-    "$BL_SWAP" "$BL_FILES" "$s_files"
+    # Compact only if the staging table holds ordinary (unpacked) small parts in numbers; packed
+    # ones are cheaper to move than to merge.
+    local unpacked
+    unpacked="$(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s_files'
+                          AND active AND part_storage_type = 'Full' AND bytes_on_disk < 1073741824")"
+    if [ "${unpacked:-999}" -le 32 ]; then
+        COMPACT_STAGING_MAX_PARTS=100000 "$BL_SWAP" "$BL_FILES" "$s_files"
+    else
+        "$BL_SWAP" "$BL_FILES" "$s_files"
+    fi
     "$BL_SWAP" "$BL_PACKAGES" "$s_packages"
     rm -rf "$pin"
     log "$BL_LABEL: loaded $(printf "%'d" "$in_files") entries from $(printf "%'d" "$n") binary packages"
