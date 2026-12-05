@@ -92,8 +92,19 @@ cloud_check() {
 
 # local_check <qualified table> <condition> -> the same over a table here (ours or a stage); not
 # deduplicated, so a row copied twice shows up rather than being hidden.
+#
+# Prints nothing if the check itself fails, after three tries a minute apart. The check reads the
+# whole range and can be stopped by the writer's memory limit like anything else; on 2026-12-05
+# that empty answer read as a mismatch and set off a DELETE and re-insert of 4.36 M rows (slice
+# 66). Callers must take an empty answer as "unknown", never as "different".
 local_check() {
-    ch_query "SELECT count(), sum(cityHash64(*)) FROM (SELECT $MC_CHECKED FROM $1 WHERE $2) FORMAT TSV"
+    local n out
+    for n in 1 2 3; do
+        out="$(ch_query "SELECT count(), sum(cityHash64(*)) FROM (SELECT $MC_CHECKED FROM $1 WHERE $2) FORMAT TSV" </dev/null)" || out=""
+        [ -n "$out" ] && { printf '%s\n' "$out"; return 0; }
+        [ "$n" = 3 ] || sleep 60
+    done
+    return 0
 }
 
 # cloud_copy_into <qualified table> <condition>
@@ -263,6 +274,7 @@ mc_load_range() {
         sleep $((n * 120))
     done
     got="$(local_check "$t" "$cond")"
+    [ -n "$got" ] || { warn "$tag: the check after the top-up failed three times; the stage is kept for the next run"; return 1; }
     if [ "$got" != "$want" ]; then
         warn "$tag: our table holds [$got] after the top-up, the source [$want]; clearing the range and inserting it again"
         ch_query "DELETE FROM $t WHERE $cond" --max_execution_time 0 </dev/null || return 1
