@@ -304,3 +304,6 @@ docker_hub_2020	software,code
 bittorrent_user_activity	network,timeseries
 bittorrent_peer_collector	network,timeseries
 magnetdb	network,media,osint
+bittorrent_alluvion	network,timeseries
+pplive	network,media,timeseries
+gnutella	network,timeseries
