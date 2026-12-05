@@ -388,9 +388,12 @@ debian_release_load() {
             mv "$pin/m.s" "$pin/manifest.jsonl.tmp"
         fi
         mv "$pin/manifest.jsonl.tmp" "$pin/manifest.jsonl"
+        # Every package in the manifest has a row in the package table, read or not, so compare
+        # with all of them. Filtering on lines > 0 never matched: each release has a few packages
+        # whose archives are empty or unreadable, so every run reloaded every release.
         local live
         live="$(ch_query "SELECT ifNull(groupBitXor(cityHash64(package, version)), 0)
-                          FROM \`$DB\`.debian_release_packages WHERE release = '$rel' AND lines > 0")"
+                          FROM \`$DB\`.debian_release_packages WHERE release = '$rel'")"
         if [ "$(debian_fingerprint "$pin/manifest.jsonl")" = "$live" ] && [ "${DEB_FORCE:-0}" != 1 ]; then
             log "$rel is unchanged since it was loaded; nothing to do"
             rm -rf "$pin"
