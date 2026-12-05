@@ -220,6 +220,9 @@ for line in open(sys.argv[1], encoding='utf-8'):
 
 DEB_ARCHIVE="${DEB_ARCHIVE:-https://archive.debian.org/debian}"
 DEB_RELEASE_JOBS="${DEB_RELEASE_JOBS:-4}"
+# Chunks fetched and inserted at the same time. Three heavy inserts is about what the writer's
+# shared memory takes alongside everything else.
+DEB_RELEASE_CHUNKS="${DEB_RELEASE_CHUNKS:-3}"
 # Tarball bytes per chunk. A gigabyte of source is some fifty million lines and a few gigabytes of
 # JSON on local disk on the way through.
 DEB_RELEASE_CHUNK_BYTES="${DEB_RELEASE_CHUNK_BYTES:-400000000}"
@@ -313,13 +316,60 @@ debian_release_move() {
     done
 }
 
+# debian_release_chunk <release> <mirror> <pin> <chunk file> <lines staging> <files staging>
+# One chunk: fetch, insert into the chunk's own tables, count, then - under the release's lock -
+# move into staging and write the marker.
+debian_release_chunk() {
+    local rel="$1" mirror="$2" pin="$3" chunk="$4" sl="$5" sf="$6"
+    local id L F skip="" old=0 attempt
+    id="$(basename "$chunk" .jsonl)"
+    local w="$WORK_DIR/release-$rel-$id"
+    local cl="debian_release_lines_chunk_${rel}_$id" cf="debian_release_files_chunk_${rel}_$id"
+    if [ -s "$pin/partial/$id" ]; then read -r skip old < "$pin/partial/$id"; fi
+    rm -rf "$w"; mkdir -p "$w"
+    DEB_JOBS="$DEB_RELEASE_JOBS" DEB_MIRROR="$mirror" DEB_ROW_RELEASE="$rel" \
+        python3 "$DATASET_DIR/fetch.py" --manifest "$chunk" \
+        --lines "$w/lines.jsonl" --files "$w/files.jsonl" --jobs "$DEB_RELEASE_JOBS" \
+        || die "$rel $id: the fetch failed"
+    L="$(grep -c . "$w/lines.jsonl" 2>/dev/null || true)"; L="${L:-0}"
+    F="$(grep -c . "$w/files.jsonl" 2>/dev/null || true)"; F="${F:-0}"
+    # The table moved by an earlier, interrupted run keeps its count: that is what is staged.
+    [ "$skip" != lines ] || L="$old"
+    [ "$skip" != files ] || F="$old"
+    for attempt in 1 2 3; do
+        create_staging debian_release_lines "$cl" >/dev/null
+        create_staging debian_release_files "$cf" >/dev/null
+        if { [ "$skip" = lines ] || ch_insert_file "$cl" "$w/lines.jsonl" JSONEachRow \
+                    --max_insert_block_size 10000000 --min_insert_block_size_bytes 1073741824; } \
+           && { [ "$skip" = files ] || ch_insert_file "$cf" "$w/files.jsonl" JSONEachRow; } \
+           && { [ "$skip" = lines ] || [ "$(table_rows "$cl")" = "$L" ]; } \
+           && { [ "$skip" = files ] || [ "$(table_rows "$cf")" = "$F" ]; }; then
+            break
+        fi
+        warn "$rel $id: insert attempt $attempt did not stage $L lines and $F files"
+        [ "$attempt" -lt 3 ] || die "$rel $id: three failed inserts"
+        sleep 60
+    done
+    rm -rf "$w"
+    {
+        flock 9
+        echo "$id $L $F" > "$pin/inflight"
+        [ "$skip" = lines ] || debian_release_move "$cl" "$sl"
+        [ "$skip" = files ] || debian_release_move "$cf" "$sf"
+        mv "$pin/inflight" "$pin/done/$id"
+        rm -f "$pin/partial/$id"
+    } 9>"$pin/move.lock"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cl\`"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cf\`"
+    log "$rel $id: $(printf "%'d" "$L") lines; $(ls "$pin/done" | wc -l) of $(ls "$pin/chunks" | wc -l) chunks done"
+}
+
 # debian_release_load <codename> <version> <date> <mirror>
 debian_release_load() {
     local rel="$1" ver="$2" date="$3" mirror="$4"
     local pin="$STATE_DIR/release-$rel" w="$WORK_DIR/release-$rel"
     local sl="debian_release_lines_staging_$rel" sf="debian_release_files_staging_$rel"
-    local cl="debian_release_lines_chunk_$rel" cf="debian_release_files_chunk_$rel"
-    local sp chunk id L F total pending i specs=()
+    local sp chunk id L F total pending specs=()
 
     # The index is pinned for as long as the staging tables exist, so that a resumed run cuts the
     # same chunks: bookworm's and trixie's indexes change with each point release.
@@ -399,48 +449,34 @@ if f:
 
     total="$(ls "$pin/chunks" | wc -l)"
     pending="$(for chunk in "$pin/chunks"/c*.jsonl; do [ -e "$pin/done/$(basename "$chunk" .jsonl)" ] || echo x; done | grep -c . || true)"
-    log "$rel: $pending of $total chunk(s) to fetch, $DEB_RELEASE_JOBS at a time"
-    i=0
+    log "$rel: $pending of $total chunk(s) to fetch, $DEB_RELEASE_CHUNKS at a time, $DEB_RELEASE_JOBS streams each"
+    # SEVERAL CHUNKS AT ONCE. A chunk is two minutes of fetching and five of inserting - the
+    # insert of twenty million JSON lines is the slow half - so one at a time ran at a third of
+    # the speed the network allows. Each chunk has its own work directory and its own chunk
+    # tables; only the move into staging is taken in turn, under a lock, so there is still at
+    # most one chunk in flight for the resume logic above to reconcile.
+    local running=0 failed=0
     for chunk in "$pin/chunks"/c*.jsonl; do
         id="$(basename "$chunk" .jsonl)"
         [ ! -e "$pin/done/$id" ] || continue
-        i=$((i + 1))
-        local skip="" old=0 attempt
-        if [ -s "$pin/partial/$id" ]; then read -r skip old < "$pin/partial/$id"; fi
-        rm -rf "$w"; mkdir -p "$w"
-        DEB_JOBS="$DEB_RELEASE_JOBS" DEB_MIRROR="$mirror" DEB_ROW_RELEASE="$rel" \
-            python3 "$DATASET_DIR/fetch.py" --manifest "$chunk" \
-            --lines "$w/lines.jsonl" --files "$w/files.jsonl" --jobs "$DEB_RELEASE_JOBS" \
-            || die "$rel $id: the fetch failed"
-        L="$(grep -c . "$w/lines.jsonl" 2>/dev/null || true)"; L="${L:-0}"
-        F="$(grep -c . "$w/files.jsonl" 2>/dev/null || true)"; F="${F:-0}"
-        # The table moved by an earlier, interrupted run keeps its count: that is what is staged.
-        [ "$skip" != lines ] || L="$old"
-        [ "$skip" != files ] || F="$old"
-        for attempt in 1 2 3; do
-            create_staging debian_release_lines "$cl" >/dev/null
-            create_staging debian_release_files "$cf" >/dev/null
-            if { [ "$skip" = lines ] || ch_insert_file "$cl" "$w/lines.jsonl" JSONEachRow \
-                        --max_insert_block_size 10000000 --min_insert_block_size_bytes 1073741824; } \
-               && { [ "$skip" = files ] || ch_insert_file "$cf" "$w/files.jsonl" JSONEachRow; } \
-               && { [ "$skip" = lines ] || [ "$(table_rows "$cl")" = "$L" ]; } \
-               && { [ "$skip" = files ] || [ "$(table_rows "$cf")" = "$F" ]; }; then
-                break
-            fi
-            warn "$rel $id: insert attempt $attempt did not stage $L lines and $F files"
-            [ "$attempt" -lt 3 ] || die "$rel $id: three failed inserts"
-            sleep 60
-        done
-        echo "$id $L $F" > "$pin/inflight"
-        [ "$skip" = lines ] || debian_release_move "$cl" "$sl"
-        [ "$skip" = files ] || debian_release_move "$cf" "$sf"
-        mv "$pin/inflight" "$pin/done/$id"
-        rm -f "$pin/partial/$id"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cl\`"
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cf\`"
-        rm -rf "$w"
-        log "$rel chunk $i of $pending ($id): $(printf "%'d" "$L") lines, $(printf "%'d" "$((done_l + L))") staged"
-        done_l=$((done_l + L))
+        debian_release_chunk "$rel" "$mirror" "$pin" "$chunk" "$sl" "$sf" &
+        running=$((running + 1))
+        if [ "$running" -ge "$DEB_RELEASE_CHUNKS" ]; then
+            wait -n || failed=$((failed + 1))
+            running=$((running - 1))
+        fi
+        [ "$failed" = 0 ] || break
+    done
+    while [ "$running" -gt 0 ]; do
+        wait -n || failed=$((failed + 1))
+        running=$((running - 1))
+    done
+    [ "$failed" = 0 ] || die "$rel: $failed chunk(s) failed; the next run resumes"
+    # Chunk tables a killed run left behind.
+    local t
+    for t in $(ch_query "SELECT name FROM system.tables WHERE database = '$DB'
+                         AND match(name, '^debian_release_(lines|files)_chunk_$rel(_|\$)')"); do
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$t\`"
     done
     [ "$(table_rows "$sl")" = "$(debian_release_marker_sum 2 "$pin")" ] \
         || die "$sl does not hold the lines the markers account for"
