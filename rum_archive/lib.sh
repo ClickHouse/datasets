@@ -1,11 +1,12 @@
 # The RUM Archive (https://rumarchive.com), read out of BigQuery by exporting to GCS first.
 #
-# Not through the bigquery() table function. Measured on this machine, that reads the Akamai
-# page-loads table at 815 rows/s, which is 25 days for that one table and about 44 days for the
-# six - see docs/bigquery-table-function-throughput.md for why (row-oriented JSON over sequential
-# REST pagination). `bq extract` writes Parquet instead, runs server-side in seconds, and costs
-# nothing: one day-partition exported in 6 s and read back at a rate that makes the whole archive
-# a day's work rather than a month's.
+# Through the bigquery() table function, with the BigQuery Storage Read API
+# (`bigquery_use_storage_read_api`, ClickHouse#137565). Until 2026-12-05 it could not be: that
+# function read through `tabledata.list` at 815 rows/s on the Akamai page-loads table - 25 days
+# for that table alone - so each day-partition was exported to GCS as Parquet with `bq extract`
+# and read back from there. The Storage Read API is Arrow over parallel streams and removes the
+# staging bucket along with the export; the day is a pushed-down WHERE on the partitioning column
+# rather than a partition decorator. See docs/task-bigquery-storage-read-api.md.
 #
 # Everything here is CC BY-SA 4.0, so it can be republished with attribution. See the README.
 
@@ -50,21 +51,25 @@ rum_partitions() {
 # Export one day-partition to GCS as Parquet, read it in, record it, delete the staging copy.
 rum_load_day() {
     local feed="$1" proj="$2" tbl="$3" target="$4" day="$5" bq_rows="${6:-0}"
-    local gs="$RUM_BUCKET/rum/$feed/$day" url="$RUM_BUCKET_HTTP/rum/$feed/$day/*.parquet"
-    local qid="rum-$feed-$day" cols lower upper rows bytes
-
-    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
-    if ! bq --project_id="$RUM_GCP_PROJECT" extract --destination_format=PARQUET \
-            --compression=SNAPPY "$proj:rumarchive.$tbl\$$day" "$gs/*.parquet" >/dev/null 2>&1; then
-        warn "$feed $day: extract failed"; return 1
-    fi
+    local qid="rum-$feed-$day" cols lower upper rows coll
+    # Each feed's project has its own named collection, because each holds the credentials for
+    # that project; lib/bigquery-credentials.sh writes both.
+    case "$proj" in
+        akamai-mpulse-rumarchive) coll=rum_akamai ;;
+        cf-open-web-performance)  coll=rum_cloudflare ;;
+        *) warn "$feed $day: no named collection for the project $proj"; return 1 ;;
+    esac
+    # The day the extract used to name with a partition decorator (`table$YYYYMMDD`) is a WHERE
+    # on the partitioning column now, and it is pushed down to BigQuery.
+    local src="bigquery($coll, dataset='rumarchive', table='$tbl')"
+    local where="DATE = toDate('${day:0:4}-${day:4:2}-${day:6:2}')"
 
     # The Parquet columns are whatever that feed has; the table is the union of all feeds. Naming
     # them explicitly in the INSERT is what makes the row sparse - ClickHouse defaults the rest to
     # NULL, which is the honest value for "this feed does not publish that metric".
-    cols="$(ch_query "DESCRIBE s3('$url', Parquet) FORMAT TSV" 2>/dev/null | cut -f1)" || {
-        warn "$feed $day: could not read the exported parquet"; return 1; }
-    [ -n "$cols" ] || { warn "$feed $day: export was empty"; gcloud storage rm --recursive "$gs" >/dev/null 2>&1; return 1; }
+    cols="$(ch_query "DESCRIBE $src FORMAT TSV" 2>/dev/null | cut -f1)" || {
+        warn "$feed $day: could not read the schema from BigQuery"; return 1; }
+    [ -n "$cols" ] || { warn "$feed $day: BigQuery returned no schema"; return 1; }
     lower="$(tr 'A-Z' 'a-z' <<<"$cols" | paste -sd,)"
     upper="$(paste -sd, <<<"$cols")"
 
@@ -81,18 +86,20 @@ rum_load_day() {
     local err
     err="$(ch --query_id "$qid" --query "
             INSERT INTO \`$DB\`.\`$target\` (${feed_col}$lower, retrieved_at)
-            SELECT ${feed_val}$upper, now() FROM s3('$url', Parquet)" 2>&1 >/dev/null)" || {
+            SELECT ${feed_val}$upper, now() FROM $src WHERE $where
+            SETTINGS bigquery_use_storage_read_api = 1, max_threads = ${RUM_BQ_THREADS:-16}" 2>&1 >/dev/null)" || {
         # Say WHY. A bare "insert failed" cost an afternoon of bisecting a loader that was one
         # column name away from working.
         warn "$feed $day: insert failed: $(printf '%s' "$err" | grep -m1 -oE 'Code: [0-9]+.*' | cut -c1-160)"
         drop_parts_of "$target" "$qid"
-        gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
         return 1
     }
     ch_query "SYSTEM FLUSH LOGS query_log" >/dev/null 2>&1 || true
     rows="$(ch_query "SELECT written_rows FROM system.query_log WHERE query_id='$qid' AND type='QueryFinish' ORDER BY event_time DESC LIMIT 1" 2>/dev/null)"
-    bytes="$(gcloud storage du -s "$gs" 2>/dev/null | awk '{print $1+0}')"
-    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
+    # No export to measure any more. This used to be the size of the Parquet in GCS, which was
+    # an artefact of the transport rather than a property of the day; nothing reads it except the
+    # ledger, and recording 0 is honest where guessing a number would not be.
+    local bytes=0
     ch_query "INSERT INTO \`$DB\`.rum_archive_days VALUES
         ('$feed', '$target', parseDateTimeBestEffort('$day'), $bq_rows, ${rows:-0}, ${bytes:-0}, now())"
     log "$feed $day: $(printf "%'d" "${rows:-0}") rows"

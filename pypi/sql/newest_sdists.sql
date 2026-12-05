@@ -1,30 +1,27 @@
--- One row per PyPI project that has a source distribution, with every sdist it has ever had.
+-- One row per PyPI source distribution, from BigQuery's own PyPI metadata table.
 --
--- Run against `bigquery-public-data.pypi.distribution_metadata`, which PyPI maintains: one row
--- per distribution FILE, 26.4 million of them, 175.8 GiB. Only the small columns are selected,
--- so the query scans about 2 GiB rather than the whole table - `description` alone is most of
--- that 175.8 GiB, being every project's README.
+-- `__COLLECTION__` is substituted by lib.sh. This is ClickHouse SQL, read through the bigquery()
+-- table function with the Storage Read API; it used to be GoogleSQL run by the `bq` CLI and split
+-- into buckets, because `bq query` holds every row in memory before emitting any and this table
+-- paged out at roughly 5,000 rows a second. The Storage Read API streams, so there is one query
+-- and no buckets.
 --
--- Why BigQuery rather than pypi.org: the alternative is one request per project to the simple
--- API to find out what files it has, which is 1,015,807 requests a week against a nonprofit's
--- CDN to learn something PyPI already publishes in bulk. The project NAMES are still
--- cross-checked against https://pypi.org/simple/ so that a stale export cannot quietly shrink
--- the dataset.
+-- Not deps.dev: `bigquery-public-data.pypi.distribution_metadata` is PyPI's own file-level
+-- metadata, which is what carries the `path` of each artefact. It has no snapshot column, so
+-- there is no date restriction here - the whole table is the current state.
 --
--- `packagetype = 'sdist'` rather than a filename pattern: a .zip can be a wheel, and an sdist
--- can be a .tar.bz2. PyPI records what the file is, so use that.
---
--- Every version is returned, not the newest, because "newest" is PEP 440 ordering and BigQuery
--- cannot do it - 1.10 above 1.9, 2.0rc1 below 2.0, 1.0.post1 above 1.0. That comparison happens
--- in Python, in parse_index.py, over the 10.2 million rows this returns.
--- `__BUCKET__` of `__BUCKETS__` is substituted by lib.sh. The export is split because
--- `bq query` holds EVERY row in memory before it emits any: 10.2 million rows reached 5.4 GB
--- of RSS at 34 minutes with the output file still empty, and a failure at that point wastes
--- the whole run. Eight buckets means a bounded worker, partial progress kept on disk, and a
--- rerun that resumes. Each bucket scans the same ~2 GiB, so the cost goes from about a cent
--- to about eight - which, monthly, is not a consideration.
-SELECT name, version, filename, path, size, UNIX_SECONDS(upload_time) AS upload_time,
-       requires_python, license, summary, home_page, author
-FROM `bigquery-public-data.pypi.distribution_metadata`
+-- Everything is non-NULL by construction: ClickHouse writes \N for a NULL in CSV and
+-- parse_index.py would take that as the literal text.
+SELECT ifNull(name, '') AS name,
+       ifNull(version, '') AS version,
+       ifNull(filename, '') AS filename,
+       ifNull(path, '') AS path,
+       ifNull(size, 0) AS size,
+       ifNull(toUnixTimestamp(upload_time), 0) AS upload_time,
+       ifNull(requires_python, '') AS requires_python,
+       ifNull(license, '') AS license,
+       ifNull(summary, '') AS summary,
+       ifNull(home_page, '') AS home_page,
+       ifNull(author, '') AS author
+FROM bigquery(__COLLECTION__, dataset='pypi', table='distribution_metadata')
 WHERE packagetype = 'sdist'
-  AND MOD(ABS(FARM_FINGERPRINT(name)), __BUCKETS__) = __BUCKET__

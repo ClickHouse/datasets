@@ -11,17 +11,25 @@
 # by crux/install-credentials.sh so that the private key never appears in a query. See that script
 # for why that matters.
 #
-# Reads do NOT go through the bigquery() table function. Measured on this machine, that reads a
-# CrUX monthly table at 23 rows/s - a CrUX row carries about twelve thousand nested JSON objects
-# across its histograms, and tabledata.list serves them as row-oriented JSON over sequential
-# pagination. One month would take thirteen days and the 107-month history roughly three thousand
-# years. See docs/bigquery-table-function-throughput.md.
+# Reads go through the bigquery() table function, with the BigQuery Storage Read API
+# (`bigquery_use_storage_read_api`, ClickHouse#137565). Until 2026-12-05 they could not: that
+# function read through `tabledata.list`, which served a CrUX row - about twelve thousand nested
+# JSON objects across its histograms - as row-oriented JSON over one sequential cursor, at 23
+# rows/s. One month would have taken thirteen days. So each month was exported to GCS as Parquet
+# with `bq extract` and read back over the S3 endpoint at 9,423 rows/s, which is what this file
+# used to do. See docs/bigquery-table-function-throughput.md for how that was measured.
 #
-# Instead BigQuery exports each month to GCS as Parquet - `bq extract`, which runs server-side,
-# is free, and took 13 seconds for a 26-million-row month - and ClickHouse reads that back over
-# the S3-compatible endpoint at 9,423 rows/s, 410x faster. The staging copy is deleted as soon as
-# the month is in. Parquet is also far smaller than the JSON would have been: 55 GiB for a month
-# BigQuery accounts as 1,075 GB, so the whole history moves about 4.5 TB rather than 23 TB.
+# The Storage Read API is Arrow over parallel streams, and measured on this machine against the
+# same table, `chrome-ux-report.all.202510`, all twelve nested columns, sixteen threads:
+#
+#     1,000,000 rows   5.71 s   175,131 rows/s     the Storage Read API
+#                               9,423 rows/s       bq extract to GCS, then s3() on Parquet
+#                                  23 rows/s       tabledata.list
+#
+# Eighteen times the Parquet path, and it removes the whole staging apparatus with it: no export,
+# no bucket, no cleanup, no second copy of the data to pay for and delete. Beware of measuring it
+# with a small LIMIT - 30,000 rows came out at 2,488 rows/s because a read session's setup
+# dominates anything that short.
 #
 # Egress is billed to the service account's project, and the user has approved it.
 #
@@ -86,8 +94,6 @@ CRUX_FIRST_MONTH="${CRUX_FIRST_MONTH:-201710}"
 # account needs roles/bigquery.jobUser on BQ_BILLING_PROJECT: an extract is a job, and jobs are
 # created in the project that pays for them, not in the one that owns the data.
 CRUX_GCP_PROJECT="${CRUX_GCP_PROJECT:-${BQ_BILLING_PROJECT:-}}"
-CRUX_BUCKET="${CRUX_BUCKET:-gs://${GCS_STAGING_BUCKET:-}}"
-CRUX_BUCKET_HTTP="${CRUX_BUCKET_HTTP:-https://storage.googleapis.com/${GCS_STAGING_BUCKET:-}}"
 export PATH="$PATH:$REPO_ROOT/google-cloud-sdk/bin"
 
 # crux_month_exists <yyyymm> - does BigQuery have this month? One metadata call, no job.
@@ -141,47 +147,27 @@ print(d.get("numRows", 0), d.get("numBytes", 0))
 PY
 }
 
-# crux_load_month <yyyymm> - export one month to GCS, read it into a staging table of its own,
-# move it in once it is complete, record it, and delete both staging copies - the Parquet in GCS
-# and the table. The projection is generated from the *Parquet* schema rather than the BigQuery one; the
-# column names and the struct member names survive the export, so projection.py needs no changes,
-# but the types differ slightly (histogram structs come back non-Nullable) and it is the exported
-# shape that has to be mapped.
+# crux_load_month <yyyymm> - read one month into a staging table of its own, move it in once it
+# is complete, record it, and drop the staging table. The projection is generated from the
+# BigQuery schema, which is what projection.py was written against; while the months came back
+# from GCS it was generated from the *Parquet* schema instead, because the export changes the
+# types slightly even though it keeps the names (histogram structs come back non-Nullable).
 crux_load_month() {
-    local m="$1" t=crux_origins d rows bq_rows bq_bytes cols qid gs url bytes
+    local m="$1" t=crux_origins d rows bq_rows bq_bytes cols qid
     crux_month_exists "$m" || { log "$m: no such table in BigQuery, skipping"; return 0; }
-    gs="$CRUX_BUCKET/crux/$m"; url="$CRUX_BUCKET_HTTP/crux/$m/*.parquet"
     d="$WORK_DIR/describe-$m.tsv"; qid="crux-$m"
     read -r bq_rows bq_bytes <<<"$(crux_bq_meta "$m")"
 
-    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
-    log "$m: exporting $(printf "%'d" "${bq_rows:-0}") rows to $gs"
-    # The error is kept and printed. It used to go to /dev/null, and on 2026-10-16 that cost 77
-    # months: gcloud's active account reverted to the interactive user, whose token had expired,
-    # and every extract failed with "Your current active account does not have any valid
-    # credentials" while the log said only "extract failed". A cause that is not in the log is a
-    # cause somebody has to reproduce by hand.
-    local bqerr
-    if ! bqerr="$(bq --project_id="$CRUX_GCP_PROJECT" extract --destination_format=PARQUET \
-            --compression=SNAPPY "chrome-ux-report:all.$m" "$gs/*.parquet" 2>&1)"; then
-        warn "$m: extract failed: $(printf '%s' "$bqerr" | grep -viE '^$|^waiting on' | head -2 | tr '\n' ' ')"
-        case "$bqerr" in
-            *"valid credentials"*|*"not found but is required"*|*"Reauthentication"*)
-                warn "$m: this is an authentication failure, not a data problem - run lib/bigquery-credentials.sh" ;;
-        esac
-        return 1
-    fi
-    bytes="$(gcloud storage du -s "$gs" 2>/dev/null | awk '{print $1+0}')"
-
-    ch_query "DESCRIBE s3('$url', Parquet) FORMAT TSV" > "$d" 2>/dev/null || {
-        warn "$m: could not read the exported parquet"; gcloud storage rm --recursive "$gs" >/dev/null 2>&1; return 1; }
-    [ -s "$d" ] || { warn "$m: export was empty"; gcloud storage rm --recursive "$gs" >/dev/null 2>&1; return 1; }
+    log "$m: reading $(printf "%'d" "${bq_rows:-0}") rows from BigQuery"
+    ch_query "DESCRIBE bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m') FORMAT TSV" > "$d" 2>/dev/null \
+        || { warn "$m: could not read the schema from BigQuery"; return 1; }
+    [ -s "$d" ] || { warn "$m: BigQuery returned no schema"; return 1; }
     cols="$(cut -f1 "$d" | paste -sd,)"
-    log "$m: $(numfmt --to=iec "${bytes:-0}") of parquet, columns: $cols"
+    log "$m: $(numfmt --to=iec "${bq_bytes:-0}") in BigQuery, columns: $cols"
 
     # The month is built in a table of its own and moved in when it is complete.
     #
-    # A month is 25 million rows read from Parquet over the network and takes half an hour, and an
+    # A month is 25 million rows read over the network and takes minutes, and an
     # insert that dies at minute twenty has still committed most of it. Those rows have to go
     # before a retry, or the month is counted twice. drop_parts_of cannot do it here: it drops the
     # parts one query id wrote, and over half an hour the earliest of them are long since merged
@@ -199,8 +185,7 @@ crux_load_month() {
     # crux_origins' merge backlog - which is what TOO_MANY_PARTS below was mostly about.
     local sel attempt out stage
     stage="${t}_stage_$m"
-    sel="$(python3 "$DATASET_DIR/projection.py" "$m" "$d" \
-          | sed "s|FROM bigquery($CRUX_COLLECTION, dataset='$CRUX_BQ_DATASET', table='$m')|FROM s3('$url', Parquet)|")"
+    sel="$(python3 "$DATASET_DIR/projection.py" "$m" "$d")"
     # TOO_MANY_PARTS is not a bad month, it is a table behind on merges - and failing the month
     # for it means failing every month for as long as the backlog lasts, which is how the first
     # full run died after 177 million rows. Wait for the merges and try again; anything else is a
@@ -208,7 +193,8 @@ crux_load_month() {
     for attempt in 1 2 3 4 5 6; do
         create_staging "$t" "$stage" >/dev/null
         out="$(ch --query_id "$qid" $CRUX_INSERT_SETTINGS \
-               --query "INSERT INTO \`$DB\`.\`$stage\` $sel" 2>&1)" && break
+               --query "INSERT INTO \`$DB\`.\`$stage\` $sel
+                        SETTINGS bigquery_use_storage_read_api = 1, max_threads = ${CRUX_BQ_THREADS:-16}" 2>&1)" && break
         # Everything the failed attempt wrote is in this table and nowhere else.
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null 2>&1 || true
         case "$out" in
@@ -216,12 +202,10 @@ crux_load_month() {
                 log "$m: behind on merges; waiting $((attempt * 180))s"
                 sleep $((attempt * 180)) ;;
             *)  warn "$m: insert failed"; printf '%s\n' "$out" | head -3 >&2
-                gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
                 rm -f "$d"; return 1 ;;
         esac
         if [ "$attempt" = 6 ]; then
             warn "$m: still behind on merges after six waits, giving up for this run"
-            gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
             rm -f "$d"; return 1
         fi
     done
@@ -241,12 +225,10 @@ crux_load_month() {
     if [ "${rows:-0}" = 0 ] || { [ "${bq_rows:-0}" != 0 ] && [ "${rows:-0}" != "${bq_rows}" ]; }; then
         warn "$m: staged $(printf "%'d" "${rows:-0}") rows, BigQuery reported $(printf "%'d" "${bq_rows:-0}"); not publishing this month"
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`" >/dev/null 2>&1 || true
-        gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
         rm -f "$d"; return 1
     fi
     # Atomic, and the only point at which crux_origins changes.
     append_from_staging "$t" "$stage"
-    gcloud storage rm --recursive "$gs" >/dev/null 2>&1 || true
     ch_query "INSERT INTO \`$DB\`.crux_months VALUES (
         toDate('${m:0:4}-${m:4:2}-01'), '$m', ${bq_rows:-0}, ${bq_bytes:-0}, ${rows:-0},
         splitByChar(',', '$cols'), now())"

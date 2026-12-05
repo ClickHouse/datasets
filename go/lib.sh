@@ -23,7 +23,6 @@ GO_UA="${GO_UA:-ClickHouse public datasets (datasets@clickhouse.com)}"
 export GO_PROXY GO_UA
 GO_JOBS="${GO_JOBS:-8}"
 GO_CHUNK="${GO_CHUNK:-2000}"
-GO_EXPORT_BUCKETS="${GO_EXPORT_BUCKETS:-12}"
 
 GO_TABLES=(go_modules go_files go_lines)
 
@@ -43,71 +42,39 @@ go_live_fingerprint() {
               FROM \`$DB\`.go_modules WHERE lines > 0"
 }
 
-# deps.dev snapshots are weekly; the Snapshots table is 236 rows and free to read.
+# deps.dev snapshots are weekly; the Snapshots table is small and free to read.
 go_latest_snapshot() {
-    echo "SELECT FORMAT_TIMESTAMP('%Y-%m-%d', MAX(Time)) FROM \`bigquery-public-data.deps_dev_v1.Snapshots\`" \
-        | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
-             --format=csv 2>/dev/null | tail -1
+    ch_query "SELECT toString(toDate(max(Time)))
+              FROM bigquery(${GO_BQ_COLLECTION:-deps_dev_bq}, dataset='deps_dev_v1', table='Snapshots')"
 }
 
 go_export() {
-    local out="$1" snapshot="$2" age b tmp n
-    local buckets="$GO_EXPORT_BUCKETS"
-    if [ -s "$out" ]; then
-        age=$(( ($(date +%s) - $(stat -c %Y "$out")) / 3600 ))
-        # An export is identified by the snapshot it was taken from, not by its age. A load that
-        # runs for days is pinned to one snapshot (see pin_snapshot), so re-running the same
-        # twelve BigQuery queries every 72 hours buys a byte-identical file and bills for it.
-        if [ -s "$out.snapshot" ] && [ "$(cat "$out.snapshot")" = "$snapshot" ]; then
-            log "reusing the deps.dev export of $snapshot, taken ${age}h ago"
-            return 0
-        fi
-        if [ ! -s "$out.snapshot" ] && [ "$age" -lt "${GO_EXPORT_MAX_AGE_HOURS:-72}" ]; then
-            log "reusing the deps.dev export from ${age}h ago"
-            return 0
-        fi
+    local out="$1" snapshot="$2" n
+    # An export is identified by the snapshot it was taken from, not by its age: a load that runs
+    # for days is pinned to one snapshot (see pin_snapshot), and re-reading it buys a file that
+    # says the same thing.
+    if [ -s "$out" ] && [ -s "$out.snapshot" ] && [ "$(cat "$out.snapshot")" = "$snapshot" ]; then
+        log "reusing the deps.dev export of $snapshot"
+        return 0
     fi
-    # Bucketed for the same reason as pypi: bq holds every row in memory before emitting any,
-    # so one 60 M-row export is unbounded and all-or-nothing. Finished buckets are kept.
-    mkdir -p "$out.buckets"
-    for (( b = 0; b < buckets; b++ )); do
-        tmp="$out.buckets/$b.csv.gz"
-        if [ -s "$tmp" ]; then
-            log "bucket $((b + 1)) of $buckets: already exported"
-            continue
-        fi
-        log "exporting bucket $((b + 1)) of $buckets from deps.dev"
-        sed -e "s/__BUCKETS__/$buckets/g" -e "s/__BUCKET__/$b/g" \
-            -e "s/__SNAPSHOT__/$snapshot/g" "$DATASET_DIR/sql/newest_versions.sql" \
-            | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
-                 --format=csv 2>"$tmp.err" --max_rows=100000000 \
-            | gzip -1 > "$tmp.part" 2>"$tmp.gzerr" || {
-            warn "bucket $b failed with status $?; bq said:"
-            tail -5 "$tmp.err" 2>/dev/null | grep -viE '^waiting on|current status' >&2 || true
-            tail -3 "$tmp.gzerr" 2>/dev/null >&2 || true
-            die "the deps.dev export failed on bucket $b"
-        }
-        # LINES, not records: a `summary` or `description` field can contain newlines, and
-        # bq quotes them correctly, so one record can span several lines - bucket 0 of pypi
-        # was 5,016,202 lines for 1,274,235 records. This is only a non-empty check; the
-        # authoritative record count comes from parse_index.py, which parses the CSV properly.
-        # `head -3` closes the pipe, so zcat dies of SIGPIPE - status 141, which pipefail
-        # propagates and `set -e` turns into a silent exit, AFTER a nine-minute export. The
-        # brace group swallows it. This reproduces only where SIGPIPE has its default
-        # disposition: an interactive shell often has it ignored, so the same line tested by
-        # hand passes happily and the failure looks like a mystery.
-        n="$( { zcat "$tmp.part" || true; } | head -3 | wc -l )"
-        [ "$n" -gt 1 ] || die "bucket $b came back empty"
-        mv "$tmp.part" "$tmp"
-        log "bucket $((b + 1)) of $buckets: $(du -h "$tmp" | cut -f1) compressed"
-    done
-    : > "$out.part"
-    for (( b = 0; b < buckets; b++ )); do
-        if [ "$b" -eq 0 ]; then cat "$out.buckets/$b.csv.gz" >> "$out.part"
-        else zcat "$out.buckets/$b.csv.gz" | tail -n +2 | gzip -1 >> "$out.part"; fi
-    done
+    # One query, no buckets. The buckets existed because `bq query` holds every row in memory
+    # before emitting any, so a 79-million-row export had to be cut into pieces that each fit;
+    # the Storage Read API streams over parallel gRPC streams and has no such limit. Measured:
+    # 48,734,953 rows for GO, against 6,906 rows/s through `bq query`.
+    log "reading the go index from BigQuery"
+    ch_query "$(sed -e "s/__COLLECTION__/${GO_BQ_COLLECTION:-deps_dev_bq}/" \
+                    -e "s/__SNAPSHOT__/$snapshot/g" "$DATASET_DIR/sql/newest_versions.sql") \
+              FORMAT CSVWithNames" \
+              --max_threads "${GO_BQ_THREADS:-16}" --bigquery_use_storage_read_api 1 \
+        | gzip -1 > "$out.part" \
+        || die "the deps.dev export failed"
+    # LINES, not records: a description can contain newlines and the CSV quotes them, so one
+    # record can span several lines. This is only a non-empty check; parse_index.py counts.
+    # `head -3` closes the pipe and zcat dies of SIGPIPE, which pipefail would turn into a silent
+    # exit under `set -e`; the brace group swallows it.
+    n="$( { zcat "$out.part" || true; } | head -3 | wc -l )"
+    [ "$n" -gt 1 ] || die "the deps.dev export came back empty"
     mv "$out.part" "$out"
-    rm -rf "$out.buckets"
     # Which snapshot this file is of, so a later run can tell "still current" from "merely young".
     printf '%s' "$snapshot" > "$out.snapshot"
     log "export complete: $(du -h "$out" | cut -f1) compressed"

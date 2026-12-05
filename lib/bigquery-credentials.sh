@@ -105,7 +105,7 @@ fi
 # no privilege, but overriding `project` requires SHOW NAMED COLLECTIONS SECRETS, which the
 # default user cannot grant itself - hence one collection per project rather than one with an
 # override.
-COLLECTIONS="${BQ_COLLECTIONS:-crux_bq:chrome-ux-report rum_akamai:akamai-mpulse-rumarchive rum_cloudflare:cf-open-web-performance}"
+COLLECTIONS="${BQ_COLLECTIONS:-crux_bq:chrome-ux-report rum_akamai:akamai-mpulse-rumarchive rum_cloudflare:cf-open-web-performance deps_dev_bq:bigquery-public-data}"
 # No billing_project here, deliberately. These collections are used only to *read* public tables,
 # and a read of a public table needs no project at all - but naming one makes ClickHouse send it
 # as the user project, and that requires roles/serviceusage.serviceUsageConsumer on it. Writing

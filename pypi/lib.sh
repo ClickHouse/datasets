@@ -11,10 +11,12 @@
 # nonprofit's CDN to learn something already published in bulk. Only the small columns are
 # read, so the query scans about 2 GiB of the table's 175.8 GiB and costs about a cent.
 #
-# The export is 10.2 million rows and `bq query` pages them out of the API at roughly 5,000 a
-# second, so that step takes half an hour. It cannot use the much faster `bq extract`, which
-# needs a destination table, and the service account has `bigquery.jobUser` and nothing else -
-# deliberately, see docs/bigquery-credentials.md - so it cannot create one.
+# The export is 10.2 million rows. Through `bq query` that paged out of the REST API at roughly
+# 5,000 a second - half an hour, split into buckets because `bq query` holds every row in memory
+# before emitting any - and `bq extract` was not available instead, because it needs a destination
+# table and the service account has `bigquery.jobUser` and nothing else, deliberately. It is read
+# through the bigquery() table function with the Storage Read API now (ClickHouse#137565): Arrow
+# over parallel gRPC streams, one query, no buckets, and the `bq` CLI out of the path entirely.
 #
 # THE PROJECT NAMES ARE CROSS-CHECKED against https://pypi.org/simple/, one request, 46 MB.
 # The BigQuery table is a mirror and a mirror can go stale; comparing the two is how a load
@@ -53,11 +55,10 @@ pypi_live_fingerprint() {
               FROM \`$DB\`.pypi_projects WHERE lines > 0"
 }
 
-# The BigQuery export. Separated out because it is the slow, chargeable step and a rerun
-# within PYPI_EXPORT_MAX_AGE_HOURS reuses what is on disk rather than paying for it again.
+# The BigQuery export. Separated out because it is the slow, chargeable step and a rerun that
+# finds the file already there reuses it rather than paying again.
 pypi_export() {
-    local out="$1" age b tmp n
-    local buckets="${PYPI_EXPORT_BUCKETS:-8}"
+    local out="$1" age n
     if [ -s "$out" ]; then
         age=$(( ($(date +%s) - $(stat -c %Y "$out")) / 3600 ))
         if [ "$age" -lt "${PYPI_EXPORT_MAX_AGE_HOURS:-24}" ]; then
@@ -65,60 +66,24 @@ pypi_export() {
             return 0
         fi
     fi
-    [ -n "${BQ_BILLING_PROJECT:-}" ] \
-        || die "BQ_BILLING_PROJECT is unset; run lib/bigquery-credentials.sh (see docs/bigquery-credentials.md)"
-    bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false --dry_run \
-       "SELECT 1" >/dev/null 2>&1 \
-        || die "bq cannot create jobs as the service account; run lib/bigquery-credentials.sh"
-
-    # One query per bucket. See sql/newest_sdists.sql for why this is split at all: bq holds
-    # every row in memory before emitting any, so a single 10.2 M-row export is 5+ GB of RSS
-    # and nothing on disk until it finishes or dies. A finished bucket is kept, so a rerun
-    # picks up where it stopped.
-    mkdir -p "$out.buckets"
-    for (( b = 0; b < buckets; b++ )); do
-        tmp="$out.buckets/$b.csv.gz"
-        if [ -s "$tmp" ]; then
-            log "bucket $((b + 1)) of $buckets: already exported"
-            continue
-        fi
-        log "exporting bucket $((b + 1)) of $buckets from BigQuery"
-        sed -e "s/__BUCKETS__/$buckets/g" -e "s/__BUCKET__/$b/g" \
-            "$DATASET_DIR/sql/newest_sdists.sql" \
-            | bq --quiet --project_id="$BQ_BILLING_PROJECT" query --use_legacy_sql=false \
-                 --format=csv 2>"$tmp.err" --max_rows=20000000 \
-            | gzip -1 > "$tmp.part" 2>"$tmp.gzerr" || {
-            warn "bucket $b failed with status $?; bq said:"
-            tail -5 "$tmp.err" 2>/dev/null | grep -viE '^waiting on|current status' >&2 || true
-            tail -3 "$tmp.gzerr" 2>/dev/null >&2 || true
-            die "the BigQuery export failed on bucket $b"
-        }
-        # LINES, not records: a `summary` or `description` field can contain newlines, and
-        # bq quotes them correctly, so one record can span several lines - bucket 0 of pypi
-        # was 5,016,202 lines for 1,274,235 records. This is only a non-empty check; the
-        # authoritative record count comes from parse_index.py, which parses the CSV properly.
-        # `head -3` closes the pipe, so zcat dies of SIGPIPE - status 141, which pipefail
-        # propagates and `set -e` turns into a silent exit, AFTER a nine-minute export. The
-        # brace group swallows it. This reproduces only where SIGPIPE has its default
-        # disposition: an interactive shell often has it ignored, so the same line tested by
-        # hand passes happily and the failure looks like a mystery.
-        n="$( { zcat "$tmp.part" || true; } | head -3 | wc -l )"
-        [ "$n" -gt 1 ] || die "bucket $b came back empty"
-        mv "$tmp.part" "$tmp"
-        log "bucket $((b + 1)) of $buckets: $(du -h "$tmp" | cut -f1) compressed"
-    done
-
-    # One file, header from the first bucket only.
-    : > "$out.part"
-    for (( b = 0; b < buckets; b++ )); do
-        if [ "$b" -eq 0 ]; then
-            cat "$out.buckets/$b.csv.gz" >> "$out.part"
-        else
-            zcat "$out.buckets/$b.csv.gz" | tail -n +2 | gzip -1 >> "$out.part"
-        fi
-    done
+    # One query, no buckets. The buckets existed because `bq query` holds every row in memory
+    # before emitting any, so a single 10.2 M-row export was 5+ GB of RSS with nothing on disk
+    # until it finished or died. Read through the bigquery() table function with the Storage
+    # Read API instead: it streams over parallel gRPC streams and has no such limit.
+    log "reading the PyPI sdist index from BigQuery"
+    ch_query "$(sed -e "s/__COLLECTION__/${PYPI_BQ_COLLECTION:-deps_dev_bq}/" \
+                    "$DATASET_DIR/sql/newest_sdists.sql") \
+              FORMAT CSVWithNames" \
+              --max_threads "${PYPI_BQ_THREADS:-16}" --bigquery_use_storage_read_api 1 \
+        | gzip -1 > "$out.part" \
+        || die "the BigQuery export failed"
+    # LINES, not records: a `summary` can contain newlines and the CSV quotes them, so one record
+    # can span several lines. This is only a non-empty check; parse_index.py counts properly.
+    # `head -3` closes the pipe and zcat dies of SIGPIPE, which pipefail would turn into a silent
+    # exit under `set -e`; the brace group swallows it.
+    n="$( { zcat "$out.part" || true; } | head -3 | wc -l )"
+    [ "$n" -gt 1 ] || die "the BigQuery export came back empty"
     mv "$out.part" "$out"
-    rm -rf "$out.buckets"
     log "export complete: $(du -h "$out" | cut -f1) compressed"
 }
 

@@ -1,5 +1,8 @@
 -- Content hashes of released artefacts, for finding which package version a file came from.
 --
+-- `hash` is hex, upper case: BigQuery stores it as BYTES, which arrives as a String of raw
+-- bytes that no one can read or paste into a query.
+--
 -- From Google's deps.dev export on BigQuery (bigquery-public-data.deps_dev_v1.PackageVersionHashes), one
 -- snapshot at a time; `snapshot` is the day that snapshot was taken. deps.dev's own generated
 -- data is CC-BY 4.0; fields it aggregates from registries, GitHub, OSV and OpenSSF Scorecard
