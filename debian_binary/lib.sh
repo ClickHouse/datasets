@@ -64,10 +64,13 @@ for line in open(sys.argv[1], encoding='utf-8'):
              --output-format TSVRaw
 }
 
+# Every .deb in the manifest gets a package row, read or not, so all of them are compared. With
+# `entries > 0` a release with a .deb gone from the archive (buzz is 38 short, rex 1, sarge and
+# lenny 2) never matched, and every run reloaded it.
 debian_binary_live_fingerprint() {
     table_exists "$BL_PACKAGES" || { echo 0; return; }
     ch_query "SELECT ifNull(groupBitXor(cityHash64(package, version, architecture)), 0)
-              FROM \`$DB\`.\`$BL_PACKAGES\` WHERE entries > 0 AND $BL_WHERE"
+              FROM \`$DB\`.\`$BL_PACKAGES\` WHERE $BL_WHERE"
 }
 
 debian_binary_py() { python3 -I "$DATASET_DIR/chunks.py" "$@"; }
