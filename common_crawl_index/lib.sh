@@ -287,7 +287,7 @@ SELECT
     toDateTime(fetch_time, 'UTC') + throwIf(toUnixTimestamp64Nano(fetch_time) % 1000000000 != 0, 'fetch_time with a fraction of a second') AS fetch_time,
     url, url_host_name, url_host_tld, url_host_registry_suffix, url_host_private_suffix, url_host_private_domain,
     url_protocol, url_port, url_path, url_query,
-    toUInt16(fetch_status) + throwIf(fetch_status != 0 AND (fetch_status < 100 OR fetch_status > 999), 'fetch_status out of range') AS fetch_status,
+    toUInt16(fetch_status) + throwIf(fetch_status < 0 OR fetch_status > 999, 'fetch_status out of range') AS fetch_status,
     fetch_redirect, content_digest, content_mime_type, content_mime_detected,
     content_charset, content_languages, content_truncated,
     warc_filename,
