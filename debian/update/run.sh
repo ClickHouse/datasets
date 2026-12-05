@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # runner: inline
 # mode: cron
-# schedule: 40 1 * * 2
+# schedule: 40 1 1 * *
 # timeout: 48h
 # disk: 80G
-# Weekly. Unstable moves - a few hundred uploads a day - but re-reading 135 GB to catch them
-# daily would be four terabytes a month through someone else's CDN for a few percent of the
-# rows. A run that finds the archive unchanged exits having downloaded four index files.
+# Monthly, on the 1st. Unstable moves - a few hundred uploads a day - but each run re-reads all
+# 135 GB of it, and a month-old snapshot of sid is as good for this dataset as a week-old one;
+# weekly was half a terabyte a month through someone else's CDN. (Day of month only: cron ORs
+# a day of month with a day of week.) A run that finds the archive unchanged exits having
+# downloaded four index files.
 #
 # The whole thing is replaced. Packages leave unstable (removed, renamed, superseded by a new
 # source name) and appending would keep source Debian no longer ships.
