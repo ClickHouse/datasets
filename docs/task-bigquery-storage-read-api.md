@@ -116,3 +116,48 @@ Each of these cost time here, and none of them is in the obvious documentation p
   claim that Arrow removes that cost is reasoning from the format, not a measurement. Worth
   repeating the original benchmark through this path before quoting a figure.
 - **Avro versus Arrow.** Only Arrow was tried, on the grounds that ClickHouse already reads it.
+
+---
+
+## Measured after the merge, 2026-12-05
+
+[ClickHouse#137565](https://github.com/ClickHouse/ClickHouse/pull/137565) landed this on
+2026-12-05 behind `bigquery_use_storage_read_api`. Re-measured on the same machine with the
+master build 26.12.1.1801, `clickhouse local`, `max_threads = 16`, against
+`bigquery-public-data.deps_dev_v1`:
+
+| query | path | wall | rows/s |
+|---|---|---:|---:|
+| `Projects`, 3 columns, `LIMIT 200000` | `tabledata.list` | 11.99 s | 16,700 |
+| the same | Storage Read API | 2.54 s | 78,700 |
+| `Projects`, one snapshot, 5,477,639 rows | Storage Read API, pushdown on | **2.62 s** | **2.09 M** |
+| the same | Storage Read API, pushdown off | 53.87 s | - |
+| `Dependencies`, the CARGO shard, 46,701,016 rows | Storage Read API, pushdown on | **5.03 s** | **9.28 M** |
+
+Identical answers: `Snapshots` read whole through both paths gives the same 238 rows, the same
+checksum and the same microsecond bounds, and the two pushdown settings above return the same
+checksum over 5.5 million rows.
+
+The profile events are there and are useful: the CARGO shard reports 1 session, **15 streams of
+the 16 asked for**, and 732,768,270 bytes estimated to scan - the pushdown turning a 763 GB
+partition into 733 MB, which at $1.10/TB is $0.0008.
+
+For comparison, the hand-written Python reader this repo used in the meantime manages 1.53 M
+rows/s on one stream; the server does 9.28 M with sixteen. **A loader can now be
+`INSERT INTO ... SELECT FROM bigquery(...)` with no Python and no Arrow plumbing.**
+
+### Two things to know before using it on a public dataset
+
+Both cost time here, and the second looks like a contradiction in the error messages.
+
+- **The fallback for the session's project reads `project_id` out of the service-account key**,
+  and gcloud's `legacy_credentials/.../adc.json` does not have that field, so the session was
+  created in the table's project (`bigquery-public-data`) and refused. The key written by
+  `lib/bigquery-credentials.sh` does have it.
+- **`billing_project` fixes the session's project and breaks the REST metadata call.** It is also
+  sent as `userProject` on the `tabledata.list`-side request that fetches the schema, and that
+  needs `serviceusage.services.use` on the billing project - a different permission from
+  `bigquery.readsessions.create`. So an account granted exactly what the (otherwise excellent)
+  access-denied message asks for still fails, with `USER_PROJECT_DENIED` from the other API.
+  Worked around here by putting the billing project into a local copy of the key as `project_id`
+  and leaving `billing_project` unset.
