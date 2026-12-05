@@ -156,7 +156,7 @@ them.
 
 ## How it is kept up to date
 
-Weekly, `40 1 * * 2`, from `deb.debian.org` — the CDN in front of the mirror network, which
+Monthly, on the 1st (`40 1 1 * *`), from `deb.debian.org` — the CDN in front of the mirror network, which
 serves the world's apt. Six parallel streams; pointing this at one of the volunteer mirrors
 instead would not be polite, and the loader says so.
 

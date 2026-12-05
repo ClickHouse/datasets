@@ -4,9 +4,9 @@
 # schedule: 40 1 * * 4
 # timeout: 48h
 # disk: 100G
-# Weekly, on Thursday, two days after the source dataset's Tuesday run, so the two big downloads
-# from deb.debian.org do not overlap. sid moves every day, so in practice every run reloads:
-# 167 GB of .debs through the CDN, the same order as the source dataset's weekly 135 GB.
+# Weekly, on Thursday. sid moves every day, so in practice every run reloads: 167 GB of .debs
+# through the CDN. (The source dataset runs monthly, on the 1st; when that is a Thursday the two
+# downloads overlap, which deb.debian.org takes.)
 #
 # The whole thing is replaced. Packages leave unstable - removed, renamed, a library's soname
 # bumped - and appending would keep binaries Debian no longer ships.
