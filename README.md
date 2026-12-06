@@ -255,7 +255,7 @@ this project writes to the bucket.
 | [fineweb](fineweb/) | FineWeb — 25.9 billion English web pages from Common Crawl | `fineweb`, `fineweb_files` | static |
 | [flickr](flickr/) | Flickr — 217 million geotagged photos, with their metadata | `flickr_photos` | static |
 | [fourchan_pol](fourchan_pol/) | 4chan /pol/ — 134.5 million posts, scored for toxicity and tagged for entities | `fourchan_pol_chunks`, `fourchan_pol_entities`, `fourchan_pol_posts`, `fourchan_pol_threads` | static |
-| [fourplebs](fourplebs/) | 4plebs — a billion 4chan posts from eleven boards, including the deleted ones | `fourplebs_boards`, `fourplebs_files`, `fourplebs_image_files`, `fourplebs_images`, `fourplebs_posts` | cron `0 4 20 2,8 *` |
+| [fourplebs](fourplebs/) | 4plebs — a billion 4chan posts from eleven boards | `fourplebs_boards`, `fourplebs_files`, `fourplebs_image_files`, `fourplebs_images`, `fourplebs_posts` | cron `0 4 20 2,8 *` |
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places — a global point-of-interest directory, openly licensed | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [fr_fuel_prices](fr_fuel_prices/) | fr_fuel_prices — every price at every French filling station since 2007 | `fr_fuel_prices`, `fr_fuel_prices_closures`, `fr_fuel_prices_files`, `fr_fuel_prices_outages`, `fr_fuel_prices_stations` | cron `40 1 * * *` |
 | [frb](frb/) | Federal Reserve Board — rates, money and the financial accounts of the United States | `frb_codes`, `frb_observations`, `frb_releases`, `frb_series` | cron `50 21 * * *` |

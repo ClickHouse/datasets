@@ -1,4 +1,4 @@
--- The posts moderators removed, which 4chan does not keep and this archive does.
+-- Moderator removals, board by board.
 --
 -- Deletion rates differ by an order of magnitude between boards, and the differences are about
 -- moderation policy rather than about content: a board with a janitor who prunes off-topic

@@ -1,4 +1,4 @@
-# 4plebs — a billion 4chan posts from eleven boards, including the deleted ones
+# 4plebs — a billion 4chan posts from eleven boards
 
 4chan keeps nothing. A thread is bumped to the top of the board by each reply, falls off the
 last page when the replies stop, and is gone within hours. Everything in this dataset exists
@@ -21,7 +21,7 @@ text database to the Internet Archive roughly once a year.
 
 | Table | Rows | What it is |
 |---|---|---|
-| `fourplebs_posts` | 1.02 B | **every archived post**, with its thread, its attachment metadata and whether it was deleted |
+| `fourplebs_posts` | 1.02 B | **every archived post**, with its thread and its attachment metadata |
 | `fourplebs_boards` | 11 | one row a board, with its span and counts |
 | `fourplebs_files` | 11 | the loader's ledger: which dump each board came from |
 
@@ -30,12 +30,6 @@ sticky and locked flags and the thread number that every reply carries.
 
 ## What it has that 4chan does not
 
-**The deleted posts.** A post removed by a moderator stays in the archive with `deleted` set —
-**12.4 million of them**, 0.96% of /pol/ and 2.2% of /sp/. They are *longer* than the posts that
-survived on nine of the eleven boards, which is not what you would guess. This is one of the few places the *removed*
-content of a large platform can be studied at all, and it is the reason researchers use 4plebs
-rather than scraping the live site.
-
 **Thirteen years.** The live board holds a few hours. `fourplebs_boards` gives the real span of
 each one; /pol/ starts in September 2013.
 
@@ -43,6 +37,9 @@ each one; /pol/ starts in September 2013.
 FoolFuuka itself, after the thread died on 4chan. They reuse their parent's post number with an
 incrementing `subnum`, so **`(board, num, subnum)` is the key and `num` alone is not**: joining
 to another 4chan dataset on `num` will match ghosts against the originals.
+
+**Moderator removals.** A post removed by a moderator stays in the archive with `deleted` set —
+12.4 million of them, 0.96% of /pol/ and 2.2% of /sp/.
 
 ## What it does not have
 
