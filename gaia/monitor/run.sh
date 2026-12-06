@@ -65,6 +65,11 @@ assert_query "DR4 coordinates are on the sphere" "
 assert_query "DR4 source_id still encodes the sky position" "
     SELECT count() = 0 FROM \`$DB\`.dr4_gaia_source
     WHERE intDiv(source_id, 8796093022208) NOT BETWEEN 0 AND 786431"
+# Unlike DR3, DR4 does publish a few parallaxes of exactly zero - six in the first 46.6 million
+# sources, all from the gaia_source_environment module, each with a real error (0.4 to 3 mas) and
+# present as 0 in ESA's own Parquet. So the check is for what a null turned into a zero would look
+# like instead: millions of them (15% of sources have no parallax), and no error beside them.
 assert_query "DR4 parallax is missing rather than zero" "
-    SELECT countIf(parallax = 0) = 0 FROM \`$DB\`.dr4_gaia_source"
+    SELECT countIf(parallax = 0) < count() / 100000 AND countIf(parallax = 0 AND parallax_error IS NULL) = 0
+    FROM \`$DB\`.dr4_gaia_source"
 monitor_finish
