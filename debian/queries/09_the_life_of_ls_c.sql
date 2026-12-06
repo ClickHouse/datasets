@@ -8,7 +8,7 @@ SELECT
     f.version AS version,
     any(f.lines) AS lines,
     any(f.size) AS bytes,
-    hex(substring(reinterpretAsString(cityHash64(groupArray(l.line))), 1, 4)) AS text_hash,
+    hex(cityHash64(groupArray(l.line))) AS text_hash,
     bar(any(f.lines), 0, 6000, 30) AS size_bar
 FROM debian_release_files AS f
 INNER JOIN debian_release_lines AS l
