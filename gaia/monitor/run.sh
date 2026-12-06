@@ -31,4 +31,40 @@ assert_query "magnitudes are magnitudes" "
     SELECT min(phot_g_mean_mag) > 1 AND max(phot_g_mean_mag) < 25 FROM \`$DB\`.gaia_source"
 assert_query "the brightest stars are where the plane is" "
     SELECT avg(abs(b)) < 40 FROM \`$DB\`.gaia_source WHERE phot_g_mean_mag < 12"
+
+# ---- Gaia DR4: the dr4_* tables, loaded by gaia/dr4 ----
+table_exists dr4_files || monitor_fail "table dr4_files does not exist"
+# The reconciliation every loader here needs (see gaia/dr4/lib.sh): what the ledger says went into
+# each table against what the table holds. The two are measured independently - the ledger's rows
+# come from the Parquet footers, total_rows from the parts. A table with an insert in flight is
+# skipped, because its parts are ahead of its ledger by design until the insert is checked.
+assert_query "every DR4 table holds exactly what its ledger says" "
+    SELECT count() = 0 FROM (
+        SELECT l.table AS t, l.s AS ledger, ifNull(p.total_rows, 0) AS held
+        FROM (SELECT table, sum(rows) AS s FROM \`$DB\`.dr4_files FINAL GROUP BY table) AS l
+        FULL OUTER JOIN (SELECT name AS table, total_rows FROM system.tables
+                         WHERE database = '$DB' AND name LIKE 'dr4\\_%' AND name != 'dr4_files'
+                           AND total_rows > 0) AS p USING (table)
+        WHERE ledger != held
+          AND t NOT IN (SELECT extract(query_id, '^gaia-dr4-(dr4_[a-z0-9_]+)-[0-9a-f]{12}-')
+                        FROM system.processes WHERE query_id LIKE 'gaia-dr4-%'))"
+# No table can hold more files or rows than ESA published, whatever state the load is in.
+products_values="$(grep -v '^#' "$DATASET_DIR/dr4/products.tsv" | awk -F'\t' '{printf "%s(%s, %d, %d)", (NR > 1 ? ", " : ""), "\x27" $1 "\x27", $3, $5}')"
+assert_query "no DR4 table has more files or rows than ESA published" "
+    SELECT count() = 0 FROM (SELECT table, count() AS f, sum(rows) AS r FROM \`$DB\`.dr4_files FINAL GROUP BY table) AS l
+    LEFT JOIN (SELECT * FROM VALUES('table String, files UInt64, rows UInt64', $products_values)) AS p USING (table)
+    WHERE p.table = '' OR l.f > p.files OR l.r > p.rows"
+assert_query "a DR4 file that is fully loaded holds the rows its footer promised" "
+    SELECT count() = 0 FROM (SELECT table, count() AS f, sum(rows) AS r FROM \`$DB\`.dr4_files FINAL GROUP BY table) AS l
+    JOIN (SELECT * FROM VALUES('table String, files UInt64, rows UInt64', $products_values)) AS p USING (table)
+    WHERE l.f = p.files AND l.r != p.rows"
+# The same physical facts as DR3's gaia_source, once DR4's has stars in it.
+assert_query "DR4 coordinates are on the sphere" "
+    SELECT count() = 0 OR (min(ra) >= 0 AND max(ra) <= 360 AND min(dec) >= -90 AND max(dec) <= 90)
+    FROM \`$DB\`.dr4_gaia_source"
+assert_query "DR4 source_id still encodes the sky position" "
+    SELECT count() = 0 FROM \`$DB\`.dr4_gaia_source
+    WHERE intDiv(source_id, 8796093022208) NOT BETWEEN 0 AND 786431"
+assert_query "DR4 parallax is missing rather than zero" "
+    SELECT countIf(parallax = 0) = 0 FROM \`$DB\`.dr4_gaia_source"
 monitor_finish

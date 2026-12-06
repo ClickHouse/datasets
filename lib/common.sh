@@ -210,6 +210,9 @@ dataset_init() {
             # update collects their indexes, which must not wait: Anthem keeps only the current
             # month online. Different tables, its own lock.
             rates)       acquire_lock rates ;;
+            # gaia/dr4 loads the DR4 release - 82 TB over days - into dr4_* tables while
+            # gaia/populate finishes DR3's gaia_source. Different tables, its own lock.
+            dr4)         acquire_lock dr4 ;;
             *)           acquire_lock write ;;
         esac
     else
