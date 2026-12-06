@@ -259,7 +259,7 @@ this project writes to the bucket.
 | [foursquare_places](foursquare_places/) | Foursquare Open Source Places — a global point-of-interest directory, openly licensed | `foursquare_categories`, `foursquare_places` | cron `0 10 * * 5` |
 | [fr_fuel_prices](fr_fuel_prices/) | fr_fuel_prices — every price at every French filling station since 2007 | `fr_fuel_prices`, `fr_fuel_prices_closures`, `fr_fuel_prices_files`, `fr_fuel_prices_outages`, `fr_fuel_prices_stations` | cron `40 1 * * *` |
 | [frb](frb/) | Federal Reserve Board — rates, money and the financial accounts of the United States | `frb_codes`, `frb_observations`, `frb_releases`, `frb_series` | cron `50 21 * * *` |
-| [gaia](gaia/) | Gaia DR3 — the position, motion, distance and colour of 1.81 billion stars | `gaia_files`, `gaia_source` | static |
+| [gaia](gaia/) | Gaia DR3 and DR4: two billion stars, and 395 billion rows of what Gaia saw of them | `gaia_files`, `gaia_source`, `dr4_files` and 142 `dr4_*` tables (one per DR4 product, see [gaia/dr4/products.tsv](gaia/dr4/products.tsv)) | static |
 | [gbif](gbif/) | GBIF species occurrences — where every recorded organism has been seen | `gbif_occurrences`, `gbif_occurrences_sample10` | cron `0 6 3 * *` |
 | [gdelt](gdelt/) | GDELT — machine-coded news events from the world press, with tone and location | `gdelt_events`, `gdelt_files`, `gdelt_gkg`, `gdelt_gkg_v1`, `gdelt_mentions` | cron `25 * * * *` |
 | [gdelt_tv](gdelt_tv/) | GDELT TV News Ngrams — every word and phrase spoken on US and international TV news, 2009–2024 | `gdelt_tv_days`, `gdelt_tv_ngrams`, `gdelt_tv_shows` | cron `40 5 * * 1` |
