@@ -375,10 +375,19 @@ phenocam_daac_unit() {
     # 1. the bundle, checked against CMR's size and SHA-256 before anything is unpacked. The token
     # goes in a config on stdin, not on the command line where ps shows it; curl drops it at the
     # redirect to CloudFront, whose URL is signed.
-    code="$(printf 'header = "Authorization: Bearer %s"\n' "$EARTHDATA_TOKEN" \
-            | timeout --kill-after=30 4h curl -sS --location --retry 5 --retry-delay 30 --retry-connrefused \
-                  --max-time 10800 --user-agent "$PHENOCAM_UA" -K - -o "$dir/b.tar.gz" -w '%{http_code}' "$url" \
-            2>"$dir/curl.err" || true)"
+    # A single 403 is not a refusal: on 2026-12-05 00:09 one bundle got a 919-byte 403 after 292
+    # good ones, and the same URL with the same token worked minutes later - but the run had
+    # taken it as a block and stopped. So 401/403/429 get one retry a minute later, and only a
+    # second one stops the run.
+    local attempt
+    for attempt in 1 2; do
+        code="$(printf 'header = "Authorization: Bearer %s"\n' "$EARTHDATA_TOKEN" \
+                | timeout --kill-after=30 4h curl -sS --location --retry 5 --retry-delay 30 --retry-connrefused \
+                      --max-time 10800 --user-agent "$PHENOCAM_UA" -K - -o "$dir/b.tar.gz" -w '%{http_code}' "$url" \
+                2>"$dir/curl.err" || true)"
+        case "$code" in 401|403|429) [ "$attempt" = 2 ] || { sleep 60; continue; } ;; esac
+        break
+    done
     got="$(stat -c %s "$dir/b.tar.gz" 2>/dev/null || echo 0)"
     if [ "$code" != 200 ] || [ "$got" != "$size" ]; then
         warn "$unit: HTTP $code, $got of $size bytes: $(head -c 300 "$dir/curl.err")"
