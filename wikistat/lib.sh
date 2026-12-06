@@ -165,10 +165,22 @@ pc_month() {
     [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 1; }
     # An hour already in the ledger is done. The ledger holds a DateTime; the file name holds
     # the same instant, so the comparison is made on the name the ledger would have produced.
-    comm -23 "$list" \
-        <(ch_query "SELECT formatDateTime(hour, 'pagecounts-%Y%m%d-%H0000.gz')
-                    FROM \`$DB\`.wikistat_pagecounts_old_files FINAL
-                    WHERE toYYYYMM(hour) = ${ym/-/} ORDER BY 1 FORMAT TSV" 2>/dev/null) > "$todo"
+    #
+    # Minutes and seconds included: 2,679 of the first 18,601 files are stamped HH0001 or
+    # similar (pagecounts-20071209-220001.gz), and the ledger keeps that :01. Formatting it as
+    # %H0000 never matched them, so the 2026-12-06 re-run took them for missing and appended
+    # 2007-12's 88 again - 260 million duplicate rows, dropped by part before they merged.
+    #
+    # And a ledger query that fails must stop the month, not read as an empty ledger: that
+    # would put every hour on the to-do list and duplicate the whole month.
+    local done_list="$WORK_DIR/pc-$ym.done"
+    if ! ch_query "SELECT formatDateTime(hour, 'pagecounts-%Y%m%d-%H%i%S.gz')
+                   FROM \`$DB\`.wikistat_pagecounts_old_files FINAL
+                   WHERE toYYYYMM(hour) = ${ym/-/} ORDER BY 1 FORMAT TSV" > "$done_list"; then
+        rm -f "$list" "$done_list"; warn "$ym: could not read the ledger"; return 1
+    fi
+    comm -23 "$list" "$done_list" > "$todo"
+    rm -f "$done_list"
     if [ ! -s "$todo" ]; then
         rm -f "$list" "$todo"; log "$ym: already loaded"; return 0
     fi
