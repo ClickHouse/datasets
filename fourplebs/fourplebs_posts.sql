@@ -1,5 +1,5 @@
 -- Around a billion posts from eleven 4chan boards, 2013 to 2026, as the 4plebs archive holds
--- them - including the ones moderators deleted.
+-- them.
 --
 -- 4plebs runs FoolFuuka with the Asagi scraper, which is the standard stack for 4chan
 -- archives, and publishes its whole text database once a year or so. 4chan itself keeps
@@ -13,10 +13,8 @@
 -- in volume. There are no toxicity scores here; `fourchan_pol` has them for /pol/ between 2016
 -- and 2019 and is the table to use if you want to filter rather than read.
 --
--- `deleted` is the column that makes this archive worth having. A post removed by a moderator
--- stays here with the flag set - 12.4 million posts, 0.96% of /pol/ and 2.2% of /sp/ - so this
--- is one of the few places the *removed* content of a large platform can be studied at all.
--- They are longer than the posts that survived, not shorter, on nine of the eleven boards.
+-- A post removed by a moderator stays here with `deleted` set - 12.4 million posts, 0.96% of
+-- /pol/ and 2.2% of /sp/.
 --
 -- `time` is UTC, and getting there took work. Asagi stores the **America/New_York wall clock**
 -- as if it were a Unix timestamp, following daylight saving, so the raw column is four or five
@@ -46,7 +44,7 @@ ATTACH TABLE datasets.fourplebs_posts UUID 'db47232e-ba02-513b-8a82-0d25c82cb00c
     capcode LowCardinality(String) COMMENT 'N for an ordinary post, M for a moderator, A for an administrator',
     poster_hash String COMMENT 'The per-thread poster id. Identifies one person within one thread and nothing across threads',
     poster_country LowCardinality(String) COMMENT 'The flag 4chan showed, derived from an IP that is not in this dump',
-    deleted Bool COMMENT 'Removed by a moderator, and kept here anyway',
+    deleted Bool COMMENT 'Removed by a moderator',
     sticky Bool,
     locked Bool,
     spoiler Bool,
