@@ -513,6 +513,12 @@ compact_staging() {
     ch_query "SYSTEM STOP MERGES \`$DB\`.\`$s\`"
 }
 
+# Every MOVE PARTITION below lifts max_parts_to_move (default 1000) to a million. A staging table
+# with packed parts holds many small ones by design - debian_binary's bullseye staged 1,106 - and
+# the move is meant to take the whole partition in one statement, not fail on the count.
+# Not 0: the setting's description says "zero means unlimited", but on 26.12 a move then fails with
+# "Cannot move 1005 parts at once, the limit is 0".
+#
 # append_from_staging <table> [<staging>]
 # Atomically appends everything in the staging table to <table>, then drops the staging table. This
 # is how a chunked load (a month of files, a day of traces) becomes all-or-nothing: the long, flaky
@@ -532,7 +538,8 @@ append_from_staging() {
     compact_staging "$s"
     for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
                          WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1"); do
-        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+        ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
+                  SETTINGS max_parts_to_move = 1000000"
     done
     ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
@@ -597,12 +604,14 @@ replace_from_staging() {
         if grep -qx "$p" <<<"$old"; then
             if [ "$mode" = move ]; then
                 ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p' $DROP_LIMITS"
-                ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+                ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
+                  SETTINGS max_parts_to_move = 1000000"
             else
                 ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\` $DROP_LIMITS"
             fi
         else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
+                  SETTINGS max_parts_to_move = 1000000"
         fi
     done
     for p in $old; do
@@ -629,7 +638,8 @@ replace_partitions_from_staging() {
         if grep -qx "$p" <<<"$old"; then
             ch_query "ALTER TABLE \`$DB\`.\`$t\` REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$s\` $DROP_LIMITS"
         else
-            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`"
+            ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
+                  SETTINGS max_parts_to_move = 1000000"
         fi
     done
     ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
