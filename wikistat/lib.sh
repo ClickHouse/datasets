@@ -100,21 +100,53 @@ pc_hours() {
         | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u
 }
 
+# pc_truncated_log -> the hours Wikimedia serves truncated, "file name<TAB>lines kept" per line.
+# It outlives the run: those hours are loaded short on purpose, and this is where that is said.
+pc_truncated_log() { printf '%s/pc-truncated-at-source' "$WORK_DIR"; }
+
 # pc_one <YYYY-MM> <file name> - download one hourly file into the month's directory.
+#
+# Every file must pass gzip -t before it is kept. The month is loaded by a single
+# file('pc-YYYY-MM/pagecounts-*.gz') insert, so one unreadable file fails the whole month:
+# pagecounts-20091211-180000.gz did that to all of 2009-12 on 2026-11-16. That file is
+# truncated on dumps.wikimedia.org itself - HTTP 200, 2.6 MB, "unexpected end of file" after
+# 174,300 lines - so downloading it again cannot fix it. A file that fails the check twice is
+# cut back to its complete lines and recompressed, and its name goes into pc_truncated_log;
+# the ledger then records the short hour's real row count.
 pc_one() {
-    local ym="$1" name="$2" dir code
+    local ym="$1" name="$2" dir code attempt kept
     [ -e "$(pc_blocked_mark)" ] && return 1
     dir="$WORK_DIR/pc-$ym"; mkdir -p "$dir"
     [ -s "$dir/$name" ] && return 0
-    code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
-            --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
-            -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
-    if [ "$code" != "200" ]; then
+    for attempt in 1 2; do
+        code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
+                --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
+                -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
+        if [ "$code" != "200" ]; then
+            rm -f "$dir/$name.part"
+            warn "$name: HTTP $code"
+            pc_note_failure "the latest was $name"
+            return 1
+        fi
+        gzip -t "$dir/$name.part" 2>/dev/null && break
+        if [ "$attempt" = 1 ]; then
+            warn "$name: failed gzip -t; downloading it again"
+            sleep 10
+            continue
+        fi
+        # The last line of the readable prefix is usually cut mid-record; drop it.
+        gzip -dc "$dir/$name.part" 2>/dev/null | sed '$d' | gzip -1 > "$dir/$name.fixed"
+        kept="$(gzip -dc "$dir/$name.fixed" | wc -l)"
         rm -f "$dir/$name.part"
-        warn "$name: HTTP $code"
-        pc_note_failure "the latest was $name"
-        return 1
-    fi
+        printf '%s\t%s\n' "$name" "$kept" >> "$(pc_truncated_log)"
+        if [ "$kept" -eq 0 ]; then
+            rm -f "$dir/$name.fixed"
+            warn "$name: corrupt at source with nothing readable; the hour is left out"
+            return 1
+        fi
+        mv "$dir/$name.fixed" "$dir/$name.part"
+        warn "$name: truncated at source; loading its first $kept line(s)"
+    done
     mv "$dir/$name.part" "$dir/$name"
     : > "$(pc_fail_log)"
     sleep "$PC_PAUSE"
