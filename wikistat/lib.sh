@@ -100,21 +100,55 @@ pc_hours() {
         | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u
 }
 
+# pc_truncated_log -> the hours Wikimedia serves truncated, "file name<TAB>lines kept" per line.
+# It outlives the run: those hours are loaded short on purpose, and this is where that is said.
+pc_truncated_log() { printf '%s/pc-truncated-at-source' "$WORK_DIR"; }
+
 # pc_one <YYYY-MM> <file name> - download one hourly file into the month's directory.
+#
+# Every file must pass gzip -t before it is kept. The month is loaded by a single
+# file('pc-YYYY-MM/pagecounts-*.gz') insert, so one unreadable file fails the whole month:
+# pagecounts-20091211-180000.gz did that to all of 2009-12 on 2026-11-16. That file is
+# truncated on dumps.wikimedia.org itself - HTTP 200, 2.6 MB, "unexpected end of file" after
+# 174,300 lines - so downloading it again cannot fix it. A file that fails the check twice is
+# cut back to its complete lines and recompressed, and its name goes into pc_truncated_log;
+# the ledger then records the short hour's real row count.
 pc_one() {
-    local ym="$1" name="$2" dir code
+    local ym="$1" name="$2" dir code attempt kept
     [ -e "$(pc_blocked_mark)" ] && return 1
     dir="$WORK_DIR/pc-$ym"; mkdir -p "$dir"
     [ -s "$dir/$name" ] && return 0
-    code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
-            --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
-            -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
-    if [ "$code" != "200" ]; then
+    for attempt in 1 2; do
+        code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
+                --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
+                -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
+        if [ "$code" != "200" ]; then
+            rm -f "$dir/$name.part"
+            warn "$name: HTTP $code"
+            pc_note_failure "the latest was $name"
+            return 1
+        fi
+        gzip -t "$dir/$name.part" 2>/dev/null && break
+        if [ "$attempt" = 1 ]; then
+            warn "$name: failed gzip -t; downloading it again"
+            sleep 10
+            continue
+        fi
+        # The last line of the readable prefix is usually cut mid-record; drop it. gzip -dc
+        # exits 1 on exactly the files this is for, and under pipefail that killed the worker
+        # silently: the first run lost both truncated hours (2009-09-21 16:00, 2009-12-11 18:00).
+        { gzip -dc "$dir/$name.part" 2>/dev/null || true; } | sed '$d' | gzip -1 > "$dir/$name.fixed"
+        kept="$(gzip -dc "$dir/$name.fixed" | wc -l)"
         rm -f "$dir/$name.part"
-        warn "$name: HTTP $code"
-        pc_note_failure "the latest was $name"
-        return 1
-    fi
+        printf '%s\t%s\n' "$name" "$kept" >> "$(pc_truncated_log)"
+        if [ "$kept" -eq 0 ]; then
+            rm -f "$dir/$name.fixed"
+            warn "$name: corrupt at source with nothing readable; the hour is left out"
+            return 1
+        fi
+        mv "$dir/$name.fixed" "$dir/$name.part"
+        warn "$name: truncated at source; loading its first $kept line(s)"
+    done
     mv "$dir/$name.part" "$dir/$name"
     : > "$(pc_fail_log)"
     sleep "$PC_PAUSE"
@@ -133,10 +167,22 @@ pc_month() {
     [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 1; }
     # An hour already in the ledger is done. The ledger holds a DateTime; the file name holds
     # the same instant, so the comparison is made on the name the ledger would have produced.
-    comm -23 "$list" \
-        <(ch_query "SELECT formatDateTime(hour, 'pagecounts-%Y%m%d-%H0000.gz')
-                    FROM \`$DB\`.wikistat_pagecounts_old_files FINAL
-                    WHERE toYYYYMM(hour) = ${ym/-/} ORDER BY 1 FORMAT TSV" 2>/dev/null) > "$todo"
+    #
+    # Minutes and seconds included: 2,679 of the first 18,601 files are stamped HH0001 or
+    # similar (pagecounts-20071209-220001.gz), and the ledger keeps that :01. Formatting it as
+    # %H0000 never matched them, so the 2026-12-06 re-run took them for missing and appended
+    # 2007-12's 88 again - 260 million duplicate rows, dropped by part before they merged.
+    #
+    # And a ledger query that fails must stop the month, not read as an empty ledger: that
+    # would put every hour on the to-do list and duplicate the whole month.
+    local done_list="$WORK_DIR/pc-$ym.done"
+    if ! ch_query "SELECT formatDateTime(hour, 'pagecounts-%Y%m%d-%H%i%S.gz')
+                   FROM \`$DB\`.wikistat_pagecounts_old_files FINAL
+                   WHERE toYYYYMM(hour) = ${ym/-/} ORDER BY 1 FORMAT TSV" > "$done_list"; then
+        rm -f "$list" "$done_list"; warn "$ym: could not read the ledger"; return 1
+    fi
+    comm -23 "$list" "$done_list" > "$todo"
+    rm -f "$done_list"
     if [ ! -s "$todo" ]; then
         rm -f "$list" "$todo"; log "$ym: already loaded"; return 0
     fi
