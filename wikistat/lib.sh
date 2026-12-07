@@ -134,8 +134,10 @@ pc_one() {
             sleep 10
             continue
         fi
-        # The last line of the readable prefix is usually cut mid-record; drop it.
-        gzip -dc "$dir/$name.part" 2>/dev/null | sed '$d' | gzip -1 > "$dir/$name.fixed"
+        # The last line of the readable prefix is usually cut mid-record; drop it. gzip -dc
+        # exits 1 on exactly the files this is for, and under pipefail that killed the worker
+        # silently: the first run lost both truncated hours (2009-09-21 16:00, 2009-12-11 18:00).
+        { gzip -dc "$dir/$name.part" 2>/dev/null || true; } | sed '$d' | gzip -1 > "$dir/$name.fixed"
         kept="$(gzip -dc "$dir/$name.fixed" | wc -l)"
         rm -f "$dir/$name.part"
         printf '%s\t%s\n' "$name" "$kept" >> "$(pc_truncated_log)"
