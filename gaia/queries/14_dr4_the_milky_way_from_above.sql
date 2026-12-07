@@ -19,6 +19,20 @@
 -- even from Gaia, so most Cepheids it can measure are within a few kiloparsecs of the Sun. The
 -- line of points running from the Sun through the centre and beyond is the exception - Cepheids
 -- seen through the bulge, whose distances are stretched out along the line of sight.
+--
+-- Why this is not the spiral picture of the Milky Way seen everywhere: nobody has a photograph of
+-- our galaxy from outside, and those spirals are artists' impressions - the NASA/JPL-Caltech one
+-- by Robert Hurt (2008), ESA's Gaia one (2025), the BeSSeL survey's map. They are drawn to fit
+-- real measurements, but mostly not optical ones, because dust in the plane hides the far half of
+-- the disc from any optical telescope, Gaia included. The arms across the whole disc come from
+-- radio: parallaxes of masers in star-forming clouds, measured by radio telescopes spread across
+-- continents to about Gaia's own precision but straight through the dust (some 200 of them, one
+-- on the far side of the centre); maps of the 21 cm hydrogen line and of carbon monoxide, which
+-- see gas across the whole disc, with distances from its velocity and an assumed rotation; and
+-- infrared star counts (Spitzer, 2MASS, WISE), which found the bar. Gaia gives the near part in
+-- fine detail - young stars and 3D dust within a few kiloparsecs of the Sun - and the rest of the
+-- spiral is filled in by analogy with other galaxies. A map made from measurements alone looks
+-- like this one: full around the Sun, sparse beyond, shaped by where we can see.
 WITH 4096 AS ns, 8200 AS r0,
      stars AS
      (
