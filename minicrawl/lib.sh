@@ -204,11 +204,20 @@ cloud_copy_into() {
 # The condition is a PREWHERE as well: the mc_pick IN is not moved there by itself, and without
 # it the big columns are read for every row of the range before anything is filtered - including
 # the gigabyte pages the large-value mode has just excluded.
+#
+# The query goes through a file, not the command line: in large-value mode the condition lists
+# every big page's key, and it appears several times over, so with 927 of them (slice 288,
+# 2026-12-06) one argument passed the kernel's 128 KiB limit and the client never started
+# ("Argument list too long").
 mc_copy_pipe() {
-    local target="$1" cond="$2" rows="$3" mem="$4"; shift 4
-    cloud_client --max_block_size "$rows" --max_memory_usage "$mem" "$@" \
-        --query "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` PREWHERE $cond WHERE $(mc_pick "$cond") $MC_DEDUP FORMAT Native" \
+    local target="$1" cond="$2" rows="$3" mem="$4" qf rc; shift 4
+    qf="$(mktemp -p "${STATE_DIR:?}" mc-query.XXXXXX)" || return 1
+    printf '%s\n' "SELECT $MC_COLUMNS FROM \`$CLOUD_DB\`.\`$CLOUD_SRC\` PREWHERE $cond WHERE $(mc_pick "$cond") $MC_DEDUP FORMAT Native" > "$qf"
+    cloud_client --max_block_size "$rows" --max_memory_usage "$mem" "$@" --queries-file "$qf" \
         | mc_insert_native "$target"
+    rc=$?
+    rm -f "$qf"
+    return "$rc"
 }
 mc_insert_native() {
     ch --max_insert_threads "${MINICRAWL_INSERT_THREADS:-1}" \
