@@ -548,16 +548,21 @@ debian_binary_elf_chunk() {
     n="$(grep -c . "$chunk")"
     # The keys go as external data, and the IN on the whole primary key reads the content of
     # exactly these files. RowBinary out, straight into the sandbox; nothing touches disk.
+    # One row per key: an archive can hold a path twice - potato's maelstrom and xcontrib list
+    # every entry of their data.tar twice, so the table (faithfully) does too, and the parser's
+    # count of inputs then ran 18 over the keys and failed the chunk.
     set +e
     ch --external --file="$chunk" --name=keys \
        --structure='release String, package String, version String, architecture String, path String' \
        --query "SELECT sha256, size, $ELF_KIND, content FROM \`$DB\`.debian_binary_files
                 WHERE (package, version, architecture, member, path) IN
                       (SELECT package, version, architecture, 'data', path FROM keys WHERE release = '')
+                LIMIT 1 BY package, version, architecture, path
                 UNION ALL
                 SELECT sha256, size, $ELF_KIND, content FROM \`$DB\`.debian_binary_release_files
                 WHERE (release, package, version, architecture, member, path) IN
                       (SELECT release, package, version, architecture, 'data', path FROM keys WHERE release != '')
+                LIMIT 1 BY release, package, version, architecture, path
                 FORMAT RowBinary" \
         | elf_sandbox "$lib" "$w/out" "$pin/claims" "$id" "$pin/known.bin"
     st=("${PIPESTATUS[@]}")
