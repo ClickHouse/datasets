@@ -1,0 +1,16 @@
+# Cloudflare Worker that receives the GitHub App's webhooks; see src/index.js and ../README.md.
+#
+#   npx wrangler r2 bucket create github-webhooks     # once: a private bucket, NOT the public one
+#   npx wrangler secret put WEBHOOK_SECRET            # the App's webhook secret
+#   npx wrangler deploy
+name = "clickhouse-github-webhooks"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Observability: deliveries are few (thousands a day), so every invocation can be logged.
+[observability]
+enabled = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "github-webhooks"
