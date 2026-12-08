@@ -264,10 +264,26 @@ dr4_load_batch() {
     local t0 t1 t2 t3; t0=$SECONDS
     # Download, eight files at a time: most batches are a dozen files of 250 MB, and the CDN serves
     # one connection at well under what it serves eight.
-    grep -v '^#' "$batch" | cut -f1 | sed "s|^|$DR4_PREFIX$product/|" \
-        | xargs -P 8 -I{} sh -c 'curl -sSfL --retry 5 --retry-all-errors --max-time 3600 -A "$1" "$2/$3" -o "$4/$(basename "$3")"' \
-                _ "$DR4_UA" "$DR4_CDN" {} "$dir" \
-        || { warn "$qid: a download failed"; rm -rf "$dir"; return 1; }
+    #
+    # curl's own retries are over in seconds, and the CDN has outages that last longer: on 2026-12-08
+    # it answered 572 to everything for 17 minutes, 23 batches failed and the run stopped. So a failed
+    # download waits and fetches again what is missing - 1, 2, 4, 8, then every 15 minutes, for up to
+    # GAIA_DR4_DOWNLOAD_WAIT seconds (default 7200). With every job waiting, an outage pauses the run;
+    # a source that keeps refusing past that still fails the batch, and enough of those stop the run.
+    # A failed curl removes its partial file, so what is on disk is whole (and is md5-checked below).
+    local wait=60 waited=0
+    until grep -v '^#' "$batch" | cut -f1 \
+            | while IFS= read -r rel; do [ -s "$dir/${rel##*/}" ] || printf '%s\n' "$DR4_PREFIX$product/$rel"; done \
+            | xargs -r -P 8 -I{} sh -c 'f="$4/$(basename "$3")"; curl -sSfL --retry 5 --retry-all-errors --max-time 3600 -A "$1" "$2/$3" -o "$f" || { rm -f "$f"; exit 1; }' \
+                _ "$DR4_UA" "$DR4_CDN" {} "$dir"; do
+        if [ "$waited" -ge "${GAIA_DR4_DOWNLOAD_WAIT:-7200}" ]; then
+            warn "$qid: a download failed, still failing after $waited s of retries"; rm -rf "$dir"; return 1
+        fi
+        warn "$qid: a download failed; fetching the missing files again in $wait s"
+        sleep "$wait"
+        waited=$((waited + wait))
+        wait=$((wait * 2 > 900 ? 900 : wait * 2))
+    done
 
     # Size and md5 of every file, against the listing and ESA's manifest.
     intent="$WORK_DIR/intent/$qid.tsv"
