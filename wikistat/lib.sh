@@ -154,6 +154,24 @@ pc_one() {
     sleep "$PC_PAUSE"
 }
 
+# pc_pending_ledger <YYYY-MM> -> where a month's ledger rows wait between its append and the
+# ledger insert. A file here means the rows are in wikistat_pagecounts_old already.
+pc_pending_ledger() { printf '%s/pc-ledger-%s.tsv' "$WORK_DIR" "$1"; }
+
+# pc_flush_ledger <file> - inserts a pending ledger file, retrying, and removes it once it is in.
+pc_flush_ledger() {
+    local f="$1" attempt
+    for attempt in 1 2 3 4 5; do
+        if ch --query "INSERT INTO \`$DB\`.wikistat_pagecounts_old_files (hour, rows) FORMAT TSV" < "$f"; then
+            rm -f "$f"
+            return 0
+        fi
+        warn "$(basename "$f"): the ledger insert failed (attempt $attempt of 5)"
+        [ "$attempt" = 5 ] || sleep 300
+    done
+    return 1
+}
+
 # pc_month <YYYY-MM> - download the hours this month still owes, load them, record them.
 #
 # The whole month lands in one append rather than one an hour. A month is 40-65 GB on local
@@ -229,9 +247,42 @@ pc_month() {
     fi
     # Per-hour counts before the staging table goes, so the ledger records what each hour
     # actually contributed and a short hour is visible afterwards without the files.
-    ch_query "INSERT INTO \`$DB\`.wikistat_pagecounts_old_files (hour, rows)
-              SELECT time, count() FROM \`$DB\`.\`$staged\` GROUP BY time"
-    append_from_staging wikistat_pagecounts_old "$staged"
+    #
+    # Both steps are checked by hand. pc_backfill calls this function as `if pc_month`, and set -e
+    # does nothing inside a function called from an `if`: on 2026-12-08 the writer hit its memory
+    # limit (148.8 GiB, other loaders) during 2010-10's ledger insert, the error was printed and
+    # ignored, the 4,054,631,520 rows were appended with no ledger rows, and the next run would
+    # have loaded them all again. The ledger was rebuilt from the table by hand.
+    #
+    # So the ledger is computed first, into a file, while nothing has been committed; then the
+    # month is appended, which is one MOVE PARTITION and all-or-nothing; then the file goes into
+    # the ledger, a few hundred rows that need no memory to speak of. A failure before the
+    # append loads nothing. A ledger write that fails after it leaves the file behind, and the
+    # next run writes pending files before it computes a single to-do list - so the month cannot
+    # be taken for missing. (Undoing ledger rows with DELETE was tried and rejected: on
+    # 2026-12-08 a lightweight delete on this table sat in the mutation queue for minutes.)
+    local attempt=0 ledger
+    ledger="$(pc_pending_ledger "$ym")"
+    until ch_query "SELECT time, count() FROM \`$DB\`.\`$staged\` GROUP BY time ORDER BY time
+                    FORMAT TSV" > "$ledger.part" && [ -s "$ledger.part" ]; do
+        attempt=$((attempt + 1))
+        if [ "$attempt" -ge 3 ]; then
+            rm -f "$ledger.part"
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
+            rm -rf "$dir" "$list" "$todo"; warn "$ym: could not count the staged hours; nothing loaded"; return 1
+        fi
+        warn "$ym: counting the staged hours failed; retrying in 5 minutes"
+        sleep 300
+    done
+    if ! append_from_staging wikistat_pagecounts_old "$staged"; then
+        rm -f "$ledger.part"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
+        rm -rf "$dir" "$list" "$todo"; warn "$ym: the append failed; nothing loaded"; return 1
+    fi
+    mv "$ledger.part" "$ledger"
+    pc_flush_ledger "$ledger" \
+        || die "$ym is in wikistat_pagecounts_old but its ledger rows are not; they are in $ledger,
+     and the next run writes them before anything else. Do not delete that file."
     rm -rf "$dir" "$list" "$todo"
     log "$ym: $(printf "%'d" "$rows") rows from $n hour(s)"
 }
@@ -241,6 +292,14 @@ pc_backfill() {
     local ym months
     mkdir -p "$WORK_DIR"
     rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
+    # Months appended by an earlier run whose ledger rows did not make it in. Before any to-do
+    # list is computed, or those months would read as missing and be appended a second time.
+    local f
+    for f in "$WORK_DIR"/pc-ledger-*.tsv; do
+        [ -e "$f" ] || continue
+        log "$(basename "$f"): writing ledger rows an earlier run left pending"
+        pc_flush_ledger "$f" || die "could not write the pending ledger $f; not starting, or its month would be loaded twice"
+    done
     months="$WORK_DIR/pc-months"
     pc_months > "$months"
     [ -s "$months" ] || die "could not list $PC_BASE - the dumps host is not serving us"
