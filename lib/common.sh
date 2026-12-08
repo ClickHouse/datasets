@@ -536,13 +536,19 @@ compact_staging() {
 # Not free: MOVE PARTITION TO TABLE clones every file of every part (see replace_from_staging), so
 # compact_staging merges the staging table into one part first and the cost becomes one part's
 # worth of CopyObject calls rather than every part's.
+#
+# Every step is checked rather than left to set -e, because set -e does nothing inside a function
+# called from an `if` or `||` - and wikistat/pagecounts calls the whole month that way. There a
+# failed MOVE fell through to the DROP, deleting the month's rows while its ledger said loaded.
+# A failure now returns 1 and leaves the staging table, so nothing is lost and the caller decides.
 append_from_staging() {
-    local t="$1" s="${2:-$1_staging}" p
-    compact_staging "$s"
-    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
-                         WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1"); do
+    local t="$1" s="${2:-$1_staging}" p parts
+    compact_staging "$s" || return 1
+    parts="$(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                       WHERE database = '$DB' AND table = '$s' AND active ORDER BY 1")" || return 1
+    for p in $parts; do
         ch_query "ALTER TABLE \`$DB\`.\`$s\` MOVE PARTITION ID '$p' TO TABLE \`$DB\`.\`$t\`
-                  SETTINGS max_parts_to_move = 1000000"
+                  SETTINGS max_parts_to_move = 1000000" || return 1
     done
     ch_query "DROP TABLE \`$DB\`.\`$s\`"
 }
