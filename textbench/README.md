@@ -13,6 +13,15 @@ retries, timeouts, and a long tail of rare messages.
   corpus this size can be published at all.
 - Updates: static. One day, generated once.
 
+This is also the corpus of [SearchBench](https://github.com/serenedb/searchbench), SereneDB's
+benchmark of full-text search engines: its `lib/download-otel-logs` fetches these same 50 files,
+and its `otel_logs_50b` tier is all of them. Its ClickHouse queries run here once `otel_logs`
+is replaced with `textbench`. Its phrase queries (`matchPhrase`) give the right answer too, but
+this index stores no token positions (SearchBench declares `support_phrase_search = 1`), so it
+only narrows them to granules holding every word and the phrase is then checked against the
+bodies. Its schema also truncates `Timestamp` to seconds and drops `TimestampTime`; both are kept
+here at full precision.
+
 ## Tables
 
 | Table | Rows | Description |
