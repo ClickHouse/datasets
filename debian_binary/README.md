@@ -21,8 +21,8 @@ joins to the code it was built from.
 |---|---|---|
 | `debian_binary_files` | 12,257,400 | one row per tar member of every `.deb`, with `content` |
 | `debian_binary_packages` | 79,642 | one row per `.deb`, from the `Packages` index, with totals from the files |
-| `debian_binary_release_files` | | the same as `debian_binary_files`, for each of the eighteen stable releases |
-| `debian_binary_release_packages` | | the same as `debian_binary_packages`, with `release`, `release_version`, `release_date` |
+| `debian_binary_release_files` | 66,013,713 | the same as `debian_binary_files`, for each of the eighteen stable releases |
+| `debian_binary_release_packages` | 490,004 | the same as `debian_binary_packages`, with `release`, `release_version`, `release_date` |
 | `debian_binary_elf` and seven more | | every ELF object of sid and of the releases read apart - see [The ELF tables](#the-elf-tables) |
 
 As loaded on 2026-12-02: 9.78 million regular files, 1.84 million directories, 631 thousand
@@ -114,8 +114,37 @@ The old releases needed reading with care:
 - **Field names** in the 1990s indexes are any case (buzz writes `filename:`), and rex and bo keep
   the Debian revision in a field of its own (`Version: 1.9`, `Revision: 11`). The version stored is
   `1.9-11`, the way dpkg joined them.
+- **A path can be in a `.deb` twice.** potato's `maelstrom` and `xcontrib` list every entry of
+  their `data.tar` twice (`tar tv` shows it), so their 130 rows are there twice, as in the archive.
+  They are the only such `.deb`s in the eighteen releases; a uniqueness check on the key has to
+  allow for them.
 - buzz and rex name their `.deb`s by where they were on the 1996 FTP site (`Debian-1.1/...`);
   `filename` is the path they can be fetched at today.
+
+As loaded on 2026-12-06: 490,004 `.deb`s, 66,013,713 entries, 622 GiB of `.deb`s, 740 GiB on disk.
+Each release is larger than the one before: trixie has 148 times buzz's `.deb`s and nearly 300
+times its entries.
+
+| Release | Date | `.deb`s | Entries | `.deb` bytes |
+|---|---|---:|---:|---:|
+| 1.1 buzz | 1996-06-17 | 474 | 35,142 | 139.42 MiB |
+| 1.2 rex | 1996-12-12 | 738 | 60,392 | 230.65 MiB |
+| 1.3 bo | 1997-06-05 | 1,126 | 143,654 | 399.09 MiB |
+| 2.0 hamm | 1998-07-24 | 1,852 | 227,557 | 739.53 MiB |
+| 2.1 slink | 1999-03-09 | 2,664 | 289,143 | 1.10 GiB |
+| 2.2 potato | 2000-08-15 | 4,305 | 467,336 | 1.76 GiB |
+| 3.0 woody | 2002-07-19 | 8,747 | 1,047,029 | 4.14 GiB |
+| 3.1 sarge | 2005-06-06 | 15,657 | 1,863,694 | 8.67 GiB |
+| 4.0 etch | 2007-04-08 | 18,139 | 2,404,344 | 13.22 GiB |
+| 5.0 lenny | 2009-02-14 | 22,578 | 2,953,317 | 20.28 GiB |
+| 6.0 squeeze | 2011-02-06 | 28,623 | 3,594,371 | 33.41 GiB |
+| 7 wheezy | 2013-05-04 | 36,596 | 4,559,592 | 44.45 GiB |
+| 8 jessie | 2015-04-25 | 43,382 | 5,639,993 | 58.26 GiB |
+| 9 stretch | 2017-06-17 | 52,051 | 6,566,392 | 60.57 GiB |
+| 10 buster | 2019-07-06 | 58,369 | 7,904,615 | 71.93 GiB |
+| 11 bullseye | 2021-08-14 | 59,924 | 8,655,061 | 84.93 GiB |
+| 12 bookworm | 2023-06-10 | 64,861 | 9,310,992 | 97.20 GiB |
+| 13 trixie | 2025-08-09 | 69,918 | 10,291,089 | 120.64 GiB |
 
 A file unchanged between releases has the same `sha256` in each, so a diff between two releases
 is a join on `(path, sha256)`, and the ELF tables describe the releases' objects as well as sid's.
@@ -134,14 +163,14 @@ module (`.ko.xz`), decompressed.
 
 | Table | Rows | One row per |
 |---|---|---|
-| `debian_binary_elf` | 1,565,379 | ELF object, with the header, dynamic-linking and hardening facts as columns |
-| `debian_binary_elf_sections` | 151,615,641 | section header |
-| `debian_binary_elf_segments` | 1,327,686 | program header, with the sections inside it |
-| `debian_binary_elf_dynamic` | 3,431,168 | dynamic section entry |
-| `debian_binary_elf_symbols` | 528,270,061 | symbol of `.dynsym` or `.symtab`, with its size and GNU version |
-| `debian_binary_elf_notes` | 763,443 | ELF note: build IDs, ABI tags, GNU properties, USDT probes, ... |
-| `debian_binary_elf_dwarf_units` | 628,940 | DWARF compile unit: source file, directory, compiler and flags, language |
-| `debian_binary_archive_members` | 2,832,735 | member of a `.a`, or the payload of a `.ko.xz` |
+| `debian_binary_elf` | 8,042,502 | ELF object, with the header, dynamic-linking and hardening facts as columns |
+| `debian_binary_elf_sections` | 480,444,899 | section header |
+| `debian_binary_elf_segments` | 7,831,344 | program header, with the sections inside it |
+| `debian_binary_elf_dynamic` | 23,768,502 | dynamic section entry |
+| `debian_binary_elf_symbols` | 1,807,165,520 | symbol of `.dynsym` or `.symtab`, with its size and GNU version |
+| `debian_binary_elf_notes` | 3,459,109 | ELF note: build IDs, ABI tags, GNU properties, USDT probes, ... |
+| `debian_binary_elf_dwarf_units` | 3,671,550 | DWARF compile unit: source file, directory, compiler and flags, language |
+| `debian_binary_archive_members` | 12,136,940 | member of a `.a`, or the payload of a `.ko.xz` |
 
 **Keyed by content.** `sha256` is the SHA-256 of the object's bytes. For a file it equals
 `debian_binary_files.sha256`, and for an archive member or a decompressed module it equals
@@ -160,17 +189,18 @@ relocate. It applies a `.o` file's debug relocations itself, and knows how for o
 (not AMDGPU, RISC-V, LoongArch or PPC64, for example). Those objects are complete except in
 `debian_binary_elf_dwarf_units`.
 
-First build, 2026-12-03:
-- **Objects.** There are 1,565,379 distinct objects: 167,908 distinct ELF files, plus the members
-  of 24,200 distinct static libraries and of the kernel modules. Together they hold 528 million
-  symbols and 7.7 GiB on disk.
-- **DWARF.** 197,983 objects (12.6%) have DWARF that could not be relocated, almost all RISC-V and
+Rebuilt over sid and the eighteen releases, 2026-12-08:
+- **Objects.** There are 8,042,502 distinct objects: 1,350,748 distinct ELF files, plus the
+  members of 145,628 distinct static libraries and 28,626 kernel modules. Together they hold
+  1.81 billion symbols and 30.3 GiB on disk. (sid alone, on 2026-12-03, was 1,565,379 objects.)
+- **DWARF.** 485,524 objects (6.0%) have DWARF that could not be relocated, almost all RISC-V and
   AMDGPU `.o` files.
-- **Other errors.** 3,307 objects (0.21%) have some other error. 2,940 of them are Guile's
-  compiled `.go` files, which are ELF containers with a dynamic section of Guile's own design.
-- **Time.** Two objects ran out of their 300 seconds.
-- **Duration.** The pass took 2 h 6 min of parsing at eight chunks at a time, then 1 h 16 min to
-  compact and swap.
+- **Other errors.** 8,578 objects (0.11%) have some other error. 8,151 of them are Guile's
+  compiled `.go` files, which are ELF containers with a dynamic section of Guile's own design; 350
+  are LLVM `.note.llvm.cgmdinfo` notes that run past their section.
+- **Time.** 26 objects ran out of their 300 seconds.
+- **Duration.** About 10 h of parsing at eight chunks at a time, then 16 h to swap the eight
+  tables in: their parts are packed, one object each on R2, and still move at about 12 s apiece.
 
 ### Read without being trusted
 

@@ -33,9 +33,9 @@ latest; and the `.debian.tar.xz` carries a patch queue that exists nowhere else.
 | `debian_lines` | 6,261,193,611 | one row per line of every text file |
 | `debian_files` | 28,003,395 | one row per file, including those that did not become lines |
 | `debian_packages` | 43,892 | one row per source package **version**, from the `Sources` index |
-| `debian_release_lines` | | the same as `debian_lines`, for each of the eighteen stable releases |
-| `debian_release_files` | | the same as `debian_files`, per release |
-| `debian_release_packages` | | the same as `debian_packages`, with `release`, `release_version`, `release_date` |
+| `debian_release_lines` | 26,443,488,616 | the same as `debian_lines`, for each of the eighteen stable releases |
+| `debian_release_files` | 107,174,509 | the same as `debian_files`, per release |
+| `debian_release_packages` | 257,788 | the same as `debian_packages`, with `release`, `release_version`, `release_date` |
 
 Source packages, not binary ones. `src:gcc-15` is one row and produces a hundred and forty
 `.deb`s; `binary` lists their names. A binary package has no source in it — the source package
@@ -117,6 +117,30 @@ x.0 came out. Sort by the date; the versions do not sort.
   supported ones. Which host has a release is asked each run, so a release that moves to the
   archive is followed there.
 - **All components** each release had, as for sid.
+
+As loaded on 2026-12-07: 257,788 source package versions, 26.4 billion lines, 594 GiB of
+tarballs, 191 GiB on disk. trixie alone is 4.3 billion lines, 150 times buzz.
+
+| Release | Date | Source packages | Lines | Tarballs |
+|---|---|---:|---:|---:|
+| 1.1 buzz | 1996-06-17 | 416 | 28,814,776 | 234.65 MiB |
+| 1.2 rex | 1996-12-12 | 599 | 38,155,117 | 321.15 MiB |
+| 1.3 bo | 1997-06-05 | 890 | 56,677,664 | 524.57 MiB |
+| 2.0 hamm | 1998-07-24 | 1,376 | 88,193,265 | 911.29 MiB |
+| 2.1 slink | 1999-03-09 | 1,882 | 127,234,499 | 1.38 GiB |
+| 2.2 potato | 2000-08-15 | 2,964 | 164,628,503 | 1.99 GiB |
+| 3.0 woody | 2002-07-19 | 5,585 | 335,949,045 | 4.49 GiB |
+| 3.1 sarge | 2005-06-06 | 9,050 | 594,091,809 | 9.12 GiB |
+| 4.0 etch | 2007-04-08 | 10,552 | 776,059,697 | 12.96 GiB |
+| 5.0 lenny | 2009-02-14 | 12,518 | 987,592,774 | 18.73 GiB |
+| 6.0 squeeze | 2011-02-06 | 14,953 | 1,322,729,127 | 26.89 GiB |
+| 7 wheezy | 2013-05-04 | 17,575 | 1,969,062,813 | 38.89 GiB |
+| 8 jessie | 2015-04-25 | 21,007 | 2,309,017,687 | 48.01 GiB |
+| 9 stretch | 2017-06-17 | 25,263 | 2,623,295,316 | 61.65 GiB |
+| 10 buster | 2019-07-06 | 28,939 | 3,189,078,034 | 72.59 GiB |
+| 11 bullseye | 2021-08-14 | 31,355 | 3,555,309,172 | 86.62 GiB |
+| 12 bookworm | 2023-06-10 | 34,777 | 3,955,818,405 | 100.60 GiB |
+| 13 trixie | 2025-08-09 | 38,087 | 4,321,780,913 | 107.85 GiB |
 
 **Before hamm (1998) there is no `Sources` index.** buzz, rex and bo keep their source packages as
 files under `dists/<release>/<component>/source/<section>/`, and their index is rebuilt from the
