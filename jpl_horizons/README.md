@@ -54,6 +54,35 @@ would be worse than one that stops at the present.
 `jpl_horizons_spacecraft` keeps the true window, so you can see how much further Horizons would go —
 and `ephem_stop` being in the future is exactly that.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file jpl_horizons/queries/07_every_journey.sql > journeys.png
+clickhouse client --database datasets --queries-file jpl_horizons/queries/08_the_way_out.sql   > the_way_out.png
+```
+
+![every spacecraft trajectory inside 6 au, from above the ecliptic](images/journeys.png)
+
+Every trajectory in the table, out to 6 au, one colour per spacecraft. Only spacecraft are drawn,
+and the planets appear anyway. The rings at Venus, Earth and Mars are traced by everything that
+went there and stayed. Jupiter's ring, wobbling, is the Galileo and Juno orbiters looping around
+it. The long thin ellipse reaching out to Jupiter's distance is **Ulysses**, whose orbit stands
+nearly upright over the Sun's poles, so from above it is seen almost edge-on.
+
+![the whole span on a log scale, Pioneer 10 to Voyager 1](images/the_way_out.png)
+
+The same journeys on a logarithmic distance scale, with direction kept and distance replaced by
+log(1 + r / 0.5 au), so that Venus and Voyager 1 (173 au) fit on one canvas. The grey rings are
+1 au, Jupiter, Saturn, Uranus, Neptune and 100 au. The rays are the craft that have left the solar
+system: Pioneer 10 alone towards the top, and Pioneer 11, Voyager 1 and 2 and New Horizons
+together on the far side. Each ray bends where it met a giant planet. The colour is the date of
+the point, from deep blue in the 1960s to white now.
+
+Both pictures leave out the 17 entries whose names end in `(simulation)`. Horizons lists them among
+the spacecraft, but they are hypothetical impactors from planetary-defence exercises (2017 PDC,
+2021 PDC, TTX19 and so on), and their "trajectories" are scenario designs rather than anything that
+flew. Leave them out of anything that counts spacecraft.
+
 ## Notes
 
 - `time` is **TDB**, barycentric dynamical time, not UTC. Horizons works in it and converting would
