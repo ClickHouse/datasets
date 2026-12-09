@@ -20,7 +20,7 @@ decaying, stations reboosting, a constellation raising itself into its shell one
 
 | Table | Rows | Description |
 |---|---|---|
-| `celestrak_gp` | grows ~17 k/day | one element set for one object at one epoch: `mean_motion`, `eccentricity`, `inclination`, `bstar` and the rest of the SGP4 mean elements |
+| `celestrak_gp` | grows ~17 k/day | one element set for one object at one epoch: `mean_motion`, `eccentricity`, `inclination`, `bstar` and the rest of the SGP4 mean elements. Active satellites only (CelesTrak's `active` group); debris and spent stages are in `celestrak_satcat` alone |
 | `celestrak_satcat` | 70,813 | one object: `object_type`, `owner`, `launch_date`, `launch_site`, `decay_date`, `apogee`/`perigee`, radar cross-section |
 
 ## These are not positions
@@ -43,6 +43,43 @@ which has no such limit and no two-digit year either.
 
 This loader reads the JSON and always did. If you have code that parses TLE text, it is already
 incomplete and will get more so.
+
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file celestrak/queries/07_the_shells.sql              > shells.png
+clickhouse client --database datasets --queries-file celestrak/queries/08_from_above_the_pole.sql     > orbits.png
+clickhouse client --database datasets --queries-file celestrak/queries/09_climbing_into_the_shells.sql > climbing.png
+```
+
+![low Earth orbit: mean altitude against inclination](images/shells.png)
+
+Everything the catalog says is still up, at its mean altitude (200 km on the left to 1,500 km on the
+right) and its inclination (0 at the bottom to 105 degrees at the top). Payloads are white, rocket
+bodies orange and debris red. The bright white streaks are megaconstellation shells: Starlink at
+43, 53, 70 and 97.6 degrees, and OneWeb at 1,200 km and 87.9. The band slanting across the top is
+**sun-synchronous orbit**, where the inclination has to rise with altitude for the orbit to keep
+pace with the Sun. The red lines near 800 km are debris that has stayed close to where its parent
+broke up: the Fengyun-1C test at 98.6 degrees, and Cosmos 2251 and Iridium 33 at 74 and 86.4.
+This one reads `celestrak_satcat`, because `celestrak_gp` collects only CelesTrak's `active` group:
+working satellites, with essentially no debris or spent stages.
+
+![every active orbit, seen from above the North Pole](images/orbits.png)
+
+Every active satellite's orbit, drawn whole as an ellipse from its latest element set and seen
+from above the North Pole. The low-orbit swarm, nine in ten of these, is the white disc in the
+middle: at this scale 550 km is eleven pixels, and the orbits passing in front of the Earth
+cover it entirely. Further out are the navigation constellations' rosettes at about 20,000 km, the
+long Molniya and transfer ellipses, and the geostationary ring, which is one bright circle because
+everything in it shares one orbit.
+
+![satellites launched in the archive's window, climbing to their shells](images/climbing.png)
+
+The history that only this dataset has. Every satellite launched in or shortly before the
+archive's window is drawn as altitude against time from 2026-11-01, one line per object and one
+colour per launch. Starlink batches fan upward from 270–350 km to their shells at 450–475 km, one
+satellite at a time, on electric propulsion. Qianfan and Guowang climb higher and more slowly,
+above 800 km.
 
 ## Being a good citizen
 

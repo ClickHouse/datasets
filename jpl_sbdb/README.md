@@ -41,6 +41,37 @@ diameter has been measured for perhaps one body in ten and an albedo for fewer; 
 say "measured, and it is zero", which is the one thing none of them means. The monitor checks that
 no diameter is ever zero.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file jpl_sbdb/queries/07_the_solar_system_on_one_day.sql > belt.png
+clickhouse client --database datasets --queries-file jpl_sbdb/queries/08_kirkwood_gaps.sql               > kirkwood.png
+```
+
+![every asteroid on one day, from above the ecliptic](images/belt.png)
+
+Where every body in the table is on 2026-06-09, the date JPL fits 94% of these orbits at, solved
+from its six elements in SQL: Kepler's equation by twelve Newton steps in an `arrayFold`, then the
+rotation out of the orbital plane. Nothing in it is drawn on purpose except the Sun and the three
+grey circles (the orbits of Earth, Mars and Jupiter). The main belt is the blue ring. The **Trojans**
+are the two green swarms sixty degrees ahead of and behind Jupiter, which is how you can tell where
+Jupiter is without Jupiter being in the table. The **Hildas** are the yellow triangle around the
+belt's outer edge, held in 3:2 resonance with Jupiter, so they bunch at its corners. The
+**near-Earth objects** are red, and the bright knot among them sits where the Earth was that
+day: an NEO is found when it passes close to us, so a sky survey's catalogue is densest around the
+telescope.
+
+![the Kirkwood gaps: semi-major axis against inclination](images/kirkwood.png)
+
+Semi-major axis from 1.6 au (left) to 5.4 au (right), inclination from 0 to 35 degrees, as a log
+density. The dark vertical slots are the **Kirkwood gaps**, where an orbital period would be a
+simple fraction of Jupiter's. From the left they are 3:1 at 2.50 au, 5:2 at 2.82, 7:3 at 2.96, and
+2:1 at 3.27, which closes the belt. Beyond the belt the same resonances work the other way and
+*hold* bodies: the Hildas (3:2) are the faint column near 4 au, and the Trojans (1:1) are the one
+at the right edge. The bright blobs inside the belt are collisional families, the debris of one
+parent body still sharing its orbit. The Hungarias are the patch at upper left, too inclined to be
+part of the belt proper.
+
 ## Notes
 
 - `full_name` arrives space-padded in the source (`"     1 Ceres (A801 AA)"`) for fixed-width
