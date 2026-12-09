@@ -234,7 +234,6 @@ rpki	network,security
 rubygems	software,code
 rum_archive	network
 satellite_scenes	geo,science,images,climate
-searchbench	benchmark,logs,text,synthetic
 sec_edgar	finance,government,osint
 sec_financials	finance
 senate_lda	government,finance,osint
