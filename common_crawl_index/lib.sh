@@ -85,6 +85,9 @@ cci_transport() {
 # The instance role (datasets-commoncrawl-read) is refreshed by the CLI itself, and it is all
 # s3://commoncrawl needs. Called in this shell, before anything is forked, so workers inherit it.
 cci_prefer_instance_role() {
+    # The s3api calls (head-object, the ranged header read) retry inside the CLI; adaptive mode
+    # also slows the client down when the bucket answers SlowDown, which the default (3 tries) does not.
+    export AWS_RETRY_MODE="${AWS_RETRY_MODE:-adaptive}" AWS_MAX_ATTEMPTS="${AWS_MAX_ATTEMPTS:-10}"
     [ -n "${AWS_ACCESS_KEY_ID:-}" ] || return 0
     command -v aws >/dev/null 2>&1 || return 0
     if env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN -u AWS_CREDENTIAL_EXPIRATION -u AWS_PROFILE \
@@ -114,13 +117,24 @@ cci_get() {
         # A missing key is 4, as over HTTPS: CC-MAIN-2012 has no cc-index-table.paths.gz, and a 1
         # there stopped the whole index on 2026-12-04. The CLI only says so in its message:
         #     fatal error: An error occurred (404) when calling the HeadObject operation: Key ... does not exist
-        for attempt in 1 2 3 4 5; do
+        # A SlowDown (the bucket's 503) is waited out like the CDN's: with three workers the bucket
+        # answered it 104 times on 2026-12-08, and five tries 20-100 s apart lost whole units to it,
+        # three in a row ending the run. Up to ten tries, attempt^2 x 30 s apart (about 3 h in all);
+        # any other error keeps five.
+        local slow=0 other=0
+        for attempt in $(seq 1 15); do
             aws s3 cp --only-show-errors "$CCI_S3/${url#"$CCI_BASE"/}" "$out" 2> "$out.err" && { rm -f "$out.err"; return 0; }
             if grep -q 'An error occurred (404)' "$out.err"; then rm -f "$out" "$out.err"; return 4; fi
             cat "$out.err" >&2
-            sleep $((attempt * 20))
+            if grep -qE 'SLOW_DOWN|SlowDown|\(503\)' "$out.err"; then
+                slow=$((slow + 1)); [ "$slow" -le 10 ] || break
+                sleep $((slow * slow * 30))
+            else
+                other=$((other + 1)); [ "$other" -lt 5 ] || break
+                sleep $((other * 20))
+            fi
         done
-        rm -f "$out.err"
+        rm -f "$out" "$out.err"
         return 1
     fi
     for attempt in 1 2 3 4 5 6; do
