@@ -11,6 +11,7 @@
 #   GAIA_DR4_BATCH_BYTES=3e9       Parquet bytes per insert (default 3,000,000,000)
 #   GAIA_DR4_BLOCK_BYTES=805306368 uncompressed bytes per inserted block; under 1 GiB so parts stay packed
 #   GAIA_DR4_MAX_FAILURES=20       stop the run after this many failed batches
+#   GAIA_DR4_DOWNLOAD_WAIT=7200    seconds a batch keeps retrying a failing download before it fails
 #
 # The dr4_files ledger makes every run resume where the last one stopped. DR4 has its own lock, so
 # it loads alongside gaia/populate (DR3) rather than queueing behind it.
