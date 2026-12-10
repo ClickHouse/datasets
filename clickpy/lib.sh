@@ -146,6 +146,16 @@ cp_prepare() {
         ch_query "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING number_of_free_entries_in_pool_to_execute_mutation = 0, min_bytes_for_full_part_storage = 1073741824" \
             --lock_acquire_timeout 30 >/dev/null 2>&1 || warn "$t: could not change its settings now (busy); keeping what it has"
     done
+    # The raw table during the backfill: merges capped at 5 GiB, and no too-many-parts backpressure.
+    # A 70 GiB merge ran 11 h at 41% on 2026-12-04 and held every part a repair DELETE needed, so
+    # merges stay short until the load is done. With the cap, merges cannot keep up with the
+    # inserts on this CPU-starved writer, and on 2026-12-10 clickpy_pypi reached 3,003 active parts
+    # of 423 MiB on average: past parts_to_throw_insert, so every insert failed with TOO_MANY_PARTS,
+    # 164 units gave up over two days, and the load stood still. The limit only applies while the
+    # average part is under max_avg_part_size_for_too_many_parts (1 GiB); at 256 MiB it is off for
+    # parts this size. Both are for the backfill; lift the cap afterwards so merges consolidate.
+    ch_query "ALTER TABLE \`$DB\`.clickpy_pypi MODIFY SETTING max_bytes_to_merge_at_max_space_in_pool = 5368709120, max_avg_part_size_for_too_many_parts = 268435456" \
+        --lock_acquire_timeout 30 >/dev/null 2>&1 || warn "clickpy_pypi: could not set the backfill merge settings now (busy)"
     # Merged-away parts are kept for a day collection-wide (old_parts_lifetime in writer.yaml) so a
     # reader's day-old part list never names a part that is gone. While the backfill runs nothing
     # here is published, and the day is what made inserts crawl: on 2026-12-02 clickpy_pypi held
