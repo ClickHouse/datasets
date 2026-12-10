@@ -118,10 +118,21 @@ pc_one() {
     [ -e "$(pc_blocked_mark)" ] && return 1
     dir="$WORK_DIR/pc-$ym"; mkdir -p "$dir"
     [ -s "$dir/$name" ] && return 0
+    local net
     for attempt in 1 2; do
-        code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
-                --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
-                -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
+        # HTTP 000 is no answer at all - DNS, a refused or reset connection - and curl's --retry
+        # does not cover most of those. On 2026-12-10 a few seconds of it failed 50 hours in a
+        # row in 3 seconds, tripped PC_MAX_FAILS, and the run sat dead for 16 hours with
+        # Wikimedia serving normally. So a 000 waits a minute and tries again, up to five times,
+        # before it counts towards the stop; a source that really refuses still stops the run.
+        for net in 0 1 2 3 4 5; do
+            code="$(curl -sS --max-time 1800 --retry 3 --retry-delay 10 \
+                    --speed-limit 10000 --speed-time 300 -w '%{http_code}' \
+                    -A "$PC_UA" -o "$dir/$name.part" "$PC_BASE/${ym%%-*}/$ym/$name" 2>/dev/null)" || code="${code:-000}"
+            [ "$code" = 000 ] && [ "$net" -lt 5 ] || break
+            rm -f "$dir/$name.part"
+            sleep 60
+        done
         if [ "$code" != "200" ]; then
             rm -f "$dir/$name.part"
             warn "$name: HTTP $code"
@@ -260,11 +271,25 @@ pc_month() {
     # Every other loader here reads local files through `ch_insert_local` for this reason.
     local insert_args=(--max_threads "${PC_THREADS:-8}" --input_format_allow_errors_ratio 0.001)
     CH_INSERT_ARGS=(--max_insert_threads "${PC_THREADS:-8}")
-    if ! ch_insert_local "$staged" "$(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")" \
-                         "${insert_args[@]}"; then
-        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
-        rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed"; return 1
-    fi
+    # Retried, from the files already on disk. The writer's memory is shared with every other
+    # loader, and on 2026-12-09 2011-04's insert hit the 148 GiB limit after four and a half
+    # hours of downloading - and the month was thrown away, files and all, to be fetched again
+    # on the next run. A partial insert is cleared by recreating the staging table.
+    local load_try
+    for load_try in 1 2 3; do
+        if ch_insert_local "$staged" "$(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")" \
+                           "${insert_args[@]}"; then
+            break
+        fi
+        if [ "$load_try" = 3 ]; then
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
+            rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed three times"; return 1
+        fi
+        warn "$ym: the load failed (attempt $load_try of 3); retrying in 5 minutes from the same files"
+        sleep 300
+        staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")" || {
+            rm -rf "$dir" "$list" "$todo"; warn "$ym: could not recreate the staging table"; return 1; }
+    done
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staged\`")"
     if [ "${rows:-0}" -eq 0 ]; then
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
