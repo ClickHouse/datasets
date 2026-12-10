@@ -222,6 +222,31 @@ pc_month() {
     n="$(find "$dir" -name 'pagecounts-*.gz' -type f | wc -l)"
     [ "$n" -gt 0 ] || { rm -rf "$dir" "$list" "$todo"; warn "$ym: nothing downloaded"; return 1; }
 
+    # Hours the source has but that hold nothing: valid 47-byte gzips of zero lines, from when
+    # the counters were down - 23 in 2008-03, 28 from 2010-06-16 16:00. Without a ledger row
+    # every run downloaded them again and failed the month on "No data to insert", and two such
+    # months in a row would trip pc_backfill's two-failures stop. They go into the ledger with
+    # rows = 0, so they are done and the gap is visible in a query, and the rest of the month
+    # loads as usual. Safe to record before the append: they have no rows to duplicate.
+    local f empty="$WORK_DIR/pc-$ym.empty"
+    : > "$empty"
+    for f in "$dir"/pagecounts-*.gz; do
+        [ -n "$(gzip -dc "$f" 2>/dev/null | head -c 1)" ] && continue
+        f="$(basename "$f" .gz)"; f="${f#pagecounts-}"   # YYYYMMDD-HHMMSS
+        printf '%s-%s-%s %s:%s:%s\t0\n' "${f:0:4}" "${f:4:2}" "${f:6:2}" "${f:9:2}" "${f:11:2}" "${f:13:2}" >> "$empty"
+        rm -f "$dir/pagecounts-$f.gz"
+    done
+    if [ -s "$empty" ]; then
+        n="$(grep -c . "$empty")"
+        pc_flush_ledger "$empty" || { rm -rf "$dir" "$list" "$todo" "$empty"; warn "$ym: could not record the empty hours"; return 1; }
+        log "$ym: $n hour(s) are empty at source; recorded with 0 rows"
+    fi
+    rm -f "$empty"
+    n="$(find "$dir" -name 'pagecounts-*.gz' -type f | wc -l)"
+    if [ "$n" -eq 0 ]; then
+        rm -rf "$dir" "$list" "$todo"; log "$ym: nothing but empty hours left to load"; return 0
+    fi
+
     staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")"
     # clickhouse-local reads the files, not the server. `/home/ubuntu` is 0750 and the server
     # runs as `clickhouse`, so a server-side `file('/home/ubuntu/datasets/.state/...')` cannot
