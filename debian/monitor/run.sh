@@ -101,7 +101,10 @@ assert_query "the file inventory matches the lines, release by release" "
         SELECT release, sum(lines) AS n FROM \`$DB\`.debian_release_packages GROUP BY release) AS p
     USING (release)
     WHERE f.n != p.n"
-# Some tarballs the old indexes list are gone from the archive (bo: maelstrom, kaffe).
+# Some tarballs the old indexes list are gone from archive.debian.org: bo's maelstrom, and 67 of
+# potato's packages (134 of their 140 files answer 404, checked 2026-12-09). Those are allowed by
+# name. Anything else read as nothing is refetched by every run (debian_release_topup), so more
+# than a handful left over means a reader or the network is failing.
 assert_query "nearly every source package of every release was read" "
-    SELECT max(c) < 50 FROM (
-        SELECT countIf(files = 0) AS c FROM \`$DB\`.debian_release_packages GROUP BY release)"
+    SELECT max(c - multiIf(release = 'potato', 67, release = 'bo', 1, 0)) < 20 FROM (
+        SELECT release, countIf(files = 0) AS c FROM \`$DB\`.debian_release_packages GROUP BY release)"
