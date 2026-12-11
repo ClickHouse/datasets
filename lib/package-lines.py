@@ -28,6 +28,7 @@ expansion. A line of code is what is between the terminators.
 import argparse
 import bz2
 import shutil
+import subprocess
 import tempfile
 import threading
 import gzip
@@ -206,9 +207,77 @@ def strip(path, n):
 # failed that way before it was noticed, all of them .tar.bz2, and Debian ships 1,722 of those.
 # bz2.BZ2File, gzip.GzipFile and lzma.LZMAFile all handle multi-stream correctly and all read
 # forward-only, so the archive still never lands anywhere.
+class _Prefixed:
+    """A forward-only reader that returns `head` before the rest of `f` - for a sniffed stream."""
+
+    def __init__(self, head, f):
+        self.head, self.f = head, f
+
+    def read(self, n=-1):
+        if not self.head:
+            return self.f.read(n)
+        if n is None or n < 0:
+            out, self.head = self.head + self.f.read(), b""
+            return out
+        out, self.head = self.head[:n], self.head[n:]
+        if len(out) < n:
+            out += self.f.read(n - len(out))
+        return out
+
+
+class _Lzw:
+    """`compress` (.Z) data, decompressed by gzip(1) in a pipe, still forward-only.
+
+    Python has no LZW decoder, and the 1990s archive ships .Z data under a .gz name: potato's
+    nslint, pcal and satan tarballs are `compress'd data 16 bits` called .orig.tar.gz, with the
+    index's MD5. GNU gzip reads both formats, which is why nobody noticed, and why it is the tool.
+    """
+
+    def __init__(self, head, f):
+        self.p = subprocess.Popen(["gzip", "-dc"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.error = None
+
+        def feed():
+            try:
+                self.p.stdin.write(head)
+                while True:
+                    b = f.read(1 << 20)
+                    if not b:
+                        break
+                    self.p.stdin.write(b)
+            except Exception as e:                   # noqa: BLE001 - surfaced on the last read
+                self.error = e
+            finally:
+                try:
+                    self.p.stdin.close()
+                except OSError:
+                    pass
+
+        self.t = threading.Thread(target=feed, daemon=True)
+        self.t.start()
+
+    def read(self, n=-1):
+        b = self.p.stdout.read(n)
+        if not b:
+            self.t.join()
+            rc = self.p.wait()
+            if self.error or rc != 0:
+                raise OSError("gzip -dc of LZW data failed (exit %s): %s" % (rc, self.error))
+        return b
+
+
+def _gunzip(f):
+    """gzip, or LZW under a gzip name - told apart by the magic, without seeking."""
+    head = f.read(2)
+    if head == b"\x1f\x9d":
+        return _Lzw(head, f)
+    return gzip.GzipFile(fileobj=_Prefixed(head, f))
+
+
 DECOMPRESSORS = {
-    "gz": lambda f: gzip.GzipFile(fileobj=f),
-    "tgz": lambda f: gzip.GzipFile(fileobj=f),
+    "gz": _gunzip,
+    "tgz": _gunzip,
+    "z": lambda f: _Lzw(b"", f),
     "bz2": lambda f: bz2.BZ2File(f),
     "xz": lambda f: lzma.LZMAFile(f),
     "lzma": lambda f: lzma.LZMAFile(f),
