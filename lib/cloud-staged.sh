@@ -141,12 +141,18 @@ cs_load_unit() {
     ch_query "DROP TABLE IF EXISTS \`$CS_WORK_DB\`.\`$stage\`"
 }
 
+# Most failures are the writer's memory limit, which other loads hold for an hour or more at a
+# time; four attempts over 12 minutes gave up 43 github_files units in three days. Eight attempts
+# backing off 5, 10, ... 30 minutes span about two and a quarter hours. A retry after a failed
+# insert reuses the verified stage, so it costs no new copy.
 cs_load_unit_retrying() {
-    local n
-    for n in 1 2 3 4; do
+    local n max="${CS_ATTEMPTS:-8}" pause
+    for (( n = 1; n <= max; n++ )); do
         cs_load_unit "$@" && return 0
-        warn "$CS_DST unit $1: attempt $n failed; retrying in $(( n * 120 )) s"
-        sleep $(( n * 120 ))
+        [ "$n" -lt "$max" ] || break
+        pause=$(( n * 300 > 1800 ? 1800 : n * 300 ))
+        warn "$CS_DST unit $1: attempt $n failed; retrying in $pause s"
+        sleep "$pause"
     done
     return 1
 }
@@ -167,7 +173,7 @@ cs_run_units() {
         ( t0=$SECONDS
           cs_load_unit_retrying "u$i" "$part" "$lo" "$hi" "$rows" \
             && log "$CS_DST unit u$i/$n_total done: $(printf "%'d" "$rows") rows in $(( SECONDS - t0 )) s" \
-            || warn "$CS_DST unit u$i: gave up after four attempts" ) </dev/null &
+            || warn "$CS_DST unit u$i: gave up after ${CS_ATTEMPTS:-8} attempts; a re-run retries it" ) </dev/null &
     done
     wait
     n_done="$(find "$STATE_DIR/units.done.d" -type f 2>/dev/null | wc -l)"
