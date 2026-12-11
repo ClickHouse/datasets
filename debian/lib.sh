@@ -364,6 +364,116 @@ debian_release_chunk() {
     log "$rel $id: $(printf "%'d" "$L") lines; $(ls "$pin/done" | wc -l) of $(ls "$pin/chunks" | wc -l) chunks done"
 }
 
+# debian_release_topup <release> <version> <date> <mirror> <pin>
+# A release whose index is unchanged is not reloaded - but some of its packages may have been read
+# as nothing: a connection reset mid-tarball ("nothing of it written; the next run refetches it"),
+# or, before lib/package-lines.py learned LZW, a .Z tarball under a .gz name (nslint, pcal, satan,
+# xbl, libopenusb ...). For a release, "the next run" never came: its fingerprint matched and it
+# was skipped. So an unchanged release refetches exactly the packages that have no rows, and adds
+# what they yield to the live partitions. Packages whose tarballs are gone from the archive (most
+# of potato's) 404 again, which costs a request each.
+#
+# Which packages: files = 0 in the package table AND no rows of their own in the lines or files
+# table - so a run that died after moving rows but before the package table was rebuilt does not
+# fetch them twice; the rebuild at the end counts from the live files table and catches up.
+debian_release_topup() {
+    local rel="$1" ver="$2" date="$3" mirror="$4" pin="$5"
+    local w="$WORK_DIR/release-$rel-topup"
+    local cl="debian_release_lines_topup_$rel" cf="debian_release_files_topup_$rel"
+    local sp="debian_release_packages_topup_$rel" n L F attempt
+    rm -rf "$w"; mkdir -p "$w"
+    ch_query "SELECT package, version FROM \`$DB\`.debian_release_packages
+              WHERE release = '$rel' AND files = 0
+                AND (package, version) NOT IN (SELECT package, version FROM \`$DB\`.debian_release_files
+                                               WHERE release = '$rel')
+                AND (package, version) NOT IN (SELECT DISTINCT package, version FROM \`$DB\`.debian_release_lines
+                                               WHERE release = '$rel')
+              FORMAT TSV" > "$w/keys.tsv"
+    python3 -I -c "
+import json, sys
+keys = set(tuple(l.rstrip('\n').split('\t')) for l in open(sys.argv[1], encoding='utf-8') if l.strip())
+with open(sys.argv[3], 'w', encoding='utf-8') as out:
+    for line in open(sys.argv[2], encoding='utf-8'):
+        d = json.loads(line)
+        if (d['package'], d['version']) in keys:
+            out.write(line)
+" "$w/keys.tsv" "$pin/manifest.jsonl" "$w/manifest.jsonl"
+    n="$(grep -c . "$w/manifest.jsonl" || true)"
+    if [ "${n:-0}" = 0 ]; then
+        debian_release_topup_packages "$rel"
+        rm -rf "$w"; return 0
+    fi
+    log "$rel: refetching $n source package(s) that were read as nothing"
+    DEB_JOBS="$DEB_RELEASE_JOBS" DEB_MIRROR="$mirror" DEB_ROW_RELEASE="$rel" \
+        python3 "$DATASET_DIR/fetch.py" --manifest "$w/manifest.jsonl" \
+        --lines "$w/lines.jsonl" --files "$w/files.jsonl" --jobs "$DEB_RELEASE_JOBS" \
+        || die "$rel: the top-up fetch failed"
+    L="$(grep -c . "$w/lines.jsonl" 2>/dev/null || true)"; L="${L:-0}"
+    F="$(grep -c . "$w/files.jsonl" 2>/dev/null || true)"; F="${F:-0}"
+    if [ "$F" != 0 ]; then
+        for attempt in 1 2 3; do
+            create_staging debian_release_lines "$cl" >/dev/null
+            create_staging debian_release_files "$cf" >/dev/null
+            if ch_insert_file "$cl" "$w/lines.jsonl" JSONEachRow \
+                   && ch_insert_file "$cf" "$w/files.jsonl" JSONEachRow \
+                   && [ "$(table_rows "$cl")" = "$L" ] && [ "$(table_rows "$cf")" = "$F" ]; then
+                break
+            fi
+            warn "$rel top-up: insert attempt $attempt did not stage $L lines and $F files"
+            [ "$attempt" -lt 3 ] || die "$rel top-up: three failed inserts"
+            sleep 60
+        done
+        # Lines first: the files are what the selection above treats as "read", so a run that
+        # dies between the two moves refetches nothing and the monitor's lines-vs-files check
+        # says so.
+        debian_release_move "$cl" debian_release_lines
+        debian_release_move "$cf" debian_release_files
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cl\`"
+        ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$cf\`"
+    fi
+    log "$rel top-up: $(printf "%'d" "$L") lines in $(printf "%'d" "$F") files from $n package(s)"
+    debian_release_topup_packages "$rel"
+    rm -rf "$w"
+}
+
+# debian_release_topup_packages <release>
+# Recounts, from the live files table, the packages of a release that say files = 0 but have files,
+# and swaps the release's package partition for the corrected one. Nothing to do: nothing changes.
+debian_release_topup_packages() {
+    local rel="$1" sp="debian_release_packages_topup_$1" stale p
+    stale="$(ch_query "SELECT count() FROM \`$DB\`.debian_release_packages
+                       WHERE release = '$rel' AND files = 0
+                         AND (package, version) IN (SELECT package, version FROM \`$DB\`.debian_release_files
+                                                    WHERE release = '$rel')")"
+    [ "${stale:-0}" != 0 ] || return 0
+    create_staging debian_release_packages "$sp" >/dev/null
+    ch_query "INSERT INTO \`$DB\`.\`$sp\`
+        SELECT p.* REPLACE (if(t.package != '', t.n_files, p.files) AS files,
+                            if(t.package != '', t.n_text, p.text_files) AS text_files,
+                            if(t.package != '', t.n_lines, p.lines) AS lines,
+                            if(t.package != '', t.n_bytes, p.bytes) AS bytes)
+        FROM \`$DB\`.debian_release_packages AS p
+        LEFT JOIN (
+            SELECT package, version, toUInt32(count()) AS n_files, toUInt32(countIf(skipped = '')) AS n_text,
+                   sum(lines) AS n_lines, sum(size) AS n_bytes
+            FROM \`$DB\`.debian_release_files
+            WHERE release = '$rel'
+              AND (package, version) IN (SELECT package, version FROM \`$DB\`.debian_release_packages
+                                         WHERE release = '$rel' AND files = 0)
+            GROUP BY package, version
+        ) AS t ON t.package = p.package AND t.version = p.version
+        WHERE p.release = '$rel'"
+    [ "$(ch_query "SELECT count() FROM \`$DB\`.\`$sp\`")" = \
+      "$(ch_query "SELECT count() FROM \`$DB\`.debian_release_packages WHERE release = '$rel'")" ] \
+        || die "$rel top-up: the recounted package table does not have the release's packages"
+    for p in $(ch_query "SELECT DISTINCT partition_id FROM system.parts
+                         WHERE database = '$DB' AND table = '$sp' AND active"); do
+        ch_query "ALTER TABLE \`$DB\`.debian_release_packages REPLACE PARTITION ID '$p' FROM \`$DB\`.\`$sp\`"
+    done
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$sp\`"
+    log "$rel top-up: $stale package(s) recounted"
+}
+
 # debian_release_load <codename> <version> <date> <mirror>
 debian_release_load() {
     local rel="$1" ver="$2" date="$3" mirror="$4"
@@ -395,7 +505,8 @@ debian_release_load() {
         live="$(ch_query "SELECT ifNull(groupBitXor(cityHash64(package, version)), 0)
                           FROM \`$DB\`.debian_release_packages WHERE release = '$rel'")"
         if [ "$(debian_fingerprint "$pin/manifest.jsonl")" = "$live" ] && [ "${DEB_FORCE:-0}" != 1 ]; then
-            log "$rel is unchanged since it was loaded; nothing to do"
+            log "$rel is unchanged since it was loaded"
+            debian_release_topup "$rel" "$ver" "$date" "$mirror" "$pin"
             rm -rf "$pin"
             return 0
         fi
