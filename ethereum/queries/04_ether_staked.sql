@@ -14,4 +14,6 @@ FROM ethereum_traces
 WHERE to_address = '0x00000000219ab540356cbb839cbe05303d7705fa'
   AND trace_type = 'call' AND value > 0 AND status = 1
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'eth';

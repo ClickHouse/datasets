@@ -2,4 +2,6 @@
 SELECT toStartOfYear(snapshot_date) AS year, policy_general, count() AS networks
 FROM peeringdb_networks
 WHERE toDayOfYear(snapshot_date) = 1 AND policy_general != ''
-GROUP BY year, policy_general ORDER BY year, networks DESC;
+GROUP BY year, policy_general ORDER BY year, networks DESC
+FORMAT Chart
+SETTINGS chart_series = 'policy_general';

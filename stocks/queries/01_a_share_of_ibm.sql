@@ -5,9 +5,10 @@
 SELECT
     toYear(date) AS year,
     round(avg(price), 2) AS avg_price,
-    max(high) AS peak,
-    bar(avg(price), 0, 400, 60) AS chart
+    max(high) AS peak
 FROM stocks_daily
 WHERE symbol = 'IBM'
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'avg_price';

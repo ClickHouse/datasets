@@ -15,4 +15,6 @@ SELECT
 FROM frb_observations
 WHERE series = 'RIFSPFF_N.B' AND value IS NOT NULL
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'low, mean, high';

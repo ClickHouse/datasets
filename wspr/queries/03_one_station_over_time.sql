@@ -8,4 +8,6 @@ SELECT toStartOfMonth(time) AS month,
 FROM wspr_spots
 WHERE band = 14 AND tx_sign = 'K1JT'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'spots';

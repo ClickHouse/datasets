@@ -563,13 +563,14 @@ class Runner {
          `FORMAT PNG` means a 600x600 canvas receiving 25 pixels - a black square.
 
      Deciding it needs the SQL lexer, so it is async, and it falls back to "yes, explicit", the
-     direction that adds nothing to a request it cannot reason about. */
-  async hasOwnFormat() {
-    try { return !!(await Play.detectExplicitFormatClause(this.sql)); }
-    catch (e) { return true; }
+     direction that adds nothing to a request it cannot reason about. The answer is the name of
+     the format, or '' when the query names one that could not be read, or null. */
+  async ownFormat() {
+    try { const clause = await Play.detectExplicitFormatClause(this.sql); return clause ? clause.name : null; }
+    catch (e) { return ''; }
   }
 
-  url(plain) {
+  url(plain, format) {
     /* `framing_output_format=None` is pinned rather than omitted, as Play does: a framing default
        set server-side would otherwise wrap the response and the line parser below would not
        recognise it. The query cache makes the second visitor's page load free; it cannot be
@@ -601,6 +602,12 @@ class Runner {
        producing in server-sent events, so progress packets arrive alongside the payload. Read
        plainly, a Pretty table or a PNG is an opaque body that reports nothing until it ends. */
     params.set('framing_output_format', 'EventStream');
+    /* `FORMAT Chart` draws an SVG of a fixed size in pixels, 800 wide unless asked otherwise.
+       Ask for the width of the result, as Play does, so that the text in the picture is drawn at
+       the size of the page's text rather than scaled. A query that sets `chart_image_width` in
+       its own SETTINGS overrides this. */
+    if (format && Play.formatIs(format, 'Chart'))
+      params.set('chart_image_width', Play.chartImageWidth(this.result));
     return CH + '/?' + params;
   }
 
@@ -702,7 +709,8 @@ class Runner {
        Set per run rather than once, because `resetPagination` clears the page on every sort and
        filter - without this a sorted billion-row table would go back to streaming in full. Not
        set at all for a query that named its own format: there the rows ARE the output. */
-    const plain = await this.hasOwnFormat();
+    const own = await this.ownFormat();
+    const plain = own !== null;
     /* A size already set is the reader's own choice - "Per page" sets it and re-runs - so it is
        taken as the new default rather than overwritten. Read BEFORE the shape is dropped below,
        so that an edited query changes WHICH rows are shown and not how many of them. */
@@ -723,7 +731,7 @@ class Runner {
     this.progress.start();
 
     try {
-      const response = await fetch(this.url(plain),
+      const response = await fetch(this.url(plain, own),
                                    { method: 'POST', body: this.sql, signal: ctl.signal });
 
       /* A query that fails before producing output has a plain-text body and a non-200 status. */
@@ -742,7 +750,10 @@ class Runner {
       if (!Play.formatIs(format, FORMAT)) {
         const bytes = await this.readFramed(response, el);
         if (bytes === null) return;                       // cancelled, or the query failed
-        const mime = Play.imageMimeForFormat(format) || Play.imageMimeFromBytes(bytes.subarray(0, 16));
+        /* The content type of the output format, not its name: `FORMAT Chart` is an SVG, or a
+           text with `chart_output = 'unicode'`, and the server says which. */
+        const mime = Play.imageMimeOfResponse(format, response.headers.get('X-ClickHouse-Format-Content-Type'))
+                     || Play.imageMimeFromBytes(bytes.subarray(0, 16));
         const ext = mime ? null : binaryExtension(format, bytes);
         if (mime) {
           el.renderImage(new Blob([bytes], { type: mime }));

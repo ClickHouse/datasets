@@ -17,4 +17,6 @@ FROM (
     GROUP BY event_user_text
 )
 GROUP BY cohort
-ORDER BY cohort;
+ORDER BY cohort
+FORMAT Chart
+SETTINGS chart_y = 'median_days_active';

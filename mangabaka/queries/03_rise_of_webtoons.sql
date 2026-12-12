@@ -13,4 +13,6 @@ SELECT
 FROM mangabaka_series
 WHERE state = 'active' AND year BETWEEN 1990 AND toYear(today()) - 1
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'manga, manhwa, manhua, novels, oel';

@@ -12,9 +12,10 @@ SELECT
     countIf(cvss_severity = 'CRITICAL') AS critical,
     countIf(cvss_severity = 'HIGH') AS high,
     round(avg(cvss_score), 2) AS avg_score,
-    uniqExact(assigner_short_name) AS assigning_cnas,
-    bar(count(), 0, max(count()) OVER (), 40) AS growth
+    uniqExact(assigner_short_name) AS assigning_cnas
 FROM cve
 WHERE state = 'PUBLISHED' AND date_published > '1990-01-01'
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'cves, critical, high';

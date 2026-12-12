@@ -41,6 +41,8 @@ if [ "$named" -eq 0 ]; then
     mapfile -t datasets < <(cd "$REPO_ROOT" && for d in */; do d="${d%/}"; ls "$d"/*.sql >/dev/null 2>&1 && echo "$d"; done)
 fi
 
+VERIFY_BINARY="${VERIFY_BINARY:-$([ -x /usr/local/bin/clickhouse-reader ] && echo /usr/local/bin/clickhouse-reader || echo clickhouse)}"
+
 root="${TMPDIR:-/tmp}/datasets-verify.$$"
 mkdir -p "$root"
 [ "$keep" = 1 ] || trap 'rm -rf "$root"' EXIT
@@ -61,7 +63,10 @@ for ds in "${datasets[@]}"; do
     # reached 100 GB on 2026-11-16 and the kernel started killing the loaders around it. A query
     # that cannot answer within the cap is a query the collection should not be offering as an
     # example, so failing it here is the right answer rather than a false alarm.
-    local_ch() { clickhouse local --path "$dir/db" \
+    #
+    # The reader's binary when there is one, because the examples are written for the reader:
+    # `FORMAT Chart` exists only in builds from 2026-12 on, newer than the one the loaders use.
+    local_ch() { "$VERIFY_BINARY" local --path "$dir/db" \
         --max_memory_usage "${VERIFY_MAX_MEMORY:-32000000000}" \
         --max_bytes_before_external_group_by "${VERIFY_SPILL:-16000000000}" \
         --max_bytes_before_external_sort "${VERIFY_SPILL:-16000000000}" "$@"; }

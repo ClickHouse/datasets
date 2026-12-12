@@ -13,4 +13,6 @@ FROM spot_prices
 WHERE cloud = 'aws' AND region = 'us-east-1' AND instance_type = 'c3.2xlarge'
   AND product = 'Linux/UNIX' AND observation = 'event'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'avg_price, min_price';

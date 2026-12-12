@@ -12,3 +12,5 @@ FROM datasets.msha_mines_prod_yearly
 WHERE c_m_ind = 'C' AND calendar_yr < toYear(today())
 GROUP BY year
 ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'million_tons, million_hours';

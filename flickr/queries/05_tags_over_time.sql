@@ -9,4 +9,6 @@ SELECT toStartOfYear(datetaken) AS year,
 FROM flickr_photos
 WHERE datetaken BETWEEN '2000-01-01' AND now()
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'sunset, selfie, snow';

@@ -6,8 +6,7 @@ SELECT
     month,
     count() AS home_sales,
     countIf(houses > 0) AS with_a_house,
-    countIf(flats > 0) AS with_a_flat,
-    bar(home_sales, 0, 100000, 50) AS chart
+    countIf(flats > 0) AS with_a_flat
 FROM
 (
     SELECT
@@ -20,4 +19,5 @@ FROM
     HAVING houses + flats > 0
 )
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

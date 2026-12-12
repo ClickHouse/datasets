@@ -17,4 +17,6 @@ SELECT
     round(sum(bandwidth) / consensuses / 1000) AS weight_mb_s
 FROM tor_consensus_entries
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'relays, exits, guards';

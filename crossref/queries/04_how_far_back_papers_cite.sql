@@ -1,8 +1,7 @@
 -- The age of what gets cited. The long tail matters: a reference list is not only last year's work.
 SELECT
     age_years,
-    count() AS references,
-    bar(count(), 0, max(count()) OVER (), 60) AS chart
+    count() AS references
 FROM (
     SELECT toYear(w.published) - r.year AS age_years
     FROM crossref_references AS r
@@ -11,4 +10,6 @@ FROM (
 )
 WHERE age_years BETWEEN 0 AND 60
 GROUP BY age_years
-ORDER BY age_years;
+ORDER BY age_years
+FORMAT Chart
+SETTINGS chart_type = 'bar';

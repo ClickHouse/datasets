@@ -17,4 +17,6 @@ FROM
     GROUP BY month, series
 )
 WHERE share >= 0.01
-ORDER BY month, series;
+ORDER BY month, series
+FORMAT Chart
+SETTINGS chart_y = 'share';

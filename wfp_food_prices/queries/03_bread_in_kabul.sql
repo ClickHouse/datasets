@@ -7,9 +7,10 @@
 SELECT
     date,
     price AS afn_per_kg,
-    usd_price AS usd_per_kg,
-    bar(usd_price, 0, 1, 30) AS usd
+    usd_price AS usd_per_kg
 FROM wfp_food_prices
 WHERE country_iso3 = 'AFG' AND market = 'Kabul' AND commodity = 'Bread'
   AND price_type = 'Retail' AND date >= '2019-01-01'
-ORDER BY date;
+ORDER BY date
+FORMAT Chart
+SETTINGS chart_y = 'usd_per_kg';

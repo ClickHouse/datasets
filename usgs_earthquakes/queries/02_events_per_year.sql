@@ -4,9 +4,10 @@ SELECT
     toYear(time) AS year,
     count() AS events,
     countIf(mag >= 5) AS m5_plus,
-    countIf(mag >= 7) AS m7_plus,
-    bar(count(), 0, max(count()) OVER (), 60) AS chart
+    countIf(mag >= 7) AS m7_plus
 FROM usgs_earthquakes
 WHERE year BETWEEN 1900 AND toYear(now())
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'events';

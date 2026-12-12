@@ -4,9 +4,10 @@
 SELECT
     year,
     count() AS albums,
-    uniqExact(type) AS kinds,
-    bar(count(), 0, 2000000, 50) AS chart
+    uniqExact(type) AS kinds
 FROM omdb_albums
-WHERE year BETWEEN 1950 AND 2026
+WHERE year BETWEEN 1950 AND 2025
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'albums';

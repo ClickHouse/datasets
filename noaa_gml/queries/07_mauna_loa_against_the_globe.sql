@@ -7,10 +7,11 @@ SELECT
     toYear(m.month) AS year,
     round(avg(m.trend), 2) AS mauna_loa,
     round(avg(g.trend), 2) AS global,
-    round(avg(m.trend - g.trend), 2) AS gap,
-    bar(avg(m.trend - g.trend), 0, 2, 30) AS chart
+    round(avg(m.trend - g.trend), 2) AS gap
 FROM noaa_gml_monthly AS m
 INNER JOIN noaa_gml_monthly AS g ON g.month = m.month AND g.gas = 'co2' AND g.site = 'global'
 WHERE m.gas = 'co2' AND m.site = 'mlo'
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'gap';

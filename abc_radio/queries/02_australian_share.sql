@@ -16,3 +16,5 @@ FROM
 )
 GROUP BY station, year
 ORDER BY station, year
+FORMAT Chart
+SETTINGS chart_x = 'year', chart_y = 'pct_australian', chart_series = 'station';

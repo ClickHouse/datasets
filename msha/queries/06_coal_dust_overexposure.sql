@@ -14,3 +14,5 @@ FROM datasets.msha_coal_dust_samples
 WHERE void_cd = '?' AND conc IS NOT NULL AND smp_taken_dt IS NOT NULL
 GROUP BY year
 ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'pct_over_2_0, pct_over_1_5';

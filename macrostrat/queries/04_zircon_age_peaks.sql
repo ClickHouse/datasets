@@ -5,10 +5,11 @@
 SELECT
     floor(v / 100) * 100 AS age_ma,
     count() AS analyses,
-    uniqExact(measuremeta_id) AS samples,
-    bar(count(), 0, max(count()) OVER (), 50) AS histogram
+    uniqExact(measuremeta_id) AS samples
 FROM datasets.macrostrat_measurements
 ARRAY JOIN measure_value AS v
 WHERE measurement = '238U-206Pb' AND measure_phase = 'zircon' AND v > 0 AND v < 4500
 GROUP BY age_ma
 ORDER BY age_ma
+FORMAT Chart
+SETTINGS chart_type = 'bar', chart_y = 'analyses';

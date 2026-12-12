@@ -5,4 +5,5 @@ SELECT
     round(avg(c)) AS avg_concurrent,
     max(c) AS peak_concurrent
 FROM (SELECT sec, count() AS c FROM snowset_query_seconds GROUP BY sec)
-GROUP BY hour ORDER BY hour;
+GROUP BY hour ORDER BY hour
+FORMAT Chart;

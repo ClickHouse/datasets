@@ -11,4 +11,6 @@ SELECT
 FROM datasets.pdb_entries
 WHERE year >= 1990
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'xray, cryo_em, nmr';

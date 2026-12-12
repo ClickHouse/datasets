@@ -10,4 +10,6 @@ SELECT toYear(airdate) AS year,
        round(countIf(comment != '') / count(), 3) AS with_dj_note
 FROM kexp_plays FINAL
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'songs, airbreaks, artists';

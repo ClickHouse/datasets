@@ -20,12 +20,13 @@ WITH
     )
 SELECT
     year,
-    any(source) AS source,
+    any(source) = 'candidate' AS provisional,
     sumIf(best, type_of_violence = 1) AS state_based,
     sumIf(best, type_of_violence = 2) AS non_state,
     sumIf(best, type_of_violence = 3) AS one_sided,
-    sum(best) AS total,
-    bar(total, 0, 800000, 40) AS chart
+    sum(best) AS total
 FROM events
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'state_based, non_state, one_sided';

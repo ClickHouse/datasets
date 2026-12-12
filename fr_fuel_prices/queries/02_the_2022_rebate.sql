@@ -5,9 +5,9 @@
 SELECT
     toStartOfWeek(time, 1) AS week,
     round(avgIf(toFloat64(price), fuel = 'Gazole'), 3) AS diesel,
-    round(avgIf(toFloat64(price), fuel = 'E10'), 3) AS e10,
-    bar(diesel, 1.5, 2.2, 50) AS diesel_bar
+    round(avgIf(toFloat64(price), fuel = 'E10'), 3) AS e10
 FROM fr_fuel_prices
 WHERE time >= '2022-01-01' AND time < '2023-03-01' AND price BETWEEN 0.3 AND 4
 GROUP BY week
-ORDER BY week;
+ORDER BY week
+FORMAT Chart;

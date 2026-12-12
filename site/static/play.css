@@ -1,5 +1,5 @@
 /* ClickHouse Play UI styling, extracted from vendor/play.html by site/extract-play.py.
- * DO NOT EDIT - re-run the extractor. Source: ClickHouse 26.11.1.705 (Apache-2.0).
+ * DO NOT EDIT - re-run the extractor. Source: ClickHouse unknown (Apache-2.0).
  *
  * The components carry their own shadow DOM and take every colour from a custom property, so
  * reproducing Play's appearance is a matter of putting Play's variables in scope. They are
@@ -10,6 +10,8 @@
 
 .play
 {
+    /* Native controls, scrollbars and the canvas follow the page theme (`data-theme`). */
+    color-scheme: light;
     --background-color-rotate: 215;
     --background-color: oklch(96% 0.0296 var(--background-color-rotate));
     /* Top color of the active tab's gradient: same hue/lightness as the page but
@@ -122,6 +124,7 @@
 html[data-theme="dark"] .play,
 .play-dark
 {
+    color-scheme: dark;
     --background-color-rotate: 250;
     --background-color: oklch(15% 0.0296 var(--background-color-rotate));
     /* Top color of the active tab's gradient: same hue as the page but brighter

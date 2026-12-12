@@ -2,9 +2,10 @@
 -- 2023 is the snapshot's own edge rather than a recession.
 SELECT
     founded AS year,
-    count() AS companies,
-    bar(count(), 0, max(count()) OVER (), 60) AS chart
+    count() AS companies
 FROM companies
 WHERE founded BETWEEN 1900 AND 2023
 GROUP BY year
-ORDER BY year DESC;
+ORDER BY year DESC
+FORMAT Chart
+SETTINGS chart_type = 'line';

@@ -3,8 +3,9 @@
 -- 3.27 - each one a place where an asteroid cannot stay.
 SELECT
     round(a, 2) AS semi_major_axis_au,
-    count() AS asteroids,
-    bar(count(), 0, 30000, 60) AS chart
+    count() AS asteroids
 FROM jpl_sbdb_bodies
 WHERE class = 'MBA' AND a BETWEEN 2.0 AND 3.6
-GROUP BY semi_major_axis_au ORDER BY semi_major_axis_au;
+GROUP BY semi_major_axis_au ORDER BY semi_major_axis_au
+FORMAT Chart
+SETTINGS chart_type = 'bar';

@@ -10,4 +10,5 @@ SELECT toYear(datetime) AS year,
        count() AS scenes
 FROM satellite_scenes_landsat_c2_l2
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart;

@@ -9,4 +9,6 @@ SELECT
 FROM bittorrent_alluvion_listings
 WHERE uploaded >= '2003-10-24' AND day_of_life BETWEEN 0 AND 30
 GROUP BY tracker, day_of_life
-ORDER BY tracker, day_of_life;
+ORDER BY tracker, day_of_life
+FORMAT Chart
+SETTINGS chart_x = 'day_of_life', chart_y = 'avg_seeders';

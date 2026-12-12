@@ -10,4 +10,6 @@ FROM tennis_matches
 WHERE tour = 'atp' AND w_svpt > 0 AND l_svpt > 0
 GROUP BY year
 HAVING matches > 100
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'aces_per_match';

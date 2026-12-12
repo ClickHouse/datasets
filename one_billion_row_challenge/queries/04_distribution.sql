@@ -2,9 +2,10 @@
 -- actually looks like: a broad hump from the tropics with a cold shoulder from the 27 stations
 -- whose mean is below zero.
 SELECT toInt32(temperature) AS degrees,
-       count() AS measurements,
-       bar(count(), 0, 40000000, 60) AS histogram
+       count() AS measurements
 FROM one_billion_row_challenge
 WHERE temperature BETWEEN -40 AND 60
 GROUP BY degrees
-ORDER BY degrees;
+ORDER BY degrees
+FORMAT Chart
+SETTINGS chart_type = 'bar';

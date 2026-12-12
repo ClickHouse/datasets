@@ -14,4 +14,6 @@ SELECT
 FROM companies_house_companies
 WHERE incorporation_date >= '1990-01-01'
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'live_companies';

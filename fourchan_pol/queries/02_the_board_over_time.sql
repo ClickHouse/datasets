@@ -18,4 +18,6 @@ SELECT toStartOfMonth(time) AS month,
 FROM fourchan_pol_posts
 WHERE time >= '2016-07-01' AND time < '2019-12-01'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'posts';

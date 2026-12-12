@@ -7,4 +7,5 @@ SELECT toStartOfMonth(log_date) AS month,
 FROM fcc_amateur_history
 WHERE log_date >= '2000-01-01'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

@@ -9,4 +9,6 @@ WHERE deleted = 0
   AND has(publication_types, 'Retracted Publication')
   AND published BETWEEN 1990 AND toYear(today())
 GROUP BY published
-ORDER BY published;
+ORDER BY published
+FORMAT Chart
+SETTINGS chart_y = 'retracted';

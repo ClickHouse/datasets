@@ -8,4 +8,6 @@ SELECT
     round(avg(length(bytecode) / 2 - 1)) AS avg_code_bytes
 FROM ethereum_contracts
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'deployed, distinct_code';

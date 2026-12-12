@@ -15,4 +15,6 @@ SELECT toStartOfMonth(time) AS month,
 FROM fourplebs_posts
 WHERE time >= '2013-10-01' AND time < toStartOfMonth(now())
 GROUP BY month, board
-ORDER BY month, posts DESC;
+ORDER BY month, posts DESC
+FORMAT Chart
+SETTINGS chart_series = 'board', chart_y = 'posts';

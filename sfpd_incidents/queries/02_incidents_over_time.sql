@@ -1,6 +1,7 @@
 -- Reports per month over the whole record, with the 2018 changeover between the two source datasets.
-SELECT toStartOfMonth(time) AS month, era, count() AS incidents,
-       bar(count(), 0, max(count()) OVER (), 50) AS chart
+SELECT toStartOfMonth(time) AS month, era, count() AS incidents
 FROM sfpd_incidents
 GROUP BY month, era
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_series = 'era';

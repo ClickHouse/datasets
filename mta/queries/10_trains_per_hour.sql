@@ -10,4 +10,6 @@ WHERE service_date = (SELECT max(service_date) FROM mta_subway_schedules WHERE t
   AND departure_time IS NOT NULL
   AND revenue_service = '1'
 GROUP BY hour, line
-ORDER BY hour, line;
+ORDER BY hour, line
+FORMAT Chart
+SETTINGS chart_y = 'northbound', chart_series = 'line';

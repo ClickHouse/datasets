@@ -8,4 +8,5 @@ SELECT toYear(created) AS year,
        countIf(arch = 'econ' OR arch = 'q-fin') AS econ_fin
 FROM (SELECT created, splitByChar('.', primary_category)[1] AS arch FROM arxiv_papers)
 WHERE created BETWEEN toDate('1991-08-01') AND today()
-GROUP BY year ORDER BY year;
+GROUP BY year ORDER BY year
+FORMAT Chart;

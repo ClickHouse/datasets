@@ -188,6 +188,33 @@ with the header, and progress packets stream in-band. The result is bounded by i
 rather than by the page — the same `--result-*` variables Play's notebook mode sets — so a wide
 result scrolls inside itself instead of stretching the page sideways.
 
+### Charts
+
+An example whose result is a time series, or a histogram, longer than a page of the table ends
+in `FORMAT Chart` (ClickHouse 26.12 builds from 2026-12 on). Over HTTP the format writes an SVG,
+which the page shows at the full width of the result: it asks for `chart_image_width` equal to
+that width, as Play does, and tells an image from text by `X-ClickHouse-Format-Content-Type`
+(with `chart_output = 'unicode'` the same format writes text). In `clickhouse client` the same
+query draws the chart in the terminal.
+
+The roles of the columns are chosen by the format, and a query names them when the choice would
+be wrong - the time column not first, a percentage beside a count:
+
+```sql
+GROUP BY station, year ORDER BY station, year
+FORMAT Chart
+SETTINGS chart_x = 'year', chart_y = 'pct_australian', chart_series = 'station';
+```
+
+**The `chart_*` settings go after `FORMAT Chart`, never before it.** `lib/check-queries.sh` runs
+the examples through `EXPLAIN` on the writer, whose binary is older and rejects the settings as
+unknown; it strips `FORMAT` and everything after it. Every string column becomes the series, so
+a formatted size (`formatReadableSize`) next to the data has to be a number instead. A text bar
+made with `bar()` is what the format replaces, so it is dropped from a converted query.
+
+The reader runs its own binary, `/usr/local/bin/clickhouse-reader`, a build new enough for the
+format; `infra/reader/run.sh` and `lib/verify.sh` use it when it is there.
+
 Row counts are shown in full, with the digit groups separated by an empty element rather than by
 a thin space, which is how the Web UI does it: the text stays a single run of digits, so copying
 a cell yields the digits alone.

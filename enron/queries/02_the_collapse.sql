@@ -10,4 +10,5 @@ SELECT toStartOfMonth(date) AS month,
 FROM enron_emails
 WHERE date >= '1999-01-01' AND date < '2002-07-01'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

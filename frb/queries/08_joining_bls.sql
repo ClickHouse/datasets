@@ -26,4 +26,5 @@ INNER JOIN
     WHERE series_id = 'CUUR0000SA0' AND date IS NOT NULL
 ) AS b ON b.month = f.month
 WHERE f.month >= '2015-01-01' AND b.cpi_yoy IS NOT NULL
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

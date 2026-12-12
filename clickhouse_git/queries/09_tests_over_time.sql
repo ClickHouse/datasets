@@ -62,4 +62,6 @@ SELECT month, functional, integration,
        functional_added + integration_added + unit_added AS all_added
 FROM snapshots ANY LEFT JOIN first_added USING (month) ANY LEFT JOIN unit USING (month)
 WHERE month >= '2014-01-01'
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'functional, integration, unit';

@@ -6,9 +6,9 @@
 -- several listings of one host counts once per listing, as Airbnb shows it.
 SELECT
     toStartOfMonth(date) AS month,
-    count() AS reviews,
-    bar(reviews, 0, 4000000, 60) AS chart
+    count() AS reviews
 FROM inside_airbnb_reviews FINAL
 WHERE date >= '2012-01-01'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

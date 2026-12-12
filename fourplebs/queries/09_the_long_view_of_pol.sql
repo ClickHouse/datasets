@@ -16,4 +16,6 @@ FROM fourplebs_posts AS p
 LEFT JOIN fourchan_pol_posts AS k ON p.num = k.no
 WHERE p.board = 'pol' AND p.num % 50 = 0
 GROUP BY quarter
-ORDER BY quarter;
+ORDER BY quarter
+FORMAT Chart
+SETTINGS chart_y = 'posts';

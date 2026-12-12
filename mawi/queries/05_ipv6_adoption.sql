@@ -4,4 +4,5 @@ SELECT toStartOfYear(t.start_time) AS year, round(avg(p.bytes_pct), 3) AS ipv6_p
 FROM mawi_protocols AS p
 INNER JOIN mawi_traces AS t ON p.samplepoint = t.samplepoint AND p.trace_id = t.trace_id
 WHERE p.protocol = 'ip6' AND p.depth = 1
-GROUP BY year ORDER BY year;
+GROUP BY year ORDER BY year
+FORMAT Chart;

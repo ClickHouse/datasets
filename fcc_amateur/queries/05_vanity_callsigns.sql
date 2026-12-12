@@ -5,4 +5,5 @@ SELECT toYear(grant_date) AS year, count() AS vanity_grants,
 FROM fcc_amateur_licenses
 WHERE radio_service = 'HV' AND grant_date IS NOT NULL
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart;

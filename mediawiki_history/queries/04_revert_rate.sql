@@ -9,4 +9,6 @@ FROM mediawiki_history
 WHERE wiki_db = 'enwiki' AND event_entity = 'revision' AND event_type = 'create'
   AND year BETWEEN 2005 AND toYear(now()) - 1
 GROUP BY year, editor
-ORDER BY year, editor;
+ORDER BY year, editor
+FORMAT Chart
+SETTINGS chart_y = 'reverted_percent', chart_series = 'editor';

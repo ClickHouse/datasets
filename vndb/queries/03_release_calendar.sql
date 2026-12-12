@@ -16,4 +16,6 @@ FROM vndb_releases AS r
 INNER JOIN vndb_releases_platforms AS p ON p.id = r.id
 WHERE r.released BETWEEN 19800000 AND toYYYYMMDD(today())
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'windows, playstation, nintendo, mobile, web';

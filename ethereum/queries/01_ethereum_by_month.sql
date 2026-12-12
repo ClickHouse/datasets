@@ -12,4 +12,6 @@ SELECT
     round(sum(toUInt128(ifNull(base_fee_per_gas, 0)) * gas_used) / 1e18) AS eth_burned
 FROM ethereum_blocks
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'transactions';

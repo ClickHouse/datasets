@@ -4,4 +4,6 @@ SELECT snapshot_date, tal, uniqExact((prefix_ip, prefix_length)) AS signed_prefi
 FROM rpki_roas
 WHERE tal IN ('afrinic','apnic','arin','lacnic','ripencc')
   AND toDayOfMonth(snapshot_date) = 1 AND toMonth(snapshot_date) IN (1,4,7,10)
-GROUP BY snapshot_date, tal ORDER BY snapshot_date, tal;
+GROUP BY snapshot_date, tal ORDER BY snapshot_date, tal
+FORMAT Chart
+SETTINGS chart_series = 'tal';
