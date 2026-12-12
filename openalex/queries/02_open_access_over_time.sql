@@ -11,4 +11,6 @@ SELECT publication_year AS year,
 FROM openalex_works
 WHERE publication_year BETWEEN 2000 AND 2025
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'gold, green, hybrid, diamond';

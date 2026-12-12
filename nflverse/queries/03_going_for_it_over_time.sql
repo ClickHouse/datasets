@@ -9,4 +9,6 @@ SELECT season,
 FROM nflverse_plays
 WHERE down = 4
 GROUP BY season
-ORDER BY season;
+ORDER BY season
+FORMAT Chart
+SETTINGS chart_y = 'went_for_it, punts, field_goals';

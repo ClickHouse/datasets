@@ -12,4 +12,6 @@ SELECT
 FROM db1b_tickets
 GROUP BY year, carrier
 HAVING est_passengers > 10000000
-ORDER BY year, pct_zero_fare DESC;
+ORDER BY year, pct_zero_fare DESC
+FORMAT Chart
+SETTINGS chart_x = 'year', chart_y = 'pct_zero_fare', chart_series = 'carrier';

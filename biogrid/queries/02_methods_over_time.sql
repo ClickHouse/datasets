@@ -10,4 +10,6 @@ SELECT
 FROM datasets.biogrid_interactions
 WHERE year BETWEEN 1990 AND 2026
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'two_hybrid_pct, ap_ms_pct, genetic_pct, proximity_label_pct';

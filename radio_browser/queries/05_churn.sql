@@ -19,3 +19,5 @@ FROM
 )
 WHERE length(prev) > 0
 ORDER BY day
+FORMAT Chart
+SETTINGS chart_y = 'stations';

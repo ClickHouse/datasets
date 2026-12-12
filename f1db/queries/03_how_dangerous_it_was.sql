@@ -8,4 +8,6 @@ SELECT r.year AS year,
 FROM f1db_race_results AS res
 INNER JOIN f1db_races AS r ON r.id = res.race_id
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'pct_dnf';

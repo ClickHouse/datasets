@@ -13,4 +13,6 @@ SELECT
 FROM db1b_tickets
 WHERE dollar_cred AND NOT bulk_fare AND itin_fare >= 25 AND itin_geo_type = 2
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'avg_fare';

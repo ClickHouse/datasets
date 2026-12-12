@@ -6,4 +6,6 @@ SELECT snapshot_date,
        uniqExact(asn_v4) AS ases
 FROM atlas_probes
 WHERE toDayOfMonth(snapshot_date) = 1
-GROUP BY snapshot_date ORDER BY snapshot_date;
+GROUP BY snapshot_date ORDER BY snapshot_date
+FORMAT Chart
+SETTINGS chart_y = 'connected, anchors';

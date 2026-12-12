@@ -50,4 +50,6 @@ SELECT month, code, comments,
        sum(blocks_net) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS blocks,
        code_added, code_deleted, comments_added, comments_deleted, blocks_added, blocks_deleted
 FROM totals ANY LEFT JOIN changes USING (month)
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'code, comments, blocks';
