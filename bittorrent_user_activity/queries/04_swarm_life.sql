@@ -10,4 +10,6 @@ FROM bittorrent_user_activity_torrent_snapshots AS s
 INNER JOIN bittorrent_user_activity_torrents AS t ON t.id = s.torrent_id
 WHERE hours_since_posted < 168
 GROUP BY t.source, hours_since_posted
-ORDER BY t.source, hours_since_posted;
+ORDER BY t.source, hours_since_posted
+FORMAT Chart
+SETTINGS chart_x = 'hours_since_posted', chart_y = 'avg_seeders';

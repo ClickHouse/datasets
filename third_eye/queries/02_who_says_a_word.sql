@@ -8,4 +8,5 @@ SELECT
 FROM third_eye_chyrons
 WHERE match(text, '(?i)\\bIMMIGRA')
 GROUP BY month, channel
-ORDER BY month, channel;
+ORDER BY month, channel
+FORMAT Chart;

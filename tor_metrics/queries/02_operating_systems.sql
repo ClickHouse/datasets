@@ -17,4 +17,6 @@ SELECT
     round(relays / sum(relays) OVER (PARTITION BY year), 3) AS share
 FROM tor_server_descriptors
 GROUP BY year, family
-ORDER BY year, relays DESC;
+ORDER BY year, relays DESC
+FORMAT Chart
+SETTINGS chart_y = 'share';

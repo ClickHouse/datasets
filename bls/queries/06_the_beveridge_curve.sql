@@ -15,4 +15,5 @@ FROM bls_observations AS o
 INNER JOIN bls_observations AS u ON u.date = o.date AND u.series_id = 'LNS14000000'
 WHERE o.series_id = 'JTS000000000000000JOR' AND o.date IS NOT NULL
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart;

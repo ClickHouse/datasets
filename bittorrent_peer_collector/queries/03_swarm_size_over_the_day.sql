@@ -8,4 +8,6 @@ SELECT
 FROM bittorrent_peer_collector_replies
 WHERE NOT is_dht
 GROUP BY t, source
-ORDER BY t, source;
+ORDER BY t, source
+FORMAT Chart
+SETTINGS chart_y = 'leechers';

@@ -14,4 +14,5 @@ FROM
     GROUP BY month, author
 )
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

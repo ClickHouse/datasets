@@ -10,4 +10,6 @@ SELECT
 FROM datasets.cod_structures
 WHERE year BETWEEN 1950 AND toYear(today())
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'structures';

@@ -9,8 +9,9 @@
 -- long as it did to be believed - the sea floor is not a drowned continent.
 SELECT
     intDiv(toInt32(mean_m), 500) * 500 AS height_band_m,
-    count() AS squares,
-    bar(count(), 0, max(count()) OVER (), 60) AS distribution
+    count() AS squares
 FROM elevation_tiles
 GROUP BY height_band_m
-ORDER BY height_band_m;
+ORDER BY height_band_m
+FORMAT Chart
+SETTINGS chart_type = 'bar';

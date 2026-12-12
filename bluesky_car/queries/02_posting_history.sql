@@ -4,10 +4,11 @@
 SELECT
     toStartOfMonth(created_at) AS month,
     count() AS posts,
-    uniqExact(did) AS authors,
-    bar(count(), 0, max(count()) OVER (), 60) AS chart
+    uniqExact(did) AS authors
 FROM bluesky_car_records
 WHERE collection = 'app.bsky.feed.post'
   AND created_at BETWEEN '2022-11-01' AND now()
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'posts';

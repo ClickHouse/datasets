@@ -9,4 +9,6 @@ SELECT
 FROM crossref_works FINAL
 WHERE published IS NOT NULL AND year BETWEEN 2000 AND toYear(today())
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'share';

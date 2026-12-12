@@ -12,4 +12,6 @@ SELECT
 FROM anime_offline_database
 WHERE year BETWEEN 1990 AND toYear(today()) - 1
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'isekai, idol, mecha, school, full_cgi';

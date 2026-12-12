@@ -8,4 +8,6 @@ SELECT
     count() AS readings
 FROM third_eye_chyrons
 GROUP BY month, channel
-ORDER BY month, channel;
+ORDER BY month, channel
+FORMAT Chart
+SETTINGS chart_y = 'pct_captured';

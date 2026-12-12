@@ -7,4 +7,6 @@ SELECT * FROM (
         WHERE project = 'numpy'
         GROUP BY year, python_minor))
 WHERE pct >= 1
-ORDER BY year, python_minor;
+ORDER BY year, python_minor
+FORMAT Chart
+SETTINGS chart_y = 'pct';

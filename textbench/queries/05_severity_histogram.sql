@@ -5,4 +5,5 @@ SELECT toStartOfInterval(TimestampTime, INTERVAL 10 MINUTE) AS bucket,
 FROM textbench
 WHERE hasToken(Body, 'timeout') AND SeverityNumber >= 13
 GROUP BY bucket, SeverityText
-ORDER BY bucket, n DESC;
+ORDER BY bucket, n DESC
+FORMAT Chart;

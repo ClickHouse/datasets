@@ -9,11 +9,13 @@
 -- date and for a scanned archive it can be a century earlier.
 SELECT toStartOfMonth(uploaded) AS month,
        count() AS files,
-       formatReadableSize(sum(size)) AS bytes,
+       round(sum(size) / 1e12, 2) AS terabytes,
        countIf(camera_make != '') AS with_exif,
        countIf(major_mime = 'image') AS images,
        uniqExact(uploader) AS uploaders
 FROM commons_files
 WHERE uploaded >= '2004-09-01' AND uploaded < toStartOfMonth(now())
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'files, images';

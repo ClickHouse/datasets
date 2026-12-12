@@ -15,4 +15,6 @@ FROM
     FROM bittorrent_peer_collector_replies
 )
 GROUP BY source, hour
-ORDER BY source, hour;
+ORDER BY source, hour
+FORMAT Chart
+SETTINGS chart_x = 'hour';
