@@ -107,6 +107,11 @@ EOF
     # published datasets.dataset_stars. Daily: a star is not news that has to reach the list page
     # within the hour, and every run appends a snapshot of a few hundred rows.
     printf '%s %s cd %s && lib/record-stars.sh >/dev/null 2>&1\n' "50 4 * * *" "$user" "$repo"
+    # Restarts the website's reader when a table load failed for good or a refresh deadlocked -
+    # both leave the server up and /ping green while every page returns 500 or hangs. It probes
+    # twice before acting and restarts at most once an hour; its log is in
+    # /home/ubuntu/work/reader-server/watchdog/.
+    printf '%s %s cd %s && infra/reader/watchdog.sh >/dev/null 2>&1\n' "*/5 * * * *" "$user" "$repo"
 }
 
 cmd="${1:-render}"; shift || true
