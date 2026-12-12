@@ -1,5 +1,7 @@
 # A readonly table whose load lost a race with the owner stays broken until restart, and takes `system.tables` with it
 
+Filed as [ClickHouse/ClickHouse#140671](https://github.com/ClickHouse/ClickHouse/issues/140671) on 2026-12-12.
+
 ## Summary
 
 A readonly `MergeTree` table over the directory of a live table (a `s3_plain_rewritable` disk with
