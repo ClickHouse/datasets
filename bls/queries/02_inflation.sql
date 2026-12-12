@@ -14,4 +14,6 @@ SELECT
     round((value / any(value) OVER (ORDER BY date ROWS BETWEEN 12 PRECEDING AND 12 PRECEDING) - 1) * 100, 1) AS yoy_pct
 FROM bls_observations
 WHERE series_id = 'CUUR0000SA0' AND date IS NOT NULL AND date >= '2019-01-01'
-ORDER BY date;
+ORDER BY date
+FORMAT Chart
+SETTINGS chart_y = 'yoy_pct';

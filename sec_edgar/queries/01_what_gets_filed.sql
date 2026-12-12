@@ -20,4 +20,6 @@ SELECT
     countIf(form NOT IN top) AS other
 FROM sec_edgar_filings
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'form_4, form_8k, form_10k, form_d, form_13f';

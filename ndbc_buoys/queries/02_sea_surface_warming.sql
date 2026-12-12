@@ -11,4 +11,6 @@ SELECT toYear(time) AS year, round(avg(water_temp), 3) AS mean_sst, count() AS r
 FROM ndbc_observations
 WHERE station IN long_running AND water_temp IS NOT NULL AND year >= 1990
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'mean_sst';

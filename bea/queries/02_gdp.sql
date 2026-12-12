@@ -8,8 +8,9 @@
 -- rows of this table, not of different tables; without the filter you get the annual rate of a
 -- quarter interleaved with the annual figure for the year it is in.
 SELECT
-    period AS year,
+    toUInt16(period) AS year,
     round(value, 1) AS real_gdp_growth_pct
 FROM bea_observations
 WHERE series = 'A191RL' AND freq = 'A'
-ORDER BY date;
+ORDER BY date
+FORMAT Chart;

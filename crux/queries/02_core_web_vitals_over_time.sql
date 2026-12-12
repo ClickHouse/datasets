@@ -7,4 +7,6 @@ SELECT month,
              largest_contentful_paint.density, largest_contentful_paint.end))), 1) AS pct_good_lcp
 FROM crux_origins
 WHERE length(largest_contentful_paint.density) > 0 AND form_factor = 'phone'
-GROUP BY month ORDER BY month;
+GROUP BY month ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'pct_good_lcp';

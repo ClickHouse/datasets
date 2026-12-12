@@ -11,3 +11,5 @@ SELECT
 FROM datasets.msha_accidents
 GROUP BY year
 ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'coal_deaths, metal_nonmetal_deaths';
