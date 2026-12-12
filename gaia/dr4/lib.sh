@@ -115,7 +115,7 @@ dr4_structure() {
     cat "$f"
 }
 
-# dr4_pack_tables - packed parts for every DR4 table. The writer's merge_tree default only takes
+# dr4_pack_tables - packed parts, and no part-count throttle (below), for every DR4 table. The writer's merge_tree default only takes
 # effect at its next restart, and until then a newly created table writes every part Wide: about
 # two files per column, which for a 242-column table is ~500 objects a part where one would do.
 dr4_pack_tables() {
@@ -123,6 +123,15 @@ dr4_pack_tables() {
     for t in $(dr4_q "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'dr4\\_%'
                       AND engine = 'MergeTree' AND engine_full NOT LIKE '%min_bytes_for_full_part_storage%'"); do
         dr4_q "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING min_bytes_for_full_part_storage = 1073741824"
+    done
+    # And no too-many-parts refusal. Every table is one partition, and the throttle counts its parts
+    # only while the average part is under max_avg_part_size_for_too_many_parts (1 GiB). Most tables
+    # are past that, but dr4_xp_continuous_mean_spectrum writes ~850 MiB parts: on 2026-12-11, at
+    # 3,000 parts and 2.7 of its 21 TB, every insert was refused and the run stopped. Loaded in
+    # full it is ~23,000 parts; the merges still run, they just no longer gate the inserts.
+    for t in $(dr4_q "SELECT name FROM system.tables WHERE database = '$DB' AND name LIKE 'dr4\\_%'
+                      AND engine = 'MergeTree' AND engine_full NOT LIKE '%parts_to_throw_insert%'"); do
+        dr4_q "ALTER TABLE \`$DB\`.\`$t\` MODIFY SETTING parts_to_delay_insert = 50000, parts_to_throw_insert = 50000"
     done
 }
 
