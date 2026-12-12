@@ -37,6 +37,7 @@ cia_readingroom	government,text,osint
 cisco_umbrella	network
 clickhouse_binary	software,code
 clickhouse_git	software,code
+clickhouse_github	software,text
 clickpy	software,web
 clinvar	science,biology
 cod	science,materials,minerals
