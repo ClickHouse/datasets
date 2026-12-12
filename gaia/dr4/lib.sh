@@ -280,11 +280,19 @@ dr4_load_batch() {
     # GAIA_DR4_DOWNLOAD_WAIT seconds (default 7200). With every job waiting, an outage pauses the run;
     # a source that keeps refusing past that still fails the batch, and enough of those stop the run.
     # A failed curl removes its partial file, so what is on disk is whole (and is md5-checked below).
+    #
+    # A file that comes back the wrong size is fetched again from the storage bucket behind the CDN.
+    # ESA's CDN has cached a "not found" for some objects that are there - it answers 301 to its
+    # 6,065-byte HTML listing, every time, for days - while the bucket serves them (2026-12-12:
+    # three files, failing their batches on every run).
     local wait=60 waited=0
-    until grep -v '^#' "$batch" | cut -f1 \
-            | while IFS= read -r rel; do [ -s "$dir/${rel##*/}" ] || printf '%s\n' "$DR4_PREFIX$product/$rel"; done \
-            | xargs -r -P 8 -I{} sh -c 'f="$4/$(basename "$3")"; curl -sSfL --retry 5 --retry-all-errors --max-time 3600 -A "$1" "$2/$3" -o "$f" || { rm -f "$f"; exit 1; }' \
-                _ "$DR4_UA" "$DR4_CDN" {} "$dir"; do
+    until grep -v '^#' "$batch" | cut -f1,2 \
+            | while IFS=$'\t' read -r rel size; do [ -s "$dir/${rel##*/}" ] || printf '%s %s\n' "$DR4_PREFIX$product/$rel" "$size"; done \
+            | xargs -r -P 8 -n 2 sh -c '
+                ua=$1 cdn=$2 bucket=${3%/} path=$5 size=$6 f="$4/${5##*/}"
+                get() { curl -sSfL --retry 5 --retry-all-errors --max-time 3600 -A "$ua" "$1" -o "$f" && [ "$(stat -c %s "$f")" = "$size" ]; }
+                get "$cdn/$path" || get "$bucket/$path" || { rm -f "$f"; exit 1; }' \
+                _ "$DR4_UA" "$DR4_CDN" "$DR4_BUCKET" "$dir"; do
         if [ "$waited" -ge "${GAIA_DR4_DOWNLOAD_WAIT:-7200}" ]; then
             warn "$qid: a download failed, still failing after $waited s of retries"; rm -rf "$dir"; return 1
         fi
