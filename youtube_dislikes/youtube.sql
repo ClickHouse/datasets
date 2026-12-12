@@ -1,4 +1,4 @@
--- Metadata of 4.56 billion YouTube videos with like and dislike counts, scraped in December 2021
+-- Metadata of 4.56 billion YouTube videos with like and dislike counts, collected in December 2021
 -- just after YouTube hid the public dislike counter.
 ATTACH TABLE datasets.youtube UUID 'a4578008-f8b8-553c-8ad1-e399f490d1ec'
 (

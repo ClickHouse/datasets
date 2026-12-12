@@ -1,10 +1,10 @@
 -- Around a billion posts from eleven 4chan boards, 2013 to 2026, as the 4plebs archive holds
 -- them.
 --
--- 4plebs runs FoolFuuka with the Asagi scraper, which is the standard stack for 4chan
+-- 4plebs runs FoolFuuka with the Asagi archiver, which is the standard stack for 4chan
 -- archives, and publishes its whole text database once a year or so. 4chan itself keeps
 -- nothing: a thread falls off the board within hours and is gone. Everything here exists
--- because a scraper was watching at the time, which is what makes an imageboard archive a
+-- because an archiver was watching at the time, which is what makes an imageboard archive a
 -- primary source rather than a copy.
 --
 -- **This is uncurated content from 4chan and some of these boards are the worst of it.**

@@ -62,7 +62,7 @@ Not included at all, on purpose:
   to terabytes. That is beyond what this collection can hold, and loading a chosen subset of it
   would be the partial dataset this collection avoids.
 - **Third-party aggregations.** Trilliant Health's free directory of hospital files and its
-  consolidated DuckDB database cover similar ground; their terms of service forbid scraping and
+  consolidated DuckDB database cover similar ground; their terms of service forbid automated collection and
   redistribution, so nothing here comes from them. Everything is fetched from the hospitals.
 
 ## License

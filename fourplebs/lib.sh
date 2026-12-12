@@ -4,7 +4,7 @@
 # one per board, uploaded by 4plebs' own operator. A new dump appears roughly once a year
 # (2024-01, then 2026-01) and each is the whole archive again, not an increment.
 #
-# 4plebs runs FoolFuuka with the Asagi scraper, which is the standard stack for 4chan archives
+# 4plebs runs FoolFuuka with the Asagi archiver, which is the standard stack for 4chan archives
 # and the reason the schema below looks the way it does. Asagi's board table has 32 columns;
 # the published dump has 27. The five it leaves out are `doc_id`, `media_id`, `poster_ip`,
 # `delpass` and `exif` - and the two that matter are `poster_ip` and `delpass`, which are the

@@ -53,7 +53,7 @@ Other things worth knowing before the first query:
 
 ## What the source gets wrong
 
-Tennis My Life is one person's database, kept current by hand and by scraper, and it says itself
+Tennis My Life is one person's database, kept current by hand and by crawler, and it says itself
 that the WTA files are not as reliable as the ATP ones. Of 520,522 matches:
 
 - **74** name two different players but give them the same id — obscure players of the 1960s and

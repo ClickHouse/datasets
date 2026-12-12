@@ -1,7 +1,7 @@
 -- Every Inside Airbnb snapshot this collection knows of, and where it learned of it.
 --
--- The live website lists each area's newest scrape and the archive of roughly the last twelve
--- months. Older scrapes are still on data.insideairbnb.com but no longer linked; the loader finds
+-- The live website lists each area's newest snapshot and the archive of roughly the last twelve
+-- months. Older snapshots are still on data.insideairbnb.com but no longer linked; the loader finds
 -- them in copies of the website kept by the Internet Archive since 2015 (`source = 'wayback'`,
 -- the list committed as inside_airbnb/wayback_snapshots.tsv). Whether a snapshot's files were
 -- actually there is in inside_airbnb_files.

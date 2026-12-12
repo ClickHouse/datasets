@@ -4,9 +4,9 @@
 #
 #   bash inside_airbnb/harvest-wayback.sh [<cache dir>]
 #
-# Not part of a load. The live site lists only the last year of scrapes, but older files stay on
+# Not part of a load. The live site lists only the last year of snapshots, but older files stay on
 # data.insideairbnb.com unlinked and the bucket refuses to list them; until 2022 the page itself
-# listed every archived scrape inline, and the Archive has a copy of it most months since 2015.
+# listed every archived snapshot inline, and the Archive has a copy of it most months since 2015.
 # So this is the only way to name them. It is run by hand and its output committed, so a load
 # never depends on web.archive.org being up.
 #

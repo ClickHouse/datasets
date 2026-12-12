@@ -3,7 +3,7 @@
 #
 # There is no database dump. Macrostrat's FAQ: "We don't have a great way to bulk-download data
 # ... (yet; we are working on it)", and the suggested route for the maps is a prototype tile
-# scraper. What there is, measured on 2026-11-29:
+# downloader. What there is, measured on 2026-11-29:
 #
 # - API v2 (https://macrostrat.org/api/v2) answers `?all` on most dictionaries and accepts a list
 #   of projects for columns, units, sections and fossils, each in one request of up to 250 MB

@@ -32,7 +32,7 @@ assert_query "peer snapshot times are inside the crawl" "
     SELECT min(created) >= '2008-10-28' AND max(created) < '2008-12-10' FROM $(t peer_snapshots)"
 assert_query "peer dates are inside the crawl" "
     SELECT min(created) >= '2008-10-24' AND max(last_seen) < '2008-12-10' FROM $(t peers)"
-# The scrapes the tracker did not answer: None in the source.
+# The polls the tracker did not answer: None in the source.
 assert_query "num_complete is NULL on 28,179 snapshots and num_incomplete on 24,314" "
     SELECT countIf(num_complete IS NULL) = 28179 AND countIf(num_incomplete IS NULL) = 24314
     FROM $(t torrent_snapshots)"

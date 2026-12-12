@@ -1,6 +1,6 @@
 -- The nine series, and how far back each reaches.
 --
--- The Commons goes back furthest because the scrape was built from the bound volumes; the
+-- The Commons goes back furthest because TheyWorkForYou's XML was built from the bound volumes; the
 -- devolved chambers start when they were created, and the written-answer series when
 -- Parliament began publishing them in a form anyone could parse.
 SELECT chamber,

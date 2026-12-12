@@ -59,7 +59,7 @@ three are reproduced exactly, including the third:
   affects a vanishing fraction of draws and would never be noticed; the faithful line costs nothing.
 
 The 413 stations are checked in as [`stations.tsv`](stations.tsv) rather than fetched at load time.
-The list *is* the definition of the dataset: scraping it would make the data depend on GitHub being
+The list *is* the definition of the dataset: fetching it at load time would make the data depend on GitHub being
 up, and a silent change upstream would silently change what this table means.
 
 ## Not stored as the original text

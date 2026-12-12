@@ -1,5 +1,5 @@
 -- The 37 SomaFM channels as https://api.somafm.com/channels.json described them when inktrap's
--- scraper ran (August-September 2023): name, genre, DJ, stream playlists, station-ID prerolls.
+-- collector ran (August-September 2023): name, genre, DJ, stream playlists, station-ID prerolls.
 -- From somafm-json's meta.json (MIT; see LICENSE). One row per channel; joins to
 -- somafm_plays.channel on id.
 --
@@ -20,8 +20,8 @@ ATTACH TABLE datasets.somafm_channels UUID '5b93cec7-5ce4-5ab1-b5ac-3c337493cdd0
     updated DateTime('UTC') COMMENT 'when SomaFM last changed the channel''s logo or description',
     playlists Array(Tuple(url String, format LowCardinality(String), quality LowCardinality(String))) COMMENT '.pls stream playlists',
     preroll Array(String) COMMENT 'station-ID clips played on connect',
-    listeners UInt32 COMMENT 'listeners at the moment of the scrape',
-    last_playing String COMMENT '"artist - title" at the moment of the scrape',
+    listeners UInt32 COMMENT 'listeners at the moment of collection',
+    last_playing String COMMENT '"artist - title" at the moment of collection',
     featured Nullable(UInt32) COMMENT 'SomaFM''s featured-channel rank, set on 8 channels'
 )
 ENGINE = MergeTree

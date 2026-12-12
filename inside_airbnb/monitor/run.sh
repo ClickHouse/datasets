@@ -28,7 +28,7 @@ assert_query "the site's catalogue is being read (a site snapshot seen in the la
     SELECT max(seen_at) > now() - INTERVAL 3 DAY FROM $T.inside_airbnb_snapshots WHERE source = 'site'"
 assert_query "the newest snapshot is under 60 days old" "
     SELECT max(snapshot_date) > today() - 60 FROM $T.inside_airbnb_files WHERE status = 'loaded'"
-# Inside Airbnb deletes old scrapes as well as unlinking them: of 80 Wayback-only calendars sampled
+# Inside Airbnb deletes old snapshots as well as unlinking them: of 80 Wayback-only calendars sampled
 # on 2026-11-27, 25 were still there - almost none before 2020, nearly all from 2024 on. So a high
 # missing rate overall is the truth, and these two checks are what tell it from a refusal written
 # off as absence: a snapshot known to exist must be in, and the recent ones must mostly be.
@@ -75,7 +75,7 @@ assert_query "listings: most rows have a parsed price" "
 assert_query "listings: the promoted columns agree with the raw record" "
     SELECT countIf(toUInt64OrZero(JSONExtractString(record, 'id')) != id) = 0
     FROM $T.inside_airbnb_listings WHERE snapshot_date >= today() - 120"
-# A scrape of a big area runs for days after the date in its path (ireland 2026-09-17 carries a
+# A crawl of a big area runs for days after the date in its path (ireland 2026-09-17 carries a
 # review of 2026-09-24), so the margin is a month, not zero.
 assert_query "reviews are not dated well after the snapshot that carried them" "
     SELECT countIf(date > snapshot_date + 31) = 0 FROM $T.inside_airbnb_reviews"

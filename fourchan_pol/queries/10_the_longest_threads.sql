@@ -6,7 +6,7 @@
 -- that filled within minutes.
 --
 -- `replies` is 4chan's own counter and `posts` is what the collector captured; where they
--- differ, the thread was either still live when it was scraped or had posts removed by a
+-- differ, the thread was either still live when it was captured or had posts removed by a
 -- moderator in between.
 SELECT thread,
        created,

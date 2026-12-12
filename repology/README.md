@@ -196,7 +196,7 @@ form. The aggregation and the name-matching ruleset are Repology's work and are 
 and on the dataset page.
 
 `robots.txt` on repology.org disallows everything for `User-agent: *`, and that restriction is
-respected: nothing here is scraped from the website. The only request this dataset makes is one
+respected: nothing here is crawled from the website. The only request this dataset makes is one
 `GET` a day for the published dump, with a user agent that says who we are.
 
 ## See also

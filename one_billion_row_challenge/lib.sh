@@ -40,8 +40,8 @@ ONEBRC_CHUNK="${ONEBRC_CHUNK:-50000000}"
 ONEBRC_THREADS="${ONEBRC_THREADS:-8}"
 
 # brc_load_stations <table> <tsv>
-# The 413 stations, from the file in this directory. They are checked in rather than scraped at load
-# time: the list is the definition of the dataset, a scrape would make the data depend on GitHub
+# The 413 stations, from the file in this directory. They are checked in rather than fetched at load
+# time: the list is the definition of the dataset, a fetch would make the data depend on GitHub
 # being up, and a silent change upstream would silently change what this table means.
 brc_load_stations() {
     local table="$1" tsv="$2" n

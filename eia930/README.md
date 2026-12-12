@@ -29,7 +29,7 @@ hour: how much electricity was consumed, how much was generated and from what, h
 each border, and what it emitted.
 
 It is the data behind every "renewables hit X% of the grid today" headline, and unlike almost
-everything else at this resolution it needs no key, no registration and no scraping. EIA's v2 API
+everything else at this resolution it needs no key, no registration and no crawling. EIA's v2 API
 wants a key for per-series requests; the bulk file does not, and it is the whole dataset in one
 object that downloads in fifteen seconds.
 

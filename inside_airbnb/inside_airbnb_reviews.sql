@@ -2,7 +2,7 @@
 -- repeated it.
 --
 -- A snapshot's reviews file is cumulative - every review the listing has ever had - so Ireland's
--- 2.2 million reviews arrive again with each quarterly scrape. Loading them all as rows would
+-- 2.2 million reviews arrive again with each quarterly snapshot. Loading them all as rows would
 -- multiply the table by the number of snapshots for nothing, so this is a ReplacingMergeTree on
 -- (listing_id, id) that keeps the copy from the newest snapshot. Query it with FINAL, or with a
 -- GROUP BY on the key, for exact counts.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The CIA reading room index, from the Internet Archive's scrape API to TSV.
+"""The CIA reading room index, from the Internet Archive's bulk search API to TSV.
 
     index.py > documents.tsv
 
-The scrape API is the bulk route: 10,000 items a request with a cursor, so the whole
+The bulk search API is the fast route: 10,000 items a request with a cursor, so the whole
 1,003,512-item collection is about a hundred requests rather than a million. Anything else
 that walks archive.org item by item is doing it wrong.
 

@@ -1,8 +1,8 @@
-# inside_airbnb — every Airbnb listing, night and review Inside Airbnb has scraped
+# inside_airbnb — every Airbnb listing, night and review Inside Airbnb has collected
 
-Inside Airbnb scrapes Airbnb's public listings for about 120 cities, regions and countries,
-quarterly (some monthly), and publishes each scrape as three files: the listings, the next 365
-nights of every listing's calendar, and every review. This is every one of those scrapes that can
+Inside Airbnb collects Airbnb's public listings for about 120 cities, regions and countries,
+quarterly (some monthly), and publishes each snapshot as three files: the listings, the next 365
+nights of every listing's calendar, and every review. This is every one of those snapshots that can
 still be downloaded — not only the year the website links to, but the older ones still on the
 server, found through copies of the website kept by the Internet Archive since 2015.
 
@@ -54,9 +54,9 @@ ORDER BY date, snapshot_date
 **Prices are in local currency**, although the files always write them with a `$` — euros in
 Amsterdam, francs in Vaud.
 
-**Nightly calendar prices stop in mid-2025.** Vaud, scraped monthly, has a price on every night up
+**Nightly calendar prices stop in mid-2025.** Vaud, collected monthly, has a price on every night up
 to 2025-05-02 and none from 2025-07-04 (its 2025-06-06 calendar is a header with no rows). There
-is an earlier two-month hole, November and December 2023, and the 2017 scrapes price only the
+is an earlier two-month hole, November and December 2023, and the 2017 snapshots price only the
 nights still available. After mid-2025 the price is NULL; the listing-level `price` in
 `inside_airbnb_listings` is still collected, though empty for a growing share of listings
 (Amsterdam 2026-09-16: 43%).
@@ -74,7 +74,7 @@ which is why even the far end of a calendar is mostly unavailable in cities with
 
 ## Listings: the columns change, the row is kept
 
-The scraper's columns have changed many times — 95 in 2017, 106 in 2020, 75 in 2023, 96 in 2026 —
+Inside Airbnb's columns have changed many times — 95 in 2017, 106 in 2020, 75 in 2023, 96 in 2026 —
 so the table promotes the 33 that have lasted into typed columns and keeps the whole row in
 `record`, a JSON object keyed by the file's own header. A column a year did not have is NULL, not a
 default; anything else is one call away:
@@ -87,7 +87,7 @@ ORDER BY snapshot_date
 ```
 
 `estimated_revenue_l365d` (Inside Airbnb's own estimate of the last year's takings) is 24735 in
-the 2026-09-16 snapshot and empty in 2023-12-12, whose scraper did not produce it.
+the 2026-09-16 snapshot and empty in 2023-12-12, whose collector did not produce it.
 
 `review_scores_rating` was out of 100 until 2021 and out of 5 since.
 
@@ -102,19 +102,19 @@ snapshot that had it.
 
 ## How the snapshots are found
 
-The site's get-the-data page lists each area's current scrape and, behind a "show archived data"
-toggle, about a year of earlier ones — 614 snapshots of 124 areas on 2026-11-27. Older scrapes are
+The site's get-the-data page lists each area's current snapshot and, behind a "show archived data"
+toggle, about a year of earlier ones — 614 snapshots of 124 areas on 2026-11-27. Older snapshots are
 unlinked but still on the server (Amsterdam's 2023-12-12 downloads; it left the page in 2024), and
-the bucket refuses to list itself. Until 2022 the page listed every archived scrape inline, and the
+the bucket refuses to list itself. Until 2022 the page listed every archived snapshot inline, and the
 Internet Archive has kept copies of it most months, so
 [`wayback_snapshots.tsv`](wayback_snapshots.tsv) is every snapshot those copies link to: 6,321 snapshots of 126 areas, 2015-2026, including six areas the site no longer lists at all (Beijing, Shanghai, Manchester, Gauteng, all of Australia, and an early `new-york-city` path).
 [`harvest-wayback.sh`](harvest-wayback.sh) regenerates it; it is committed so a load never depends
 on web.archive.org.
 
 Most of the old ones have been deleted, not merely unlinked. Of 80 Wayback-only calendars sampled
-on 2026-11-27, 25 were still on the server: none of the sampled 2015-2017 and 2019 scrapes, about
+on 2026-11-27, 25 were still on the server: none of the sampled 2015-2017 and 2019 snapshots, about
 a third of 2020-2023, nearly all of 2024-2025. (Vaud is the exception — the site still lists its
-monthly scrapes back to 2017.) S3 answers 403 for a key that does not exist, and the ledger
+monthly snapshots back to 2017.) S3 answers 403 for a key that does not exist, and the ledger
 records that as `missing` and never asks again.
 
 From that sample, roughly 1,900 old snapshots are recoverable on top of the 614 listed, which puts

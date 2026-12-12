@@ -2,7 +2,7 @@
 
 101,299 songs played on SomaFM's 37 channels from 26 August to 3 September 2023, with the time
 each started, its artist, title and album, plus a description of every channel. Collected by
-[inktrap's soma-songs](https://github.com/inktrap/soma-songs) scraper and published as
+[inktrap's soma-songs](https://github.com/inktrap/soma-songs) collector and published as
 [somafm-json](https://github.com/inktrap/somafm-json).
 
 - Source: `music.json` and `meta.json` at somafm-json's last commit,
@@ -24,7 +24,7 @@ each started, its artist, title and album, plus a description of every channel. 
 
 SomaFM shows only the last twenty or so songs on each channel and keeps no archive, so a play
 history exists only where someone saved it as it went by. This is the one public copy found: a
-listener's scraper read every channel's recent-songs page every half hour or so for nine days in
+listener's collector read every channel's recent-songs page every half hour or so for nine days in
 2023 and then stopped. The Wayback Machine has a few captures a year of single channels' pages,
 an hour and a half each — too sparse to add.
 
@@ -33,7 +33,7 @@ song lists (`/*/songhistory.html`, `/*.json`, `/*.xml`, and all of `api.somafm.c
 
 ## Gaps inside the window
 
-Every channel is missing about eleven hours from 2023-08-31 23:59 PDT, when the scraper was down
+Every channel is missing about eleven hours from 2023-08-31 23:59 PDT, when the collector was down
 — 1 September has 7,073 plays against ~12,200 on the other full days. The 45 other silences over
 half an hour, none longer than 80 minutes, are on Drone Zone, Mission Control and n5MD, which
 play long pieces. `live` is SomaFM's special-event channel; that week it carried DEF CON 31, and

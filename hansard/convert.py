@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One day of a parliament's record, from TheyWorkForYou's XML to TSV.
 
-    convert.py <chamber> <date> <scrape version> < debates2015-05-27b.xml
+    convert.py <chamber> <date> <version letter> < debates2015-05-27b.xml
 
 The XML is flat rather than nested: headings and speeches are siblings, and a speech belongs
 to whichever headings most recently preceded it. So the parse carries the current major and
@@ -47,7 +47,7 @@ def main(chamber, date, version):
     except ET.ParseError as e:
         print('parse error: %s' % e, file=sys.stderr)
         return 1
-    # A superseded scrape is a file of nothing but redirects to the version that replaced it.
+    # A superseded version is a file of nothing but redirects to the version that replaced it.
     if root.get('latest') == 'no':
         print('speeches=0 bytes=0 superseded=1', file=sys.stderr)
         return 0
@@ -70,7 +70,7 @@ def main(chamber, date, version):
             continue
         seq += 1
         # person_id is uk.org.publicwhip/person/10040, and only the number is worth keeping.
-        # It is also literally "unknown" where the scrape could not match the speaker to a
+        # It is also literally "unknown" where TheyWorkForYou could not match the speaker to a
         # member, which is a third of some early days; that becomes 0.
         pid = (el.get('person_id') or '').rsplit('/', 1)[-1]
         pid = pid if pid.isdigit() else '0'

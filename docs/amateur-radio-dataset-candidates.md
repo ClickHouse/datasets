@@ -248,7 +248,7 @@ Recorded here so the next person does not re-probe them.
 
 | source | result |
 |---|---|
-| **PSK Reporter** | `pskreporter.info` and `retrieve.pskreporter.info` both **403** to an anonymous fetch. This is the FT8-era equivalent of RBN and would be the single most valuable addition after WSPR — but bulk access is by arrangement with the operator, not by URL. Worth an email; not worth a scraper. |
+| **PSK Reporter** | `pskreporter.info` and `retrieve.pskreporter.info` both **403** to an anonymous fetch. This is the FT8-era equivalent of RBN and would be the single most valuable addition after WSPR — but bulk access is by arrangement with the operator, not by URL. Worth an email; not worth a crawler. |
 | **wspr.live** | Works beautifully, 12.8 B rows, current — and **forbids commercial use**. See above. |
 | **APRS** | There is no open bulk archive. `aprs.fi` is an API with per-key rate limits (it answers without a key only to say the key is missing), APRS-IS is a live stream with no history, and `aprs.he.fi` does not resolve. Position history of amateur stations is simply not published in bulk by anyone. |
 | **LoTW, Clublog, eQSL, QRZ, HamQTH** | The large QSO databases. All per-callsign lookup or account-gated; none offers bulk. Clublog's `cty.php` returns 403 without an API key. |
@@ -257,14 +257,14 @@ Recorded here so the next person does not re-probe them.
 | **ACMA (Australia)** | `web.acma.gov.au/rrl/register_search.download_data` fails the HTTP/2 handshake and 301s into nothing over HTTP/1.1. |
 | **HamSCI on Zenodo** | **416 records**, CC-BY-4.0, properly licensed and properly archived — but they are 30–50 GB HDF5 and IQ captures per record (eclipse ionosonde campaigns, Personal Space Weather Station data). Real science, genuinely open, and **not tabular**. Wrong shape for this collection. |
 | **KiwiSDR / WebSDR receiver lists** | `http://rx.linkfanel.net/kiwisdr_com.js` is a 934 KB live snapshot of every public KiwiSDR, regenerated hourly. Current state only, no history — the same situation as `celestrak`'s element sets, so the value would be in accumulating it ourselves. Small and cheap if we want it. |
-| **AMSAT status** | `amsat.org/status/` is a 340 KB HTML page of crowd-sourced satellite status reports. Scrapeable, low value next to SatNOGS. |
+| **AMSAT status** | `amsat.org/status/` is a 340 KB HTML page of crowd-sourced satellite status reports. Parseable, low value next to SatNOGS. |
 | **DX Summit** | `dxsummit.fi/api/v1/spots` returns recent spots only (13 KB), no archive. |
 
 ## What I would build, in order
 
 1. **RBN** — 22 GB, current to yesterday, 18 years deep, stable schema, one file per day. It is the
    smallest of the Tier 1 three and the only one with no blocker: no license ambiguity, no stalled
-   archive, no per-record scraping. A `rir_delegations`-shaped loader (generate dates, tolerate
+   archive, no per-record crawling. A `rir_delegations`-shaped loader (generate dates, tolerate
    404s, ledger per month) would do it.
 2. **WSPR** — the biggest and most valuable, *after* someone asks WSPRnet about licensing and about
    the stalled archive. Those two questions are one email and they both have to be answered before

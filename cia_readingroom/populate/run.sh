@@ -11,7 +11,7 @@
 #   CIA_TEXT_LIMIT=500         only this many documents of text
 #   CIA_TEXT_JOBS=6            requests in flight; archive.org is a charity
 #   CIA_TEXT_CHUNK=500         documents a chunk, which is documents an INSERT
-#   CIA_INDEX=0                skip the index scrape - it is a hundred requests and twenty
+#   CIA_INDEX=0                skip the index fetch - it is a hundred requests and twenty
 #                              minutes, and a text run that is resuming does not need it
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init

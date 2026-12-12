@@ -45,7 +45,7 @@ The USGS National Minerals Information Center's historical statistics, one numbe
   They are published only on ScienceBase, and `www.sciencebase.gov` answers this collection's
   client — item pages, the JSON API and file downloads alike — with **HTTP 403 and
   `cf-mitigated: challenge`** (a Cloudflare browser challenge), checked 2026-11-29. The PDF is on
-  pubs.usgs.gov, but the tables would have to be scraped out of a PDF. If ScienceBase opens up, the
+  pubs.usgs.gov, but the tables would have to be extracted from a PDF. If ScienceBase opens up, the
   CSVs (`MCS20xx_World_Data.csv`, `MCS20xx_Commodities_Data.csv`) belong in this dataset as a third
   series.
 - **Minerals Yearbook** tables: one legacy `.xls` per commodity, year and chapter, each with its own

@@ -1,5 +1,5 @@
 -- How far ahead the nights get taken, from one calendar. A snapshot records the next year of every
--- listing's calendar, so the share of nights already unavailable at each distance from the scrape
+-- listing's calendar, so the share of nights already unavailable at each distance from the snapshot
 -- date is the shape of demand: high for the coming week, falling off over the following months.
 --
 -- Unavailable means booked or blocked by the host; the source cannot tell them apart, which is

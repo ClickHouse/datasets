@@ -31,10 +31,10 @@ assert_query "the Commons is the bulk of it" "
 assert_query "all nine series are loaded" "
     SELECT uniqExact(chamber) = 9 FROM \`$DB\`.hansard_files FINAL"
 
-# Only the newest scrape of a day should be present. An older one is a file of redirects and
+# Only the newest version of a day should be present. An older one is a file of redirects and
 # would contribute nothing, so a day with speeches from two versions means the index picked
 # the wrong file.
-assert_query "one scrape version a day" "
+assert_query "one version a day" "
     SELECT count() = uniqExact((chamber, date)) FROM (
         SELECT DISTINCT chamber, date, scrape_version FROM \`$DB\`.hansard_speeches)"
 
@@ -50,11 +50,11 @@ assert_query "speeches carry text, not markup" "
     FROM \`$DB\`.hansard_speeches"
 
 # person_id is only matched for the modern era; see the README. This holds the modern rate up
-# so that a change in the scrape's matching would show.
+# so that a change in TheyWorkForYou's matching would show.
 #
 # Two thirds, not four fifths. Measured 2026-11-15 across the whole modern record: 68.9%, and
 # it is about that in every chamber TheyWorkForYou matches at all - Commons 66.8%, Lords 68.4%,
-# Northern Ireland 60.7% - while Scotland is 0%, because the Scottish Parliament scrape carries
+# Northern Ireland 60.7% - while Scotland is 0%, because the Scottish Parliament XML carries
 # no person ids. 0.8 was never met by this data. 0.6 still catches matching breaking.
 assert_query "modern speeches are attributed to a person" "
     SELECT countIf(person_id > 0) / count() > 0.6

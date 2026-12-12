@@ -84,7 +84,7 @@ release of top-flight matches that permits commercial use, and it is one season 
   stated license, and `nhl.com/robots.txt` allowing crawling is not a data license.
 - **SoccerNet** — hundreds of hours of broadcast video. Large, and not a thing to put in columns.
 - **Sports-Reference / Transfermarkt** — the obvious comprehensive sources, both prohibit
-  scraping in their terms. The Kaggle mirrors of them inherit the problem rather than fix it.
+  automated collection in their terms. The Kaggle mirrors of them inherit the problem rather than fix it.
 - **Statcast / Baseball Savant** — pitch-level MLB tracking, but roughly 700 k pitches a season,
   so single-digit millions of rows, and the bulk endpoint is rate-limited per query window.
 - **Chess.com** — comparable in size to Lichess, but per-player API only, no bulk download.

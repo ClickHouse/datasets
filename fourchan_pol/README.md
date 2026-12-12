@@ -112,7 +112,7 @@ files years ago. `md5` is still useful: the same image reposted is the same hash
 
 **Anything after November 2019**, and anything deleted before the collector reached it.
 Moderators remove posts continuously, so what is here is what survived long enough to be
-scraped — a sample biased towards what /pol/ tolerated.
+captured — a sample biased towards what /pol/ tolerated.
 
 **The rest of 4chan.** One board, 3.5 years. /pol/ is not 4chan and 4chan is not the internet.
 
@@ -124,7 +124,7 @@ hour. `archived` marks the ones 4chan kept. The rest exist only because somebody
 at the time, which is the point of the dataset.
 
 `posts` is what the collector captured; `replies` and `images` are the counters 4chan reported,
-and they disagree where a thread was still live when it was scraped or where moderators deleted
+and they disagree where a thread was still live when it was captured or where moderators deleted
 posts in between.
 
 ## How it is loaded

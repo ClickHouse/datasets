@@ -12,7 +12,7 @@
 # NOAA MarineCadastre's US coastal archive for 2024. `data_source` keeps them apart. Everything
 # here may be redistributed, so unlike adsb nothing is filtered out.
 #
-# Earlier versions of this dataset scraped MarineCadastre's yearly CSVs directly and never ran;
+# Earlier versions of this dataset fetched MarineCadastre's yearly CSVs directly and never ran;
 # the Cloud copy is both wider (global, not US) and already parsed, so the loader now copies it.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
