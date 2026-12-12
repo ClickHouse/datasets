@@ -87,9 +87,27 @@ merge_tree:
   # merge_tree default (checked: system.merge_tree_settings stayed 0 and a new table wrote Full
   # parts), so this line governs tables created after the next restart; the ALTER covered the rest.
   min_bytes_for_full_part_storage: 1073741824
-  # The three number_of_free_entries_in_pool_to_* settings are gone along with the small pool that
-  # forced them: they default to 20, 8 and 25, which only had to be lowered when the pool was 8 (16
-  # slots) and the server refused to start with Code 36. At the default pool there are 32 slots.
+  # A mutation is not scheduled at all unless the merge pool has this many free slots (default 20 of
+  # the 64 that background_pool_size 32 gives). This writer almost never has 20 free: fineweb,
+  # minicrawl, github_files and clickpy keep 45-64 slots busy around the clock. From 2026-12-04 to
+  # 2026-12-12 every table on the default stopped mutating - 1,040 mutations on 14 tables, gdelt_files
+  # alone 1,000, and nine days of govinfo crons each waiting forever in mutations_sync = 2 - with no
+  # failure reason and no row in system.merges, while tables that had set it to 0 per table (clickpy,
+  # github_events, site) mutated thousands of parts a day.
+  #
+  # 0, not a small number: on 2026-12-12 the stuck tables were set to 2 and nothing was scheduled in
+  # several minutes, because the pool sat at 64/64 - each finishing merge frees one slot and the merge
+  # selector takes it before a second one is free, so "at least 2 free" never happens. At 0 the first
+  # mutations started within a minute. The guard reserves threads for ordinary merges; with 64 slots
+  # and merges always queued, a mutation taking one of them is the smaller harm. Per-table settings
+  # override this (stage_have's staging tables use 2).
+  #
+  # Like min_bytes_for_full_part_storage above, SYSTEM RELOAD CONFIG does not apply it: it takes
+  # effect at the next restart. Tables stuck before then need ALTER ... MODIFY SETTING.
+  number_of_free_entries_in_pool_to_execute_mutation: 0
+  # The other two number_of_free_entries_in_pool_to_* settings stay at their defaults of 8 and 25;
+  # they only had to be lowered when the pool was 8 (16 slots) and the server refused to start with
+  # Code 36.
   # How long an empty part is kept before remove_empty_parts takes it. Readers of this collection
   # are not this server: they attach the published disks and list the bucket for themselves, on
   # each table's own refresh_parts_interval. Those intervals run from 60 seconds to 86,400, so a
