@@ -50,7 +50,7 @@ why the fastest-vessel query bounds the range at both ends.
 Both feeds are parsed and merged by the pipeline behind
 [adsb.exposed](https://adsb.exposed/)'s sister map, and this dataset is imported from the
 ClickHouse service it writes to rather than re-derived — `populate/run.sh` copies it in slices of
-the source's own sort key. An earlier version of this dataset scraped MarineCadastre's yearly CSVs
+the source's own sort key. An earlier version of this dataset fetched MarineCadastre's yearly CSVs
 directly and never ran; the imported copy is both wider and already parsed.
 
 ## Example queries

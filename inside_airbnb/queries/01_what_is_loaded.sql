@@ -1,4 +1,4 @@
--- How many snapshots are loaded for each year, and from how many places. Inside Airbnb scrapes
+-- How many snapshots are loaded for each year, and from how many places. Inside Airbnb collects
 -- most areas quarterly, and the live site offers only the last year of them; everything older here
 -- was found through copies of the site in the Internet Archive and is still on Inside Airbnb's
 -- server.

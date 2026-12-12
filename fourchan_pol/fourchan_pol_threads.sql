@@ -8,7 +8,7 @@
 --
 -- `posts` is how many posts the collector actually captured; `replies` and `images` are the
 -- counters 4chan reported. They can disagree - a thread that was still live when it was
--- scraped, or one where posts were deleted by moderators between the two.
+-- captured, or one where posts were deleted by moderators between the two.
 --
 -- The toxicity columns are computed over the thread's own posts at load time, so the common
 -- questions - which threads were worst, did a thread get worse as it went on - need no

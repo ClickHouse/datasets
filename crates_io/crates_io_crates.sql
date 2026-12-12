@@ -3,7 +3,7 @@
 --
 -- crates.io publishes `db-dump.tar.gz` daily: a 2.3 GB export of its PostgreSQL database as CSV,
 -- holding every crate, every version, every owner, every dependency and every download count.
--- That removes the enumeration problem entirely - no scraping, no pagination, no API budget -
+-- That removes the enumeration problem entirely - no crawling, no pagination, no API budget -
 -- and it is why this dataset knows things the others do not, like how many times a crate has
 -- been downloaded and who is allowed to publish it.
 --

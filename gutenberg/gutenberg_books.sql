@@ -7,7 +7,7 @@
 -- One table is one thing to attach and one thing to explain.
 --
 -- This comes from the RDF catalogue Project Gutenberg publishes for machines and from one of their
--- rsync mirrors. Their website itself is for human readers and scraping it earns an IP ban.
+-- rsync mirrors. Their website itself is for human readers and crawling it earns an IP ban.
 ATTACH TABLE datasets.gutenberg_books UUID '42d3f7be-7628-51fe-8c92-e2dab0f17a37'
 (
     book_id UInt32,                        -- the number in the gutenberg.org/ebooks/N URL

@@ -40,7 +40,7 @@ Each dataset's README carries the detail; the traps worth knowing up front:
 
 - **BBC Genome** — 4.4 to 5 million BBC programme listings from the Radio Times, 1923-2009. The
   best historical schedule archive there is, and there is no bulk download or API; it would mean
-  scraping with the BBC's permission. Worth asking for.
+  crawling the site with the BBC's permission. Worth asking for.
 - **American Archive of Public Broadcasting** (WGBH and the Library of Congress) — PBCore metadata
   for tens of thousands of US public radio and TV programmes. The public API was announced as
   experimental in 2015 and its current endpoints are not documented; exports are per contributing

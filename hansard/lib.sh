@@ -1,6 +1,6 @@
 # Hansard: the official report of what was said in the United Kingdom's parliaments.
 #
-# https://www.theyworkforyou.com/pwdata/scrapedxml/ - mySociety's scrape of the official
+# https://www.theyworkforyou.com/pwdata/scrapedxml/ - mySociety's XML of the official
 # record. The record itself is Crown copyright under the Open Parliament License, which
 # requires attribution; see the README.
 #
@@ -8,7 +8,7 @@
 # requests, so the ledger matters more than usual: a re-run fetches only the days that are
 # new or that Hansard has revised since.
 #
-# Hansard is revised after the fact, and the scrape records that as a version letter on the
+# Hansard is revised after the fact, and TheyWorkForYou records that as a version letter on the
 # file name - debates2015-05-27a.xml, then b when the day was corrected. Only the newest
 # letter for a date is loaded; an older one is a file of nothing but redirects, and
 # convert.py recognises it by latest="no" and emits nothing.
@@ -60,7 +60,7 @@ lordswms     lords-written-statements     lordswms
 LIST
 }
 
-# hansard_index <dir> -> "<date> <version>" for the newest scrape of each date.
+# hansard_index <dir> -> "<date> <version>" for the newest version of each date.
 hansard_index() {
     curl -fsS --max-time 300 -A "$HANSARD_UA" "$HANSARD_BASE/$1/" \
         | grep -oE 'href="[a-z]+[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]?\.xml"' \
@@ -71,7 +71,7 @@ hansard_index() {
 }
 
 # hansard_pending <dir> <chamber> <prefix> -> "<dir> <chamber> <prefix> <date> <version>" for
-# days not loaded, or loaded at an older scrape version than the site now offers.
+# days not loaded, or loaded at an older version than the site now offers.
 hansard_pending() {
     local dir="$1" chamber="$2" prefix="$3"
     join -a1 -1 1 -2 1 -o '0,1.2,2.2' -e '-' \
@@ -125,7 +125,7 @@ hansard_one() {
 
     if [ "${speeches:-0}" -gt 0 ]; then
         # The day's rows go before the day's rows arrive. This is reached for a day that is
-        # already loaded whenever the site offers a newer scrape version - and it was reached
+        # already loaded whenever the site offers a newer version - and it was reached
         # for days that were not stale at all until 2026-11-09, when the pending calculation
         # compared an unversioned day's `` against the `a` the ledger records and made every
         # one of them permanently pending. hansard_speeches is a plain MergeTree, so each of
@@ -135,7 +135,7 @@ hansard_one() {
         # mutations_sync 0: the mutation has to be *created* before the insert, not finished.
         # A lightweight delete applies to the parts that exist when it is created and leaves
         # later ones alone, so the rows written a second later are safe from it - and waiting
-        # for each one serialises the whole re-scrape. Measured on 2026-11-14, when
+        # for each one serialises the whole reissue. Measured on 2026-11-14, when
         # TheyWorkForYou reissued 12,328 days at once: three days a minute with the wait,
         # which is sixty-eight hours, against two a second without it.
         ch_query "DELETE FROM \`$DB\`.hansard_speeches

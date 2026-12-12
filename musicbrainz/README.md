@@ -6,7 +6,7 @@ perform. Plus labels, areas, aliases, tags and the relationships that connect th
 band, who recorded whose composition, and when.
 
 It is the reference dataset for music metadata. The core data is CC0, and MusicBrainz publishes the
-whole database twice a week rather than making you scrape it.
+whole database twice a week rather than making you crawl it.
 
 - Source: https://data.metabrainz.org/pub/musicbrainz/data/fullexport/ (PostgreSQL COPY output, one TSV per table)
 - Documentation: https://musicbrainz.org/doc/MusicBrainz_Database/Schema

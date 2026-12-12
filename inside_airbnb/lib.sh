@@ -1,4 +1,4 @@
-# Inside Airbnb: scraped Airbnb listings, nightly calendars and reviews for ~120 cities, regions
+# Inside Airbnb: collected Airbnb listings, nightly calendars and reviews for ~120 cities, regions
 # and countries, quarterly since 2015.
 #
 # http://insideairbnb.com - CC BY 4.0; see inside_airbnb/LICENSE-inside_airbnb.txt.
@@ -10,12 +10,12 @@
 # Where the snapshot list comes from:
 #
 #   - The live site. get-the-data is a Gatsby page; its catalogue is a static-query JSON
-#     (/page-data/sq/d/<hash>.json) holding every area's current scrape plus the "archived"
-#     toggle - about twelve months of quarterly scrapes. 614 snapshots of 124 areas on
+#     (/page-data/sq/d/<hash>.json) holding every area's current snapshot plus the "archived"
+#     toggle - about twelve months of quarterly snapshots. 614 snapshots of 124 areas on
 #     2026-11-27. The hash changes with each site build, so it is looked up, not hard-coded.
-#   - Old copies of the site. Scrapes drop off the page after a year but stay on the server
+#   - Old copies of the site. Snapshots drop off the page after a year but stay on the server
 #     (amsterdam/2023-12-12 still downloads; it has been unlisted since 2024). Until 2022 the
-#     page listed every archived scrape inline, and the Internet Archive has kept it monthly
+#     page listed every archived snapshot inline, and the Internet Archive has kept it monthly
 #     since 2015, so inside_airbnb/wayback_snapshots.tsv is the union of every snapshot those
 #     copies name. inside_airbnb/harvest-wayback.sh regenerates it; it is committed so a load
 #     does not depend on web.archive.org being up.

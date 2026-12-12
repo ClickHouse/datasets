@@ -3,7 +3,7 @@
 # mode: cron
 # schedule: 40 6 * * *
 # timeout: 12h
-# Picks up new snapshots. Inside Airbnb scrapes each of its ~120 areas about once a quarter (some
+# Picks up new snapshots. Inside Airbnb collects each of its ~120 areas about once a quarter (some
 # monthly), so one or two new snapshots appear on an ordinary day; this reads the site's catalogue
 # and loads whatever has no ledger row. When nothing is new it costs two small HTTP requests.
 #

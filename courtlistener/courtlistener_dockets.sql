@@ -27,7 +27,7 @@ ATTACH TABLE datasets.courtlistener_dockets UUID '72d2cc02-e59b-5731-bca1-8916a0
     referred_to_str String,
     panel_str String,
     appeal_from_str String,
-    source UInt8 COMMENT 'A bitfield of where the docket came from: 1 RECAP, 2 scraper, 4 Columbia, 8 IDB, 16 Harvard',
+    source UInt8 COMMENT 'A bitfield of where the docket came from: 1 RECAP, 2 court website, 4 Columbia, 8 IDB, 16 Harvard',
     pacer_case_id String,
     view_count UInt32,
     slug String,

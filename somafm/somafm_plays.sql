@@ -2,15 +2,15 @@
 -- 101,299 plays in nine days, from inktrap's somafm-json (MIT; see LICENSE).
 --
 -- SomaFM publishes only the last twenty or so plays of each channel, and keeps no archive. This is
--- what one listener's scraper collected, every half hour or so, from about 04:00 PDT on 26 August
+-- what one listener's collector gathered, every half hour or so, from about 04:00 PDT on 26 August
 -- (the `live` channel's list reaches back to the 25th) until 2023-09-04; there is nothing earlier
 -- and nothing later. Inside the window, every channel is missing about eleven hours from 2023-08-31
--- 23:59 PDT, when the scraper was down. The other silences over half an hour - 45 of them, none
+-- 23:59 PDT, when the collector was down. The other silences over half an hour - 45 of them, none
 -- over 80 minutes - are on Drone Zone, Mission Control and n5MD, whose pieces are long.
 --
 -- One row per play. (channel, played_at) is unique.
 --
--- What is not here: the scraper's per-channel row number, which numbers rows in the order its
+-- What is not here: the collector's per-channel row number, which numbers rows in the order its
 -- runs wrote them and says nothing the timestamp does not.
 ATTACH TABLE datasets.somafm_plays UUID '9c50b340-9ead-5e38-b02d-2feeaeaf19db'
 (

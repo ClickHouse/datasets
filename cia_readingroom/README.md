@@ -22,7 +22,7 @@ journal *Studies in Intelligence*.
 
 ## Two phases, and the second one is slow
 
-The catalogue comes from the Archive's scrape API, which returns 10,000 items a request with
+The catalogue comes from the Archive's bulk search API, which returns 10,000 items a request with
 a cursor: about a hundred requests for the whole million. That is what `populate` does by
 default and it takes a couple of minutes.
 

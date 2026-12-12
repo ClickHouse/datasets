@@ -1,6 +1,6 @@
 # somafm: nine days of SomaFM playlists, 25 August - 3 September 2023.
 #
-# https://github.com/inktrap/somafm-json - MIT. The output of inktrap's soma-songs scraper
+# https://github.com/inktrap/somafm-json - MIT. The output of inktrap's soma-songs collector
 # (https://github.com/inktrap/soma-songs), which ran every half hour or so and stopped on
 # 2023-09-04: music.json (42 MB, 101,299 plays) and meta.json (39 KB, 37 channels).
 #

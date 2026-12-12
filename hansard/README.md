@@ -4,10 +4,10 @@ Everything said in the United Kingdom's parliaments, as the official report reco
 House of Commons from 1919, the Lords, Westminster Hall, Holyrood and Stormont, plus the
 written answers and written ministerial statements of each. One row a speech.
 
-- Source: [TheyWorkForYou's scraped XML](https://www.theyworkforyou.com/pwdata/scrapedxml/)
+- Source: [TheyWorkForYou's parsed XML](https://www.theyworkforyou.com/pwdata/scrapedxml/)
   — nine series, about 52,000 files
 - Coverage: **1919 to last week** for the Commons; the devolved chambers from their creation
-- Updates: daily — Parliament sits most weekdays and the scrape follows within a day or two
+- Updates: daily — Parliament sits most weekdays and TheyWorkForYou's XML follows within a day or two
 - License: **Open Parliament License** — Hansard is Crown copyright and the license requires
   attribution
 
@@ -38,13 +38,13 @@ A speech with an empty `speaker_name` is the clerk narrating rather than a membe
 `speaker_name` is what Hansard printed — "Sir C. Mott-Radclyffe", "Mr. Low" — and is present
 for about 89% of speeches. `person_id` is TheyWorkForYou's own number for the member, stable
 across a career and across changes of name or seat, and it is **0 for most of the twentieth
-century**, because the scrape only matches speakers to members for the period its member
+century**, because TheyWorkForYou only matches speakers to members for the period its member
 database covers. Count people with `person_id` and you are counting the modern Parliament;
 count them with `speaker_name` and you are counting spellings.
 
-## Hansard is revised, and so is the scrape
+## Hansard is revised, and so is the XML
 
-The official report is corrected after the fact, and the scrape records that as a letter on
+The official report is corrected after the fact, and TheyWorkForYou records that as a letter on
 the file name: `debates2015-05-27a.xml`, then `b` when the day was reissued. Only the newest
 letter is loaded. An older one is not an older transcript but a file of nothing but
 redirects, which is how the loader recognises it.

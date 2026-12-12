@@ -2,7 +2,7 @@
 
 Every torrent posted to The Pirate Bay's and Mininova's RSS feeds between 28 October and
 9 December 2008, followed by instrumented BitTorrent clients until its swarm died: 14.6 million
-tracker scrapes taken every three minutes, and 124 million readings of individual peers — their
+tracker polls taken every three minutes, and 124 million readings of individual peers — their
 client, country, transfer rates and how much of the file they had. Collected at Brown University
 for the Graffiti Network project and published by [Andy Pavlo](https://www.cs.cmu.edu/~pavlo/datasets/torrent/).
 
@@ -18,7 +18,7 @@ for the Graffiti Network project and published by [Andy Pavlo](https://www.cs.cm
 |---|---|---|
 | `bittorrent_user_activity_torrents` | 56,075 | a torrent picked up from a feed: site, category, name, info hash, status |
 | `bittorrent_user_activity_trackers` | 2,019 | the trackers those torrents named |
-| `bittorrent_user_activity_torrent_snapshots` | 14,557,461 | one scrape of one tracker for one torrent: seeders, leechers, the crawler's own view of the swarm |
+| `bittorrent_user_activity_torrent_snapshots` | 14,557,461 | one poll of one tracker for one torrent: seeders, leechers, the crawler's own view of the swarm |
 | `bittorrent_user_activity_peers` | 3,570,587 | a peer the crawler connected to: first octet of its address, country, client |
 | `bittorrent_user_activity_peer_snapshots` | 123,916,260 | one peer in one torrent snapshot: speeds, bytes exchanged, progress |
 
@@ -35,7 +35,7 @@ Every id resolves.
   month before its release. Throwaway trackers (`*.H1GHSP33D.info`, `*.d0ma1n.info`,
   `*.domainxxx.info`) announced them with near-identical counts around 135,000. This was the fake
   torrent spam of 2008, recorded faithfully. Filter on the tracker if you want real swarms.
-- **Tracker counts can be missing.** `num_complete` is NULL on 28,179 scrapes and `num_incomplete`
+- **Tracker counts can be missing.** `num_complete` is NULL on 28,179 polls and `num_incomplete`
   on 24,314, where the tracker did not say (`None` in the source).
 - **Addresses are anonymised by the source.** Only the first octet survives (`67.XXX.XXX.XXX`).
   The country is from the full address. The client is the peer's handshake signature, written as

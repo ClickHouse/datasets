@@ -1,9 +1,9 @@
--- Amsterdam's short-let market, one row per scrape. Each snapshot is a census of the listings
+-- Amsterdam's short-let market, one row per snapshot. Each snapshot is a census of the listings
 -- live that day, so the series shows the city's regulation and the pandemic in the counts, and
 -- the change in what a night costs.
 --
 -- Prices are in euros although the source writes them with a dollar sign. The median ignores
--- listings with no price, a share that grows in recent scrapes.
+-- listings with no price, a share that grows in recent snapshots.
 SELECT
     snapshot_date,
     count() AS listings,

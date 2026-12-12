@@ -1,7 +1,7 @@
 # Gaia DR3, from ESA's public CDN: https://cdn.gea.esac.esa.int/Gaia/gdr3/gaia_source/
 #
 # 3,386 gzipped CSV files, 0.75 TB packed, 1.8 billion stars. The CDN is backed by an S3-compatible
-# bucket whose listing is public, so the file list comes from the bucket rather than from scraping a
+# bucket whose listing is public, so the file list comes from the bucket rather than from parsing a
 # directory page, and ESA publishes an md5 for every file in _MD5SUM.txt.
 #
 # The load is deliberately resumable and deliberately interruptible. It reads gaia_files to find out

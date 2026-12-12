@@ -2,11 +2,11 @@
 
 4chan keeps nothing. A thread is bumped to the top of the board by each reply, falls off the
 last page when the replies stop, and is gone within hours. Everything in this dataset exists
-because a scraper was watching at the time, which is what makes an imageboard archive a primary
+because an archiver was watching at the time, which is what makes an imageboard archive a primary
 source rather than a copy of one.
 
 [4plebs](https://archive.4plebs.org/) is the longest-running public 4chan archive. It runs
-**FoolFuuka** with the **Asagi** scraper — the standard stack for this — and publishes its whole
+**FoolFuuka** with the **Asagi** archiver — the standard stack for this — and publishes its whole
 text database to the Internet Archive roughly once a year.
 
 - Source: [archive.org/details/4plebs-org-data-dump-2026-01](https://archive.org/details/4plebs-org-data-dump-2026-01)
@@ -111,7 +111,7 @@ archive has been public for more than a decade, it is published deliberately by 
 the Internet Archive, it is the established record that the research literature is built on, and
 it is not offered under any license this collection can grant.
 
-4plebs' own site returns 403 to us, so nothing here was scraped from it. The only requests this
+4plebs' own site returns 403 to us, so nothing here was fetched from it. The only requests this
 dataset makes are to archive.org, for files that 4plebs put there to be downloaded.
 
 ## The timestamps are not timestamps either

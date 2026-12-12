@@ -5,7 +5,7 @@
 #
 # The registry publishes `db-dump.tar.gz` daily: a 2.3 GB export of its PostgreSQL database as
 # CSV, holding every crate, every one of its 3.78 million versions, every owner and every
-# download count. That removes the enumeration problem completely - no scraping, no pagination,
+# download count. That removes the enumeration problem completely - no crawling, no pagination,
 # no API budget - and it is why this dataset can say how often a crate was downloaded and which
 # of its versions were yanked. It is also the only ecosystem here that hands you the answer.
 #

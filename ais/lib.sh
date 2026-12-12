@@ -1,5 +1,5 @@
 # The AIS dataset is imported from the ClickHouse Cloud service that the upstream pipeline writes
-# to; the import lives in cloud.sh. There is no scraping path here any more.
+# to; the import lives in cloud.sh. There is no direct-download path here any more.
 #
 # What used to be in this file fetched NOAA MarineCadastre's yearly CSV archives and parsed them
 # into a US-only table with vessel metadata (name, IMO, call sign, type, dimensions, cargo code).

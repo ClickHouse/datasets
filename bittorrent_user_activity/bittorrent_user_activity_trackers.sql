@@ -1,4 +1,4 @@
--- The 2,019 BitTorrent trackers the CMU / Brown crawler scraped in October - December 2008, as named
+-- The 2,019 BitTorrent trackers the CMU / Brown crawler polled in October - December 2008, as named
 -- in the .torrent files it pulled from The Pirate Bay and Mininova RSS feeds.
 ATTACH TABLE datasets.bittorrent_user_activity_trackers UUID '5d53dbeb-38ec-5027-b1ee-58c21258c665'
 (

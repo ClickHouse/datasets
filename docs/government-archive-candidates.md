@@ -135,7 +135,7 @@ Seven datasets, in the order they were added:
 | `hansard` | "8 GB, an afternoon" | 20 GB across nine series, and mySociety rate-limits. 40,838 sitting days rather than the 20,171 the probe counted, because the probe only listed `debates/` and `lordspages/`; a day or so of loading, not an afternoon |
 | `govinfo` | "15 collections" | BILLSTATUS is the one worth having: 600 MB, five tables, every bill since 2003 |
 | `nara` | "949 GB, the harder schema problem" | it was, but the bucket is public so ClickHouse reads it in place and nothing is downloaded |
-| `cia_readingroom` | "a million items fetched one at a time is the problem" | the catalogue is ~100 requests via the Archive's scrape API; only the OCR is a million |
+| `cia_readingroom` | "a million items fetched one at a time is the problem" | the catalogue is ~100 requests via the Archive's bulk search API; only the OCR is a million |
 
 **NASA NTRS was dropped.** 648,559 records and no bulk route: the search API caps `size` at
 10 however it is asked, `rows`, `limit`, `perPage` and `pageSize` are all ignored, there is

@@ -1,7 +1,7 @@
 -- Every Airbnb listing in every Inside Airbnb snapshot: what it was, where, who hosted it and what
--- it asked per night on the day it was scraped.
+-- it asked per night on the day it was collected.
 --
--- One row per listing per snapshot, so a listing scraped every quarter for eight years has some
+-- One row per listing per snapshot, so a listing collected every quarter for eight years has some
 -- thirty rows, and the history of a city's short-let market is a GROUP BY snapshot_date:
 --
 --     SELECT snapshot_date, count() AS listings, countIf(room_type = 'Entire home/apt') AS entire,
@@ -9,14 +9,14 @@
 --     FROM datasets.inside_airbnb_listings WHERE area = 'the-netherlands/north-holland/amsterdam'
 --     GROUP BY snapshot_date ORDER BY snapshot_date
 --
--- The scraper's column set has changed many times - 95 columns in 2017, 106 in 2020, 75 in 2023,
+-- Inside Airbnb's column set has changed many times - 95 columns in 2017, 106 in 2020, 75 in 2023,
 -- 96 in 2026 - so the columns here are the ones that have lasted, parsed into types, and `record`
 -- holds the whole source row as a JSON object keyed by the file's own header. A column the file
 -- did not have is NULL (or empty), never a default dressed up as a value; anything not promoted
 -- is one JSONExtractString(record, '<name>') away.
 --
 -- Traps: `price` is in local currency although the file always writes `$`, and it is NULL for a
--- growing share of listings in recent scrapes (Amsterdam 2026-09-16: 43%). `review_scores_rating` was out of 100 until
+-- growing share of listings in recent snapshots (Amsterdam 2026-09-16: 43%). `review_scores_rating` was out of 100 until
 -- 2021 and out of 5 since. `area` is the path on data.insideairbnb.com; `ireland` contains
 -- `ireland/leinster/dublin`.
 --
@@ -27,7 +27,7 @@ ATTACH TABLE datasets.inside_airbnb_listings UUID 'fe1f7de3-c0a8-5a01-a480-b2fd1
     country LowCardinality(String) COMMENT 'First path component (slug)',
     region LowCardinality(String) COMMENT 'Second path component, empty for a country-wide area',
     city LowCardinality(String) COMMENT 'Third path component, empty for a country-wide area',
-    snapshot_date Date COMMENT 'The scrape, from the path',
+    snapshot_date Date COMMENT 'The snapshot, from the path',
     id UInt64 COMMENT 'Airbnb listing id',
     scrape_id UInt64,
     last_scraped Nullable(Date),
@@ -49,7 +49,7 @@ ATTACH TABLE datasets.inside_airbnb_listings UUID 'fe1f7de3-c0a8-5a01-a480-b2fd1
     bathrooms_text LowCardinality(String),
     bedrooms Nullable(Float32),
     beds Nullable(Float32),
-    price Nullable(Decimal(12, 2)) COMMENT 'Nightly price in local currency, as scraped',
+    price Nullable(Decimal(12, 2)) COMMENT 'Nightly price in local currency, as collected',
     minimum_nights Nullable(UInt32),
     maximum_nights Nullable(UInt32),
     availability_30 Nullable(UInt16),

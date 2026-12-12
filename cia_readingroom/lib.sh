@@ -6,7 +6,7 @@
 #
 # Two phases, and they are very different jobs.
 #
-#   index  1,003,512 catalogue rows from the Archive's scrape API, which returns 10,000 items
+#   index  1,003,512 catalogue rows from the Archive's bulk search API, which returns 10,000 items
 #          a request with a cursor. A hundred requests, a couple of minutes.
 #   text   the OCR of each document, one HTTP request each. A million requests is the price
 #          and there is no way round it: the text lives in a per-item file. It is resumable
@@ -24,8 +24,8 @@ cia_blocked_mark() { printf '%s/blocked' "$WORK_DIR"; }
 cia_load_index() {
     local tsv stage n
     tsv="$WORK_DIR/documents.tsv"; mkdir -p "$WORK_DIR"
-    log "scraping the collection index"
-    python3 "$DATASET_DIR/index.py" > "$tsv" 2>"$WORK_DIR/index.err" || { warn "$(tail -2 "$WORK_DIR/index.err")"; die "the index scrape failed"; }
+    log "fetching the collection index"
+    python3 "$DATASET_DIR/index.py" > "$tsv" 2>"$WORK_DIR/index.err" || { warn "$(tail -2 "$WORK_DIR/index.err")"; die "the index fetch failed"; }
     n="$(grep -c . "$tsv" || echo 0)"
     [ "$n" -gt 500000 ] || die "the index returned only $n items; the collection has about a million"
     stage="$(create_staging cia_documents)"
