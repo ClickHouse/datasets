@@ -8,9 +8,10 @@ SELECT
     rights_date_used AS year,
     count() AS volumes,
     round(100 * countIf(access = 'allow') / count(), 1) AS open_pct,
-    round(100 * countIf(access = 'allow' AND us_gov_doc_flag) / count(), 1) AS open_as_us_gov_doc_pct,
-    bar(countIf(access = 'allow') / count(), 0, 1, 40) AS open
+    round(100 * countIf(access = 'allow' AND us_gov_doc_flag) / count(), 1) AS open_as_us_gov_doc_pct
 FROM hathitrust_volumes
 WHERE rights_date_used BETWEEN 1880 AND 1980
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'open_pct, open_as_us_gov_doc_pct';

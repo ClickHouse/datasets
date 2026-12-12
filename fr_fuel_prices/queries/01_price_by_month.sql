@@ -7,9 +7,9 @@
 SELECT
     toStartOfMonth(time) AS month,
     round(avgIf(toFloat64(price), fuel = 'Gazole'), 3) AS diesel,
-    round(avgIf(toFloat64(price), fuel = 'SP95'), 3) AS sp95,
-    bar(diesel, 0.8, 2.3, 50) AS diesel_bar
+    round(avgIf(toFloat64(price), fuel = 'SP95'), 3) AS sp95
 FROM fr_fuel_prices
 WHERE price BETWEEN 0.3 AND 4
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

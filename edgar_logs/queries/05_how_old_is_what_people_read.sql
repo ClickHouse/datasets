@@ -4,9 +4,10 @@ WITH toUInt16(splitByChar('-', accession)[2]) AS yy,
      if(yy > 90, 1900 + yy, 2000 + yy) AS filed_year
 SELECT
     toYear(time) - filed_year AS age_years,
-    count() AS requests,
-    bar(count(), 0, max(count()) OVER (), 60) AS chart
+    count() AS requests
 FROM edgar_logs
 WHERE length(splitByChar('-', accession)) = 3 AND age_years BETWEEN 0 AND 30
 GROUP BY age_years
-ORDER BY age_years;
+ORDER BY age_years
+FORMAT Chart
+SETTINGS chart_type = 'bar';

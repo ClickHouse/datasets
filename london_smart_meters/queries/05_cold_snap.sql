@@ -8,4 +8,6 @@ SELECT toDate(time) AS day,
 FROM london_smart_meters
 WHERE kwh IS NOT NULL AND time >= '2013-03-01' AND time < '2013-05-01'
 GROUP BY day
-ORDER BY day;
+ORDER BY day
+FORMAT Chart
+SETTINGS chart_y = 'mean_household_kwh_per_day, p90_household_kwh_per_day';

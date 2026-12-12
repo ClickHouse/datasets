@@ -14,4 +14,6 @@ WHERE d.form = '8-K'
   AND d.filing_date >= '2005-01-01'
   AND d.cik IN (SELECT cik FROM sec_edgar_companies WHERE notEmpty(tickers))
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'item_5_02';

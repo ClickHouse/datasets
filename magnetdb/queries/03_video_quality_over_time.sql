@@ -8,4 +8,6 @@ FROM magnetdb_files AS f
 INNER JOIN magnetdb_torrents AS t ON t.id = f.torrent_id
 WHERE f.isVideo AND f.resolution IN ('480p', '576p', '720p', '1080p', '2160p')
 GROUP BY year, f.resolution
-ORDER BY year, f.resolution;
+ORDER BY year, f.resolution
+FORMAT Chart
+SETTINGS chart_y = 'percent', chart_series = 'resolution';

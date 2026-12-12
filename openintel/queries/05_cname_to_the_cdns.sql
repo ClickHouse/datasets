@@ -13,4 +13,6 @@ FROM openintel_fdns
 WHERE response_type = 'CNAME' AND cname_name != '' AND basis = 'toplist'
 GROUP BY quarter, provider
 HAVING provider != 'other'
-ORDER BY quarter, domains DESC;
+ORDER BY quarter, domains DESC
+FORMAT Chart
+SETTINGS chart_y = 'domains', chart_series = 'provider';

@@ -12,4 +12,6 @@ SELECT
 FROM inside_airbnb_calendar
 WHERE area = 'portugal/lisbon/lisbon' AND snapshot_date = snap
 GROUP BY weeks_ahead
-ORDER BY weeks_ahead;
+ORDER BY weeks_ahead
+FORMAT Chart
+SETTINGS chart_y = 'pct_unavailable';

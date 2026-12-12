@@ -8,4 +8,5 @@ SELECT toStartOfMonth(datetime) AS month,
        countIf(platform = 'SENTINEL-1D') AS s1d
 FROM satellite_scenes_sentinel1_grd
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

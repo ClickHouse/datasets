@@ -7,11 +7,11 @@
 -- the year is unmistakable, and `bytes` means the query never reads the images at all.
 SELECT
     toISOWeek(local_time) AS week,
-    round(median(bytes) / 1024) AS median_kb,
-    bar(median(bytes), 150000, 450000, 40) AS size
+    round(median(bytes) / 1024) AS median_kb
 FROM phenocam_images
 WHERE site = 'harvard' AND NOT infrared
   AND toYear(local_time) = 2021
   AND toHour(local_time) BETWEEN 11 AND 13
 GROUP BY week
-ORDER BY week;
+ORDER BY week
+FORMAT Chart;

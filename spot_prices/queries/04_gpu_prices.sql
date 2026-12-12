@@ -11,4 +11,6 @@ FROM spot_prices
 WHERE cloud = 'aws' AND observation = 'snapshot'
   AND (instance_type LIKE 'p4d%' OR instance_type LIKE 'p5%' OR instance_type LIKE 'g5.12%')
 GROUP BY month, instance_type
-ORDER BY instance_type, month;
+ORDER BY instance_type, month
+FORMAT Chart
+SETTINGS chart_series = 'instance_type', chart_y = 'avg_price';

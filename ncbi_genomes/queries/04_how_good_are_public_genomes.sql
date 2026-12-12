@@ -10,4 +10,6 @@ SELECT
 FROM ncbi_checkm c
 JOIN ncbi_assemblies a ON a.assembly_accession = c.genbank_accession AND a.source = 'genbank'
 WHERE c.completeness IS NOT NULL AND a.seq_rel_date > toDate32('2000-01-01')
-GROUP BY year ORDER BY year;
+GROUP BY year ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'pct_passing, median_completeness';

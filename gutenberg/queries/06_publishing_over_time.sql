@@ -4,8 +4,9 @@ SELECT
     toYear(issued) AS year,
     count() AS books_published,
     uniqExact(language) AS languages,
-    countIf(language != 'en') AS not_in_english,
-    bar(count(), 0, 6000, 40) AS chart
+    countIf(language != 'en') AS not_in_english
 FROM gutenberg_books FINAL
 WHERE issued > toDate32('1971-01-01')
-GROUP BY year ORDER BY year;
+GROUP BY year ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'books_published, not_in_english';

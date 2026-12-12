@@ -14,8 +14,9 @@ SELECT
     score_date,
     epss,
     percentile,
-    model_version,
-    bar(epss, 0, 1, 50) AS probability
+    model_version
 FROM cve_epss
 WHERE cve_id = 'CVE-2021-44228'
-ORDER BY score_date;
+ORDER BY score_date
+FORMAT Chart
+SETTINGS chart_series = 'model_version', chart_y = 'epss';

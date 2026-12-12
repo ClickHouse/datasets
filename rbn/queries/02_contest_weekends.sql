@@ -5,4 +5,6 @@ SELECT toDate(time) AS day, count() AS spots, uniqExact(tx_call) AS stations
 FROM rbn_spots
 WHERE time >= '2024-01-01' AND time < '2025-01-01'
 GROUP BY day
-ORDER BY spots DESC;
+ORDER BY spots DESC
+FORMAT Chart
+SETTINGS chart_y = 'spots';

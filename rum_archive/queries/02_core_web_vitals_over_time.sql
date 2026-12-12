@@ -6,7 +6,9 @@ SELECT toStartOfMonth(date) AS month,
        round(sum(clsavg * clscount) / sum(clscount), 4) AS cls,
        round(sum(inpavg * inpcount) / sum(inpcount)) AS inp_ms,
        round(sum(ttfbavg * ttfbcount) / sum(ttfbcount)) AS ttfb_ms,
-       formatReadableQuantity(sum(beacons)) AS page_loads
+       sum(beacons) AS page_loads
 FROM rum_archive_page_loads
 WHERE feed = 'akamai' AND lcpcount > 0
-GROUP BY month ORDER BY month;
+GROUP BY month ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'lcp_ms, inp_ms, ttfb_ms';

@@ -7,4 +7,5 @@ SELECT toHour(time) * 2 + intDiv(toMinute(time), 30) AS half_hour,
 FROM neso_generation_mix
 WHERE series = 'CARBON_INTENSITY'
 GROUP BY half_hour
-ORDER BY half_hour;
+ORDER BY half_hour
+FORMAT Chart;

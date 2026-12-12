@@ -8,11 +8,12 @@
 -- answer, but the shape of the distribution is informative about both.
 SELECT
     round(c.base_score - a.base_score, 1) AS delta,
-    count() AS cves,
-    bar(count(), 0, max(count()) OVER (), 40) AS distribution
+    count() AS cves
 FROM cve_metrics AS c
 INNER JOIN cve_metrics AS a USING (cve_id, cvss_version)
 WHERE c.container = 'cna' AND a.container != 'cna'
   AND c.base_score > 0 AND a.base_score > 0
 GROUP BY delta
-ORDER BY delta;
+ORDER BY delta
+FORMAT Chart
+SETTINGS chart_type = 'bar';

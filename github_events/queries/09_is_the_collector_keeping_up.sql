@@ -31,4 +31,6 @@ SELECT
     min(authenticated) AS authenticated
 FROM github_events_firehose
 GROUP BY hour
-ORDER BY hour DESC;
+ORDER BY hour DESC
+FORMAT Chart
+SETTINGS chart_y = 'total_cycles, lost_ground';

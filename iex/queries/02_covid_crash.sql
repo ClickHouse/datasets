@@ -12,4 +12,6 @@ SELECT toStartOfMinute(time) AS minute,
 FROM iex_trades
 WHERE symbol = 'SPY' AND date = '2020-03-16'
 GROUP BY minute
-ORDER BY minute;
+ORDER BY minute
+FORMAT Chart
+SETTINGS chart_y = 'vwap, low, high';

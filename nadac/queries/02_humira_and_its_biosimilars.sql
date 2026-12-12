@@ -7,9 +7,9 @@
 -- whole history reads a few granules.
 SELECT
     toStartOfMonth(as_of_date) AS month,
-    round(avg(nadac_per_unit), 2) AS usd_per_pen,
-    bar(avg(nadac_per_unit), 0, 3500, 40) AS chart
+    round(avg(nadac_per_unit), 2) AS usd_per_pen
 FROM nadac
 WHERE ndc = '00074433902'
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart;

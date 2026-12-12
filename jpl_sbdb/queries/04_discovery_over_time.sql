@@ -4,11 +4,11 @@
 SELECT
     year,
     count() AS bodies,
-    countIf(neo) AS near_earth,
-    bar(count(), 0, 120000, 45) AS chart
+    countIf(neo) AS near_earth
 FROM (
     SELECT toYear(first_obs) AS year, neo
     FROM jpl_sbdb_bodies
     WHERE first_obs > toDate32('1890-01-01')
 )
-GROUP BY year ORDER BY year;
+GROUP BY year ORDER BY year
+FORMAT Chart;

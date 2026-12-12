@@ -4,8 +4,9 @@
 SELECT toStartOfMonth(timestamp) AS month,
        data_source,
        count() AS reports,
-       uniq(mmsi) AS vessels,
-       bar(count(), 0, 1200000000, 40) AS volume
+       uniq(mmsi) AS vessels
 FROM ais_positions
 GROUP BY month, data_source
-ORDER BY month, data_source;
+ORDER BY month, data_source
+FORMAT Chart
+SETTINGS chart_series = 'data_source', chart_y = 'reports';

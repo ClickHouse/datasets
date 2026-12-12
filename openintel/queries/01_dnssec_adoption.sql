@@ -5,9 +5,10 @@ SELECT
     toStartOfMonth(date) AS month,
     uniqExactIf(query_name, response_type = 'DS') AS signed,
     uniqExact(query_name) AS measured,
-    round(100 * signed / measured, 2) AS pct,
-    bar(signed / measured, 0, 1, 40) AS chart
+    round(100 * signed / measured, 2) AS pct
 FROM openintel_fdns
 WHERE source = 'se' AND query_type IN ('DS', 'A')
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'pct';

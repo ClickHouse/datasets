@@ -5,12 +5,13 @@
 SELECT
     toDate(measurement_start_time) AS day,
     count() AS measurements,
-    round(100 * countIf(anomaly) / count(), 1) AS anomaly_pct,
-    bar(countIf(anomaly) / count(), 0, 1, 40) AS chart
+    round(100 * countIf(anomaly) / count(), 1) AS anomaly_pct
 FROM ooni_fastpath
 WHERE measurement_start_time >= '2022-02-10' AND measurement_start_time < '2022-03-21'
   AND probe_cc = 'RU' AND test_name = 'web_connectivity'
   AND domain IN ('twitter.com', 'www.twitter.com', 'mobile.twitter.com')
   AND NOT msm_failure
 GROUP BY day
-ORDER BY day;
+ORDER BY day
+FORMAT Chart
+SETTINGS chart_y = 'anomaly_pct';

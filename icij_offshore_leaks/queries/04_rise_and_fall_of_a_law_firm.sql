@@ -8,9 +8,9 @@
 SELECT
     toYear(incorporation_date) AS year,
     count() AS incorporated,
-    countIf(struck_off_date IS NOT NULL) AS since_struck_off,
-    bar(incorporated, 0, 14000, 40) AS chart
+    countIf(struck_off_date IS NOT NULL) AS since_struck_off
 FROM icij_offshore_leaks_nodes
 WHERE node_type = 'entity' AND leak = 'Panama Papers' AND year BETWEEN 1975 AND 2015
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart;

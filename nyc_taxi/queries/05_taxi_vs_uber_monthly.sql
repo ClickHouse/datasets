@@ -6,4 +6,5 @@ FROM
     UNION ALL
     SELECT toStartOfMonth(pickup_datetime) AS month, 0, count() FROM nyc_taxi_fhvhv GROUP BY month
 )
-GROUP BY month ORDER BY month;
+GROUP BY month ORDER BY month
+FORMAT Chart;

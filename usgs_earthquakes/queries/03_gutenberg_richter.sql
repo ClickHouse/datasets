@@ -3,9 +3,10 @@
 SELECT
     round(mag, 1) AS magnitude,
     count() AS events,
-    round(log10(count()), 2) AS log10_events,
-    bar(log10(count()), 0, 7, 60) AS chart
+    round(log10(count()), 2) AS log10_events
 FROM usgs_earthquakes
 WHERE type = 'earthquake' AND mag >= 2 AND time >= '2000-01-01'
 GROUP BY magnitude
-ORDER BY magnitude;
+ORDER BY magnitude
+FORMAT Chart
+SETTINGS chart_y = 'log10_events', chart_type = 'bar';

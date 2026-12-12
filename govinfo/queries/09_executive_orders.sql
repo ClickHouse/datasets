@@ -20,4 +20,6 @@ SELECT toYear(date) AS year,
 FROM govinfo_fr_documents
 WHERE doc_type = 'presidential'
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'executive_orders, proclamations, memoranda';

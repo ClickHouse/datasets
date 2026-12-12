@@ -6,4 +6,6 @@ SELECT
 FROM mediawiki_history
 WHERE event_entity = 'page' AND year BETWEEN 2001 AND toYear(now())
 GROUP BY year, event_type
-ORDER BY year, events DESC;
+ORDER BY year, events DESC
+FORMAT Chart
+SETTINGS chart_series = 'event_type';

@@ -19,4 +19,6 @@ SELECT toStartOfMonth(ts) AS month,
 FROM repology_version_events
 WHERE ts < toStartOfMonth(now())
 GROUP BY month
-ORDER BY month;
+ORDER BY month
+FORMAT Chart
+SETTINGS chart_y = 'new_versions, projects, development_branch';

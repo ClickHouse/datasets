@@ -11,8 +11,9 @@ SELECT
     countIf(type_of_conflict = 3) AS intrastate,
     countIf(type_of_conflict = 4) AS internationalised,
     count() AS conflicts,
-    countIf(intensity_level = 2) AS wars,
-    bar(conflicts, 0, 70, 35) AS chart
+    countIf(intensity_level = 2) AS wars
 FROM ucdp_conflicts
 GROUP BY year
-ORDER BY year;
+ORDER BY year
+FORMAT Chart
+SETTINGS chart_y = 'extrasystemic, interstate, intrastate, internationalised';

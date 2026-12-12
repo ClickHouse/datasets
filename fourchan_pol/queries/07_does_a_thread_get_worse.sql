@@ -13,8 +13,7 @@
 -- evidence that the long ones were different from the start.
 SELECT position,
        count() AS posts,
-       round(avg(toxicity), 4) AS mean_toxicity,
-       bar(avg(toxicity), 0.3, 0.55, 40) AS profile
+       round(avg(toxicity), 4) AS mean_toxicity
 FROM (
     SELECT row_number() OVER (PARTITION BY thread ORDER BY no) AS position, toxicity
     FROM fourchan_pol_posts
@@ -22,4 +21,6 @@ FROM (
 )
 WHERE position <= 100
 GROUP BY position
-ORDER BY position;
+ORDER BY position
+FORMAT Chart
+SETTINGS chart_y = 'mean_toxicity';
