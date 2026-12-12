@@ -55,6 +55,10 @@ SEEDS = [
     # element can already render a raw payload (`updateRaw`) or a picture (`renderImage`), but
     # nothing extracted so far could decide which a response is.
     'formatIs', 'imageMimeForFormat', 'imageMimeFromBytes', 'detectExplicitFormatClause',
+    # `FORMAT Chart` writes an SVG or a text depending on `chart_output`, so the name of the
+    # format no longer decides it: the server says which in `X-ClickHouse-Format-Content-Type`.
+    # The chart is drawn at a fixed pixel width, which the page asks for as the result's width.
+    'imageMimeOfResponse', 'chartImageWidth',
     # Framing: the server wraps ANY output format in server-sent events, so progress packets
     # arrive even for a query that asked for Pretty or PNG. `base64ToBytes` decodes the payload
     # those events carry.
@@ -206,7 +210,8 @@ global.Play = {
     highlightTokensHTML,
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
-    formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    formatIs, imageMimeForFormat, imageMimeFromBytes, imageMimeOfResponse, chartImageWidth,
+    detectExplicitFormatClause,
     detectFramingSetting,
     base64ToBytes,
     formatReadableBytes, formatReadableRows,

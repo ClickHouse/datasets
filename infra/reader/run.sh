@@ -27,6 +27,11 @@
 set -euo pipefail
 
 CONFIG="${READER_CONFIG:-/home/ubuntu/work/reader-server/config.yaml}"
+# The reader has a binary of its own when it needs a newer build than the writer and the loaders
+# (since 2026-12-12: a master build, for FORMAT Chart on the site). Without it, the shared one.
+if [[ -z "${READER_BINARY:-}" && -x /usr/local/bin/clickhouse-reader ]]; then
+    READER_BINARY=/usr/local/bin/clickhouse-reader
+fi
 BINARY="${READER_BINARY:-/usr/local/bin/clickhouse}"
 HTTP_PORT="$(sed -nE 's/^http_port:[[:space:]]*([0-9]+).*/\1/p' "$CONFIG" | head -1)"
 : "${HTTP_PORT:=8223}"

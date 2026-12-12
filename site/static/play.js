@@ -5,7 +5,7 @@
  *     curl -s http://localhost:8223/play > site/vendor/play.html
  *     site/extract-play.py
  *
- * Source: ClickHouse 26.11.1.705, programs/server/play.html (Apache-2.0).
+ * Source: ClickHouse unknown, programs/server/play.html (Apache-2.0).
  * Extracted: the <query-progress> and <query-result> custom elements, the embedded WASM SQL
  * lexer, and the highlighter that turns its tokens into Play's own q-* spans.
  */
@@ -64,6 +64,34 @@ function persistColorModes(cell) {}
 function persistPinnedColumns(cell) {}
 
 
+/// Trusted Types (see the `Content-Security-Policy` at the top of the head). They are enforced, so
+/// the HTML sinks (`innerHTML`) take only values made by this policy, `<script src>` takes only the
+/// scripts that ship with the server (see `_loadJS`), and the sinks that turn a string into code
+/// (`eval`, `new Function`, `setTimeout` with a string) are blocked. The policy does not sanitize:
+/// every caller of `trustedHTML` builds its HTML from static markup and escaped text (`escapeHTML`,
+/// `escapeAttr`). What it gives is that all the places writing HTML are calls of `trustedHTML` that
+/// can be found and reviewed, while any other write - a new one, or one in a third-party library -
+/// throws instead of injecting markup.
+/// A browser without Trusted Types gets a pass-through stand-in with the same interface.
+const play_policy = (window.trustedTypes ?? { createPolicy: (name, rules) => rules }).createPolicy('play', {
+    createHTML: html => html,
+    createScriptURL: url =>
+    {
+        if (['uplot.js', 'viz-standalone.js'].some(name => url === QueryResultElement._assetURL(name)))
+        {
+            return url;
+        }
+        throw new Error('The script URL is not allowed by the Trusted Types policy: ' + url);
+    },
+});
+
+
+function trustedHTML(html)
+{
+    return play_policy.createHTML(html);
+}
+
+
 /// A fresh state object for the realtime resource meters (CPU/memory/disk). The state is owned by
 /// the tab whose query produced it (see `readEventStream`), NOT by the shared progress line: the
 /// CPU counters in the `profile_events` packets are per-packet increments, so a batch from a
@@ -76,6 +104,11 @@ function freshResourceState()
         cpu_ns: 0,       /// Cumulative CPU time (user + system), in nanoseconds.
         cpu_at_ns: 0,    /// Elapsed time at which CPU was last sampled, in nanoseconds.
         cpu_sampled_ns: 0, /// Value of `cpu_ns` at the last sample, so packets arriving between samples are not lost.
+        /// Cumulative IO (disk + object storage + network) bytes, sampled like CPU for the live rate.
+        io_bytes: 0,
+        io_at_ns: 0,
+        io_sampled: 0,
+        io: 0, /// Smoothed IO rate, in bytes/second.
         /// Per-host memory/disk gauges, keyed by host name: { memory, peak, disk } in bytes.
         /// The display shows the total across hosts and, for a distributed query (many hosts),
         /// the maximum over hosts as "max/host" - like `clickhouse-client`.
@@ -103,6 +136,18 @@ function accumulateResourceEvents(state, events)
             continue;
         }
 
+        /// The same events as in `clickhouse-client`. Streaming exchanges of a distributed plan are not
+        /// counted by the `Network*Bytes` events.
+        if (e.name === 'OSReadBytes' || e.name === 'OSWriteBytes' || e.name === 'ReadBufferFromS3Bytes'
+            || e.name === 'WriteBufferFromS3Bytes' || e.name === 'ReadBufferFromAzureBytes' || e.name === 'WriteBufferFromAzureBytes'
+            || e.name === 'ReadWriteBufferFromHTTPBytes' || e.name === 'WriteBufferFromHTTPBytes'
+            || e.name === 'NetworkSendBytes' || e.name === 'NetworkReceiveBytes'
+            || e.name === 'StreamingExchangeSendBytes' || e.name === 'StreamingExchangeReceiveBytes')
+        {
+            state.io_bytes += value;
+            continue;
+        }
+
         /// Memory/disk gauges are absolute per host; keep the latest value for each host.
         let host = state.hosts[e.host_name];
         if (!host) host = state.hosts[e.host_name] = { memory: 0, peak: 0, disk: 0 };
@@ -120,13 +165,26 @@ function accumulateResourceEvents(state, events)
     state.has = true;
 }
 
+/// Sample the IO rate like the CPU one: the bytes since the previous sample over its interval, in
+/// bytes/second. `elapsed_ns` is the query clock: the live elapsed time, or the clock of a replayed
+/// stream (see `renderEventStreamText`).
+function sampleIoRate(state, elapsed_ns)
+{
+    const dt = elapsed_ns - state.io_at_ns;
+    if (dt <= 0) return;
+    const instant = (state.io_bytes - state.io_sampled) / dt * 1e9;
+    state.io = state.io ? (state.io * 0.5 + instant * 0.5) : instant;
+    state.io_at_ns = elapsed_ns;
+    state.io_sampled = state.io_bytes;
+}
+
 class QueryProgressElement extends HTMLElement
 {
     constructor()
     {
         super();
         this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
+        this.shadowRoot.innerHTML = trustedHTML(`
             <style>
                 :host
                 {
@@ -283,7 +341,7 @@ class QueryProgressElement extends HTMLElement
             <span id="logs-toggle" class="progress-toggle">Logs</span>
             <span id="metrics-toggle" class="progress-toggle">Metrics</span>
             <div id="progress"><span id="progress-text"></span><span id="stats"></span></div>
-        `;
+        `);
         this._hourglass = this.shadowRoot.getElementById('hourglass');
         this._checkMark = this.shadowRoot.getElementById('check-mark');
         this._progress = this.shadowRoot.getElementById('progress');
@@ -417,7 +475,7 @@ class QueryProgressElement extends HTMLElement
         const dt = elapsed_ns - r.cpu_at_ns;
         if (dt > 0)
         {
-            /// Use the cumulative CPU time consumed since the previous sample, not only the last
+            /// Use the cumulative time/bytes consumed since the previous sample, not only the last
             /// packet's increment: a packet can arrive before a newer elapsed timestamp (dt == 0,
             /// no sample is taken), and its increment must still count towards the next sample.
             const instant = (r.cpu_ns - r.cpu_sampled_ns) / dt; /// Cores used during this interval.
@@ -427,7 +485,23 @@ class QueryProgressElement extends HTMLElement
             r.cpu_sampled_ns = r.cpu_ns;
         }
 
+        this._sampleIo(r);
         this._renderResources();
+    }
+
+    /// Show a (tab-owned) resource state after a `progress` packet: samples only the IO rate, since
+    /// the CPU time arrives only with `profile_events` batches and sampling it in between would see
+    /// idle intervals.
+    renderPayloadFrom(r)
+    {
+        this._resources_state = r;
+        this._sampleIo(r);
+        this._renderResources();
+    }
+
+    _sampleIo(r)
+    {
+        sampleIoRate(r, this._last_elapsed_ns);
     }
 
     /// Adopt a tab-owned resource state into the shared progress line on tab activation (see
@@ -475,6 +549,8 @@ class QueryProgressElement extends HTMLElement
         if (mem_max < mem_total) parts.push(this._padMetric('ram_max', `${formatReadableBytes(mem_max)} max/host`));
         if (disk_total > 0) parts.push(this._padMetric('disk', `${formatReadableBytes(disk_total)} disk`));
         if (disk_max < disk_total) parts.push(this._padMetric('disk_max', `${formatReadableBytes(disk_max)} max/host`));
+        /// Live IO rate. A small rate is mostly the progress packets themselves, so it is not shown.
+        if (r.io >= 1e6) parts.push(this._padMetric('io', `${formatReadableBytes(r.io)}/s IO`));
 
         this._resources_text = parts.join(', ');
         this._renderProgressLine();
@@ -521,7 +597,7 @@ class QueryProgressElement extends HTMLElement
         this._resources_final = true;
         /// Drop the now-meaningless leading "NN.N%, " from the read stats (the query reached 100%).
         this._finished = true;
-        this._stats.innerHTML = this._stats.innerHTML.replace(/^\d+(\.\d+)?%,\s*/, '');
+        this._stats.innerHTML = trustedHTML(this._stats.innerHTML.replace(/^\d+(\.\d+)?%,\s*/, ''));
         this._renderResources();
     }
 
@@ -574,20 +650,18 @@ class QueryProgressElement extends HTMLElement
             if (rps > 1e6) { text += ` (${formatted_rps}, ${formatted_bps})`; }
         }
 
-        this._stats.innerHTML = text;
+        this._stats.innerHTML = trustedHTML(text);
 
         this.style.setProperty('--progress',
             rows && total_rows ? (100 * rows / total_rows) + '%' : '0%');
     }
 
-    /// `more` is "there are rows after these", not "the result was truncated" - see
-    /// QueryResultElement.hasMoreRows, which is what every caller passes.
-    updateText(rowCount, elapsedNs, more)
+    updateText(rowCount, elapsedNs, incomplete)
     {
         let progress_text = '';
         if (rowCount)
         {
-            progress_text += `${rowCount}${more ? '+' : ''} rows in result`;
+            progress_text += `${rowCount}${incomplete ? '+' : ''} rows in result`;
             if (elapsedNs) progress_text += ', ';
         }
         if (elapsedNs) { progress_text += `${(elapsedNs / 1e9).toFixed(2)} sec.`; }
@@ -974,7 +1048,7 @@ class QueryResultElement extends HTMLElement
     {
         super();
         this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
+        this.shadowRoot.innerHTML = trustedHTML(`
             <style>
                 *
                 {
@@ -1083,6 +1157,15 @@ class QueryResultElement extends HTMLElement
                     margin-top: 1rem;
                     max-width: 100%;
                     background-color: var(--element-background-color);
+                }
+
+                /* A vector image (the SVG of the Chart format) takes the whole width of the result
+                   and keeps its proportions, so it is resized along with the window.
+                   (No backticks here: this style sheet is inside a template literal.) */
+                #image.vector
+                {
+                    width: 100%;
+                    height: auto;
                 }
 
                 td
@@ -2328,7 +2411,7 @@ class QueryResultElement extends HTMLElement
             </div>
             <div id="logs_div"><div id="logs-content" class="monospace"></div></div>
             <div id="metrics_div"><table id="metrics-table" class="monospace"><tbody id="metrics-body"></tbody></table></div>
-        `;
+        `);
 
         this._resultGroup = this.shadowRoot.getElementById('result-group');
         this._viewToggle = this.shadowRoot.getElementById('view-toggle');
@@ -2542,7 +2625,7 @@ class QueryResultElement extends HTMLElement
     disconnectedCallback()
     {
         /// Multi-query results are transient elements that get removed from the DOM
-        /// (e.g. via `multiQueryContainer.innerHTML = ''`) without going through `clear`,
+        /// (e.g. via `multiQueryContainer.replaceChildren()`) without going through `clear`,
         /// so revoke the image object URL here to avoid leaking the response blob.
         this._clearImage();
         /// Removing this result from the DOM (tab close, multi-query re-render) also removes
@@ -2554,19 +2637,6 @@ class QueryResultElement extends HTMLElement
     get elapsedNs() { return this._elapsed_ns; }
     set elapsedNs(v) { this._elapsed_ns = v; }
     get incompleteResult() { return this._incomplete_result; }
-    /// Whether the result has rows beyond the ones on screen, which is what the "N+ rows in result"
-    /// line means. Two different facts answer that, and which one applies depends on how the rows got
-    /// here: an unpaginated result is cut off at the display limit and says so (`_incomplete_result`),
-    /// while a paginated one asked the server for exactly a page and so is never "cut off" - there a
-    /// full page is the signal, the same one renderPagination uses to decide whether to offer a next
-    /// page. Using the pager's own rule keeps the count and the pager from disagreeing: a result
-    /// showing "Page: 1 2" used to be labelled a flat "25 rows in result".
-    get hasMoreRows()
-    {
-        const { page, size } = this._pagination;
-        if (page >= 1 && size >= 1) { return this.rowCount >= size; }
-        return this._incomplete_result;
-    }
     get isExplainGraph() { return this._is_explain_graph; }
     get explainGraph() { return this._explain_graph; }
     /// Every path that shows a result in this element - a live run and both restore paths (the tab's
@@ -2837,7 +2907,7 @@ class QueryResultElement extends HTMLElement
         /// a four-digit number is as often a year, which nobody groups.
         if (this._column_is_number[name] && text.match(/^\d{5,}$/))
         {
-            div.innerHTML = digitGroupsHTML(text);
+            div.innerHTML = trustedHTML(digitGroupsHTML(text));
             td.appendChild(div);
             this._appendCopyButton(td, text, value);
             return td;
@@ -2859,7 +2929,7 @@ class QueryResultElement extends HTMLElement
         let btn = document.createElement('span');
         btn.className = 'cell-copy';
         btn.title = 'Copy to clipboard';
-        btn.innerHTML = copyIcon;
+        btn.innerHTML = trustedHTML(copyIcon);
         let revertTimer = null;
         btn.onclick = async (e) => {
             e.stopPropagation();
@@ -2868,12 +2938,12 @@ class QueryResultElement extends HTMLElement
                 try
                 {
                     await navigator.clipboard.writeText(text);
-                    btn.innerHTML = copiedIcon;
+                    btn.innerHTML = trustedHTML(copiedIcon);
                     btn.title = 'Copied';
                     if (revertTimer)
                         clearTimeout(revertTimer);
                     revertTimer = setTimeout(() => {
-                        btn.innerHTML = copyIcon;
+                        btn.innerHTML = trustedHTML(copyIcon);
                         btn.title = 'Copy to clipboard';
                         revertTimer = null;
                     }, 1000);
@@ -2995,7 +3065,7 @@ class QueryResultElement extends HTMLElement
         td.className = 'row-number';
         /// Numbered within the whole result, not within the page (see `_rowNumberOffset`).
         const row_number = String(this._rowNumberOffset() + this._row_idx);
-        if (row_number.length >= 5) { td.innerHTML = digitGroupsHTML(row_number); }
+        if (row_number.length >= 5) { td.innerHTML = trustedHTML(digitGroupsHTML(row_number)); }
         else { td.appendChild(document.createTextNode(row_number)); }
         tr.appendChild(td);
 
@@ -3035,7 +3105,7 @@ class QueryResultElement extends HTMLElement
         toggle.type = 'button';
         toggle.className = 'pin-toggle';
         toggle.disabled = true;
-        toggle.innerHTML = QueryResultElement._PIN_ICON;
+        toggle.innerHTML = trustedHTML(QueryResultElement._PIN_ICON);
         this._updatePinToggle(toggle, name);
         toggle.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -3309,7 +3379,7 @@ class QueryResultElement extends HTMLElement
     {
         const toggle = document.createElement('span');
         toggle.className = 'colorize-toggle';
-        toggle.innerHTML = QueryResultElement._PALETTE_ICON;
+        toggle.innerHTML = trustedHTML(QueryResultElement._PALETTE_ICON);
         this._updateColorizeToggleTitle(toggle, name);
         toggle.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -3506,7 +3576,7 @@ class QueryResultElement extends HTMLElement
         const toggle = document.createElement('button');
         toggle.type = 'button';
         toggle.className = 'filter-toggle';
-        toggle.innerHTML = QueryResultElement._FUNNEL_ICON;
+        toggle.innerHTML = trustedHTML(QueryResultElement._FUNNEL_ICON);
         const toggle_label = 'Filter by this column (re-runs the query)';
         toggle.title = toggle_label;
         toggle.setAttribute('aria-label', toggle_label);
@@ -3581,7 +3651,7 @@ class QueryResultElement extends HTMLElement
         const apply = document.createElement('button');
         apply.type = 'button';
         apply.className = 'filter-apply';
-        apply.innerHTML = QueryResultElement._PLAY_ICON;
+        apply.innerHTML = trustedHTML(QueryResultElement._PLAY_ICON);
         const apply_label = 'Apply this filter (re-runs the query)';
         apply.title = apply_label;
         apply.setAttribute('aria-label', apply_label);
@@ -3788,7 +3858,7 @@ class QueryResultElement extends HTMLElement
 
         const button = document.createElement('span');
         button.className = 'cell-filter';
-        button.innerHTML = QueryResultElement._FUNNEL_ICON;
+        button.innerHTML = trustedHTML(QueryResultElement._FUNNEL_ICON);
         const label = 'Filter by this value';
         button.title = label;
         button.setAttribute('aria-label', label);
@@ -5287,7 +5357,7 @@ class QueryResultElement extends HTMLElement
 
             const spark_td = document.createElement('td');
             spark_td.className = 'metric-spark';
-            spark_td.innerHTML = this._sparklineSVG(row.history, row.valueType, row.maxRate);
+            spark_td.innerHTML = trustedHTML(this._sparklineSVG(row.history, row.valueType, row.maxRate));
 
             tr.append(name_td, value_td, rate_td, spark_td);
             fragment.appendChild(tr);
@@ -5406,12 +5476,15 @@ class QueryResultElement extends HTMLElement
         this._dataUnparsed.style.display = 'block';
     }
 
-    /// Display a binary image result (e.g. `FORMAT PNG`) instead of a table.
+    /// Display an image result (e.g. `FORMAT PNG`, or the SVG of `FORMAT Chart`) instead of a table.
     /// `blob` is the raw response body; we wrap it in an object URL for the `<img>` element.
+    /// An SVG is shown in the `<img>` as well, not inserted into the page: an image never runs
+    /// scripts and never loads anything, whatever the response contains.
     renderImage(blob)
     {
         this._clearImage();
         this._imageObjectURL = URL.createObjectURL(blob);
+        this._image.classList.toggle('vector', blob.type.startsWith('image/svg+xml'));
         this._image.src = this._imageObjectURL;
         this._image.style.display = 'block';
     }
@@ -5536,22 +5609,15 @@ class QueryResultElement extends HTMLElement
         this._selectCell(new_cell);
     }
 
-    _loadJS(src, integrity)
+    /// Only for the JavaScript assets that ship with the server (see `_assetURL`):
+    /// no third-party code is loaded into the page.
+    _loadJS(src)
     {
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = src;
-            if (integrity)
-            {
-                script.crossOrigin = 'anonymous';
-                script.integrity = integrity;
-            }
-            else if (!src.startsWith('/'))
-            {
-                console.warn('no integrity for', src);
-            }
+            script.src = play_policy.createScriptURL(src);
             script.addEventListener('load', function() { resolve(true); });
-            /// Reject on a failed load (blocked/unavailable CDN, network error, or SRI mismatch)
+            /// Reject on a failed load (missing asset or network error)
             /// so awaiting callers (the chart/graph renderers in the query lifecycle) fall into
             /// their `catch` and report the error instead of hanging forever - the script `error`
             /// event otherwise leaves this promise pending and the run stuck in flight.
@@ -5596,8 +5662,7 @@ class QueryResultElement extends HTMLElement
     _loadUplot()
     {
         if (QueryResultElement._loadUplotPromise) { return QueryResultElement._loadUplotPromise; }
-        QueryResultElement._loadUplotPromise = this._loadJS('https://cdn.jsdelivr.net/npm/uplot@1.6.21/dist/uPlot.iife.min.js',
-            'sha384-TwdJPnTsKP6pnvFZZKda0WJCXpjcHCa7MYHmjrYDu6rsEsb/UnFdoL0phS5ODqTA')
+        QueryResultElement._loadUplotPromise = this._loadJS(QueryResultElement._assetURL('uplot.js'))
             /// Drop the cached promise on failure so a later attempt can retry the load
             /// instead of re-awaiting a permanently rejected promise.
             .catch((e) => { QueryResultElement._loadUplotPromise = null; throw e; });
@@ -5619,11 +5684,15 @@ class QueryResultElement extends HTMLElement
         /// labels sized for the wrong font and spilling out of their boxes. A transparent
         /// background drops the opaque white canvas rectangle, letting `#graph` (and with it the
         /// light/dark theme) show through.
-        const svg = viz.renderSVGElement(this._explain_graph, {
+        const svg_text = viz.renderString(this._explain_graph, {
+            format: 'svg',
             graphAttributes: { fontname: 'Helvetica', bgcolor: 'transparent' },
             nodeAttributes: { fontname: 'Helvetica' },
             edgeAttributes: { fontname: 'Helvetica' },
         });
+        /// What `viz.renderSVGElement` does, but through the Trusted Types policy: its own
+        /// `DOMParser` call passes a plain string and is blocked. Graphviz escapes the labels.
+        const svg = new DOMParser().parseFromString(trustedHTML(svg_text), 'image/svg+xml').documentElement;
         this._graph.replaceChildren(svg);
         this._graph.style.display = 'block';
     }
@@ -6041,9 +6110,6 @@ class QueryResultElement extends HTMLElement
 customElements.define('query-result', QueryResultElement);
 
 
-const current_url = new URL(window.location);
-
-
 let logoEl = document.getElementById('logo-container');
 
 
@@ -6289,6 +6355,32 @@ function imageMimeForFormat(format)
 }
 
 
+/// The MIME type of the image that a response carries, or null if it is not an image. It is the
+/// content type of the output format, so a format that writes an image or a text depending on the
+/// settings is shown as what it wrote: `FORMAT Chart` is a picture, and with
+/// `chart_output = 'unicode'` it is a text. With a framing format the response `Content-Type` is
+/// `text/event-stream`, and the content type of the output format comes in the
+/// `X-ClickHouse-Format-Content-Type` header. A server that does not send this header (or a
+/// snapshot saved without it) is judged by the name of the format, as before.
+function imageMimeOfResponse(format, format_content_type)
+{
+    const type = (typeof format_content_type === 'string' ? format_content_type : '').split(';')[0].trim().toLowerCase();
+    return type.startsWith('image/') ? type : imageMimeForFormat(format);
+}
+
+
+/// The width in pixels of the picture to ask the `Chart` format for: the width of the result area.
+/// The limits of the `chart_image_width` setting are wider than the limits here, so a request is
+/// never refused for the size. The height is not asked for: the format chooses it itself, and for
+/// a chart of bars or of rows it follows their number, which the page does not know in advance.
+function chartImageWidth(targetResultEl)
+{
+    let width = targetResultEl.getBoundingClientRect().width;
+    if (!(width > 0)) width = document.documentElement.clientWidth;
+    return Math.min(8192, Math.max(300, Math.round(width)));
+}
+
+
 /// If the bytes begin with a known image signature, return the corresponding MIME type, else null.
 function imageMimeFromBytes(bytes)
 {
@@ -6312,7 +6404,7 @@ function getActiveTab() {
 /// clear stays local to the cell.
 function clearCell(cell) {
     if (cell.resultEl) { cell.resultEl.clear(); cell.resultEl.style.display = ''; }
-    if (cell.multiContainer) { cell.multiContainer.innerHTML = ''; cell.multiContainer.style.display = 'none'; }
+    if (cell.multiContainer) { cell.multiContainer.replaceChildren(); cell.multiContainer.style.display = 'none'; }
     /// A cleared cell no longer owns a result. Clear both the cell-owned controls and the data that
     /// backs the shared Download/Copy handlers, otherwise a connection failure after a successful
     /// query can leave actions for that previous, invisible result available.
@@ -6333,6 +6425,7 @@ function clearCell(cell) {
     /// Drop the cell-owned resource-meter state too, so a stale meter from a previous run is not
     /// re-adopted by `syncActiveTabChrome`; the next framed run creates a fresh one.
     cell.resources = null;
+    cell.runElapsedBaseNs = null;
     if (cellOwnsChrome(cell)) { progressEl.clear(); progressEl.resetViewToggles(); logoEl.style.display = 'block'; elapsed_ns = 0; paintDownloadCopy(cell); }
     updateCellStatus(cell);
 }
@@ -8001,8 +8094,8 @@ function renderNumberContent(token) {
 }
 
 
-/// First we check if theme is set via the 'theme' GET parameter, if not, we check localStorage, otherwise we check OS preference.
-let theme = current_url.searchParams.get('theme');
+/// The theme was already applied by the script in the head, see `theme_explicit`.
+let theme = document.documentElement.getAttribute('data-theme');
 
 
 let last_query_for_download = '';
@@ -8099,7 +8192,8 @@ global.Play = {
     highlightTokensHTML,
     tokenize, tokenizeOrNull, loadLexer,
     escapeHTML, prettyPrintJSON,
-    formatIs, imageMimeForFormat, imageMimeFromBytes, detectExplicitFormatClause,
+    formatIs, imageMimeForFormat, imageMimeFromBytes, imageMimeOfResponse, chartImageWidth,
+    detectExplicitFormatClause,
     detectFramingSetting,
     base64ToBytes,
     formatReadableBytes, formatReadableRows,
