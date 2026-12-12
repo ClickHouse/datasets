@@ -566,7 +566,7 @@ class Runner {
      direction that adds nothing to a request it cannot reason about. The answer is the name of
      the format, or '' when the query names one that could not be read, or null. */
   async ownFormat() {
-    try { return (await Play.detectExplicitFormatClause(this.sql)) || null; }
+    try { const clause = await Play.detectExplicitFormatClause(this.sql); return clause ? clause.name : null; }
     catch (e) { return ''; }
   }
 
