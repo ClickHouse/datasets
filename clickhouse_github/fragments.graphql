@@ -42,7 +42,6 @@ fragment F_Repository on Repository {
   pushedAt
   repositoryTopics(first: 20) { nodes { topic { name } } }
   stargazerCount
-  stargazers { totalCount }
   templateRepository { __typename id nameWithOwner name }
   updatedAt
   url
@@ -451,7 +450,6 @@ fragment F_User on User {
   location
   login
   name
-  organizations { totalCount }
   pronouns
   repositories(privacy: PUBLIC) { totalCount }
   socialAccounts(first: 10) { nodes { provider displayName url } }
@@ -483,7 +481,6 @@ fragment F_Organization on Organization {
   id
   location
   login
-  membersWithRole { totalCount }
   name
   twitterUsername
   updatedAt

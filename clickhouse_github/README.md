@@ -130,9 +130,11 @@ Redeliver a few deliveries from the App's "Advanced" page to see them arrive in 
 ## What is not here
 
 - **Private repositories**, and organization-level events (membership, teams): never stored.
-- **Stargazers before the webhooks.** GitHub no longer lists a repository's stargazers to the
-  token used for the first backfill (the list comes back empty); whether the App sees them is to
-  be checked. Stars and unstars are recorded from the `star` webhook from installation on.
+- **Stargazers before the webhooks.** GitHub lists a repository's stargazers neither to the App
+  (FORBIDDEN) nor to a personal token (the list comes back empty), so only the count
+  (`stargazerCount`) is backfilled. Stars and unstars are recorded from the `star` webhook from
+  installation on. For the same reason a user's organizations and an organization's member count
+  are not collected.
 - **Reactions removed before the first read**, comments deleted before it, and revisions deleted
   from an edit history: never seen. After the first read, removals are found by the next re-read,
   which for an inactive thread may be a while; webhooks catch comment deletions at once.
