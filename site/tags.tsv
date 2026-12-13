@@ -81,7 +81,6 @@ eubucco	geo
 eurosat	images
 eurostat	government,finance,timeseries
 f1db	sport,transport
-faa_aircraft_registry	transport,government,osint
 faostat	government,science,timeseries
 fara	government,osint
 fcc_amateur	government

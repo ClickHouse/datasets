@@ -18,7 +18,7 @@ source files in clickhouse-local, with its row counts checked against the source
 | `gleif` | Legal Entity Identifiers, parent relationships, ISIN/BIC/MIC/OpenCorporates mappings | 3.51 M LEIs, 11.3 M mappings | CC0; SWIFT notices for BIC/MIC | light, daily |
 | `icij_offshore_leaks` | Panama, Paradise, Pandora, Bahamas and Offshore Leaks | 2.0 M nodes, 3.3 M relationships | ODbL + CC BY-SA 3.0 (shipped) | light, weekly |
 | `companies_house` | Every live UK company and the persons-with-significant-control register | 5.7 M companies, 15.3 M PSCs | OGL v3 | light, daily |
-| `faa_aircraft_registry` | US civil aircraft register; `icao24` joins `adsb` | 319 k aircraft, 384 k deregistered | public domain | light, daily |
+| `faa_aircraft_registry` | US civil aircraft register; `icao24` joins `adsb` | 319 k aircraft, 384 k deregistered | public domain | **dropped 2026-12-13**: registry.faa.gov answers 403 to this host, never loaded |
 | `nppes` | Every US healthcare provider (NPI registry) | 9.9 M providers | public domain | light, daily check |
 | `fara` | Foreign Agents Registration Act registrants, principals, documents | 225 k rows | public domain | light, daily |
 | `senate_lda` | Lobbying Disclosure Act filings and LD-203 contributions since 1999 | 2.0 M filings, 677 k LD-203 | public domain | 5 days anonymous, 15 h with a key |
