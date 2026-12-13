@@ -50,6 +50,10 @@ which is billions of rows.
 - GDELT lower-cases the captions and splits phrases at punctuation, so a 5-gram never spans a full
   stop. The n-grams are stored byte for byte: they are read as raw TSV because some captions
   contain backslashes (`clarifying\and`), which TSV proper would treat as escapes.
+- A few source files (BBC News and RT, 2014–2020, e.g. `BBCNEWS_20190908_210000_BBC_News` 1-grams)
+  end every line with an extra empty field. The loader drops that one trailing tab, so their rows
+  are the same six fields as everywhere else; `gdelt_tv_days.compressed_bytes` is the size of the
+  repaired files, a few bytes off the published ones.
 - `station` is the channel as GDELT's rows name it. The archive recorded the East Coast feed of
   CNN, Fox News and MSNBC until 2011-05-13 and the West Coast feed (`CNNW`, `FOXNEWSW`, `MSNBCW`)
   from 2011-05-14; the rows call both CNN, FOXNEWS and MSNBC, so a channel is one name across its
