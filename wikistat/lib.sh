@@ -95,9 +95,19 @@ pc_months() {
 }
 
 # pc_hours <YYYY-MM> -> the hourly file names the month publishes.
+#
+# Retried: on 2026-12-12 the listings of 2011-11 and 2011-12 both came back empty in the same
+# second, a network blip - they list 720 and 744 files - and the run stopped on them. An empty
+# answer now waits a minute and asks again, five times, before the month is given up for this pass.
 pc_hours() {
-    curl -fsS --max-time 180 -A "$PC_UA" "$PC_BASE/${1%%-*}/$1/" 2>/dev/null \
-        | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u
+    local try out
+    for try in 1 2 3 4 5; do
+        out="$(curl -fsS --max-time 180 -A "$PC_UA" "$PC_BASE/${1%%-*}/$1/" 2>/dev/null \
+               | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u)" || true
+        [ -z "$out" ] || { printf '%s\n' "$out"; return 0; }
+        [ "$try" = 5 ] || sleep 60
+    done
+    return 1
 }
 
 # pc_truncated_log -> the hours Wikimedia serves truncated, "file name<TAB>lines kept" per line.
@@ -193,7 +203,9 @@ pc_month() {
     dir="$WORK_DIR/pc-$ym"; list="$WORK_DIR/pc-$ym.hours"; todo="$WORK_DIR/pc-$ym.todo"
 
     pc_hours "$ym" > "$list"
-    [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 1; }
+    # 2, not 1: the source did not answer, which says nothing about whether this script can load
+    # a month, so pc_backfill does not count it towards its two-failures stop.
+    [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 2; }
     # An hour already in the ledger is done. The ledger holds a DateTime; the file name holds
     # the same instant, so the comparison is made on the name the ledger would have produced.
     #
@@ -359,23 +371,45 @@ pc_backfill() {
     # on to the next month; it ran for five days, fetched 82 months and loaded none of them,
     # and the only evidence was a warning per month in a log nobody reads. A load failure now
     # stops the run on the second one.
-    local load_fails=0
-    while read -r ym; do
-        [ -n "$ym" ] || continue
-        if pc_month "$ym"; then
-            load_fails=0
-        elif [ ! -e "$(pc_blocked_mark)" ]; then
-            load_fails=$((load_fails + 1))
-            [ "$load_fails" -lt 2 ] \
-                || die "$ym and the month before it downloaded but would not load. That is this
+    #
+    # Several passes. A month that fails for a passing reason - the writer out of memory, as
+    # 2011-08 was on 2026-12-11, or a listing that did not answer - is otherwise skipped until
+    # somebody notices and starts another run, and in December 2026 that cost two days. Each
+    # pass goes over every month; loaded months cost a second each, so a later pass only does
+    # the months that failed. The run ends when a pass has no failures, or fails after
+    # PC_PASSES with the months that are still owed named.
+    local load_fails rc pass failed
+    for pass in $(seq 1 "${PC_PASSES:-3}"); do
+        failed=()
+        load_fails=0
+        while read -r ym; do
+            [ -n "$ym" ] || continue
+            pc_month "$ym" && rc=0 || rc=$?
+            if [ "$rc" = 0 ]; then
+                load_fails=0
+            elif [ "$rc" = 2 ]; then
+                failed+=("$ym")   # the source did not answer; not this script's failure
+            elif [ ! -e "$(pc_blocked_mark)" ]; then
+                failed+=("$ym")
+                load_fails=$((load_fails + 1))
+                [ "$load_fails" -lt 2 ] \
+                    || die "$ym and the month before it downloaded but would not load. That is this
      script's problem, not the source's; the earlier months that did load are in
      wikistat_pagecounts_old_files and a re-run continues from there."
-        fi
-        if [ -e "$(pc_blocked_mark)" ]; then
-            rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
-            die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
+            fi
+            if [ -e "$(pc_blocked_mark)" ]; then
+                rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
+                die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
      wikistat_pagecounts_old_files; re-run later to continue - do not raise PC_JOBS."
+            fi
+        done < "$months"
+        [ ${#failed[@]} -gt 0 ] || break
+        if [ "$pass" = "${PC_PASSES:-3}" ]; then
+            rm -f "$(pc_fail_log)" "$months"
+            die "after $pass passes these months are still not loaded: ${failed[*]}. Re-run to try them again."
         fi
-    done < "$months"
+        log "pass $pass done; ${#failed[@]} month(s) failed (${failed[*]}); another pass in 10 minutes"
+        sleep 600
+    done
     rm -f "$(pc_fail_log)" "$months"
 }
