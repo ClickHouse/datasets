@@ -989,9 +989,20 @@ def listing(col, repo, conn, since, ctx):
     state_key = f"cursor:{repo['nameWithOwner']}:{conn}:{since or 'full'}"
     cursor = col.state.get(state_key)
     pages = 0
+    first = None  # the connection's page size, halved while a page keeps timing out
     while True:
-        t = Task(repo["id"], "Repository", conn, cursor, ctx)
-        data, errors = col.gh.graphql(f"query {{ n0: node(id: {json.dumps(repo['id'])}) {{ {t.selection()} }} }}")
+        t = Task(repo["id"], "Repository", conn, cursor, ctx, first)
+        try:
+            data, errors = col.gh.graphql(f"query {{ n0: node(id: {json.dumps(repo['id'])}) {{ {t.selection()} }} }}")
+        except RetryLater as e:
+            size = first or CONNECTIONS[("Repository", conn)][2]
+            if size <= 1:
+                log(f"{repo['nameWithOwner']} {conn}: {e}; left for the next pass")
+                col.listing_failures += 1
+                return
+            first = max(1, size // 2)
+            log(f"{repo['nameWithOwner']} {conn}: {e}; retrying with pages of {first}")
+            continue
         if errors:
             log(f"{repo['nameWithOwner']} {conn}: {json.dumps(errors)[:300]}")
             if not data.get("n0"):
