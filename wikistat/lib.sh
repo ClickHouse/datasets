@@ -95,9 +95,19 @@ pc_months() {
 }
 
 # pc_hours <YYYY-MM> -> the hourly file names the month publishes.
+#
+# Retried: on 2026-12-12 the listings of 2011-11 and 2011-12 both came back empty in the same
+# second, a network blip - they list 720 and 744 files - and the run stopped on them. An empty
+# answer now waits a minute and asks again, five times, before the month is given up for this pass.
 pc_hours() {
-    curl -fsS --max-time 180 -A "$PC_UA" "$PC_BASE/${1%%-*}/$1/" 2>/dev/null \
-        | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u
+    local try out
+    for try in 1 2 3 4 5; do
+        out="$(curl -fsS --max-time 180 -A "$PC_UA" "$PC_BASE/${1%%-*}/$1/" 2>/dev/null \
+               | grep -oE 'pagecounts-[0-9]{8}-[0-9]{6}\.gz' | sort -u)" || true
+        [ -z "$out" ] || { printf '%s\n' "$out"; return 0; }
+        [ "$try" = 5 ] || sleep 60
+    done
+    return 1
 }
 
 # pc_truncated_log -> the hours Wikimedia serves truncated, "file name<TAB>lines kept" per line.
@@ -193,7 +203,9 @@ pc_month() {
     dir="$WORK_DIR/pc-$ym"; list="$WORK_DIR/pc-$ym.hours"; todo="$WORK_DIR/pc-$ym.todo"
 
     pc_hours "$ym" > "$list"
-    [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 1; }
+    # 2, not 1: the source did not answer, which says nothing about whether this script can load
+    # a month, so pc_backfill does not count it towards its two-failures stop.
+    [ -s "$list" ] || { warn "$ym: the month index is empty"; pc_note_failure "$ym index"; return 2; }
     # An hour already in the ledger is done. The ledger holds a DateTime; the file name holds
     # the same instant, so the comparison is made on the name the ledger would have produced.
     #
@@ -271,25 +283,42 @@ pc_month() {
     # Every other loader here reads local files through `ch_insert_local` for this reason.
     local insert_args=(--max_threads "${PC_THREADS:-8}" --input_format_allow_errors_ratio 0.001)
     CH_INSERT_ARGS=(--max_insert_threads "${PC_THREADS:-8}")
-    # Retried, from the files already on disk. The writer's memory is shared with every other
-    # loader, and on 2026-12-09 2011-04's insert hit the 148 GiB limit after four and a half
-    # hours of downloading - and the month was thrown away, files and all, to be fetched again
-    # on the next run. A partial insert is cleared by recreating the staging table.
-    local load_try
-    for load_try in 1 2 3; do
-        if ch_insert_local "$staged" "$(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")" \
-                           "${insert_args[@]}"; then
-            break
-        fi
-        if [ "$load_try" = 3 ]; then
-            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
-            rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed three times"; return 1
-        fi
-        warn "$ym: the load failed (attempt $load_try of 3); retrying in 5 minutes from the same files"
-        sleep 300
-        staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")" || {
-            rm -rf "$dir" "$list" "$todo"; warn "$ym: could not recreate the staging table"; return 1; }
+    # In batches of PC_BATCH files (a day), each retried on its own. The writer's memory is
+    # shared with every other loader and sits near its limit; whatever asks for memory during a
+    # spike fails, however little it uses. A whole month went in as one three-hour insert, and
+    # 2011-04 lost that lottery four times out of four (2026-12-09..11) at ~280 MiB of its own.
+    # A batch takes minutes, so a spike now costs one batch and a five-minute wait.
+    #
+    # Each batch goes into a table of its own, so a failed one is cleared by recreating that
+    # table; a finished one is moved into the month's staging table (append_from_staging, one
+    # MOVE PARTITION). The month still reaches wikistat_pagecounts_old in one atomic move below.
+    local batch_dir b load_try nb=0 f
+    b="${staged}_batch"
+    while :; do
+        batch_dir="$dir/batch"
+        rm -rf "$batch_dir"; mkdir -p "$batch_dir"
+        for f in $(find "$dir" -maxdepth 1 -name 'pagecounts-*.gz' -type f | sort | head -n "${PC_BATCH:-24}"); do
+            mv "$f" "$batch_dir/"
+        done
+        [ -n "$(ls -A "$batch_dir")" ] || break
+        nb=$((nb + 1))
+        for load_try in 1 2 3 4 5; do
+            create_staging wikistat_pagecounts_old "$b" > /dev/null \
+                && ch_insert_local "$b" "$(pc_select "file('$batch_dir/pagecounts-*.gz', LineAsString)")" \
+                                   "${insert_args[@]}" \
+                && append_from_staging "$staged" "$b" \
+                && break
+            if [ "$load_try" = 5 ]; then
+                ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$b\` $DROP_LIMITS" || true
+                ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
+                rm -rf "$dir" "$list" "$todo"; warn "$ym: batch $nb failed five times; nothing loaded"; return 1
+            fi
+            warn "$ym: batch $nb failed (attempt $load_try of 5); retrying in 5 minutes"
+            sleep 300
+        done
+        rm -rf "$batch_dir"
     done
+    log "$ym: $nb batch(es) staged"
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staged\`")"
     if [ "${rows:-0}" -eq 0 ]; then
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
@@ -359,23 +388,45 @@ pc_backfill() {
     # on to the next month; it ran for five days, fetched 82 months and loaded none of them,
     # and the only evidence was a warning per month in a log nobody reads. A load failure now
     # stops the run on the second one.
-    local load_fails=0
-    while read -r ym; do
-        [ -n "$ym" ] || continue
-        if pc_month "$ym"; then
-            load_fails=0
-        elif [ ! -e "$(pc_blocked_mark)" ]; then
-            load_fails=$((load_fails + 1))
-            [ "$load_fails" -lt 2 ] \
-                || die "$ym and the month before it downloaded but would not load. That is this
+    #
+    # Several passes. A month that fails for a passing reason - the writer out of memory, as
+    # 2011-08 was on 2026-12-11, or a listing that did not answer - is otherwise skipped until
+    # somebody notices and starts another run, and in December 2026 that cost two days. Each
+    # pass goes over every month; loaded months cost a second each, so a later pass only does
+    # the months that failed. The run ends when a pass has no failures, or fails after
+    # PC_PASSES with the months that are still owed named.
+    local load_fails rc pass failed
+    for pass in $(seq 1 "${PC_PASSES:-3}"); do
+        failed=()
+        load_fails=0
+        while read -r ym; do
+            [ -n "$ym" ] || continue
+            pc_month "$ym" && rc=0 || rc=$?
+            if [ "$rc" = 0 ]; then
+                load_fails=0
+            elif [ "$rc" = 2 ]; then
+                failed+=("$ym")   # the source did not answer; not this script's failure
+            elif [ ! -e "$(pc_blocked_mark)" ]; then
+                failed+=("$ym")
+                load_fails=$((load_fails + 1))
+                [ "$load_fails" -lt 2 ] \
+                    || die "$ym and the month before it downloaded but would not load. That is this
      script's problem, not the source's; the earlier months that did load are in
      wikistat_pagecounts_old_files and a re-run continues from there."
-        fi
-        if [ -e "$(pc_blocked_mark)" ]; then
-            rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
-            die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
+            fi
+            if [ -e "$(pc_blocked_mark)" ]; then
+                rm -f "$(pc_blocked_mark)" "$(pc_fail_log)"
+                die "dumps.wikimedia.org stopped serving us at $ym. What is loaded is recorded in
      wikistat_pagecounts_old_files; re-run later to continue - do not raise PC_JOBS."
+            fi
+        done < "$months"
+        [ ${#failed[@]} -gt 0 ] || break
+        if [ "$pass" = "${PC_PASSES:-3}" ]; then
+            rm -f "$(pc_fail_log)" "$months"
+            die "after $pass passes these months are still not loaded: ${failed[*]}. Re-run to try them again."
         fi
-    done < "$months"
+        log "pass $pass done; ${#failed[@]} month(s) failed (${failed[*]}); another pass in 10 minutes"
+        sleep 600
+    done
     rm -f "$(pc_fail_log)" "$months"
 }
