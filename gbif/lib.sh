@@ -9,6 +9,6 @@ gbif_rebuild() {
                toUInt32(greatest(0, ifNull(individualcount, 0))) AS individualcount, arrayStringConcat(arraySlice(recordedby, 1, 1)) AS recordedby, license
         FROM s3('$GBIF_BUCKET/occurrence/$snap/occurrence.parquet/*', NOSIGN, 'Parquet')
         WHERE decimallatitude IS NOT NULL AND decimallongitude IS NOT NULL AND decimallatitude > -85.0511 AND decimallatitude < 85.0511
-          AND decimallongitude >= -180 AND decimallongitude <= 180 AND occurrencestatus = 'PRESENT' AND license IN ('CC0_1_0', 'CC_BY_4_0')
+          AND decimallongitude >= -180 AND decimallongitude <= 180 AND occurrencestatus IN ('PRESENT', 'DETECTED') AND license IN ('CC0_1_0', 'CC_BY_4_0')
         SETTINGS $GEO_LOAD_SETTINGS" gbif_occurrences_sample10
 }

@@ -246,7 +246,6 @@ this project writes to the bucket.
 | [eurosat](eurosat/) | eurosat — 27,000 labelled satellite patches, imagery included | `eurosat` | static |
 | [eurostat](eurostat/) | Eurostat — the whole European statistical system | `eurostat_codes`, `eurostat_datasets`, `eurostat_observations`, `eurostat_series` | cron `30 12 * * *` |
 | [f1db](f1db/) | Formula One — every race, driver, lap and pit stop since 1950 | `f1db_circuits`, `f1db_constructor_standings`, `f1db_constructors`, `f1db_driver_standings`, `f1db_drivers`, `f1db_pit_stops`, `f1db_qualifying_results`, `f1db_race_results`, `f1db_races` | cron `0 4 * * 2` |
-| [faa_aircraft_registry](faa_aircraft_registry/) | faa_aircraft_registry — every aircraft on the US civil register, and who owns it | `faa_aircraft`, `faa_aircraft_models`, `faa_dealers`, `faa_deregistered`, `faa_documents`, `faa_engines`, `faa_registry_builds`, `faa_reserved` | cron `30 9 * * *` |
 | [faostat](faostat/) | FAOSTAT — what the world grows, eats, trades, fertilises and emits | `faostat_datasets`, `faostat_observations` | cron `40 3 * * 2` |
 | [fara](fara/) | fara — every registered foreign agent in the United States since 1942 | `fara_files`, `fara_foreign_principals`, `fara_registrant_docs`, `fara_registrants`, `fara_short_forms` | cron `30 13 * * *` |
 | [fcc_amateur](fcc_amateur/) | FCC amateur radio licenses — every US callsign, with the addresses truncated | `fcc_amateur_files`, `fcc_amateur_history`, `fcc_amateur_licenses` | cron `15 14 * * 1` |

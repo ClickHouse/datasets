@@ -5,7 +5,15 @@ geo_rebuild() {
     local t="$1" q="$2"; shift 2
     local s; s="$(create_staging "$t")"
     ch_query "INSERT INTO \`$DB\`.\`$s\` $q"
-    log "$t: $(table_rows "$s") rows loaded into staging"
+    local new_rows old_rows; new_rows="$(table_rows "$s")"; old_rows="$(table_rows "$t")"
+    log "$t: $new_rows rows loaded into staging ($old_rows live)"
+    # A source query that silently matches nothing looks exactly like a successful load: gbif's
+    # 2026-12-01 snapshot renamed occurrenceStatus PRESENT -> DETECTED and an empty staging table
+    # replaced 2.94 billion rows. Refuse to swap in an empty table, or one under half the live one,
+    # unless GEO_ALLOW_SHRINK=1 says the shrink is real. The staging table is kept for inspection.
+    if [ "${GEO_ALLOW_SHRINK:-0}" != 1 ] && { [ "$new_rows" -eq 0 ] || [ "$new_rows" -lt $((old_rows / 2)) ]; }; then
+        die "$t: staging has $new_rows rows against $old_rows live; not swapping (inspect $s; GEO_ALLOW_SHRINK=1 overrides)"
+    fi
     local st mod ss
     for st in "$@"; do
         case "$st" in *_sample100) mod=100 ;; *_sample10) mod=10 ;; *) die "unknown sample table name $st" ;; esac

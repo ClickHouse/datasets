@@ -74,6 +74,6 @@ birds_rebuild() {
           AND decimallatitude IS NOT NULL AND decimallongitude IS NOT NULL
           AND decimallatitude > -85.0511 AND decimallatitude < 85.0511
           AND decimallongitude >= -180 AND decimallongitude <= 180
-          AND occurrencestatus = 'PRESENT'
+          AND occurrencestatus IN ('PRESENT', 'DETECTED')
         SETTINGS $GEO_LOAD_SETTINGS, join_algorithm = 'parallel_hash'" birds_sample10
 }
