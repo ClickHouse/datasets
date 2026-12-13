@@ -19,4 +19,4 @@ SELECT thread,
        substring(subject, 1, 60) AS subject
 FROM fourchan_pol_threads
 ORDER BY posts DESC
-LIMIT 25;
+LIMIT 1000;

@@ -5,4 +5,4 @@ LEFT JOIN clickpy_countries AS c ON c.code = d.country_code
 WHERE d.project = 'pandas' AND d.date >= today() - 30
 GROUP BY country
 ORDER BY downloads DESC
-LIMIT 20;
+LIMIT 1000;

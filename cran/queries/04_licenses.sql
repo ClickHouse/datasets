@@ -20,4 +20,4 @@ SELECT
 FROM cran_packages
 GROUP BY license
 ORDER BY packages DESC
-LIMIT 25;
+LIMIT 1000;

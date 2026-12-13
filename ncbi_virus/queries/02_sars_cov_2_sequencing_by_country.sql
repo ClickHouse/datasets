@@ -13,4 +13,4 @@ FROM datasets.ncbi_virus
 WHERE species = 'Betacoronavirus pandemicum' AND completeness = 'complete'
 GROUP BY country
 ORDER BY genomes DESC
-LIMIT 20;
+LIMIT 1000;

@@ -10,4 +10,4 @@ WHERE source = 'tranco' AND response_type = 'A' AND `as` != ''
   AND date = (SELECT max(date) FROM openintel_fdns WHERE source = 'tranco')
 GROUP BY asn
 ORDER BY domains DESC
-LIMIT 25;
+LIMIT 1000;

@@ -7,4 +7,4 @@ SELECT
 FROM magnetdb_files
 GROUP BY extension
 ORDER BY files DESC
-LIMIT 30;
+LIMIT 1000;

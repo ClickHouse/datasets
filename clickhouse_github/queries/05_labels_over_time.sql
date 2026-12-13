@@ -11,4 +11,4 @@ FROM clickhouse_github_events
 WHERE type IN ('labeled', 'unlabeled') AND repo = 'ClickHouse/ClickHouse'
 GROUP BY month, label
 ORDER BY month DESC, added + removed DESC
-LIMIT 50;
+LIMIT 1000;

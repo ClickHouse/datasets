@@ -28,4 +28,4 @@ FROM
 ) AS d
 LEFT JOIN homebrew_formulae AS f ON f.name = d.dep
 ORDER BY d.dependents + d.build_only DESC
-LIMIT 30;
+LIMIT 1000;

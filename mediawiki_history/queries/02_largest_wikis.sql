@@ -1,4 +1,4 @@
--- The twenty wikis with the most revisions, with their editors and the span of their history.
+-- The wikis with the most revisions, with their editors and the span of their history.
 SELECT
     wiki_db,
     count() AS revisions,
@@ -10,4 +10,4 @@ FROM mediawiki_history
 WHERE event_entity = 'revision' AND event_type = 'create'
 GROUP BY wiki_db
 ORDER BY revisions DESC
-LIMIT 20;
+LIMIT 1000;

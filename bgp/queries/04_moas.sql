@@ -7,4 +7,4 @@ WHERE collector = 'route-views2'
   AND snapshot_time = (SELECT max(snapshot_time) FROM bgp_ribs WHERE collector = 'route-views2')
 GROUP BY prefix, prefix_length
 HAVING length(origins) > 1
-ORDER BY length(origins) DESC LIMIT 25;
+ORDER BY length(origins) DESC LIMIT 1000;

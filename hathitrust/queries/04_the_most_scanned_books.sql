@@ -16,4 +16,4 @@ FROM hathitrust_volumes
 WHERE bib_fmt = 'BK' AND notEmpty(oclc_num)
 GROUP BY oclc
 ORDER BY libraries DESC, volumes DESC
-LIMIT 20;
+LIMIT 1000;

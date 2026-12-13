@@ -14,4 +14,4 @@ WHERE address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'
   AND topics[1] = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
   AND block_timestamp >= now() - INTERVAL 30 DAY
 ORDER BY units DESC
-LIMIT 20;
+LIMIT 1000;

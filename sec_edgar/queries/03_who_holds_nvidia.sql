@@ -23,4 +23,4 @@ WHERE h.cusip = '67066G104'
   AND h.put_call = ''
 GROUP BY h.cik
 ORDER BY billion_usd DESC
-LIMIT 20;
+LIMIT 1000;

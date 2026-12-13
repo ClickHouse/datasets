@@ -8,4 +8,4 @@ FROM abc_radio_plays FINAL
 WHERE countdown_position = 1
 GROUP BY countdown, recording_id
 ORDER BY plays DESC
-LIMIT 30
+LIMIT 1000

@@ -11,4 +11,4 @@ FROM datasets.ncbi_virus
 WHERE family != ''
 GROUP BY family
 ORDER BY sequences DESC
-LIMIT 25;
+LIMIT 1000;

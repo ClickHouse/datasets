@@ -10,4 +10,4 @@ FROM datasets.usaspending_contracts
 WHERE action_date_fiscal_year = 2025
 GROUP BY recipient_parent_name
 ORDER BY obligated_usd DESC
-LIMIT 20
+LIMIT 1000

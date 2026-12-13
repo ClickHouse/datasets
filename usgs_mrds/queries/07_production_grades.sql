@@ -9,4 +9,4 @@ FROM usgs_mrdata_records
 WHERE source = 'mrds' AND file = 'Production_detail' AND fields['commod'] != '' AND fields['grd'] != ''
 GROUP BY commodity, grade_units
 ORDER BY records DESC
-LIMIT 25;
+LIMIT 1000;

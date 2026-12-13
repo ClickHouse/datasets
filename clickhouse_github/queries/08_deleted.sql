@@ -4,4 +4,4 @@ SELECT time, source, type, repo, number, actor, substring(replaceAll(body, '\n',
 FROM clickhouse_github_events
 WHERE type IN ('comment_deleted', 'reaction_removed') OR type LIKE '%.deleted'
 ORDER BY time DESC
-LIMIT 50;
+LIMIT 1000;

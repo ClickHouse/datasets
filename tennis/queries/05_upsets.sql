@@ -15,4 +15,4 @@ SELECT
 FROM tennis_matches
 WHERE winner_rank > 0 AND loser_rank > 0 AND loser_rank <= 10
 ORDER BY gap DESC
-LIMIT 25;
+LIMIT 1000;

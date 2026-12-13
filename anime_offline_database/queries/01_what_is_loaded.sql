@@ -15,4 +15,4 @@ FROM anime_offline_database
 WHERE year <= toYear(today())
 GROUP BY year
 ORDER BY year DESC
-LIMIT 40;
+LIMIT 1000;

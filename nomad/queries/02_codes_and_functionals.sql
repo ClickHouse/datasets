@@ -13,4 +13,4 @@ FROM datasets.nomad_entries
 WHERE program_name != ''
 GROUP BY program_name
 ORDER BY entries DESC
-LIMIT 25;
+LIMIT 1000;

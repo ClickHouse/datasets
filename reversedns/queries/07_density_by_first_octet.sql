@@ -8,4 +8,4 @@ SELECT toUInt8(bitShiftRight(toUInt32(ip), 24)) AS octet,
 FROM reversedns
 GROUP BY octet
 ORDER BY named DESC
-LIMIT 25;
+LIMIT 1000;

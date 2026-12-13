@@ -19,4 +19,4 @@ FROM (
 )
 GROUP BY org, run
 ORDER BY addresses DESC
-LIMIT 20;
+LIMIT 1000;

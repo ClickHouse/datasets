@@ -7,4 +7,4 @@ FROM census2012_syncscan
 WHERE state = 'open'
 GROUP BY port
 ORDER BY times_open DESC
-LIMIT 25;
+LIMIT 1000;

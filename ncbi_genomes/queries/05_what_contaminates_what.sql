@@ -10,4 +10,4 @@ SELECT
 FROM ncbi_fcs
 WHERE source = 'genbank' AND total_contaminant_length > 0 AND asserted_division != top_inferred_division
 GROUP BY claimed, found
-ORDER BY sum(total_contaminant_length) DESC LIMIT 25;
+ORDER BY sum(total_contaminant_length) DESC LIMIT 1000;

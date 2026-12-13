@@ -11,4 +11,4 @@ FROM lodes_wac w
 INNER JOIN lodes_xwalk x ON x.tabblk2020 = w.w_geocode
 WHERE w.year = 2023
 ORDER BY jobs DESC
-LIMIT 25;
+LIMIT 1000;

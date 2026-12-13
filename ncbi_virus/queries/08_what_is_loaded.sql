@@ -9,4 +9,4 @@ SELECT
     loaded_at
 FROM datasets.ncbi_virus_snapshots FINAL
 ORDER BY loaded_at DESC
-LIMIT 5;
+LIMIT 1000;

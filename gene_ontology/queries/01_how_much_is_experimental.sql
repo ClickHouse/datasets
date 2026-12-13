@@ -10,4 +10,4 @@ SELECT
 FROM datasets.go_annotations
 GROUP BY tax_id
 ORDER BY annotations DESC
-LIMIT 15;
+LIMIT 1000;

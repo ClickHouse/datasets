@@ -16,4 +16,4 @@ FROM cran_packages
 GROUP BY dependency
 HAVING dependency != ''
 ORDER BY imported_by DESC
-LIMIT 30;
+LIMIT 1000;

@@ -9,4 +9,4 @@ FROM datasets.nomad_entries
 ARRAY JOIN elements AS element
 GROUP BY element
 ORDER BY entries DESC
-LIMIT 40;
+LIMIT 1000;

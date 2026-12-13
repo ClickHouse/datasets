@@ -11,4 +11,4 @@ SELECT
     left(replaceAll(ocr_text, '\n', ' '), 120) AS text_on_it
 FROM openfoodfacts_images
 WHERE ocr_text ILIKE '%palm oil free%'
-LIMIT 20;
+LIMIT 1000;

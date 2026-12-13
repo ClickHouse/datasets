@@ -23,4 +23,4 @@ FROM
 )
 GROUP BY language, optimisation
 ORDER BY units DESC
-LIMIT 25;
+LIMIT 1000;

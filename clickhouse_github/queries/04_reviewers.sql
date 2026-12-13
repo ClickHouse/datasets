@@ -11,4 +11,4 @@ FROM clickhouse_github_events
 WHERE repo = 'ClickHouse/ClickHouse' AND type IN ('reviewed', 'review_commented')
 GROUP BY actor
 ORDER BY approved + changes_requested + commented DESC
-LIMIT 30;
+LIMIT 1000;

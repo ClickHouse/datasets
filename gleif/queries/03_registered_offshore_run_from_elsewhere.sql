@@ -17,4 +17,4 @@ WHERE entity_status = 'ACTIVE' AND entity_category != 'BRANCH'
 GROUP BY jurisdiction
 HAVING entities > 5000
 ORDER BY share DESC
-LIMIT 20;
+LIMIT 1000;

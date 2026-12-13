@@ -10,4 +10,4 @@ FROM uspto_patents_g_us_patent_citation AS c
 LEFT JOIN uspto_patents_g_patent AS p ON p.patent_id = c.citation_patent_id
 GROUP BY c.citation_patent_id
 ORDER BY cited_by DESC
-LIMIT 20;
+LIMIT 1000;

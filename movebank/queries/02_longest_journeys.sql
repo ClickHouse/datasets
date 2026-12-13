@@ -9,4 +9,4 @@ WHERE taxon != ''
 GROUP BY taxon, individual, study_name
 HAVING fixes > 50
 ORDER BY start_to_end_km DESC
-LIMIT 25;
+LIMIT 1000;

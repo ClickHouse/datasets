@@ -12,4 +12,4 @@ FROM snowset_queries
 WHERE server_count > 0
 GROUP BY warehouse_id
 HAVING queries > 10000 AND distinct_server_counts > 1
-ORDER BY max_servers - min_servers DESC LIMIT 25;
+ORDER BY max_servers - min_servers DESC LIMIT 1000;

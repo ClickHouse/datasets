@@ -13,4 +13,4 @@ FROM openfoodfacts_products
 ARRAY JOIN additives_tags AS additive_tag
 GROUP BY additive
 ORDER BY products DESC
-LIMIT 25;
+LIMIT 1000;

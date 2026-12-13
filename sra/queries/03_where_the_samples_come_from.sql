@@ -10,4 +10,4 @@ FROM datasets.sra_runs
 WHERE country NOT IN ('', 'uncalculated')
 GROUP BY country
 ORDER BY runs DESC
-LIMIT 25;
+LIMIT 1000;

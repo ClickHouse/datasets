@@ -17,4 +17,4 @@ FROM
 )
 GROUP BY symbol
 ORDER BY partners DESC
-LIMIT 25;
+LIMIT 1000;

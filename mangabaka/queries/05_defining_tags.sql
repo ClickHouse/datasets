@@ -14,4 +14,4 @@ INNER JOIN mangabaka_tags AS v ON v.id = t.id
 WHERE s.state = 'active' AND NOT v.is_genre
 GROUP BY tag
 ORDER BY defining DESC
-LIMIT 30;
+LIMIT 1000;

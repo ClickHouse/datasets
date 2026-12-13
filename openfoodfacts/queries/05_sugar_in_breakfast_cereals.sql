@@ -25,4 +25,4 @@ WHERE has(categories_tags, 'en:breakfast-cereals')
 GROUP BY brand
 HAVING cereals >= 30
 ORDER BY avg_sugars_100g DESC
-LIMIT 20;
+LIMIT 1000;

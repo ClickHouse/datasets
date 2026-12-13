@@ -24,4 +24,4 @@ LEFT JOIN
     GROUP BY repo
 ) AS t USING (repo)
 ORDER BY u.pushes DESC
-LIMIT 50;
+LIMIT 1000;

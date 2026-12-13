@@ -5,4 +5,4 @@ SELECT round(tile_y, 3) AS lat, round(tile_x, 3) AS lon,
 FROM ookla_performance
 WHERE type = 'fixed' AND quarter_start = (SELECT max(quarter_start) FROM ookla_performance)
   AND tests >= 500
-ORDER BY avg_d_kbps DESC LIMIT 25;
+ORDER BY avg_d_kbps DESC LIMIT 1000;

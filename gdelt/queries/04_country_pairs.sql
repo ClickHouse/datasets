@@ -8,4 +8,4 @@ FROM gdelt_events
 WHERE actor1_country_code != '' AND actor2_country_code != ''
   AND actor1_country_code != actor2_country_code AND goldstein_scale IS NOT NULL
 GROUP BY actor, target HAVING count() > 50000
-ORDER BY avg_goldstein ASC LIMIT 25;
+ORDER BY avg_goldstein ASC LIMIT 1000;

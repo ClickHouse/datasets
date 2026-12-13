@@ -11,4 +11,4 @@ SELECT address, city, state,
 FROM usa_structures
 WHERE area_m2 IS NOT NULL
 ORDER BY area_m2 DESC
-LIMIT 25;
+LIMIT 1000;

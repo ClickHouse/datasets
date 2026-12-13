@@ -12,4 +12,4 @@ SELECT
 FROM datasets.jarvis_dft
 WHERE spillage >= 0.5 AND optb88vdw_bandgap > 0.05 AND formation_energy_peratom < 0
 ORDER BY spillage DESC
-LIMIT 25;
+LIMIT 1000;

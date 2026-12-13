@@ -11,4 +11,4 @@ SELECT id, label, description, statements, sitelinks, labels, modified
 FROM wikidata_entities
 WHERE type = 'item'
 ORDER BY statements DESC
-LIMIT 25;
+LIMIT 1000;

@@ -6,4 +6,4 @@ INNER JOIN (SELECT id, name, country FROM peeringdb_ixps
             WHERE snapshot_date = (SELECT max(snapshot_date) FROM peeringdb_ixps)) AS i
   ON m.ix_id = i.id
 WHERE m.snapshot_date = (SELECT max(snapshot_date) FROM peeringdb_net_ixlans) AND m.status = 'ok'
-GROUP BY exchange, i.country ORDER BY members DESC LIMIT 25;
+GROUP BY exchange, i.country ORDER BY members DESC LIMIT 1000;

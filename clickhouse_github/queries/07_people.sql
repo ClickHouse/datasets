@@ -19,4 +19,4 @@ LEFT JOIN
 WHERE e.source = 'api' AND e.type IN ('opened', 'commented', 'review_commented', 'reviewed')
 GROUP BY login
 ORDER BY opened + comments + reviews DESC
-LIMIT 30;
+LIMIT 1000;

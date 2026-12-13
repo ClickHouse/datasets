@@ -8,4 +8,4 @@ FROM usgs_mrdata_records
 WHERE source = 'usmin_topo'
 GROUP BY state
 ORDER BY features DESC
-LIMIT 20;
+LIMIT 1000;

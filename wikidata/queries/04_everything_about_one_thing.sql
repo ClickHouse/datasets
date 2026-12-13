@@ -21,4 +21,4 @@ INNER JOIN wikidata_entities AS p ON c.property = p.id
 LEFT JOIN wikidata_entities AS v ON c.value = v.id
 WHERE c.entity = 'Q42'
 ORDER BY c.statement
-LIMIT 40;
+LIMIT 1000;

@@ -11,4 +11,4 @@ SELECT
 FROM datasets.gnome
 WHERE dimensionality = '2D' AND e_above_hull = 0 AND band_gap > 1
 ORDER BY e_above_hull_mp
-LIMIT 30;
+LIMIT 1000;

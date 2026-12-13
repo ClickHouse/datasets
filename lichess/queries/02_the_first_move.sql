@@ -14,4 +14,4 @@ WHERE notEmpty(moves)
 GROUP BY first_move
 HAVING games > 10000
 ORDER BY games DESC
-LIMIT 15;
+LIMIT 1000;

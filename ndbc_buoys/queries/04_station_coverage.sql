@@ -9,4 +9,4 @@ FROM ndbc_observations AS o
 LEFT JOIN ndbc_stations AS s ON o.station = s.station
 GROUP BY o.station, s.name, s.type
 ORDER BY observations DESC
-LIMIT 25;
+LIMIT 1000;

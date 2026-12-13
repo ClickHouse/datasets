@@ -15,4 +15,4 @@ WHERE test_name IN ('whatsapp', 'telegram', 'signal', 'facebook_messenger')
 GROUP BY probe_cc, test_name
 HAVING measurements >= 500 AND anomaly_pct >= 30
 ORDER BY anomaly_pct DESC
-LIMIT 40;
+LIMIT 1000;

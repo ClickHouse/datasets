@@ -20,4 +20,4 @@ SELECT
 FROM podcasts
 GROUP BY host
 ORDER BY feeds DESC
-LIMIT 30;
+LIMIT 1000;

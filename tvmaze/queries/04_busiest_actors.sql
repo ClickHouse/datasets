@@ -16,4 +16,4 @@ INNER JOIN tvmaze_shows AS s ON s.id = c.show_id
 WHERE NOT c.self
 GROUP BY p.id, p.name, p.country_code, p.birthday
 ORDER BY shows DESC
-LIMIT 25;
+LIMIT 1000;

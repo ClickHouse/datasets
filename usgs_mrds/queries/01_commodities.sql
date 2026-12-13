@@ -8,4 +8,4 @@ FROM usgs_mrds
 ARRAY JOIN commod1 AS commodity
 GROUP BY commodity
 ORDER BY sites DESC
-LIMIT 25;
+LIMIT 1000;

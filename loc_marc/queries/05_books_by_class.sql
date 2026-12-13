@@ -17,4 +17,4 @@ LEFT JOIN (SELECT regexpExtract(class_number, '^([A-Z]{1,3})[0-9]', 1) AS class_
 WHERE collection = 'BooksAll' AND match(lc_call_number, '^[A-Z]{1,3}[0-9]')
 GROUP BY class
 ORDER BY books DESC
-LIMIT 30;
+LIMIT 1000;

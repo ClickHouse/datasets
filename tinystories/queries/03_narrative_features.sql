@@ -8,4 +8,4 @@ SELECT arrayStringConcat(arraySort(features), ' + ') AS combination,
        round(100 * count() / (SELECT count() FROM tinystories), 2) AS pct
 FROM tinystories
 WHERE notEmpty(features)
-GROUP BY combination ORDER BY stories DESC LIMIT 20;
+GROUP BY combination ORDER BY stories DESC LIMIT 1000;

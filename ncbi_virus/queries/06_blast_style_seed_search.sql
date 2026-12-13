@@ -17,4 +17,4 @@ SELECT
 FROM datasets.ncbi_virus
 WHERE sequence_type = 'RefSeq'
 ORDER BY seed_hits DESC
-LIMIT 10;
+LIMIT 1000;

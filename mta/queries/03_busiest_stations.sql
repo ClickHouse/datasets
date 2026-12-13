@@ -15,4 +15,4 @@ FROM
 )
 GROUP BY station_complex, borough
 ORDER BY entries DESC
-LIMIT 25;
+LIMIT 1000;

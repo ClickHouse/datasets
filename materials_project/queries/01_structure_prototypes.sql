@@ -12,4 +12,4 @@ INNER JOIN datasets.materials_project_summary AS s USING (material_id)
 WHERE mineral != ''
 GROUP BY mineral
 ORDER BY materials DESC
-LIMIT 25;
+LIMIT 1000;

@@ -11,4 +11,4 @@ WHERE channel != 'live'
 GROUP BY channel, artist, title
 ORDER BY plays DESC
 LIMIT 1 BY channel
-LIMIT 40;
+LIMIT 1000;

@@ -4,4 +4,4 @@ SELECT location_id, any(location) AS name, toDate(datetime + INTERVAL utc_offset
 FROM openaq_measurements
 WHERE parameter = 'pm25' AND datetime >= now() - INTERVAL 1 YEAR AND value BETWEEN 0 AND 2000
 GROUP BY location_id, local_day HAVING hours >= 18
-ORDER BY pm25_ugm3 DESC LIMIT 20;
+ORDER BY pm25_ugm3 DESC LIMIT 1000;

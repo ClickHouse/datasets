@@ -14,4 +14,4 @@ WHERE (positionCaseInsensitive(title, 'tuskegee') > 0
   AND record_group > 0
 GROUP BY record_group
 ORDER BY descriptions DESC
-LIMIT 20;
+LIMIT 1000;

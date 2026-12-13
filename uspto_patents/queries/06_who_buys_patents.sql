@@ -15,4 +15,4 @@ WHERE c.convey_ty = 'assignment' AND NOT ifNull(c.employer_assign, false)
   AND d.grant_doc_num != ''
 GROUP BY acquirer
 ORDER BY patents_acquired DESC
-LIMIT 25;
+LIMIT 1000;

@@ -11,4 +11,4 @@ SELECT
 FROM datasets.sra_runs
 GROUP BY sra_study, bioproject
 ORDER BY sum(mbases) DESC
-LIMIT 20;
+LIMIT 1000;

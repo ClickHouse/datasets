@@ -7,4 +7,4 @@ SELECT
 FROM census2012_tcpip_fingerprints
 GROUP BY scanner_platform
 ORDER BY fingerprints DESC
-LIMIT 25;
+LIMIT 1000;

@@ -10,4 +10,4 @@ FROM ethereum_token_transfers
 WHERE date >= today() - 7
 GROUP BY token_address
 ORDER BY transfers DESC
-LIMIT 20;
+LIMIT 1000;

@@ -15,4 +15,4 @@ FROM pubchem_patents AS p
 INNER JOIN pubchem_compounds AS c ON c.cid = p.cid
 GROUP BY c.title, c.formula
 ORDER BY filings DESC
-LIMIT 25;
+LIMIT 1000;

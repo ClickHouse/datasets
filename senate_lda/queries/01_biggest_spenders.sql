@@ -18,4 +18,4 @@ FROM
 )
 GROUP BY client_name
 ORDER BY reported_usd DESC
-LIMIT 20
+LIMIT 1000

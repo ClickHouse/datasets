@@ -15,4 +15,4 @@ FROM commons_usage AS u
 LEFT JOIN commons_files AS f ON u.file = f.name
 GROUP BY file
 ORDER BY used_on_pages DESC
-LIMIT 25;
+LIMIT 1000;

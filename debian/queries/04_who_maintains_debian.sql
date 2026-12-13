@@ -16,4 +16,4 @@ SELECT
 FROM debian_packages
 GROUP BY maintainer
 ORDER BY packages DESC
-LIMIT 30;
+LIMIT 1000;

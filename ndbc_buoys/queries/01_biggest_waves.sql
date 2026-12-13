@@ -4,4 +4,4 @@ FROM ndbc_observations AS o
 JOIN ndbc_stations AS s ON o.station = s.station
 WHERE o.wave_height IS NOT NULL
 ORDER BY o.wave_height DESC
-LIMIT 25;
+LIMIT 1000;

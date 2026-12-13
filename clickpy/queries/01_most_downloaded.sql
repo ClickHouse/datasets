@@ -3,4 +3,4 @@ SELECT project, sum(count) AS downloads
 FROM clickpy_pypi_downloads
 GROUP BY project
 ORDER BY downloads DESC
-LIMIT 25;
+LIMIT 1000;

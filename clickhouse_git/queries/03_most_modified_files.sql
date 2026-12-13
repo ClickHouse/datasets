@@ -11,4 +11,4 @@ WITH current_files AS
 )
 SELECT path, sum(lines_added) + sum(lines_deleted) AS modifications
 FROM clickhouse_file_changes WHERE path IN current_files AND file_extension IN ('h', 'cpp', 'sql')
-GROUP BY path ORDER BY modifications DESC LIMIT 10;
+GROUP BY path ORDER BY modifications DESC LIMIT 1000;

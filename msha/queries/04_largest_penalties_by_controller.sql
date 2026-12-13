@@ -13,4 +13,4 @@ FROM datasets.msha_assessed_violations AS a
 INNER JOIN datasets.msha_mines AS m ON m.mine_id = a.mine_id
 GROUP BY controller
 ORDER BY assessed_musd DESC
-LIMIT 20
+LIMIT 1000

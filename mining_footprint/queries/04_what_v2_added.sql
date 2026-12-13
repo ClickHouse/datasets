@@ -9,4 +9,4 @@ FROM mining_polygons
 WHERE source IN ('maus_v1', 'maus_v2')
 GROUP BY country
 ORDER BY added_km2 DESC
-LIMIT 20;
+LIMIT 1000;

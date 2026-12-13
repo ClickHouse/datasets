@@ -16,4 +16,4 @@ FROM debian_binary_elf_symbols
 WHERE type = 'FUNC' AND section != 'UND' AND size > 200000 AND name != ''
 GROUP BY name
 ORDER BY bytes DESC
-LIMIT 30;
+LIMIT 1000;

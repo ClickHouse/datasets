@@ -21,4 +21,4 @@ FROM
 GROUP BY department
 HAVING count() >= 5000
 ORDER BY off_plan_pct DESC
-LIMIT 25;
+LIMIT 1000;

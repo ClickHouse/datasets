@@ -16,9 +16,9 @@
 --
 -- The tie-break is written out rather than left to chance: v3 carries six decimals over 0..100
 -- across a billion rows, so thousands of rows share the highest values and `ORDER BY v3 DESC`
--- on its own returns a different twenty every run.
+-- on its own returns a different set every run.
 SELECT id6, v3
 FROM h2o_g1_1e9_1e2_0_0
 ORDER BY v3 DESC, id6
 LIMIT 2 BY id6
-LIMIT 20;
+LIMIT 1000;

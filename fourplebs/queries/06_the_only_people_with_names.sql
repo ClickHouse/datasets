@@ -19,4 +19,4 @@ FROM fourplebs_posts
 WHERE trip != ''
 GROUP BY trip
 ORDER BY posts DESC
-LIMIT 25;
+LIMIT 1000;

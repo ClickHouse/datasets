@@ -11,4 +11,4 @@ SELECT
 FROM datasets.oqmd
 WHERE stability <= 0 AND NOT is_duplicate
 ORDER BY formation_energy
-LIMIT 25;
+LIMIT 1000;

@@ -21,4 +21,4 @@ WHERE kind = 'individual-person-with-significant-control'
                                    'UK', 'Great Britain', 'England & Wales')
 GROUP BY country_of_residence
 ORDER BY companies DESC
-LIMIT 30;
+LIMIT 1000;

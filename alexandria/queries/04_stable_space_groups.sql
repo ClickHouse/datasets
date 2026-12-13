@@ -9,4 +9,4 @@ FROM datasets.alexandria
 WHERE functional = 'PBE' AND dimensionality = 3 AND e_above_hull = 0
 GROUP BY spacegroup
 ORDER BY stable_crystals DESC
-LIMIT 20;
+LIMIT 1000;

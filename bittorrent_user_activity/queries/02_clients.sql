@@ -10,4 +10,4 @@ FROM bittorrent_user_activity_peers
 WHERE useragent != ''
 GROUP BY client
 ORDER BY peers DESC
-LIMIT 20;
+LIMIT 1000;

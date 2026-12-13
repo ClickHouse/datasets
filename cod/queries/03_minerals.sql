@@ -12,4 +12,4 @@ FROM datasets.cod_structures
 WHERE mineral != ''
 GROUP BY mineral
 ORDER BY structures DESC
-LIMIT 30;
+LIMIT 1000;

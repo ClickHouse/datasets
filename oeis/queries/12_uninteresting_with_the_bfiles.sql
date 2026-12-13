@@ -21,4 +21,4 @@ FROM numbers(2000000)
 WHERE number NOT IN (SELECT value FROM oeis)
   AND number NOT IN (SELECT value FROM oeis_bfiles WHERE value BETWEEN 0 AND 2000000)
 ORDER BY number
-LIMIT 20;
+LIMIT 1000;

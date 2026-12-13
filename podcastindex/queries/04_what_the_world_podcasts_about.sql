@@ -20,4 +20,4 @@ SELECT
 FROM podcasts
 GROUP BY category
 ORDER BY feeds DESC
-LIMIT 25;
+LIMIT 1000;

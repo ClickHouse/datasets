@@ -14,4 +14,4 @@ FROM datasets.msha_mines
 WHERE current_mine_status = 'Active'
 GROUP BY state
 ORDER BY active_mines DESC
-LIMIT 25
+LIMIT 1000

@@ -10,4 +10,4 @@ FROM datasets.rnacentral_xrefs AS x
 INNER JOIN datasets.rnacentral_sequences AS s ON s.urs = x.urs
 GROUP BY x.rna_type
 ORDER BY sequences DESC
-LIMIT 25;
+LIMIT 1000;

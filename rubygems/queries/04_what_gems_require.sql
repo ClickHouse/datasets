@@ -24,4 +24,4 @@ FROM
 WHERE lib != ''
 GROUP BY lib
 ORDER BY gems DESC
-LIMIT 40;
+LIMIT 1000;

@@ -6,4 +6,4 @@ LEFT JOIN (SELECT asn, argMax(as_name, snapshot_date) AS as_name
            FROM caida_as_organizations GROUP BY asn) AS o ON r.as1 = o.asn
 WHERE r.serial = 2 AND r.relationship = -1
   AND r.snapshot_date = (SELECT max(snapshot_date) FROM caida_as_relationships WHERE serial = 2)
-GROUP BY provider ORDER BY customers DESC LIMIT 25;
+GROUP BY provider ORDER BY customers DESC LIMIT 1000;

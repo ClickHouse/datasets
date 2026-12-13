@@ -4,4 +4,4 @@ SELECT country, round(area_km2, 1) AS km2, round(lat, 3) AS lat, round(lon, 3) A
 FROM mining_polygons
 WHERE source = 'maus_v2'
 ORDER BY area_km2 DESC
-LIMIT 20;
+LIMIT 1000;

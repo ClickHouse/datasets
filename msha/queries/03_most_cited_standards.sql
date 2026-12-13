@@ -13,4 +13,4 @@ FROM datasets.msha_violations
 WHERE part_section != ''
 GROUP BY cfr_standard
 ORDER BY citations DESC
-LIMIT 25
+LIMIT 1000

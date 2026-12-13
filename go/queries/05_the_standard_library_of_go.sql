@@ -23,4 +23,4 @@ FROM
 WHERE path != '' AND position(path, '/') + position(path, '.') > 0
 GROUP BY kind, import_path
 ORDER BY modules DESC
-LIMIT 40;
+LIMIT 1000;

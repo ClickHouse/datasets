@@ -13,4 +13,4 @@ FROM datasets.jarvis_dft
 WHERE dataset = 'dft_2d' AND exfoliation_energy > 0
   AND optb88vdw_bandgap > 0.5
 ORDER BY exfoliation_energy
-LIMIT 20;
+LIMIT 1000;

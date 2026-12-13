@@ -10,4 +10,4 @@ WHERE phenotype = 'biomarkers-30780-both_sexes-irnt'
 GROUP BY chrom, mb
 HAVING peak > 7.3
 ORDER BY peak DESC
-LIMIT 30;
+LIMIT 1000;

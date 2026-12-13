@@ -5,4 +5,4 @@ SELECT
     full_name, class, diameter AS diameter_km, h AS abs_magnitude,
     round(moid, 5) AS moid_au, round(moid * 149597870.7 / 384400, 1) AS moid_in_lunar_distances,
     round(per / 365.25, 2) AS period_years
-FROM jpl_sbdb_bodies WHERE pha ORDER BY moid LIMIT 25;
+FROM jpl_sbdb_bodies WHERE pha ORDER BY moid LIMIT 1000;

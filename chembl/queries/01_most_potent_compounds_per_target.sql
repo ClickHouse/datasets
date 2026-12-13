@@ -12,4 +12,4 @@ WHERE a.standard_type = 'IC50' AND a.standard_units = 'nM' AND a.standard_relati
   AND t.organism = 'Homo sapiens' AND t.target_type = 'SINGLE PROTEIN'
 GROUP BY target
 ORDER BY compounds DESC
-LIMIT 25;
+LIMIT 1000;

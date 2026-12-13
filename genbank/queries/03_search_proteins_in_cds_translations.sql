@@ -9,4 +9,4 @@ FROM datasets.genbank_records
 ARRAY JOIN features AS f
 WHERE division = 'PHG' AND f.key = 'CDS'
   AND match(arrayFirst(q -> q.name = 'translation', f.qualifiers).value, 'H.{2,4}N.{8,14}H.{3}C')
-LIMIT 25;
+LIMIT 1000;

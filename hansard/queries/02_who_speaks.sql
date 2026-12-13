@@ -17,4 +17,4 @@ FROM hansard_speeches
 WHERE chamber = 'commons' AND speaker_name != ''
 GROUP BY speaker_name
 ORDER BY speeches DESC
-LIMIT 25;
+LIMIT 1000;

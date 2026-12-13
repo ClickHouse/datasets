@@ -14,4 +14,4 @@ FROM (
     FROM tennis_matches WHERE tour IN ('atp', 'wta'))
 GROUP BY player
 ORDER BY wins DESC
-LIMIT 25;
+LIMIT 1000;

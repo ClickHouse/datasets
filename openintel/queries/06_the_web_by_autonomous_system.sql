@@ -9,4 +9,4 @@ SELECT
 FROM openintel_as_top_lists
 WHERE ranking = 'ranked' AND week_start = (SELECT max(week_start) FROM openintel_as_top_lists)
 ORDER BY weight DESC
-LIMIT 25;
+LIMIT 1000;

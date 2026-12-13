@@ -15,4 +15,4 @@ INNER JOIN wikidata_entities AS e ON c.value = e.id
 WHERE c.property = 'P31' AND c.rank != 'deprecated'
 GROUP BY class, name
 ORDER BY items DESC
-LIMIT 25;
+LIMIT 1000;

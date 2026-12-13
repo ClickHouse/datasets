@@ -12,4 +12,4 @@ SELECT
 FROM gaia_source
 WHERE parallax IS NOT NULL AND parallax > 0 AND parallax_over_error > 20
 ORDER BY parallax DESC
-LIMIT 25;
+LIMIT 1000;

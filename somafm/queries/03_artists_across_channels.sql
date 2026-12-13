@@ -8,4 +8,4 @@ FROM somafm_plays
 WHERE artist != ''
 GROUP BY artist
 ORDER BY channels DESC, plays DESC
-LIMIT 25;
+LIMIT 1000;

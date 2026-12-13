@@ -15,4 +15,4 @@ WHERE assembly = 'GRCh38' AND length(alts) = 1
   AND freq['dbGaP_PopFreq'][2] IS NOT NULL AND freq['KOREAN'][2] IS NOT NULL
   AND notEmpty(genes)
 ORDER BY gap DESC
-LIMIT 25;
+LIMIT 1000;

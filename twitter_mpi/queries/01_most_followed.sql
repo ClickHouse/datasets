@@ -8,4 +8,4 @@ SELECT target AS account, count() AS followers
 FROM twitter_mpi_edges
 GROUP BY target
 ORDER BY followers DESC
-LIMIT 20;
+LIMIT 1000;

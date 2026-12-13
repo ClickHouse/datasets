@@ -14,4 +14,4 @@ WHERE cloud = 'aws' AND observation = 'snapshot' AND price > 0
 GROUP BY instance_type, region, zone
 HAVING count() > 4000
 ORDER BY swing DESC
-LIMIT 20;
+LIMIT 1000;

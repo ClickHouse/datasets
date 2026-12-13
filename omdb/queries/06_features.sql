@@ -10,4 +10,4 @@ INNER JOIN omdb_artists AS a ON a.id = f.artist_id
 LEFT JOIN (SELECT artist_id, count() AS own_tracks FROM omdb_artist_track GROUP BY artist_id) AS o
     ON o.artist_id = f.artist_id
 ORDER BY f.featured_on DESC
-LIMIT 25;
+LIMIT 1000;

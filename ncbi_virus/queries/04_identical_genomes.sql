@@ -13,4 +13,4 @@ FROM datasets.ncbi_virus
 WHERE completeness = 'complete' AND length > 5000
 GROUP BY sequence_md5
 ORDER BY deposits DESC
-LIMIT 15;
+LIMIT 1000;

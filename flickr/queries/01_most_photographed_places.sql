@@ -6,4 +6,4 @@ SELECT round(lat, 3) AS lat_cell, round(lon, 3) AS lon_cell,
 FROM flickr_photos
 GROUP BY lat_cell, lon_cell
 ORDER BY photos DESC
-LIMIT 25;
+LIMIT 1000;

@@ -14,4 +14,4 @@ FROM docker_hub_tags
 WHERE via = 'live'
 GROUP BY repo, tag
 ORDER BY digests_seen DESC
-LIMIT 30;
+LIMIT 1000;

@@ -10,4 +10,4 @@ FROM cricsheet_deliveries AS d
 INNER JOIN cricsheet_matches AS m ON m.match_id = d.match_id
 GROUP BY d.match_id, d.innings, d.over
 ORDER BY conceded DESC
-LIMIT 25;
+LIMIT 1000;

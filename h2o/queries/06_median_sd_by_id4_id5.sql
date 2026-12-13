@@ -8,4 +8,4 @@ SELECT id4, id5, medianExact(v3) AS median_v3, stddevPop(v3) AS sd_v3
 FROM h2o_g1_1e9_1e2_0_0
 GROUP BY id4, id5
 ORDER BY id4, id5
-LIMIT 20;
+LIMIT 1000;

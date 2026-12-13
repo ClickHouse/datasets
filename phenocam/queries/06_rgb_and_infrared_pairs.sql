@@ -16,4 +16,4 @@ ASOF JOIN (SELECT site, local_time FROM phenocam_images
     ON ir.site = rgb.site AND ir.local_time >= rgb.local_time
 GROUP BY ir.site
 ORDER BY same_second / pairs
-LIMIT 20;
+LIMIT 1000;

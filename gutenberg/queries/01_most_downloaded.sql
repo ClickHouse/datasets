@@ -7,4 +7,4 @@ SELECT
 FROM gutenberg_books FINAL
 WHERE type = 'Text'
 ORDER BY downloads DESC
-LIMIT 25;
+LIMIT 1000;

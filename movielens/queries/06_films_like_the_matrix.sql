@@ -18,4 +18,4 @@ FROM vectors
 INNER JOIN movielens_movies AS m ON m.movie_id = vectors.movie_id AND m.release = 'ml-25m'
 WHERE vectors.movie_id != 2571
 ORDER BY distance
-LIMIT 15;
+LIMIT 1000;

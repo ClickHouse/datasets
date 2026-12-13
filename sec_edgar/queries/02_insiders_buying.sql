@@ -27,4 +27,4 @@ WHERE t.unit = latest AND s.unit = latest AND o.unit = latest
 GROUP BY t.issuer_cik, ticker
 HAVING insiders >= 3
 ORDER BY insiders DESC, million_usd DESC
-LIMIT 25;
+LIMIT 1000;

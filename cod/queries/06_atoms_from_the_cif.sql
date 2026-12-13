@@ -10,4 +10,4 @@ ARRAY JOIN extractAllGroupsVertical(cif, '\n(Fe\\d*[A-Z]?|Cu\\d*[A-Z]?|Mn\\d*[A-
 WHERE has(elements, 'O') AND hasAny(elements, ['Fe', 'Cu', 'Mn'])
   AND year >= 2020 AND position(cif, '_geom_bond_distance') > 0
 ORDER BY distance_angstrom
-LIMIT 30;
+LIMIT 1000;

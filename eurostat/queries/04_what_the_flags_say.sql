@@ -26,4 +26,4 @@ LEFT JOIN eurostat_codes AS cf
 WHERE o.flags != ''
 GROUP BY o.flags
 ORDER BY count() DESC
-LIMIT 20;
+LIMIT 1000;

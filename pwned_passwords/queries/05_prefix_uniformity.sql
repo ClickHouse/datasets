@@ -4,6 +4,6 @@ SELECT substring(hash, 1, 2) AS prefix, count() AS hashes
 FROM pwned_passwords
 GROUP BY prefix
 ORDER BY hashes
-LIMIT 5
+LIMIT 1000
 UNION ALL
 SELECT 'MEAN', toUInt64(avg(c)) FROM (SELECT count() AS c FROM pwned_passwords GROUP BY substring(hash, 1, 2));

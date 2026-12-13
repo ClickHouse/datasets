@@ -5,4 +5,4 @@ FROM caida_as_organizations AS a
 INNER JOIN caida_organizations AS o
   ON a.org_id = o.org_id AND a.snapshot_date = o.snapshot_date
 WHERE a.snapshot_date = (SELECT max(snapshot_date) FROM caida_as_organizations)
-GROUP BY organisation, o.country ORDER BY asns DESC LIMIT 25;
+GROUP BY organisation, o.country ORDER BY asns DESC LIMIT 1000;

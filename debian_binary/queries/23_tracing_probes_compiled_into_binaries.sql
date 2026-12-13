@@ -25,4 +25,4 @@ FROM
 ) AS n
 GROUP BY provider
 ORDER BY binaries DESC
-LIMIT 30;
+LIMIT 1000;

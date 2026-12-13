@@ -21,4 +21,4 @@ FROM
 WHERE module != ''
 GROUP BY module
 ORDER BY packages DESC
-LIMIT 40;
+LIMIT 1000;

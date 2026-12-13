@@ -7,4 +7,4 @@ FROM (SELECT start_ip, value, country, min(snapshot_date) AS snapshot_date
       WHERE resource_type = 'ipv4' AND status = 'allocated' AND country != ''
       GROUP BY start_ip, value, country)
 GROUP BY block, addresses HAVING length(countries) > 1
-ORDER BY addresses DESC LIMIT 25;
+ORDER BY addresses DESC LIMIT 1000;

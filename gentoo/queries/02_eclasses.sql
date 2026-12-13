@@ -25,4 +25,4 @@ FROM
 ) AS e
 LEFT JOIN gentoo_files AS f ON f.path = concat('eclass/', e.eclass, '.eclass')
 ORDER BY e.ebuilds DESC
-LIMIT 30;
+LIMIT 1000;

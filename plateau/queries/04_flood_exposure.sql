@@ -19,4 +19,4 @@ FROM
 ) AS r
 INNER JOIN plateau_datasets AS d USING (dataset_id)
 ORDER BY r.buildings_over_3m DESC
-LIMIT 20;
+LIMIT 1000;

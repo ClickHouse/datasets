@@ -23,4 +23,4 @@ WHERE variable_group = 'MAJ' AND display_unit = 'wt%'
 GROUP BY ridge
 HAVING analyses >= 200
 ORDER BY analyses DESC
-LIMIT 25;
+LIMIT 1000;

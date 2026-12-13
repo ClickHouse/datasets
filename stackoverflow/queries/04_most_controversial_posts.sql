@@ -7,4 +7,4 @@ INNER JOIN
     FROM stackoverflow_votes GROUP BY PostId HAVING UpVotes > 10 AND DownVotes > 10
 ) AS votes ON stackoverflow_posts.Id = votes.PostId
 WHERE Title != ''
-ORDER BY controversial_ratio ASC LIMIT 3;
+ORDER BY controversial_ratio ASC LIMIT 1000;

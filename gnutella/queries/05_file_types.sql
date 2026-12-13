@@ -20,4 +20,4 @@ FROM
 )
 GROUP BY extension
 ORDER BY distinct_files DESC
-LIMIT 20;
+LIMIT 1000;

@@ -7,4 +7,4 @@ FROM merklemap_dns
 WHERE domain = 'clickhouse.com'
 GROUP BY hostname
 ORDER BY hostname
-LIMIT 100;
+LIMIT 1000;

@@ -11,4 +11,4 @@ SELECT analysis_type,
 FROM earthchem_analyses
 GROUP BY ALL
 ORDER BY analyses DESC
-LIMIT 30;
+LIMIT 1000;

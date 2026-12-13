@@ -10,4 +10,4 @@ SELECT round(lat, 1) AS lat_bin,
 FROM microsoft_buildings
 GROUP BY lat_bin, lon_bin
 ORDER BY roof_km2 DESC
-LIMIT 25;
+LIMIT 1000;

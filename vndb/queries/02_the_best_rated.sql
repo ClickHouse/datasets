@@ -18,4 +18,4 @@ LEFT JOIN (SELECT vid, median(length) AS median_minutes FROM vndb_vn_length_vote
     ON l.vid = v.id
 WHERE v.c_votecount >= 1000
 ORDER BY v.c_rating DESC
-LIMIT 25;
+LIMIT 1000;

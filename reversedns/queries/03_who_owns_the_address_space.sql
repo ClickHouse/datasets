@@ -9,4 +9,4 @@ FROM reversedns
 WHERE status = 0 AND domain != ''
 GROUP BY org
 ORDER BY addresses DESC
-LIMIT 30;
+LIMIT 1000;

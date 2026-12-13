@@ -11,4 +11,4 @@ INNER JOIN omdb_artists AS a ON a.id = at.artist_id
 INNER JOIN omdb_tracks AS t ON t.id = at.track_id
 GROUP BY a.id, a.name, a.subscribers
 ORDER BY tracks DESC
-LIMIT 25;
+LIMIT 1000;

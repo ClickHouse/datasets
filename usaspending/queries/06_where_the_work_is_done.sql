@@ -10,4 +10,4 @@ FROM datasets.usaspending_contracts
 WHERE action_date_fiscal_year = 2024 AND primary_place_of_performance_country_code = 'USA'
 GROUP BY state
 ORDER BY performed_billion_usd DESC
-LIMIT 20
+LIMIT 1000

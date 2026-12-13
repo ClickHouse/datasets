@@ -17,4 +17,4 @@ FROM faa_aircraft
 WHERE registrant_type NOT IN ('Individual', 'Co-Owned', 'Non-Citizen Co-Owned') AND registrant_name != ''
 GROUP BY registrant_name
 ORDER BY aircraft DESC
-LIMIT 25;
+LIMIT 1000;

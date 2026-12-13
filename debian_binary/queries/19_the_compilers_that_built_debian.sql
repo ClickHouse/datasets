@@ -24,4 +24,4 @@ FROM debian_binary_elf
 ARRAY JOIN comment AS c
 GROUP BY family, version
 ORDER BY objects DESC
-LIMIT 30;
+LIMIT 1000;

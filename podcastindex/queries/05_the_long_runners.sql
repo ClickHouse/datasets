@@ -27,4 +27,4 @@ WHERE newest_item_pubdate >= now() - INTERVAL 1 YEAR
   AND episode_count >= 100
   AND episode_count >= 2 * greatest(1, dateDiff('year', oldest_item_pubdate, newest_item_pubdate))
 ORDER BY oldest_item_pubdate
-LIMIT 40;
+LIMIT 1000;

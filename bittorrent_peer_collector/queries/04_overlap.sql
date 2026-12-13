@@ -14,4 +14,4 @@ FROM
 )
 GROUP BY seen_by
 ORDER BY peers DESC
-LIMIT 20;
+LIMIT 1000;

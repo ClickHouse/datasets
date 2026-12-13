@@ -17,4 +17,4 @@ SELECT language,
 FROM wikidata_terms
 GROUP BY language
 ORDER BY labels DESC
-LIMIT 30;
+LIMIT 1000;

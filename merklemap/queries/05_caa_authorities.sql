@@ -8,4 +8,4 @@ ARRAY JOIN values AS rec
 WHERE type = 'CAA' AND error = '' AND splitByChar(' ', rec)[2] = 'issue'
 GROUP BY authority
 ORDER BY records DESC
-LIMIT 20;
+LIMIT 1000;

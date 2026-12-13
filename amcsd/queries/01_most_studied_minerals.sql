@@ -13,4 +13,4 @@ FROM datasets.amcsd_structures
 WHERE kind = 'standard' AND mineral != ''
 GROUP BY mineral
 ORDER BY structures DESC
-LIMIT 25;
+LIMIT 1000;

@@ -5,4 +5,4 @@ FROM rpki_roas
 WHERE snapshot_date = (SELECT max(snapshot_date) FROM rpki_roas)
   AND tal IN ('afrinic','apnic','arin','lacnic','ripencc')
 GROUP BY prefix HAVING length(origins) > 3
-ORDER BY length(origins) DESC LIMIT 25;
+ORDER BY length(origins) DESC LIMIT 1000;

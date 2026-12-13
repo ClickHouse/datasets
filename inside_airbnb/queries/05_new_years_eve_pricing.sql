@@ -28,4 +28,4 @@ WHERE (area, snapshot_date) IN (SELECT area, last_snapshot FROM last_before_dece
 GROUP BY area, year
 HAVING listings >= 500
 ORDER BY nye_premium DESC
-LIMIT 30;
+LIMIT 1000;

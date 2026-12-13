@@ -16,4 +16,4 @@ SELECT host,
 FROM (SELECT splitByChar('/', name)[1] AS host, lines FROM go_modules)
 GROUP BY host
 ORDER BY modules DESC
-LIMIT 30;
+LIMIT 1000;

@@ -19,4 +19,4 @@ WHERE (area, snapshot_date) IN (SELECT area, snapshot_date FROM latest)
 GROUP BY area, snapshot_date
 HAVING listings >= 1000
 ORDER BY pct_by_10plus_hosts DESC
-LIMIT 25;
+LIMIT 1000;

@@ -24,4 +24,4 @@ FROM
 GROUP BY domain
 HAVING casks >= 10
 ORDER BY sum(installs_365d) DESC
-LIMIT 25;
+LIMIT 1000;

@@ -15,7 +15,7 @@ FROM (
            length(groupUniqArrayArray(languages)) AS languages,
            min(publish_year) AS first_year
     FROM openlibrary_editions WHERE notEmpty(works)
-    GROUP BY work ORDER BY editions DESC LIMIT 20) AS e
+    GROUP BY work ORDER BY editions DESC LIMIT 1000) AS e
 LEFT JOIN openlibrary_works AS w ON w.key = e.work
 LEFT JOIN openlibrary_authors AS a ON a.key = w.authors[1]
 ORDER BY e.editions DESC;

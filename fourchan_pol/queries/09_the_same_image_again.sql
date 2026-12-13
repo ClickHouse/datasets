@@ -20,4 +20,4 @@ FROM fourchan_pol_posts
 WHERE md5 != ''
 GROUP BY md5
 ORDER BY posts DESC
-LIMIT 25;
+LIMIT 1000;

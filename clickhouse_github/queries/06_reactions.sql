@@ -12,4 +12,4 @@ INNER JOIN clickhouse_github_issues AS i FINAL ON x.subject_id = i.id
 WHERE x.removed = 0
 GROUP BY x.subject_id
 ORDER BY reactions DESC
-LIMIT 20;
+LIMIT 1000;

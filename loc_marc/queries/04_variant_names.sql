@@ -23,4 +23,4 @@ WHERE control_number IN (
                              ORDER BY length(see_from) DESC LIMIT 300)
       AND NOT arrayExists(f -> f.tag = '100' AND arrayExists(s -> s.code = 't', f.subfields), fields))
 ORDER BY variants DESC
-LIMIT 20;
+LIMIT 1000;

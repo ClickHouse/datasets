@@ -11,4 +11,4 @@ FROM datasets.nomad_entries
 WHERE space_group_number IS NOT NULL
 GROUP BY crystal_system, space_group_number
 ORDER BY entries DESC
-LIMIT 30;
+LIMIT 1000;

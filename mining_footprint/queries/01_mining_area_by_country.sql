@@ -7,4 +7,4 @@ SELECT v2.country,
 FROM (SELECT country, sum(area_km2) AS km2, count() AS polygons FROM mining_polygons WHERE source = 'maus_v2' GROUP BY country) AS v2
 LEFT JOIN (SELECT country, sum(area_km2) AS km2 FROM mining_polygons WHERE source = 'maus_v1' GROUP BY country) AS v1 USING (country)
 ORDER BY km2_2022 DESC
-LIMIT 25;
+LIMIT 1000;

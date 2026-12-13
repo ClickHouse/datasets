@@ -3,4 +3,4 @@
 SELECT time, score, descendants, title, url, 'https://news.ycombinator.com/item?id=' || toString(id) AS hn_url
 FROM hackernews FINAL
 WHERE type = 'story' AND hasToken(title, 'ClickHouse')
-ORDER BY score DESC LIMIT 10;
+ORDER BY score DESC LIMIT 1000;

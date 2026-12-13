@@ -9,4 +9,4 @@ SELECT
 FROM datasets.uniprot_proteins
 GROUP BY superkingdom, phylum
 ORDER BY proteins DESC
-LIMIT 30;
+LIMIT 1000;

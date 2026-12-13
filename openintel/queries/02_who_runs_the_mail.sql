@@ -9,4 +9,4 @@ WHERE source = 'tranco' AND response_type = 'MX' AND mx_address != ''
   AND date = (SELECT max(date) FROM openintel_fdns WHERE source = 'tranco')
 GROUP BY provider
 ORDER BY domains DESC
-LIMIT 25;
+LIMIT 1000;

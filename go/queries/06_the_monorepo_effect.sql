@@ -21,4 +21,4 @@ FROM
 GROUP BY repository
 HAVING modules > 1
 ORDER BY modules DESC
-LIMIT 30;
+LIMIT 1000;

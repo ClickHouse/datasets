@@ -11,4 +11,4 @@ SELECT
 FROM census2012_icmp_ping
 GROUP BY block
 ORDER BY pct DESC
-LIMIT 25;
+LIMIT 1000;

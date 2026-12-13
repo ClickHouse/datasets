@@ -11,4 +11,4 @@ FROM spot_prices
 WHERE cloud = 'aws' AND observation = 'snapshot' AND instance_type = 'm5.2xlarge'
   AND time = (SELECT max(time) FROM spot_prices WHERE cloud = 'aws' AND observation = 'snapshot')
 ORDER BY price
-LIMIT 20;
+LIMIT 1000;

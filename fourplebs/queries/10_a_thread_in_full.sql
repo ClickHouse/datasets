@@ -21,4 +21,4 @@ WHERE board = 'pol' AND thread_num = (
     ORDER BY num LIMIT 1
 )
 ORDER BY num
-LIMIT 60;
+LIMIT 1000;

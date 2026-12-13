@@ -12,4 +12,4 @@ WHERE filing_year = 2025
        OR covered_position ILIKE '%committee%' OR covered_position ILIKE '%U.S. Senator%')
 GROUP BY lobbyist_id
 ORDER BY clients DESC
-LIMIT 20
+LIMIT 1000
