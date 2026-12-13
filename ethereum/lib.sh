@@ -488,6 +488,21 @@ awsbc_fail() {
     return 1
 }
 
+# awsbc_unit <unit dir> - the --unit entry point. Under set -e an unguarded query that fails
+# (the writer's total memory limit, exit 241, on 2026-12-11) ends the script before awsbc_fail
+# runs, so xargs saw a failure and the parent reported "0 unit(s) failed" with nothing to say
+# which unit or why. The trap records it; the unit's days stay pending as with any failure.
+awsbc_unit() {
+    AWSBC_UNIT="$1"
+    trap 'rc=$?; if [ "$rc" != 0 ] && [ ! -e "$WORK_DIR/failed/$(basename "$AWSBC_UNIT")" ]; then
+              mkdir -p "$WORK_DIR/failed"
+              echo "$(cat "$AWSBC_UNIT/table" 2>/dev/null): exited with code $rc outside the checks: $(tail -c 300 "$AWSBC_UNIT/err" 2>/dev/null)" > "$WORK_DIR/failed/$(basename "$AWSBC_UNIT")"
+              warn "unit $(basename "$AWSBC_UNIT") exited with code $rc; its days stay pending"
+          fi
+          [ "$rc" = 0 ] || log "exited with code $rc"' EXIT
+    awsbc_load_unit "$AWSBC_UNIT"
+}
+
 # awsbc_load_unit <unit dir> - one table, a run of days: stage, check, record, move.
 awsbc_load_unit() {
     local u="$1" name t src paths s qid err raw got expected dups now
@@ -542,9 +557,29 @@ awsbc_load_unit() {
         return 1
     fi
     compact_staging "$s"
-    ch_query "SELECT toString(date), count() FROM \`$DB\`.\`$s\` GROUP BY date ORDER BY date FORMAT TSV" > "$u/got.tsv"
+    # What the table will hold once merged is the count FINAL, not count(): compact_staging leaves
+    # up to COMPACT_STAGING_MAX_PARTS parts unmerged, or gives up on the memory limit, and a
+    # duplicate split across two parts is still counted twice. The ledger used to record that
+    # count, so ethereum_contracts fell 53,046 rows short of its ledger once the table merged
+    # (2023-11-08 has every row twice in the source). When the source repeats rows, the staging
+    # table is rebuilt from its FINAL, so what is moved is exactly what is recorded.
+    ch_query "SELECT toString(date), count() FROM \`$DB\`.\`$s\` FINAL GROUP BY date ORDER BY date FORMAT TSV" > "$u/got.tsv"
     dups="$(( $(awk -F'\t' '{s += $2} END {print s + 0}' "$u/raw.tsv") - $(awk -F'\t' '{s += $2} END {print s + 0}' "$u/got.tsv") ))"
-    [ "$dups" = 0 ] || warn "$t: the source repeats $dups rows within $(head -1 "$u/days.tsv" | cut -f1)..$(tail -1 "$u/days.tsv" | cut -f1); kept once"
+    if [ "$dups" != 0 ]; then
+        warn "$t: the source repeats $dups rows within $(head -1 "$u/days.tsv" | cut -f1)..$(tail -1 "$u/days.tsv" | cut -f1); kept once"
+        # The rebuilt table is named like a unit's staging table, so a crash here leaves only
+        # tables nobody vouches for, which awsbc_recover drops; the days stay pending.
+        create_staging "$t" "${s}_d" >/dev/null
+        ch_query "SYSTEM STOP MERGES \`$DB\`.\`${s}_d\`"
+        ch_query "INSERT INTO \`$DB\`.\`${s}_d\` SELECT * FROM \`$DB\`.\`$s\` FINAL
+                  SETTINGS max_insert_threads = 2, max_memory_usage = $AWSBC_MAX_MEMORY"
+        ch_query "DROP TABLE \`$DB\`.\`$s\` $DROP_LIMITS"
+        ch_query "RENAME TABLE \`$DB\`.\`${s}_d\` TO \`$DB\`.\`$s\`"
+        ch_query "SELECT toString(date), count() FROM \`$DB\`.\`$s\` GROUP BY date ORDER BY date FORMAT TSV" > "$u/dedup.tsv"
+        cmp -s "$u/got.tsv" "$u/dedup.tsv" || {
+            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS" || true
+            awsbc_fail "$name" "$t: the deduplicated staging table does not hold the FINAL count"; return 1; }
+    fi
 
     # The ledger row vouches for the staging table; only then is it moved. A crash between the
     # two is finished by awsbc_recover.
