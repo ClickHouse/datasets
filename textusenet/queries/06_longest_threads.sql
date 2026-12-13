@@ -16,4 +16,4 @@ FROM textusenet_articles
 WHERE notEmpty(`references`) AND date > '1980-01-01'
 GROUP BY thread
 ORDER BY replies DESC
-LIMIT 20;
+LIMIT 1000;

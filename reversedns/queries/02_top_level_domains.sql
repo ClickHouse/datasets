@@ -6,4 +6,4 @@ FROM reversedns
 WHERE status = 0 AND domain != ''
 GROUP BY tld
 ORDER BY addresses DESC
-LIMIT 20;
+LIMIT 1000;

@@ -8,4 +8,4 @@ SELECT replaceRegexpAll(fields['depname'], '\s+', ' ') AS deposit, fields['count
 FROM usgs_mrdata_records
 WHERE source = 'porcu' AND file = 'main'
 ORDER BY contained_cu_mt DESC
-LIMIT 20;
+LIMIT 1000;

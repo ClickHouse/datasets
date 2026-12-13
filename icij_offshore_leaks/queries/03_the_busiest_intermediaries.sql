@@ -18,4 +18,4 @@ JOIN icij_offshore_leaks_nodes AS e ON e.node_id = r.node_id_end AND e.node_type
 WHERE r.rel_type = 'intermediary_of'
 GROUP BY intermediary
 ORDER BY entities DESC
-LIMIT 20;
+LIMIT 1000;

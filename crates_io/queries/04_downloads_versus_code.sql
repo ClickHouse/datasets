@@ -17,4 +17,4 @@ SELECT name,
 FROM crates_io_crates
 WHERE downloads > 1000000
 ORDER BY downloads DESC
-LIMIT 30;
+LIMIT 1000;

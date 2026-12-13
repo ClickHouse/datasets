@@ -14,4 +14,4 @@ INNER JOIN vndb_vn AS v ON v.id = va.id
 INNER JOIN anime_offline_database AS a ON has(a.anidb_ids, va.aid)
 WHERE v.c_votecount >= 500 AND a.type = 'TV'
 ORDER BY v.c_votecount DESC
-LIMIT 30;
+LIMIT 1000;

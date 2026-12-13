@@ -5,4 +5,4 @@ INNER JOIN (SELECT project, sum(count) AS downloads FROM clickpy_pypi_downloads 
 GROUP BY m.project
 HAVING first_seen >= today() - INTERVAL 6 MONTH
 ORDER BY downloads DESC
-LIMIT 25;
+LIMIT 1000;

@@ -20,4 +20,4 @@ WHERE archive = 'debian' AND skipped = ''
 GROUP BY package, version
 HAVING patch_files > 0
 ORDER BY patch_lines DESC
-LIMIT 30;
+LIMIT 1000;

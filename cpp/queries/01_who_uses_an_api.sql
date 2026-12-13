@@ -6,4 +6,4 @@ FROM cpp
 WHERE hasAllTokens(content, 'io_uring_submit') AND position(content, 'io_uring_submit') > 0
 GROUP BY org, repo
 ORDER BY files DESC
-LIMIT 20;
+LIMIT 1000;

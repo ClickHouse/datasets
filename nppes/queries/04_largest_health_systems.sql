@@ -14,4 +14,4 @@ FROM nppes_providers
 WHERE entity_type = 'Organization' AND is_organization_subpart = 'Y' AND parent_organization_name != ''
 GROUP BY parent_organization_name
 ORDER BY subparts DESC
-LIMIT 25;
+LIMIT 1000;

@@ -9,4 +9,4 @@ FROM census2012_traceroute
 WHERE length(hops) > 0
 GROUP BY first_hop
 ORDER BY traces DESC
-LIMIT 25;
+LIMIT 1000;

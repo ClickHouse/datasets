@@ -10,4 +10,4 @@ FROM bluesky_car_repos AS p
 INNER JOIN bluesky_car_records AS r ON r.did = p.did
 GROUP BY p.did, p.record_count, p.car_bytes
 ORDER BY p.record_count DESC
-LIMIT 25;
+LIMIT 1000;

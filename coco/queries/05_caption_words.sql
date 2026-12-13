@@ -8,4 +8,4 @@ WHERE length(word) > 2
                    'some', 'next', 'top', 'there', 'other', 'two', 'while', 'near', 'side', 'front', 'down', 'them')
 GROUP BY word
 ORDER BY uses DESC
-LIMIT 30;
+LIMIT 1000;

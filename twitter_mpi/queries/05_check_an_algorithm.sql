@@ -18,4 +18,4 @@ SELECT size AS component_size, count() AS components
 FROM reference
 GROUP BY size
 ORDER BY size DESC
-LIMIT 20;
+LIMIT 1000;

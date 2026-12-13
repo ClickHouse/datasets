@@ -10,4 +10,4 @@ FROM datasets.amcsd_structures
 WHERE kind = 'standard' AND mineral != '' AND density > 0
 GROUP BY mineral
 ORDER BY max_density DESC
-LIMIT 25;
+LIMIT 1000;

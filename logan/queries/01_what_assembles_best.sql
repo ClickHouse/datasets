@@ -15,4 +15,4 @@ WHERE l.contigs > 0
 GROUP BY r.platform, r.assay_type
 HAVING runs > 10000
 ORDER BY median_contig_n50 DESC
-LIMIT 25;
+LIMIT 1000;

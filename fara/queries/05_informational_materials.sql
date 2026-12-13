@@ -10,4 +10,4 @@ FROM datasets.fara_registrant_docs
 WHERE document_type = 'Informational Materials' AND date_stamped >= '2017-01-01'
 GROUP BY country
 ORDER BY filings DESC
-LIMIT 15
+LIMIT 1000

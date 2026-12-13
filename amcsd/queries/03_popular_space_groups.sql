@@ -10,4 +10,4 @@ FROM datasets.amcsd_structures
 WHERE kind = 'standard' AND mineral != '' AND space_group != ''
 GROUP BY space_group
 ORDER BY mineral_species DESC
-LIMIT 20;
+LIMIT 1000;

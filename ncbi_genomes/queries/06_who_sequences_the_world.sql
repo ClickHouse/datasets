@@ -10,4 +10,4 @@ SELECT
     max(seq_rel_date) AS latest
 FROM ncbi_assemblies
 WHERE source = 'genbank' AND NOT historical AND asm_submitter != ''
-GROUP BY asm_submitter ORDER BY assemblies DESC LIMIT 25;
+GROUP BY asm_submitter ORDER BY assemblies DESC LIMIT 1000;

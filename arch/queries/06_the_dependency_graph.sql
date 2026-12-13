@@ -28,4 +28,4 @@ FROM
 ) AS d
 LEFT JOIN arch_packages AS p ON p.name = replaceRegexpOne(d.name, '[<>=:].*$', '')
 ORDER BY d.runtime_dependents + d.build_dependents DESC
-LIMIT 30;
+LIMIT 1000;

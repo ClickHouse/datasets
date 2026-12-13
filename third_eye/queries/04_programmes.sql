@@ -10,4 +10,4 @@ FROM third_eye_chyrons
 WHERE time >= now() - INTERVAL 1 YEAR AND show != ''
 GROUP BY channel, programme
 ORDER BY hours DESC
-LIMIT 40;
+LIMIT 1000;

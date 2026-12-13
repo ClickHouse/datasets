@@ -5,4 +5,4 @@ FROM merklemap_dns
 WHERE type = 'A' AND has(values, '76.76.21.21')
 GROUP BY domain
 ORDER BY hostnames DESC
-LIMIT 30;
+LIMIT 1000;

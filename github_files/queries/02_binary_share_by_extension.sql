@@ -6,4 +6,4 @@ SELECT lower(extract(path, '\\.([A-Za-z0-9]{1,8})$')) AS ext,
 FROM github_files
 GROUP BY ext
 ORDER BY sum(size) DESC
-LIMIT 30;
+LIMIT 1000;

@@ -11,4 +11,4 @@ WHERE action_date_fiscal_year = 2024 AND action_type_code IN ('A', '')
 GROUP BY awarding_agency_name
 HAVING billion_usd > 1
 ORDER BY billion_usd DESC
-LIMIT 25
+LIMIT 1000

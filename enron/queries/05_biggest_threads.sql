@@ -8,4 +8,4 @@ FROM enron_emails
 WHERE subject != ''
 GROUP BY subject
 ORDER BY messages DESC
-LIMIT 25;
+LIMIT 1000;

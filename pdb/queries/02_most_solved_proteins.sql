@@ -10,4 +10,4 @@ FROM datasets.pdb_chains
 WHERE molecule_type = 'protein' AND length > 50
 GROUP BY sequence_md5
 ORDER BY entries DESC
-LIMIT 20;
+LIMIT 1000;

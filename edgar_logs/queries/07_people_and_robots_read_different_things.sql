@@ -25,7 +25,7 @@ FROM (
     FROM edgar_logs
     GROUP BY cik
     ORDER BY human DESC
-    LIMIT 40
+    LIMIT 1000
 ) AS l
 LEFT JOIN edgar_filers AS f ON f.cik = l.cik
 GROUP BY cik

@@ -18,4 +18,4 @@ SELECT name,
 FROM arch_aur
 WHERE votes > 300
 ORDER BY still_in_use ASC
-LIMIT 30;
+LIMIT 1000;

@@ -20,4 +20,4 @@ FROM (
 WHERE length(word) > 4
 GROUP BY word
 ORDER BY documents DESC
-LIMIT 30;
+LIMIT 1000;

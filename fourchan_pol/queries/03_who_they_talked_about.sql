@@ -16,4 +16,4 @@ INNER JOIN fourchan_pol_posts AS p ON e.no = p.no
 WHERE e.label = 'PERSON' AND length(e.text) > 3
 GROUP BY year, person
 ORDER BY year, mentions DESC
-LIMIT 60;
+LIMIT 1000;

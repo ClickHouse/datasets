@@ -10,4 +10,4 @@ INNER JOIN coco_categories AS c ON c.source = 'instances' AND c.id = a.category_
 WHERE a.iscrowd
 GROUP BY c.name
 ORDER BY crowds DESC
-LIMIT 15;
+LIMIT 1000;

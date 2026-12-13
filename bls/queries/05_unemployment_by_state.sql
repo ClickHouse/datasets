@@ -16,4 +16,4 @@ WHERE o.survey = 'la' AND o.date IS NOT NULL AND o.date >= '2020-01-01'
   AND s.attrs['seasonal'] = 'S'
 GROUP BY area
 ORDER BY apr_2020 DESC
-LIMIT 25;
+LIMIT 1000;

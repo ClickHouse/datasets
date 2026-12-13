@@ -44,4 +44,4 @@ JOIN icij_offshore_leaks_relationships AS r ON r.node_id_start = o.node_id AND r
 JOIN icij_offshore_leaks_nodes AS e ON e.node_id = r.node_id_end AND e.node_type = 'entity'
 GROUP BY s.sanctioned_person, s.country, officer_name, officer_countries, o.leak
 ORDER BY roles DESC
-LIMIT 50;
+LIMIT 1000;

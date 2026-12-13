@@ -11,4 +11,4 @@ FROM movebank_events
 WHERE mercator_x >= x_begin AND mercator_x < x_end AND mercator_y >= y_begin AND mercator_y < y_end
 GROUP BY x, y
 ORDER BY fixes DESC
-LIMIT 20;
+LIMIT 1000;

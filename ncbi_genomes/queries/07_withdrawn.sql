@@ -8,4 +8,4 @@ SELECT
     max(asm_not_live_date) AS latest
 FROM ncbi_assemblies
 WHERE historical AND excluded_from_refseq NOT IN ('', 'na')
-GROUP BY reason ORDER BY assemblies DESC LIMIT 25;
+GROUP BY reason ORDER BY assemblies DESC LIMIT 1000;

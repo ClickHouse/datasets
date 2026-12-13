@@ -6,4 +6,4 @@ ARRAY JOIN artist_names AS composer, artist_types AS type
 WHERE station IN ('classic', 'classic2') AND type = 'primaryComposer' AND composer != ''
 GROUP BY composer
 ORDER BY hours DESC
-LIMIT 25
+LIMIT 1000

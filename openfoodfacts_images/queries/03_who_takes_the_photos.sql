@@ -15,4 +15,4 @@ FROM openfoodfacts_images
 WHERE uploaded > 0
 GROUP BY uploader
 ORDER BY images DESC
-LIMIT 20;
+LIMIT 1000;

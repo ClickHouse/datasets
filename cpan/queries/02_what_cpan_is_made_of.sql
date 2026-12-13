@@ -18,4 +18,4 @@ FROM cpan_files
 WHERE skipped = '' AND language != ''
 GROUP BY language
 ORDER BY total_lines DESC
-LIMIT 20;
+LIMIT 1000;

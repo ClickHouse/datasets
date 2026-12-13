@@ -23,4 +23,4 @@ FROM commons_files
 WHERE camera_make != '' AND taken > '1990-01-01' AND taken < now()
 GROUP BY make, model
 ORDER BY photographs DESC
-LIMIT 30;
+LIMIT 1000;

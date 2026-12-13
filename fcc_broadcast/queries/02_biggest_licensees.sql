@@ -7,4 +7,4 @@ FROM fcc_broadcast_facilities
 WHERE licensee != ''
 GROUP BY licensee
 ORDER BY total DESC
-LIMIT 25;
+LIMIT 1000;

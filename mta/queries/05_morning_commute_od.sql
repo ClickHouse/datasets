@@ -10,4 +10,4 @@ WHERE toStartOfMonth(timestamp) = (SELECT max(toStartOfMonth(timestamp)) FROM mt
   AND day_of_week NOT IN ('Saturday', 'Sunday')
 GROUP BY origin, destination
 ORDER BY riders_per_morning DESC
-LIMIT 25;
+LIMIT 1000;

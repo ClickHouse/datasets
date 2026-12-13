@@ -23,4 +23,4 @@ WHERE a.submitter < b.submitter
 GROUP BY lab_a, lab_b
 HAVING shared_variants > 10000
 ORDER BY opposite_calls DESC
-LIMIT 20;
+LIMIT 1000;

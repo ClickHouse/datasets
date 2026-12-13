@@ -18,4 +18,4 @@ JOIN faa_aircraft_models AS m ON m.code = a.aircraft_model_code
 WHERE a.status_code = 'V'
 GROUP BY m.manufacturer, m.model, m.aircraft_type
 ORDER BY aircraft DESC
-LIMIT 25;
+LIMIT 1000;

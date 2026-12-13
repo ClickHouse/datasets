@@ -9,4 +9,4 @@ INNER JOIN baci_countries AS i ON i.country_code = b.importer
 WHERE b.year = 2023
 GROUP BY exporter, importer
 ORDER BY billion_usd DESC
-LIMIT 20;
+LIMIT 1000;

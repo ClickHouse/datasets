@@ -6,4 +6,4 @@ LEFT JOIN datasets.gdelt_tv_shows AS s ON s.station = g.station AND s.show_start
 WHERE g.n = 2 AND g.ngram = 'black swan'
 GROUP BY g.station, g.show_start
 ORDER BY c DESC
-LIMIT 20;
+LIMIT 1000;

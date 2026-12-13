@@ -15,4 +15,4 @@ SELECT maintainer,
 FROM (SELECT category, ebuilds, arrayJoin(maintainers) AS maintainer FROM gentoo_packages)
 GROUP BY maintainer
 ORDER BY packages DESC
-LIMIT 30;
+LIMIT 1000;

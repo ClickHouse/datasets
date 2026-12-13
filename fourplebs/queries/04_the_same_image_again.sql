@@ -21,4 +21,4 @@ FROM fourplebs_posts
 WHERE media_hash != ''
 GROUP BY media_hash
 ORDER BY posts DESC
-LIMIT 25;
+LIMIT 1000;

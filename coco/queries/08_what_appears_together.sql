@@ -21,4 +21,4 @@ INNER JOIN (SELECT category_id, uniqExact(image_id) AS images FROM coco_annotati
 INNER JOIN coco_categories AS ca ON ca.source = 'instances' AND ca.id = p.a
 INNER JOIN coco_categories AS cb ON cb.source = 'instances' AND cb.id = p.b
 ORDER BY lift DESC
-LIMIT 20;
+LIMIT 1000;

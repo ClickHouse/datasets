@@ -5,4 +5,4 @@ SELECT IPv6NumToString(prefix_ip) AS prefix, prefix_length,
 FROM bgp_updates
 WHERE ts >= (SELECT max(ts) - INTERVAL 1 DAY FROM bgp_updates)
 GROUP BY prefix, prefix_length
-ORDER BY announcements + withdrawals DESC LIMIT 25;
+ORDER BY announcements + withdrawals DESC LIMIT 1000;

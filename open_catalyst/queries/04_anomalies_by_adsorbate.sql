@@ -16,4 +16,4 @@ FROM open_catalyst_systems
 WHERE project = 'OC20'
 GROUP BY adsorbate
 ORDER BY pct_any DESC
-LIMIT 25;
+LIMIT 1000;

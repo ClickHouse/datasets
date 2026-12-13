@@ -17,4 +17,4 @@ SELECT name,
 FROM homebrew_formulae
 WHERE installs_365d > 200000
 ORDER BY requested_share ASC
-LIMIT 30;
+LIMIT 1000;

@@ -26,4 +26,4 @@ WHERE l.price BETWEEN 0.3 AND 4
 GROUP BY department
 HAVING stations >= 20
 ORDER BY avg_diesel
-LIMIT 20;
+LIMIT 1000;

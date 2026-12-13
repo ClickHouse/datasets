@@ -14,4 +14,4 @@ INNER JOIN asos_stations AS s ON s.station = o.station
 WHERE o.gust IS NOT NULL AND o.gust < 250
 GROUP BY o.valid, o.station
 ORDER BY gust_kt DESC
-LIMIT 25;
+LIMIT 1000;

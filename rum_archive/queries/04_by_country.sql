@@ -6,4 +6,4 @@ SELECT country,
 FROM rum_archive_page_loads
 WHERE feed = 'akamai' AND ttfbcount > 0 AND country != ''
 GROUP BY country HAVING sum(beacons) > 10000000
-ORDER BY ttfb_ms DESC LIMIT 25;
+ORDER BY ttfb_ms DESC LIMIT 1000;

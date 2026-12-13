@@ -4,4 +4,4 @@ FROM birds
 WHERE `order` != ''
 GROUP BY `order`
 ORDER BY observations DESC
-LIMIT 20;
+LIMIT 1000;

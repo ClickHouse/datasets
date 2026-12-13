@@ -13,4 +13,4 @@ FROM anime_offline_database
 ARRAY JOIN studios AS studio
 GROUP BY studio
 ORDER BY anime DESC
-LIMIT 30;
+LIMIT 1000;

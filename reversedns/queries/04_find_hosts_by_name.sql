@@ -21,4 +21,4 @@ SELECT ip, domain
 FROM reversedns
 WHERE hasToken(domain, 'clickhouse')
 ORDER BY ip
-LIMIT 50;
+LIMIT 1000;

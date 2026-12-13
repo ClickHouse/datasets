@@ -9,4 +9,4 @@ ARRAY JOIN geom.MultiLineString AS line
 WHERE scale = '10m' AND layer = 'rivers_lake_centerlines' AND name != '' AND length(line) > 1
 GROUP BY name
 ORDER BY km DESC
-LIMIT 20;
+LIMIT 1000;

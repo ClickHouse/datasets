@@ -12,4 +12,4 @@ INNER JOIN pubmed AS p ON p.pmid = r.ref_pmid
 WHERE r.ref_pmid > 0
 GROUP BY pmid
 ORDER BY cited_by DESC
-LIMIT 25;
+LIMIT 1000;

@@ -22,4 +22,4 @@ SELECT project,
 FROM repology_projects
 WHERE orphaned_at IS NULL
 ORDER BY num_families DESC, project
-LIMIT 25;
+LIMIT 1000;

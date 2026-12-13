@@ -24,4 +24,4 @@ FROM
 )
 GROUP BY extension
 ORDER BY files DESC
-LIMIT 40;
+LIMIT 1000;

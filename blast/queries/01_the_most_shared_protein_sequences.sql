@@ -9,4 +9,4 @@ SELECT
 FROM datasets.blast_sequences
 WHERE db = 'nr'
 ORDER BY records DESC
-LIMIT 20;
+LIMIT 1000;

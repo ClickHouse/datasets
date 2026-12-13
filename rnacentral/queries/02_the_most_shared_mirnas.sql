@@ -11,4 +11,4 @@ INNER JOIN datasets.rnacentral_sequences AS s ON s.urs = x.urs
 WHERE x.rna_type = 'miRNA' AND s.length BETWEEN 18 AND 25
 GROUP BY s.urs, s.sequence, s.length
 ORDER BY species DESC
-LIMIT 20;
+LIMIT 1000;

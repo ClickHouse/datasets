@@ -20,4 +20,4 @@ INNER JOIN ao3_tags AS t ON t.id = c.canonical_id
 WHERE t.name != 'Redacted'
 GROUP BY relationship, kind
 ORDER BY works DESC
-LIMIT 30;
+LIMIT 1000;

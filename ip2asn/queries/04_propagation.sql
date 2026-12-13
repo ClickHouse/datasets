@@ -3,4 +3,4 @@
 SELECT IPv6NumToString(prefix_ip) AS prefix, prefix_length, asn, hits
 FROM ip2asn_prefixes
 WHERE snapshot_date = (SELECT max(snapshot_date) FROM ip2asn_prefixes)
-ORDER BY hits ASC LIMIT 25;
+ORDER BY hits ASC LIMIT 1000;

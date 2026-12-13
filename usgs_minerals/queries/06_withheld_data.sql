@@ -8,4 +8,4 @@ FROM usgs_minerals_series
 WHERE series = 'ds140'
 GROUP BY commodity
 ORDER BY withheld DESC
-LIMIT 20;
+LIMIT 1000;

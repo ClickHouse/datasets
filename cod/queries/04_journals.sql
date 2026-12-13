@@ -10,4 +10,4 @@ FROM datasets.cod_structures
 WHERE journal != ''
 GROUP BY journal
 ORDER BY structures DESC
-LIMIT 25;
+LIMIT 1000;

@@ -13,4 +13,4 @@ SELECT
     short_description
 FROM docker_hub_2020_images
 ORDER BY pull_count DESC
-LIMIT 50;
+LIMIT 1000;

@@ -17,4 +17,4 @@ WHERE property = 'P625' AND snaktype = 'value' AND globe = 'Q2'
   AND latitude IS NOT NULL AND longitude IS NOT NULL
 GROUP BY lon, lat
 ORDER BY places DESC
-LIMIT 40;
+LIMIT 1000;

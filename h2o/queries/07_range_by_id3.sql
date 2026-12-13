@@ -5,4 +5,4 @@ SELECT id3, max(v1) - min(v2) AS range_v1_v2
 FROM h2o_g1_1e9_1e2_0_0
 GROUP BY id3
 ORDER BY range_v1_v2 DESC
-LIMIT 20;
+LIMIT 1000;

@@ -18,4 +18,4 @@ ARRAY JOIN o.countries AS country
 WHERE r.rel_type = 'officer_of'
 GROUP BY officer_country
 ORDER BY entities DESC
-LIMIT 25;
+LIMIT 1000;

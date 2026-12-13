@@ -8,4 +8,4 @@ FROM natural_earth
 WHERE scale = '10m' AND layer = 'populated_places' AND properties['POP_MAX'] != ''
 ORDER BY population DESC
 LIMIT 1 BY country
-LIMIT 25;
+LIMIT 1000;

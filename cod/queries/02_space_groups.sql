@@ -11,4 +11,4 @@ FROM datasets.cod_structures
 WHERE space_group_number IS NOT NULL
 GROUP BY space_group_number
 ORDER BY structures DESC
-LIMIT 25;
+LIMIT 1000;

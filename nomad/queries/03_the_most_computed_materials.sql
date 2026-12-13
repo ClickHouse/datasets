@@ -13,4 +13,4 @@ FROM datasets.nomad_entries
 WHERE material_id != ''
 GROUP BY material_id
 ORDER BY uploads DESC, entries DESC
-LIMIT 25;
+LIMIT 1000;

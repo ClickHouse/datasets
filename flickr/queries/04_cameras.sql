@@ -5,4 +5,4 @@ FROM flickr_photos
 WHERE camera != ''
 GROUP BY camera
 ORDER BY photos DESC
-LIMIT 30;
+LIMIT 1000;

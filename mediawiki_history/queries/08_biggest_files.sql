@@ -2,4 +2,4 @@
 SELECT wiki_db, time_range, rows, formatReadableSize(bytes) AS compressed
 FROM mediawiki_history_files
 ORDER BY bytes DESC
-LIMIT 10;
+LIMIT 1000;

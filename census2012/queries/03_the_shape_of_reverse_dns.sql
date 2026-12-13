@@ -8,4 +8,4 @@ FROM census2012_rdns
 WHERE name != ''
 GROUP BY domain
 ORDER BY addresses DESC
-LIMIT 25;
+LIMIT 1000;

@@ -3,4 +3,4 @@ SELECT toDate(time) AS date, round(mag, 1) AS magnitude, magType, round(depth) A
 FROM usgs_earthquakes FINAL
 WHERE type = 'earthquake'
 ORDER BY mag DESC
-LIMIT 25;
+LIMIT 1000;

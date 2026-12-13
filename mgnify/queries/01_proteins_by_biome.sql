@@ -4,4 +4,4 @@ SELECT
     mgyp_count AS proteins
 FROM datasets.mgnify_biome_counts
 ORDER BY proteins DESC
-LIMIT 30;
+LIMIT 1000;

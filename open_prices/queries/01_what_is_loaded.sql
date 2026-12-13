@@ -16,4 +16,4 @@ SELECT
 FROM open_prices
 GROUP BY country
 ORDER BY prices DESC
-LIMIT 20;
+LIMIT 1000;

@@ -3,4 +3,4 @@ SELECT path, size, is_valid_utf8
 FROM github_files
 WHERE startsWith(path, '/0--------------------------------------@Trivia-Crack-DNS.zip::')
 ORDER BY size DESC
-LIMIT 20;
+LIMIT 1000;

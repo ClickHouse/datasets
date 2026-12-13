@@ -12,4 +12,4 @@ WHERE datetime >= '2023-01-01' AND datetime < '2026-01-01' AND nodata_pixel_perc
 GROUP BY mgrs_tile
 HAVING looks >= 200
 ORDER BY mean_cloud_cover DESC
-LIMIT 20;
+LIMIT 1000;

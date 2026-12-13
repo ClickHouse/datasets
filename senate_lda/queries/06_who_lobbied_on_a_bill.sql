@@ -12,4 +12,4 @@ WHERE a.filing_year BETWEEN 2021 AND 2023
   AND (a.description ILIKE '%CHIPS%' OR a.description ILIKE '%H.R. 4346%' OR a.description ILIKE '%H.R.4346%')
 GROUP BY f.client_name
 ORDER BY activities DESC
-LIMIT 20
+LIMIT 1000

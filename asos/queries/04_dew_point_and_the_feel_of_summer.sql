@@ -16,4 +16,4 @@ WHERE o.dwpc IS NOT NULL AND o.tmpc IS NOT NULL
 GROUP BY o.station
 HAVING count() > 20000
 ORDER BY mean_july_dewpoint_c DESC
-LIMIT 25;
+LIMIT 1000;

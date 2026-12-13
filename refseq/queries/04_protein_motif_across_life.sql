@@ -11,4 +11,4 @@ FROM datasets.refseq_protein
 WHERE startsWith(accession, 'NP_') AND lineage[1] = 'Eukaryota'
 GROUP BY kingdom
 ORDER BY curated_proteins DESC
-LIMIT 15;
+LIMIT 1000;

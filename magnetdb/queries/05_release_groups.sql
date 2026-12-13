@@ -12,4 +12,4 @@ INNER JOIN magnetdb_torrents AS t ON t.id = f.torrent_id
 WHERE f.isVideo AND encoder IS NOT NULL
 GROUP BY encoder
 ORDER BY video_files DESC
-LIMIT 25;
+LIMIT 1000;

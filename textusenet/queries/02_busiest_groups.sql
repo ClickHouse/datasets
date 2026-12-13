@@ -12,4 +12,4 @@ FROM textusenet_articles
 WHERE date > '1980-01-01' AND newsgroup != ''
 GROUP BY newsgroup
 ORDER BY articles DESC
-LIMIT 25;
+LIMIT 1000;

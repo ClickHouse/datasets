@@ -11,4 +11,4 @@ FROM one_trillion_row_challenge AS d
 JOIN one_trillion_row_challenge_stations AS s ON s.station = d.station
 GROUP BY d.station
 ORDER BY abs(delta) DESC
-LIMIT 20;
+LIMIT 1000;

@@ -15,4 +15,4 @@ SELECT * FROM (
     FROM h2o_g1_1e9_1e2_0_0 GROUP BY id1
 )
 ORDER BY id1, variant
-LIMIT 10;
+LIMIT 1000;

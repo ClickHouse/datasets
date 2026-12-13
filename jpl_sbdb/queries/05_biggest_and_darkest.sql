@@ -3,4 +3,4 @@
 SELECT full_name, class, diameter AS diameter_km, albedo, rot_per AS rotation_hours, h
 FROM jpl_sbdb_bodies
 WHERE diameter IS NOT NULL AND albedo IS NOT NULL
-ORDER BY diameter DESC LIMIT 25;
+ORDER BY diameter DESC LIMIT 1000;

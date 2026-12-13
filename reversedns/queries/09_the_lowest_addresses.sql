@@ -7,4 +7,4 @@ SELECT ip, domain, time
 FROM reversedns
 WHERE status = 0 AND domain != ''
 ORDER BY ip
-LIMIT 25;
+LIMIT 1000;

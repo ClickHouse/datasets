@@ -16,4 +16,4 @@ SELECT f.name,
 FROM homebrew_formulae AS f
 WHERE f.installs_30d > 2000 AND f.build_errors_30d > 0
 ORDER BY errors_per_1000 DESC
-LIMIT 30;
+LIMIT 1000;

@@ -10,4 +10,4 @@ LEFT JOIN geonames_feature_codes AS f
        ON f.feature_class = g.feature_class AND f.feature_code = g.feature_code
 WHERE g.elevation IS NOT NULL
 ORDER BY g.elevation DESC
-LIMIT 20;
+LIMIT 1000;

@@ -16,4 +16,4 @@ FROM pubchem_references AS r
 INNER JOIN pubchem_compounds AS c ON c.cid = r.cid
 GROUP BY c.cid, c.title, c.formula
 ORDER BY papers DESC
-LIMIT 25;
+LIMIT 1000;

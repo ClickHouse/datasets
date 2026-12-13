@@ -17,4 +17,4 @@ WHERE sha1 != ''
 GROUP BY sha1
 HAVING copies > 1
 ORDER BY copies DESC
-LIMIT 25;
+LIMIT 1000;

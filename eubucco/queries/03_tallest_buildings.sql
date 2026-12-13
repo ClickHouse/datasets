@@ -13,4 +13,4 @@ SELECT country,
 FROM eubucco
 WHERE height IS NOT NULL AND height < 400
 ORDER BY height DESC
-LIMIT 25;
+LIMIT 1000;

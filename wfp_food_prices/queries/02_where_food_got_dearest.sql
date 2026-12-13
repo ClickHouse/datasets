@@ -26,4 +26,4 @@ FROM series
 GROUP BY country_iso3
 HAVING series >= 20
 ORDER BY local_multiple DESC
-LIMIT 20;
+LIMIT 1000;

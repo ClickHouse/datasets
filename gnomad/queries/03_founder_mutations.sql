@@ -14,4 +14,4 @@ FROM datasets.gnomad_exomes
 WHERE empty(filters) AND AC_grpmax >= 20 AND AF_grpmax > 0.005
   AND AF_grpmax > 50 * (AC - AC_grpmax) / greatest(AN - AN_grpmax, 1)
 ORDER BY AF_grpmax DESC
-LIMIT 25;
+LIMIT 1000;

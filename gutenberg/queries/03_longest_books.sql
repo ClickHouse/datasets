@@ -17,4 +17,4 @@ SELECT
 FROM gutenberg_books FINAL
 WHERE text != '' AND type = 'Text'
 ORDER BY work_bytes DESC
-LIMIT 25;
+LIMIT 1000;

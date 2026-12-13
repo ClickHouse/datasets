@@ -15,4 +15,4 @@ WHERE working_ion = 'Li'
   AND max_delta_volume < 0.10
   AND average_voltage BETWEEN 2.5 AND 4.8
 ORDER BY energy_grav DESC
-LIMIT 20;
+LIMIT 1000;

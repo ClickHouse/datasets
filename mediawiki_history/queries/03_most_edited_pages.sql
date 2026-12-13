@@ -9,4 +9,4 @@ FROM mediawiki_history
 WHERE wiki_db = 'enwiki' AND event_entity = 'revision' AND event_type = 'create' AND page_namespace = 0
 GROUP BY page_title
 ORDER BY revisions DESC
-LIMIT 25;
+LIMIT 1000;

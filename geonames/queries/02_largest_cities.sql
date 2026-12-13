@@ -17,4 +17,4 @@ LEFT JOIN geonames_admin_divisions AS a
        ON a.level = 1 AND a.code = concat(g.country_code, '.', g.admin1_code)
 WHERE g.feature_class = 'P' AND g.population > 0
 ORDER BY g.population DESC
-LIMIT 25;
+LIMIT 1000;

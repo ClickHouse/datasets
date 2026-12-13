@@ -1,4 +1,4 @@
--- The twenty properties that carry the most statements, and what they are.
+-- The properties that carry the most statements, and what they are.
 --
 -- The property vocabulary is itself made of entities, so this is a self-join of Wikidata onto
 -- itself: group the statements by property, then look the property up in the same table that
@@ -16,4 +16,4 @@ FROM wikidata_claims AS c
 INNER JOIN wikidata_entities AS e ON c.property = e.id
 GROUP BY property, name, description
 ORDER BY statements DESC
-LIMIT 20;
+LIMIT 1000;

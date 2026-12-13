@@ -24,4 +24,4 @@ FROM repology_problems
 WHERE type = 'homepage_dead'
 GROUP BY host
 ORDER BY projects DESC
-LIMIT 25;
+LIMIT 1000;

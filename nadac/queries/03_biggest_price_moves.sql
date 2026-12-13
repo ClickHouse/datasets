@@ -19,4 +19,4 @@ WHERE as_of_date IN (latest, year_ago)
 GROUP BY ndc_description
 HAVING countIf(as_of_date = latest) > 0 AND countIf(as_of_date = year_ago) > 0
 ORDER BY ratio DESC
-LIMIT 20;
+LIMIT 1000;

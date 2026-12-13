@@ -8,4 +8,4 @@ SELECT
 FROM gutenberg_books FINAL
 WHERE hasToken(text, 'whale')
 ORDER BY mentions DESC
-LIMIT 15;
+LIMIT 1000;

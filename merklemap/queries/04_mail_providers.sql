@@ -7,4 +7,4 @@ FROM merklemap_dns
 WHERE type = 'MX' AND error = '' AND notEmpty(values) AND hostname = domain
 GROUP BY mail_provider
 ORDER BY domains DESC
-LIMIT 25;
+LIMIT 1000;

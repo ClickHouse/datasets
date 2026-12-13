@@ -28,4 +28,4 @@ WHERE code_type = 'MS-DRG' AND code IN ('470', '0470')
 GROUP BY hospital_name, state
 HAVING contracts >= 10
 ORDER BY ratio DESC
-LIMIT 25;
+LIMIT 1000;

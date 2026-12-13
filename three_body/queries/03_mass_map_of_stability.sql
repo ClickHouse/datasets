@@ -12,4 +12,4 @@ WHERE family = 'non_hierarchical'
 GROUP BY m1, m2
 HAVING orbits > 50
 ORDER BY pct_stable DESC, orbits DESC
-LIMIT 40;
+LIMIT 1000;

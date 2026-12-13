@@ -4,4 +4,4 @@ SELECT IPv6NumToString(prefix_ip) AS prefix, prefix_length, asns, length(asns) A
 FROM caida_prefix2as
 WHERE family = 4 AND snapshot_date = (SELECT max(snapshot_date) FROM caida_prefix2as)
   AND length(asns) > 1
-ORDER BY origins DESC LIMIT 25;
+ORDER BY origins DESC LIMIT 1000;

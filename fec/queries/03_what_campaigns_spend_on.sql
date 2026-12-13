@@ -11,4 +11,4 @@ FROM fec_operating_expenditures
 WHERE cycle >= 2020 AND purpose != '' AND amount > 0
 GROUP BY purpose
 ORDER BY total_millions DESC
-LIMIT 25;
+LIMIT 1000;

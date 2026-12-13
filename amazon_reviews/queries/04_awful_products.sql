@@ -6,4 +6,4 @@
 -- Both of those are what the question meant; the old form answered neither.
 SELECT product_id, any(product_title), round(avg(star_rating), 2) AS stars, count() AS c
 FROM amazon_reviews WHERE hasToken(review_body, 'awful')
-GROUP BY product_id ORDER BY c DESC LIMIT 20;
+GROUP BY product_id ORDER BY c DESC LIMIT 1000;

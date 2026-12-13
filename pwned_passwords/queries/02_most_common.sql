@@ -3,4 +3,4 @@
 SELECT hash, count AS times_seen
 FROM pwned_passwords
 ORDER BY count DESC
-LIMIT 25;
+LIMIT 1000;

@@ -9,4 +9,4 @@ SELECT
 FROM polecat_events
 GROUP BY quad_code, event_type, event_mode
 ORDER BY quad_code, events DESC
-LIMIT 60;
+LIMIT 1000;

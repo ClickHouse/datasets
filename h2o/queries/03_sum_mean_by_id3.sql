@@ -7,4 +7,4 @@ SELECT id3, sum(v1) AS v1, avg(v3) AS v3
 FROM h2o_g1_1e9_1e2_0_0
 GROUP BY id3
 ORDER BY v1 DESC
-LIMIT 20;
+LIMIT 1000;

@@ -11,4 +11,4 @@ FROM datasets.aflow_entries FINAL
 WHERE catalog = 'ICSD' AND prototype_label_relax != ''
 GROUP BY prototype_label_relax
 ORDER BY structures DESC
-LIMIT 25;
+LIMIT 1000;

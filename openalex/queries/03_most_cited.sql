@@ -7,7 +7,7 @@ FROM (
     FROM openalex_references
     GROUP BY id
     ORDER BY citations DESC
-    LIMIT 50
+    LIMIT 1000
 ) AS r
 JOIN openalex_works AS w ON w.id = r.id
 ORDER BY citations_in_graph DESC;

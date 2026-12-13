@@ -10,4 +10,4 @@ INNER JOIN omdb_albums AS base ON base.id = r.baseid
 INNER JOIN omdb_albums AS rel ON rel.id = r.relatedid
 GROUP BY base.id, base.title
 ORDER BY editions DESC
-LIMIT 25;
+LIMIT 1000;

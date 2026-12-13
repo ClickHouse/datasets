@@ -40,4 +40,4 @@ FROM (
     )
 )
 ORDER BY step
-LIMIT 20;
+LIMIT 1000;

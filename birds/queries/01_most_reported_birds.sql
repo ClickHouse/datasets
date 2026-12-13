@@ -4,4 +4,4 @@ FROM birds
 WHERE vernacularname != ''
 GROUP BY vernacularname, species
 ORDER BY observations DESC
-LIMIT 25;
+LIMIT 1000;

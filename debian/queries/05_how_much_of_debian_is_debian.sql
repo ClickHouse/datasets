@@ -20,4 +20,4 @@ WHERE f.skipped = ''
 GROUP BY f.package, f.version, p.format
 HAVING upstream_lines > 10000
 ORDER BY pct_debian DESC
-LIMIT 30;
+LIMIT 1000;

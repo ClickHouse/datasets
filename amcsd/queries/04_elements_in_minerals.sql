@@ -9,4 +9,4 @@ ARRAY JOIN elements AS element
 WHERE kind = 'standard' AND mineral != ''
 GROUP BY element
 ORDER BY mineral_species DESC
-LIMIT 40;
+LIMIT 1000;

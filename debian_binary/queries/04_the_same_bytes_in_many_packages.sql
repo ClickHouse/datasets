@@ -14,4 +14,4 @@ FROM debian_binary_files
 WHERE member = 'data' AND type = 'file' AND size > 1024
 GROUP BY sha256
 ORDER BY packages DESC
-LIMIT 25;
+LIMIT 1000;

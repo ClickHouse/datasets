@@ -13,4 +13,4 @@ FROM datasets.usaspending_assistance
 WHERE action_date_fiscal_year = 2020
 GROUP BY cfda_number
 ORDER BY billion_usd DESC
-LIMIT 20
+LIMIT 1000

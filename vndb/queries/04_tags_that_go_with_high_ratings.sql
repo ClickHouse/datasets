@@ -20,4 +20,4 @@ WHERE v.c_rating IS NOT NULL
 GROUP BY tag, category
 HAVING titles >= 300
 ORDER BY avg_rating DESC
-LIMIT 30;
+LIMIT 1000;

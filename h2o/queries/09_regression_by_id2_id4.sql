@@ -8,4 +8,4 @@ SELECT id2, id4, pow(corr(v1, v2), 2) AS r2
 FROM h2o_g1_1e9_1e2_0_0
 GROUP BY id2, id4
 ORDER BY r2 DESC
-LIMIT 20;
+LIMIT 1000;

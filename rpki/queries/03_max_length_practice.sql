@@ -5,4 +5,4 @@ SELECT max_length - prefix_length AS slack, count() AS roas,
 FROM rpki_roas
 WHERE snapshot_date = (SELECT max(snapshot_date) FROM rpki_roas)
   AND tal IN ('afrinic','apnic','arin','lacnic','ripencc')
-GROUP BY slack ORDER BY roas DESC LIMIT 15;
+GROUP BY slack ORDER BY roas DESC LIMIT 1000;

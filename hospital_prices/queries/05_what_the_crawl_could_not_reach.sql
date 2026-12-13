@@ -12,4 +12,4 @@ FROM hospital_prices_fetches
 WHERE run_date = (SELECT max(run_date) FROM hospital_prices_fetches)
 GROUP BY http_status, error
 ORDER BY files DESC
-LIMIT 20;
+LIMIT 1000;

@@ -10,4 +10,4 @@ FROM datasets.senate_lda_contribution_items FINAL
 WHERE filing_year = 2024 AND contribution_type = 'feca' AND honoree_name != ''
 GROUP BY honoree_name
 ORDER BY usd DESC
-LIMIT 20
+LIMIT 1000

@@ -14,4 +14,4 @@ FROM fec_individual_contributions
 WHERE cycle >= 2020 AND amount > 0 AND occupation != ''
 GROUP BY occupation
 ORDER BY contributions DESC
-LIMIT 25;
+LIMIT 1000;

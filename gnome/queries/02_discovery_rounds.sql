@@ -11,4 +11,4 @@ FROM datasets.gnome
 WHERE data_directory != ''
 GROUP BY campaign
 ORDER BY materials DESC
-LIMIT 25;
+LIMIT 1000;

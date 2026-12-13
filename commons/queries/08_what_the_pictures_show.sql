@@ -16,4 +16,4 @@ INNER JOIN wikidata_entities AS w ON s.value = w.id
 WHERE s.property = 'P180' AND s.snaktype = 'value'
 GROUP BY item, depicts, description
 ORDER BY files DESC
-LIMIT 30;
+LIMIT 1000;

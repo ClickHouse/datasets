@@ -12,4 +12,4 @@ INNER JOIN uspto_patents_g_patent AS p USING (patent_id)
 LEFT JOIN uspto_patents_g_location_disambiguated AS l ON l.location_id = i.location_id
 GROUP BY i.inventor_id
 ORDER BY patents DESC
-LIMIT 20;
+LIMIT 1000;

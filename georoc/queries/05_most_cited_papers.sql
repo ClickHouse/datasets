@@ -12,4 +12,4 @@ ARRAY JOIN s.citations AS ref_id
 INNER JOIN georoc_references AS r ON r.id = ref_id
 GROUP BY r.id, r.year, r.reference, r.doi
 ORDER BY rows DESC
-LIMIT 25;
+LIMIT 1000;

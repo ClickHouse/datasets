@@ -21,4 +21,4 @@ FROM
 )
 GROUP BY scope
 ORDER BY packages DESC
-LIMIT 40;
+LIMIT 1000;

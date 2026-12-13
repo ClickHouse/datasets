@@ -19,4 +19,4 @@ WHERE skipped = ''
 GROUP BY distribution, version
 HAVING xs_files > 0 AND c_lines > 2000
 ORDER BY c_lines DESC
-LIMIT 30;
+LIMIT 1000;

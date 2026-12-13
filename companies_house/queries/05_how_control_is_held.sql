@@ -13,4 +13,4 @@ ARRAY JOIN natures_of_control AS nature
 WHERE ceased_on IS NULL
 GROUP BY nature
 ORDER BY individuals + companies + legal_persons + overseas_entity_owners DESC
-LIMIT 30;
+LIMIT 1000;

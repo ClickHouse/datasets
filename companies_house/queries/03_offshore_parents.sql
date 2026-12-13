@@ -19,4 +19,4 @@ WHERE kind = 'corporate-entity-person-with-significant-control'
        'northern ireland', 'companies house', 'great britain', 'england & wales, united kingdom', 'gbr')
 GROUP BY registered_in
 ORDER BY uk_companies_controlled DESC
-LIMIT 30;
+LIMIT 1000;

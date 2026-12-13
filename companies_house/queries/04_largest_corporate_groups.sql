@@ -24,4 +24,4 @@ WHERE p.kind = 'corporate-entity-person-with-significant-control'
   AND p.registration_number != ''
 GROUP BY parent_number
 ORDER BY subsidiaries DESC
-LIMIT 25;
+LIMIT 1000;

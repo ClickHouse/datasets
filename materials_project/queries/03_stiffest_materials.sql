@@ -18,4 +18,4 @@ WHERE e.state = 'successful' AND s.energy_above_hull < 0.15
   AND e.bulk_modulus_vrh BETWEEN 0 AND 1000 AND e.shear_modulus_vrh BETWEEN 0 AND 1000
   AND NOT arrayExists(w -> w LIKE '%negative eigenvalue%' OR w LIKE '%unphysical%', e.warnings)
 ORDER BY e.shear_modulus_vrh DESC
-LIMIT 20;
+LIMIT 1000;

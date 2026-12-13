@@ -17,4 +17,4 @@ FROM plateau_buildings
 WHERE measured_height IS NOT NULL AND measured_height < 400
 ORDER BY measured_height DESC
 LIMIT 1 BY gml_id
-LIMIT 25;
+LIMIT 1000;

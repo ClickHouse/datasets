@@ -15,4 +15,4 @@ JOIN fcc_broadcast_cdbs_app_tracking AS t ON t.application_id = e.application_id
 WHERE e.eng_record_type = 'C' AND t.app_status = 'GRANT'
 GROUP BY e.facility_id, d.callsign, d.licensee, community, e.station_class
 ORDER BY erp_kw DESC, haat_m DESC
-LIMIT 25;
+LIMIT 1000;

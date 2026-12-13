@@ -10,4 +10,4 @@ SELECT
     round(ra, 4) AS ra, round(dec, 4) AS dec
 FROM gaia_source
 WHERE pm IS NOT NULL AND parallax IS NOT NULL AND parallax_over_error > 10
-ORDER BY pm DESC LIMIT 25;
+ORDER BY pm DESC LIMIT 1000;

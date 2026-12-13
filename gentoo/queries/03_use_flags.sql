@@ -15,4 +15,4 @@ FROM (SELECT category, package, arrayJoin(iuse) AS flag FROM gentoo_ebuilds)
 WHERE flag != ''
 GROUP BY flag
 ORDER BY packages DESC
-LIMIT 40;
+LIMIT 1000;

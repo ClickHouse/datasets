@@ -36,4 +36,4 @@ FROM (
 ) AS d
 INNER JOIN three_body_orbits AS o ON o.orbit_id = d.orbit_id
 ORDER BY closest_approach ASC
-LIMIT 20;
+LIMIT 1000;

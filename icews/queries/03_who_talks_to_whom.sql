@@ -13,4 +13,4 @@ FROM icews_events
 WHERE source_country != '' AND target_country != '' AND source_country != target_country
 GROUP BY source_country, target_country
 ORDER BY events DESC
-LIMIT 25;
+LIMIT 1000;

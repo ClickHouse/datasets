@@ -15,4 +15,4 @@ SELECT c.category AS category,
 FROM commons_categories AS c
 GROUP BY category
 ORDER BY members DESC
-LIMIT 25;
+LIMIT 1000;

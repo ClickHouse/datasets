@@ -10,4 +10,4 @@ SELECT
 FROM dr4_gaia_exoplanet_candidates AS c
 LEFT JOIN dr4_gaia_source AS s ON s.source_id = c.source_id
 ORDER BY distance_pc
-LIMIT 50;
+LIMIT 1000;

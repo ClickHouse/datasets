@@ -13,4 +13,4 @@ INNER JOIN datasets.alphafold_models AS a ON a.uniprot_accession = p.accession
 WHERE p.reviewed AND p.protein_name LIKE 'Uncharacterized protein%'
   AND a.provider = 'GDM' AND a.mean_plddt > 90 AND p.length > 150
 ORDER BY a.mean_plddt DESC
-LIMIT 25;
+LIMIT 1000;

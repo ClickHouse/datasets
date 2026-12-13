@@ -11,4 +11,4 @@ FROM datasets.logan_assemblies AS l
 INNER JOIN datasets.sra_runs AS r ON r.acc = l.accession
 GROUP BY r.organism
 ORDER BY sum(l.unitigs_total_length) DESC
-LIMIT 20;
+LIMIT 1000;
