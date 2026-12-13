@@ -12,4 +12,4 @@ FROM gnutella_events
 WHERE type = 'QUERY' AND ip != toIPv4('129.217.16.87')
 GROUP BY hops, initial_ttl
 ORDER BY queries DESC
-LIMIT 20;
+LIMIT 1000;

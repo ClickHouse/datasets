@@ -8,4 +8,4 @@ SELECT owner,
 FROM flickr_photos
 GROUP BY owner
 ORDER BY photos DESC
-LIMIT 25;
+LIMIT 1000;

@@ -15,4 +15,4 @@ LEFT JOIN retrosheet_people AS p ON p.id = pl.batter
 WHERE g.game_type = 'regular season'
 GROUP BY pl.batter, batter
 ORDER BY home_runs DESC
-LIMIT 25;
+LIMIT 1000;

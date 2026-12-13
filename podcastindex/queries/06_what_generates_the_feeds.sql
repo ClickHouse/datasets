@@ -16,4 +16,4 @@ FROM podcasts
 WHERE generator != ''
 GROUP BY generator
 ORDER BY feeds DESC
-LIMIT 30;
+LIMIT 1000;

@@ -8,4 +8,4 @@ SELECT id, source, summary, substring(story, 1, 160) AS opening
 FROM tinystories
 WHERE hasToken(story, 'dragon')
 ORDER BY id
-LIMIT 20;
+LIMIT 1000;

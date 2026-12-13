@@ -17,4 +17,4 @@ FROM mbta_gtfs_stop_times AS st
 INNER JOIN stops AS s ON s.stop_id = st.stop_id
 LEFT JOIN names AS n ON n.name_station = s.station
 WHERE st.gtfs_active_date <= d AND st.gtfs_end_date >= d AND st.trip_id IN trips
-GROUP BY station ORDER BY departures DESC LIMIT 20;
+GROUP BY station ORDER BY departures DESC LIMIT 1000;

@@ -14,4 +14,4 @@ FROM datasets.jarvis_dft
 WHERE dataset = 'dft_3d' AND formation_energy_peratom < 0 AND optb88vdw_bandgap > 0.05
   AND greatest(n_powerfact, p_powerfact) IS NOT NULL
 ORDER BY greatest(n_powerfact, p_powerfact) DESC
-LIMIT 20;
+LIMIT 1000;

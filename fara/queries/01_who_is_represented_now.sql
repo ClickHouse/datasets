@@ -10,4 +10,4 @@ FROM datasets.fara_foreign_principals
 WHERE foreign_principal_termination_date IS NULL
 GROUP BY country
 ORDER BY active_principals DESC
-LIMIT 20
+LIMIT 1000

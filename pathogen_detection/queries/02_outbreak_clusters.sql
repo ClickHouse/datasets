@@ -15,4 +15,4 @@ WHERE c.organism_group = 'Listeria'
 GROUP BY c.cluster
 HAVING clinical >= 3 AND environmental >= 3 AND last_year - first_year <= 2
 ORDER BY clinical + environmental DESC
-LIMIT 20;
+LIMIT 1000;

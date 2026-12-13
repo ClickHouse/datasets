@@ -9,4 +9,4 @@ ARRAY JOIN values AS ns
 WHERE type = 'NS' AND error = ''
 GROUP BY dns_provider
 ORDER BY domains DESC
-LIMIT 30;
+LIMIT 1000;

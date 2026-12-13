@@ -28,4 +28,4 @@ INNER JOIN opinion_court AS b ON b.opinion_id = edges.cited
 WHERE a.court_id != b.court_id
 GROUP BY citing_court, cited_court
 ORDER BY citations DESC
-LIMIT 25;
+LIMIT 1000;

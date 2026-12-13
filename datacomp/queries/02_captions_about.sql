@@ -3,4 +3,4 @@ SELECT url, text, clip_l14_similarity_score
 FROM datacomp
 WHERE hasToken(text, 'lighthouse')
 ORDER BY clip_l14_similarity_score DESC
-LIMIT 20;
+LIMIT 1000;

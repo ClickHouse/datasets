@@ -8,4 +8,4 @@ SELECT country,
        round(lon, 4) AS lon
 FROM microsoft_buildings
 ORDER BY area_m2 DESC
-LIMIT 25;
+LIMIT 1000;

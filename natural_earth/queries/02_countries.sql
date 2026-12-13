@@ -9,4 +9,4 @@ SELECT properties['ADM0_A3'] AS iso3,
 FROM natural_earth
 WHERE scale = '110m' AND layer = 'admin_0_countries'
 ORDER BY population DESC
-LIMIT 20;
+LIMIT 1000;

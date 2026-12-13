@@ -30,4 +30,4 @@ FROM
 WHERE module != '' AND NOT startsWith(module, '.') AND NOT startsWith(module, '/')
 GROUP BY module
 ORDER BY packages DESC
-LIMIT 50;
+LIMIT 1000;

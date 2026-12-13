@@ -18,4 +18,4 @@ WHERE dataset = 'TM' AND element = 'Export value' AND year = 2022
   AND dims['Reporter Country Code'] != '351' AND dims['Partner Country Code'] != '351'
 GROUP BY exporter, importer
 ORDER BY usd_billions DESC
-LIMIT 25;
+LIMIT 1000;

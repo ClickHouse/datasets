@@ -13,4 +13,4 @@ SELECT
 FROM cpan_distributions
 GROUP BY author
 ORDER BY distributions DESC
-LIMIT 30;
+LIMIT 1000;

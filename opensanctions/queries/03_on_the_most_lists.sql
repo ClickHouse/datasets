@@ -17,4 +17,4 @@ FROM
     WHERE target
 )
 ORDER BY on_lists DESC
-LIMIT 30;
+LIMIT 1000;

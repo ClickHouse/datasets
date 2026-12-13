@@ -13,4 +13,4 @@ FROM datasets.jarvis_supercon AS s
 INNER JOIN datasets.jarvis_dft AS d ON d.jid = s.jid AND d.dataset = 'dft_3d'
 WHERE s.dataset = 'supercon_3d' AND s.stability = 'stable'
 ORDER BY s.tc DESC
-LIMIT 20;
+LIMIT 1000;

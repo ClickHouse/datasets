@@ -8,4 +8,4 @@ FROM pubmed FINAL
 WHERE deleted = 0 AND notEmpty(journal)
 GROUP BY journal
 ORDER BY citations DESC
-LIMIT 25;
+LIMIT 1000;

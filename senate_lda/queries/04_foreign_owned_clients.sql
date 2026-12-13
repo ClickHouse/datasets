@@ -9,4 +9,4 @@ FROM datasets.senate_lda_foreign_entities FINAL
 WHERE filing_year >= 2023
 GROUP BY country
 ORDER BY clients DESC
-LIMIT 20
+LIMIT 1000

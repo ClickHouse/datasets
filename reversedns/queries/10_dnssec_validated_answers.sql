@@ -11,4 +11,4 @@ FROM reversedns
 WHERE ad AND status = 0 AND domain != ''
 GROUP BY org
 ORDER BY validated DESC
-LIMIT 25;
+LIMIT 1000;

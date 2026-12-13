@@ -19,4 +19,4 @@ WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY'
   AND r.relationship_status = 'ACTIVE'
 GROUP BY ultimate_parent, parent_country
 ORDER BY subsidiaries DESC
-LIMIT 25;
+LIMIT 1000;

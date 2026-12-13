@@ -11,4 +11,4 @@ FROM microsoft_buildings
 GROUP BY country
 HAVING buildings > 1000000
 ORDER BY median_m2 DESC
-LIMIT 25;
+LIMIT 1000;

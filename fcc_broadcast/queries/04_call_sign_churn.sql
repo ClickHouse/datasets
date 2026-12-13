@@ -9,4 +9,4 @@ FROM fcc_broadcast_cdbs_call_sign_history AS h
 LEFT JOIN fcc_broadcast_cdbs_facility AS f USING facility_id
 GROUP BY h.facility_id
 ORDER BY call_signs DESC
-LIMIT 20;
+LIMIT 1000;

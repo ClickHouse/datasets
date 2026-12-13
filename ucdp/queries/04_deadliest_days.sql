@@ -16,4 +16,4 @@ SELECT
 FROM ucdp_ged
 WHERE date_prec = 1 AND event_clarity = 1
 ORDER BY best DESC
-LIMIT 20;
+LIMIT 1000;

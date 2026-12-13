@@ -15,4 +15,4 @@ SELECT metric,
              / medianIf(p95, rn BETWEEN 2 AND 21), 1) AS pct_change
 FROM ranked GROUP BY metric
 HAVING baseline_p95_ms > 0 AND count() > 10
-ORDER BY pct_change DESC LIMIT 25;
+ORDER BY pct_change DESC LIMIT 1000;

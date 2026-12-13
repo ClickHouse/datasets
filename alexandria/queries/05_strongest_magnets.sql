@@ -10,4 +10,4 @@ SELECT
 FROM datasets.alexandria
 WHERE functional = 'PBE' AND dimensionality = 3 AND e_above_hull = 0 AND nelements >= 2
 ORDER BY bohr_magnetons_per_atom DESC
-LIMIT 25;
+LIMIT 1000;

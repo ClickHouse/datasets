@@ -12,4 +12,4 @@ FROM nppes_endpoints
 WHERE endpoint_type = 'FHIR' AND domain(endpoint) != ''
 GROUP BY host
 ORDER BY npis DESC
-LIMIT 25;
+LIMIT 1000;

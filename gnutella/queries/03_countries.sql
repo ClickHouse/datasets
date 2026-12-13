@@ -12,4 +12,4 @@ INNER JOIN gnutella_ip_countries AS c ON c.ip = e.ip
 WHERE e.type IN ('CONNECT', 'HIT')
 GROUP BY country
 ORDER BY connected_peers DESC
-LIMIT 25;
+LIMIT 1000;

@@ -18,4 +18,4 @@ SELECT
 FROM bittorrent_alluvion_sessions
 GROUP BY client
 ORDER BY sessions DESC
-LIMIT 25;
+LIMIT 1000;

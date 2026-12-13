@@ -9,4 +9,4 @@ FROM datasets.refseq_rna
 WHERE organism = 'Homo sapiens'
 GROUP BY gene
 ORDER BY curated_mrnas DESC
-LIMIT 20;
+LIMIT 1000;

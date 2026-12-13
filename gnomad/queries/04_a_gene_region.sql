@@ -13,4 +13,4 @@ SELECT
 FROM datasets.gnomad_genomes
 WHERE chrom = 'chr17' AND pos BETWEEN 43044295 AND 43125483 AND empty(filters) AND AC > 0
 ORDER BY AF DESC
-LIMIT 30;
+LIMIT 1000;

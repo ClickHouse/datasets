@@ -20,4 +20,4 @@ INNER JOIN fandoms AS f ON f.id = tag
 INNER JOIN ao3_tags AS c ON c.id = f.canonical_id
 GROUP BY fandom, ao3_count
 ORDER BY works DESC
-LIMIT 30;
+LIMIT 1000;

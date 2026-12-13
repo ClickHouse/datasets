@@ -16,4 +16,4 @@ FROM debian_binary_packages AS b
 INNER JOIN debian_packages AS s ON s.package = b.source AND s.version = b.source_version
 GROUP BY b.source
 ORDER BY sum(b.bytes) DESC
-LIMIT 30;
+LIMIT 1000;

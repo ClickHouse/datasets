@@ -18,4 +18,4 @@ WHERE (path LIKE '%.pm' OR path LIKE '%.pl')
   AND match(line, '(^|[^A-Za-z0-9_$])open\s*\(?\s*[A-Z][A-Z0-9_]*\s*,\s*\$')
   AND line NOT LIKE '%#%open%'
 ORDER BY distribution, path, line_number
-LIMIT 40;
+LIMIT 1000;

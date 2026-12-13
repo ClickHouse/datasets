@@ -20,4 +20,4 @@ SELECT name,
 FROM hackage_packages
 WHERE revisions > 1
 ORDER BY revisions DESC, name
-LIMIT 30;
+LIMIT 1000;

@@ -5,4 +5,4 @@ SELECT toStartOfMinute(timestamp) AS minute, asn, count() AS probes_lost,
 FROM atlas_connections
 WHERE event = 'disconnect' AND asn IS NOT NULL
 GROUP BY minute, asn HAVING probes_lost >= 5
-ORDER BY probes_lost DESC LIMIT 25;
+ORDER BY probes_lost DESC LIMIT 1000;

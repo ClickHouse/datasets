@@ -9,4 +9,4 @@ SELECT
 FROM redset_queries
 WHERE source = 'provisioned' AND notEmpty(read_table_ids)
 GROUP BY instance_id, table_id
-ORDER BY reads DESC LIMIT 25;
+ORDER BY reads DESC LIMIT 1000;

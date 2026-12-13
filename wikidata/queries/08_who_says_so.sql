@@ -17,4 +17,4 @@ FROM wikidata_references AS r
 INNER JOIN wikidata_entities AS e ON r.property = e.id
 GROUP BY property, name
 ORDER BY snaks DESC
-LIMIT 20;
+LIMIT 1000;

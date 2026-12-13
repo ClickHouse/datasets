@@ -19,4 +19,4 @@ FROM debian_files
 WHERE skipped = '' AND language != ''
 GROUP BY language
 ORDER BY total_lines DESC
-LIMIT 25;
+LIMIT 1000;

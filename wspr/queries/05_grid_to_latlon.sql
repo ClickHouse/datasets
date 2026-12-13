@@ -26,5 +26,5 @@ FROM (
     WHERE band = 14 AND time >= '2026-04-01'
     GROUP BY grid
     ORDER BY spots DESC
-    LIMIT 20
+    LIMIT 1000
 );

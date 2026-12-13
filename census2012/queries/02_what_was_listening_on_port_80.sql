@@ -8,4 +8,4 @@ WHERE port = 80 AND proto = 'tcp' AND probe = 'GetRequest' AND state = 'open' AN
 GROUP BY server
 HAVING server != ''
 ORDER BY hosts DESC
-LIMIT 25;
+LIMIT 1000;

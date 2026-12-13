@@ -16,4 +16,4 @@ FROM
 )
 GROUP BY architecture
 ORDER BY proteins DESC
-LIMIT 30;
+LIMIT 1000;

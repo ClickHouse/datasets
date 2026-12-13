@@ -8,4 +8,4 @@ FROM geonames
 WHERE feature_class = 'P' AND name != ''
 GROUP BY name
 ORDER BY places DESC
-LIMIT 20;
+LIMIT 1000;

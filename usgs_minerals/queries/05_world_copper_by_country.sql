@@ -7,4 +7,4 @@ FROM usgs_minerals_series
 WHERE series = 'ds896' AND commodity = 'Copper' AND statistic = 'Mine: Total' AND country NOT IN ('World', 'Total') AND country NOT ILIKE '%total%'
 GROUP BY country
 ORDER BY t2010 DESC
-LIMIT 15;
+LIMIT 1000;

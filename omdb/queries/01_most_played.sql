@@ -14,4 +14,4 @@ LEFT JOIN omdb_albums AS al ON al.id = t.album
 WHERE t.views > 0
 GROUP BY t.id, t.title, t.views, t.runtime_seconds
 ORDER BY t.views DESC
-LIMIT 25;
+LIMIT 1000;

@@ -6,4 +6,4 @@ SELECT country,
 FROM usgs_mrds
 GROUP BY country
 ORDER BY sites DESC
-LIMIT 20;
+LIMIT 1000;

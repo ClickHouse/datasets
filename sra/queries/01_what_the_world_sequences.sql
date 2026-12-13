@@ -10,4 +10,4 @@ SELECT
 FROM datasets.sra_runs
 GROUP BY organism
 ORDER BY sum(mbases) DESC
-LIMIT 25;
+LIMIT 1000;

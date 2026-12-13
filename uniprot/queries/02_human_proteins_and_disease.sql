@@ -11,4 +11,4 @@ SELECT
 FROM datasets.uniprot_proteins
 WHERE reviewed AND tax_id = 9606
 ORDER BY diseases DESC, papers DESC
-LIMIT 25;
+LIMIT 1000;

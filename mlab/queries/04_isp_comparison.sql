@@ -17,4 +17,4 @@ LEFT JOIN (SELECT toString(asn) AS asn_text, any(description) AS description
            WHERE snapshot_date = (SELECT max(snapshot_date) FROM ip2asn_ranges) AND asn != 0
            GROUP BY asn_text) AS n ON s.scope_id = n.asn_text
 GROUP BY asn HAVING sum(s.tests) > 500000
-ORDER BY median_download_mbps DESC LIMIT 25;
+ORDER BY median_download_mbps DESC LIMIT 1000;

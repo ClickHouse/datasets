@@ -13,4 +13,4 @@ FROM nppes_endpoints
 WHERE endpoint_type = 'DIRECT' AND position(endpoint, '@') > 0
 GROUP BY domain
 ORDER BY addresses DESC
-LIMIT 25;
+LIMIT 1000;

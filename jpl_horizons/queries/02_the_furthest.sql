@@ -10,4 +10,4 @@ SELECT
     count() AS days
 FROM jpl_horizons_vectors AS v
 INNER JOIN jpl_horizons_spacecraft AS s USING (spkid)
-GROUP BY s.name ORDER BY furthest_au DESC LIMIT 25;
+GROUP BY s.name ORDER BY furthest_au DESC LIMIT 1000;

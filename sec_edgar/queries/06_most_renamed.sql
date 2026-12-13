@@ -13,4 +13,4 @@ SELECT
 FROM sec_edgar_companies
 WHERE notEmpty(tickers)
 ORDER BY renames DESC
-LIMIT 20;
+LIMIT 1000;

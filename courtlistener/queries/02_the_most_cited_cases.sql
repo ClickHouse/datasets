@@ -16,7 +16,7 @@ FROM (
     INNER JOIN courtlistener_opinions AS o ON o.id = cm.cited_opinion_id
     GROUP BY cluster_id
     ORDER BY times_cited DESC
-    LIMIT 25
+    LIMIT 1000
 ) AS m
 INNER JOIN courtlistener_clusters AS c ON c.id = m.cluster_id
 LEFT JOIN courtlistener_dockets AS d ON d.id = c.docket_id

@@ -13,4 +13,4 @@ SELECT
 FROM hathitrust_volumes
 GROUP BY library
 ORDER BY volumes DESC
-LIMIT 20;
+LIMIT 1000;

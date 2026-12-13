@@ -9,4 +9,4 @@ FROM datasets.cod_structures
 ARRAY JOIN elements AS element
 GROUP BY element
 ORDER BY structures DESC
-LIMIT 60;
+LIMIT 1000;

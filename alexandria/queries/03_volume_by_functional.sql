@@ -12,4 +12,4 @@ WHERE p.functional = 'PBE' AND p.dimensionality = 3
 GROUP BY first_element
 HAVING crystals >= 1000
 ORDER BY pbesol_vs_pbe
-LIMIT 30;
+LIMIT 1000;

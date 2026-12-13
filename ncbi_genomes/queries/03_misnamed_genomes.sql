@@ -13,4 +13,4 @@ WHERE taxonomy_check_status != 'OK'
   AND declared_type_ani IS NOT NULL AND best_match_type_ani IS NOT NULL
   AND species_name != best_match_species_name
 GROUP BY declared, actually_closest_to
-ORDER BY assemblies DESC LIMIT 25;
+ORDER BY assemblies DESC LIMIT 1000;

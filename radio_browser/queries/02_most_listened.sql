@@ -23,4 +23,4 @@ LEFT JOIN
     FROM datasets.radio_browser_stations GROUP BY stationuuid
 ) AS s USING stationuuid
 ORDER BY clicks DESC
-LIMIT 25
+LIMIT 1000

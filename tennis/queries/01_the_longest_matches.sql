@@ -13,4 +13,4 @@ SELECT
 FROM tennis_matches
 WHERE minutes > 0
 ORDER BY minutes DESC
-LIMIT 20;
+LIMIT 1000;

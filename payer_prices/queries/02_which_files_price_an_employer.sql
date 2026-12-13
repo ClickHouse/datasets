@@ -17,4 +17,4 @@ WHERE (p.plan_sponsor_name ILIKE '%university%' OR p.plan_name ILIKE '%universit
   AND p.edition >= today() - 45
 GROUP BY ALL
 ORDER BY in_network_files DESC
-LIMIT 20;
+LIMIT 1000;

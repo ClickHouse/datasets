@@ -14,4 +14,4 @@ WHERE empty(filters) AND AC > 0 AND t.mane_select != ''
 GROUP BY gene
 HAVING synonymous_variants >= 200
 ORDER BY lof_per_synonymous ASC
-LIMIT 25;
+LIMIT 1000;

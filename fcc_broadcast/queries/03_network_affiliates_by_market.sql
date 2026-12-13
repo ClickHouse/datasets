@@ -6,4 +6,4 @@ FROM fcc_broadcast_facilities
 WHERE service = 'tv' AND nielsen_dma != '' AND network_affiliation != ''
 GROUP BY nielsen_dma
 ORDER BY stations DESC
-LIMIT 30;
+LIMIT 1000;

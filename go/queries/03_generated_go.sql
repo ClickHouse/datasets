@@ -23,4 +23,4 @@ INNER JOIN go_files AS f ON f.name = g.name AND f.path = g.path
 WHERE generator != ''
 GROUP BY generator
 ORDER BY files DESC
-LIMIT 30;
+LIMIT 1000;

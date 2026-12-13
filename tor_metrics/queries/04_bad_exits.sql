@@ -21,4 +21,4 @@ LEFT JOIN
 WHERE has(e.flags, 'BadExit')
 GROUP BY e.fingerprint
 ORDER BY hours_flagged DESC
-LIMIT 50;
+LIMIT 1000;

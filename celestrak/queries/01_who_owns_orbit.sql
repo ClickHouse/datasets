@@ -7,4 +7,4 @@ SELECT
     bar(count(), 0, 10000, 40) AS chart
 FROM celestrak_satcat
 WHERE object_type = 'PAY' AND decay_date = toDate32('1970-01-01')
-GROUP BY owner ORDER BY payloads DESC LIMIT 20;
+GROUP BY owner ORDER BY payloads DESC LIMIT 1000;

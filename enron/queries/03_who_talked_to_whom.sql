@@ -9,4 +9,4 @@ WHERE endsWith(`from`, '@enron.com') AND endsWith(recipient, '@enron.com')
   AND `from` != recipient
 GROUP BY sender, recipient
 ORDER BY messages DESC
-LIMIT 25;
+LIMIT 1000;

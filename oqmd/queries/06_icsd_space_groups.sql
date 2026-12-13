@@ -12,4 +12,4 @@ LEFT JOIN datasets.oqmd_spacegroups AS g ON g.number = o.spacegroup
 WHERE NOT o.is_duplicate AND o.spacegroup > 0
 GROUP BY spacegroup
 ORDER BY icsd DESC
-LIMIT 20;
+LIMIT 1000;

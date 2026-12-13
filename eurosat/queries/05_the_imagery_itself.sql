@@ -15,4 +15,4 @@ SELECT id,
        round(lon, 3) AS lon
 FROM eurosat
 ORDER BY abs(length(image) - (SELECT avg(length(image)) FROM eurosat)) DESC
-LIMIT 15;
+LIMIT 1000;

@@ -15,4 +15,4 @@ FROM (
 WHERE length(msg) >= 12 AND isValidUTF8(msg)
   AND countMatches(msg, '[[:alpha:] ]') >= 0.8 * lengthUTF8(msg)
 ORDER BY block_timestamp
-LIMIT 50;
+LIMIT 1000;

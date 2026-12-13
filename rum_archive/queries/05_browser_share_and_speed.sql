@@ -6,4 +6,4 @@ SELECT useragentfamily,
        round(sum(lcpavg * lcpcount) / sum(lcpcount)) AS lcp_ms
 FROM rum_archive_page_loads
 WHERE feed = 'akamai' AND useragentfamily != '' AND lcpcount > 0
-GROUP BY useragentfamily ORDER BY sum(beacons) DESC LIMIT 20;
+GROUP BY useragentfamily ORDER BY sum(beacons) DESC LIMIT 1000;

@@ -2,4 +2,4 @@
 SELECT id, url
 FROM laion_5b_100m
 ORDER BY cosineDistance(vector, (SELECT vector FROM laion_5b_100m WHERE id = 9999)) ASC
-LIMIT 20;
+LIMIT 1000;

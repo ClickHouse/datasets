@@ -37,4 +37,4 @@ FROM
 )
 GROUP BY class, kind, machine
 ORDER BY files DESC
-LIMIT 30;
+LIMIT 1000;

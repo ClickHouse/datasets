@@ -1,7 +1,7 @@
 -- What the database knows about the songs it has served most: album and year, who performed them,
 -- who guested, and the YouTube videos that carry them.
 WITH top AS (SELECT id, title, album, runtime_seconds, views, playback_clean
-             FROM omdb_tracks ORDER BY views DESC LIMIT 10)
+             FROM omdb_tracks ORDER BY views DESC LIMIT 1000)
 SELECT
     t.title,
     al.title AS album,

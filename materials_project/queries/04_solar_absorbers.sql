@@ -14,4 +14,4 @@ WHERE is_stable AND NOT deprecated AND NOT theoretical
   AND NOT ifNull(is_magnetic, false)
   AND NOT hasAny(elements, ['Tc', 'Pm', 'Po', 'At', 'Rn', 'Fr', 'Ra', 'Ac', 'Pa', 'U', 'Np', 'Pu'])
 ORDER BY nelements, icsd_entries DESC
-LIMIT 30;
+LIMIT 1000;

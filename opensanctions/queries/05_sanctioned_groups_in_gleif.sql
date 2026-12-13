@@ -30,4 +30,4 @@ JOIN gleif_lei AS c ON c.lei = r.start_lei
 WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.relationship_status = 'ACTIVE'
 GROUP BY sanctioned_parent, parent_country
 ORDER BY lei_subsidiaries DESC
-LIMIT 30;
+LIMIT 1000;

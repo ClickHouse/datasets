@@ -14,4 +14,4 @@ SELECT block_timestamp, hash,
 FROM ethereum_transactions
 WHERE from_address = a OR to_address = a
 ORDER BY block_number DESC, transaction_index DESC
-LIMIT 50;
+LIMIT 1000;

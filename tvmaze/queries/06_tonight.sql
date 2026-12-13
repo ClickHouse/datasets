@@ -15,4 +15,4 @@ LEFT JOIN tvmaze_networks AS n
    AND n.id = coalesce(s.network_id, s.web_channel_id)
 WHERE e.airstamp BETWEEN now() AND now() + INTERVAL 1 DAY
 ORDER BY s.weight DESC, e.airstamp
-LIMIT 50;
+LIMIT 1000;

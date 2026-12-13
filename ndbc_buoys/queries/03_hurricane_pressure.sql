@@ -5,4 +5,4 @@ FROM ndbc_observations AS o
 JOIN ndbc_stations AS s ON o.station = s.station
 WHERE o.pressure IS NOT NULL AND o.pressure > 800
 ORDER BY o.pressure ASC
-LIMIT 25;
+LIMIT 1000;

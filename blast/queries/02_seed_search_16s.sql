@@ -12,4 +12,4 @@ SELECT
 FROM datasets.blast_sequences
 WHERE db = '16S_ribosomal_RNA'
 ORDER BY seed_hits DESC
-LIMIT 10;
+LIMIT 1000;

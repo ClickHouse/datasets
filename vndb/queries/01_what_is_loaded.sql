@@ -15,4 +15,4 @@ LEFT JOIN (SELECT vid, count() AS releases FROM vndb_releases_vn GROUP BY vid) A
 LEFT JOIN (SELECT vid, uniqExact(id) AS characters FROM vndb_chars_vns GROUP BY vid) AS c ON c.vid = v.id
 GROUP BY language
 ORDER BY visual_novels DESC
-LIMIT 20;
+LIMIT 1000;

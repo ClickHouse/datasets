@@ -9,4 +9,4 @@ FROM datasets.interpro_matches
 WHERE match_database = 'PFAM'
 GROUP BY match_accession
 ORDER BY proteins DESC
-LIMIT 25;
+LIMIT 1000;

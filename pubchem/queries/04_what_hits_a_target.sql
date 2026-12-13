@@ -20,4 +20,4 @@ INNER JOIN pubchem_compounds AS c ON c.cid = b.cid
 WHERE has(a.target_accessions, 'P00533') AND b.outcome = 'Active' AND b.cid != 0
 GROUP BY c.cid, c.title, c.formula
 ORDER BY active_in_assays DESC
-LIMIT 25;
+LIMIT 1000;

@@ -10,4 +10,4 @@ SELECT address, city, state, occupancy,
 FROM usa_structures
 WHERE length(footprint[1]) > 2 AND area_m2 > 5000
 ORDER BY holes DESC, area_m2 DESC
-LIMIT 20;
+LIMIT 1000;

@@ -10,4 +10,4 @@ ARRAY JOIN splitByChar('!', route) AS hop
 WHERE route != '' AND hop != '' AND date > '1979-01-01'
 GROUP BY hop
 ORDER BY articles_relayed DESC
-LIMIT 25;
+LIMIT 1000;

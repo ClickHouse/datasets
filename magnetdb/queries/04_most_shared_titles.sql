@@ -9,4 +9,4 @@ FROM magnetdb_files
 WHERE isVideo AND matchScore > 138
 GROUP BY imdb_id
 ORDER BY torrents DESC
-LIMIT 25;
+LIMIT 1000;

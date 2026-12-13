@@ -10,4 +10,4 @@ SELECT
 FROM datasets.abuse_ch_ssl_certificates
 GROUP BY malware
 ORDER BY certificates DESC
-LIMIT 15
+LIMIT 1000

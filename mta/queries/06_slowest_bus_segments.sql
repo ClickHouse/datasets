@@ -13,4 +13,4 @@ WHERE toStartOfMonth(timestamp) = (SELECT max(toStartOfMonth(timestamp)) FROM mt
 GROUP BY route_id, direction, segment
 HAVING buses >= 200
 ORDER BY mph
-LIMIT 25;
+LIMIT 1000;

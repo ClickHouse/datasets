@@ -13,4 +13,4 @@ SELECT
 FROM mangabaka_series
 WHERE state = 'active' AND popularity_global IS NOT NULL
 ORDER BY popularity_global
-LIMIT 30;
+LIMIT 1000;

@@ -16,4 +16,4 @@ ARRAY JOIN layers
 WHERE layers.digest != ''
 GROUP BY layer_digest
 ORDER BY platform_images DESC
-LIMIT 30;
+LIMIT 1000;

@@ -14,4 +14,4 @@ SELECT
 FROM docker_hub_repositories
 GROUP BY repo
 ORDER BY pulls DESC
-LIMIT 50;
+LIMIT 1000;

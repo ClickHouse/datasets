@@ -19,4 +19,4 @@ FROM gentoo_ebuilds
 GROUP BY category
 HAVING ebuilds >= 100
 ORDER BY pct_current ASC, ebuilds DESC
-LIMIT 30;
+LIMIT 1000;

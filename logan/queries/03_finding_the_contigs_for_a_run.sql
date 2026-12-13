@@ -12,4 +12,4 @@ FROM datasets.logan_assemblies AS l
 INNER JOIN datasets.sra_runs AS r ON r.acc = l.accession
 WHERE r.organism LIKE '%metagenome%'
 ORDER BY l.contigs_max_length DESC
-LIMIT 10;
+LIMIT 1000;

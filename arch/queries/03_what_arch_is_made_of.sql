@@ -18,4 +18,4 @@ SELECT name,
        length(depends) AS deps
 FROM arch_packages
 ORDER BY installed_size DESC
-LIMIT 30;
+LIMIT 1000;

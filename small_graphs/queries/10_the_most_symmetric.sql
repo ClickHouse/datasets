@@ -11,4 +11,4 @@ SELECT g6, edges, components, automorphisms, orbits,
 FROM small_graphs
 WHERE n = 11 AND edges > 0 AND edges < 55
 ORDER BY automorphisms DESC, edges
-LIMIT 20;
+LIMIT 1000;

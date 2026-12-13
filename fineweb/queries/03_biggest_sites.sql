@@ -3,5 +3,5 @@ SELECT domain, count() AS pages, uniqExact(dump) AS snapshots, sum(token_count) 
 FROM fineweb
 GROUP BY domain
 ORDER BY pages DESC
-LIMIT 20
+LIMIT 1000
 SETTINGS optimize_aggregation_in_order = 1;

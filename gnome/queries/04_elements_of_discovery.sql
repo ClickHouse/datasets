@@ -19,4 +19,4 @@ LEFT JOIN
     FROM datasets.gnome_hull_references WHERE source = 'mp_snapshot' GROUP BY element
 ) AS m USING (element)
 ORDER BY gnome_materials DESC
-LIMIT 30;
+LIMIT 1000;

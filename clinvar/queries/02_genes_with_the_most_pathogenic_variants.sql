@@ -15,4 +15,4 @@ WHERE assembly = 'GRCh38'
   AND gene_symbol != '' AND position(gene_symbol, ';') = 0
 GROUP BY gene_symbol
 ORDER BY pathogenic_variants DESC
-LIMIT 25;
+LIMIT 1000;

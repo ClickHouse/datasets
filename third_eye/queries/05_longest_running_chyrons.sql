@@ -13,4 +13,4 @@ WHERE time >= '2024-11-05 00:00:00' AND time < '2024-11-08 00:00:00'
 GROUP BY day, channel, text
 ORDER BY minutes DESC
 LIMIT 3 BY day, channel
-LIMIT 50;
+LIMIT 1000;

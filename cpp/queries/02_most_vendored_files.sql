@@ -4,4 +4,4 @@ FROM cpp
 WHERE file_name = 'stb_image.h'
 GROUP BY sha1
 ORDER BY repositories DESC
-LIMIT 20;
+LIMIT 1000;

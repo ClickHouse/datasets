@@ -17,4 +17,4 @@ FROM three_body_orbits
 WHERE family = 'three_d' AND reduced_topological_sequence != ''
 GROUP BY shape
 ORDER BY orbits DESC
-LIMIT 25;
+LIMIT 1000;

@@ -14,4 +14,4 @@ FROM gnutella_events
 WHERE type = 'CONNECT'
 GROUP BY software
 ORDER BY connections DESC
-LIMIT 20;
+LIMIT 1000;

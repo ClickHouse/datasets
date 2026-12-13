@@ -26,4 +26,4 @@ FROM debian_lines
 WHERE (path LIKE '%.c' OR path LIKE '%.h' OR path LIKE '%.cc' OR path LIKE '%.cpp')
   AND match(line, '(^|[^A-Za-z0-9_])gets\s*\(')
 ORDER BY package, path, line_number
-LIMIT 50;
+LIMIT 1000;

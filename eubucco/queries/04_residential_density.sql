@@ -15,4 +15,4 @@ WHERE type != ''
 GROUP BY lat, lon
 HAVING buildings > 20000
 ORDER BY residential_km2 DESC
-LIMIT 25;
+LIMIT 1000;

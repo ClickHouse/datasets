@@ -3,4 +3,4 @@ SELECT root_id, any(s.title) AS title, count() AS comments, uniq(by) AS commente
 FROM hackernews AS c
 LEFT JOIN (SELECT id, title FROM hackernews WHERE type = 'story') AS s ON c.root_id = s.id
 WHERE c.type = 'comment' AND c.time >= now() - INTERVAL 30 DAY
-GROUP BY root_id ORDER BY comments DESC LIMIT 20;
+GROUP BY root_id ORDER BY comments DESC LIMIT 1000;

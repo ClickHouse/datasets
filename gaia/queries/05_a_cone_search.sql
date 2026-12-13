@@ -9,4 +9,4 @@ SELECT
     round(greatCircleAngle(ra0, dec0, ra, dec), 4) AS separation_deg
 FROM gaia_source
 WHERE greatCircleAngle(ra0, dec0, ra, dec) < radius
-ORDER BY g_mag LIMIT 25;
+ORDER BY g_mag LIMIT 1000;

@@ -21,4 +21,4 @@ SELECT title,
        round(cosineDistance(vector, target), 4) AS exact
 FROM dbpedia
 ORDER BY cosineDistanceTransposedQuantized(vector_qbit, probe, 2) ASC
-LIMIT 15;
+LIMIT 1000;

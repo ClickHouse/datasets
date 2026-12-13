@@ -8,4 +8,4 @@ WHERE snapshot_date = (SELECT max(snapshot_date) FROM ip2asn_ranges) AND asn != 
   AND range_start >= toIPv6('::ffff:0.0.0.0') AND range_end <= toIPv6('::ffff:255.255.255.255')
 GROUP BY asn
 ORDER BY sum(toUInt64(toUInt32(toIPv4(range_end))) - toUInt64(toUInt32(toIPv4(range_start))) + 1) DESC
-LIMIT 25;
+LIMIT 1000;

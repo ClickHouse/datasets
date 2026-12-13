@@ -9,4 +9,4 @@ WHERE type = 'earthquake' AND depth > 0 AND region != ''
 GROUP BY region
 HAVING events > 2000
 ORDER BY median_depth_km DESC
-LIMIT 25;
+LIMIT 1000;

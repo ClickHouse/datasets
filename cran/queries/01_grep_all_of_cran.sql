@@ -17,4 +17,4 @@ WHERE path LIKE 'R/%'
   AND line LIKE '%eval(parse(%'
   AND line NOT LIKE '%#%eval(parse(%'          -- not the ones warning against it in a comment
 ORDER BY package, path, line_number
-LIMIT 40;
+LIMIT 1000;

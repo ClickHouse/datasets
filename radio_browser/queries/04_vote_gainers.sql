@@ -13,4 +13,4 @@ FROM datasets.radio_browser_stations
 GROUP BY stationuuid
 HAVING last_day > first_day
 ORDER BY gained DESC
-LIMIT 20
+LIMIT 1000

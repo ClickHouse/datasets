@@ -7,4 +7,4 @@ SELECT country,
 FROM rir_delegations
 WHERE snapshot_date = (SELECT max(snapshot_date) FROM rir_delegations)
   AND status IN ('allocated', 'assigned') AND country != ''
-GROUP BY country ORDER BY sumIf(value, resource_type = 'ipv4') DESC LIMIT 25;
+GROUP BY country ORDER BY sumIf(value, resource_type = 'ipv4') DESC LIMIT 1000;

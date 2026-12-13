@@ -10,4 +10,4 @@ FROM earthchem_analyses
 WHERE latitude IS NOT NULL
 GROUP BY lat, lon
 ORDER BY analyses DESC
-LIMIT 30;
+LIMIT 1000;

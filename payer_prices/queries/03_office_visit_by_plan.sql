@@ -21,4 +21,4 @@ WHERE (r.file_id, r.item) IN (
   AND (f.source, f.edition) IN (SELECT source, edition FROM latest)
 GROUP BY f.source, f.file_name
 ORDER BY median DESC
-LIMIT 30;
+LIMIT 1000;

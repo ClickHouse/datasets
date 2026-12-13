@@ -15,4 +15,4 @@ WHERE s.type = 'Scripted' AND s.rating IS NOT NULL
 GROUP BY n.kind, n.name, n.country_code
 HAVING rated_scripted_shows >= 30
 ORDER BY avg_rating DESC
-LIMIT 25;
+LIMIT 1000;

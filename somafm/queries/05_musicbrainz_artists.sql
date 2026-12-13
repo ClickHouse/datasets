@@ -19,4 +19,4 @@ INNER JOIN unique_names AS u ON u.name = p.artist
 LEFT JOIN musicbrainz_area AS a ON a.id = u.area
 GROUP BY area
 ORDER BY plays DESC
-LIMIT 20;
+LIMIT 1000;

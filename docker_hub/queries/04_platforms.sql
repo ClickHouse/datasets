@@ -13,4 +13,4 @@ ARRAY JOIN images
 WHERE tag_last_pushed >= now() - INTERVAL 7 DAY
 GROUP BY platform
 ORDER BY platform_images DESC
-LIMIT 30;
+LIMIT 1000;

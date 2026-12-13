@@ -14,4 +14,4 @@ WHERE o.tmpc IS NOT NULL
 GROUP BY o.station
 HAVING observations > 200000
 ORDER BY range_c DESC
-LIMIT 25;
+LIMIT 1000;

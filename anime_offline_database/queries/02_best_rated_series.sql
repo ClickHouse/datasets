@@ -13,4 +13,4 @@ SELECT
 FROM anime_offline_database
 WHERE type = 'TV' AND status = 'FINISHED' AND length(sources) >= 6
 ORDER BY score_arithmetic_geometric_mean DESC
-LIMIT 25;
+LIMIT 1000;

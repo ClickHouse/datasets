@@ -12,4 +12,4 @@ FROM hospital_prices_locations
 WHERE run_date = (SELECT max(run_date) FROM hospital_prices_locations)
 GROUP BY domain
 ORDER BY locations DESC
-LIMIT 25;
+LIMIT 1000;

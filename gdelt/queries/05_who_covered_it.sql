@@ -7,4 +7,4 @@ SELECT m.mention_source_name AS outlet,
 FROM gdelt_mentions AS m
 WHERE m.event_time_date >= now() - INTERVAL 30 DAY AND m.mention_doc_tone IS NOT NULL
 GROUP BY outlet HAVING mentions > 1000
-ORDER BY mentions DESC LIMIT 25;
+ORDER BY mentions DESC LIMIT 1000;

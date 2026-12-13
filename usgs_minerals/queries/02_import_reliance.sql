@@ -15,4 +15,4 @@ FROM (
     ORDER BY year DESC
     LIMIT 1 BY commodity)
 ORDER BY net_import_reliance_pct DESC
-LIMIT 30;
+LIMIT 1000;

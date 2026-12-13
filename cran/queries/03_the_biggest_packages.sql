@@ -20,4 +20,4 @@ INNER JOIN (
     GROUP BY package
 ) AS l ON l.package = p.package
 ORDER BY p.lines DESC
-LIMIT 30;
+LIMIT 1000;

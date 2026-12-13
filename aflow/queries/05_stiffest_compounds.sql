@@ -14,4 +14,4 @@ FROM datasets.aflow_entries FINAL
 WHERE ael_shear_modulus_vrh BETWEEN 1 AND 1200 AND ael_bulk_modulus_vrh BETWEEN 1 AND 1200
   AND ael_poisson_ratio BETWEEN -1 AND 0.5
 ORDER BY ael_shear_modulus_vrh DESC
-LIMIT 20;
+LIMIT 1000;

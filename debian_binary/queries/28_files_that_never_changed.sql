@@ -18,4 +18,4 @@ INNER JOIN
 WHERE member = 'data' AND type = 'file' AND f.size > 1000
 GROUP BY path, sha256
 ORDER BY releases DESC, bytes DESC
-LIMIT 50
+LIMIT 1000

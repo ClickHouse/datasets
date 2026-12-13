@@ -15,4 +15,4 @@ WHERE current_rating IN ('A','B','C','D','E','F','G')
 GROUP BY lat, lon
 HAVING certificates > 300
 ORDER BY pct_a_or_b DESC, certificates DESC
-LIMIT 25;
+LIMIT 1000;

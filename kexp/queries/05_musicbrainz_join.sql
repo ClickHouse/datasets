@@ -15,4 +15,4 @@ INNER JOIN musicbrainz_area AS ar ON ar.id = a.area
 WHERE p.play_type = 'trackplay' AND length(p.artist_ids) > 0
 GROUP BY country
 ORDER BY plays DESC
-LIMIT 25;
+LIMIT 1000;

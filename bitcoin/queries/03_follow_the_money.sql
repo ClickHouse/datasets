@@ -17,4 +17,4 @@ WHERE o.txid IN (SELECT txid FROM bitcoin_inputs WHERE address = a)
   AND o.address != a
 GROUP BY o.address
 ORDER BY btc DESC
-LIMIT 20;
+LIMIT 1000;

@@ -11,4 +11,4 @@ WHERE station IN ('unearthed', 'triplej') AND type = 'primary'
 GROUP BY artist_id
 HAVING first_unearthed > '2014-06-01' AND first_triplej > first_unearthed
 ORDER BY triplej_plays DESC
-LIMIT 30
+LIMIT 1000

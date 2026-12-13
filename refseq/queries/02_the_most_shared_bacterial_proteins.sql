@@ -10,4 +10,4 @@ FROM datasets.refseq_protein
 WHERE startsWith(accession, 'WP_')
 GROUP BY product
 ORDER BY distinct_sequences DESC
-LIMIT 25;
+LIMIT 1000;

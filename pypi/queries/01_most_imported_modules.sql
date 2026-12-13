@@ -27,4 +27,4 @@ FROM
 WHERE module != ''
 GROUP BY module
 ORDER BY projects DESC
-LIMIT 50;
+LIMIT 1000;

@@ -18,4 +18,4 @@ WHERE p.sog > 30 AND p.sog < 60
 GROUP BY mmsi, name
 HAVING fast_reports > 100
 ORDER BY max_knots DESC
-LIMIT 20;
+LIMIT 1000;

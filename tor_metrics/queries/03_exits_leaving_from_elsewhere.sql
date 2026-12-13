@@ -26,4 +26,4 @@ WHERE list_time >= '2026-10-01' AND list_time < '2026-11-01'
 GROUP BY fingerprint, a.nickname, a.or_addresses
 HAVING NOT hasAll(a.or_addresses, seen_leaving_from)
 ORDER BY length(seen_leaving_from) DESC, fingerprint
-LIMIT 50;
+LIMIT 1000;

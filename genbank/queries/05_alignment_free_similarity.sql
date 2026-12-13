@@ -12,4 +12,4 @@ SELECT
 FROM datasets.genbank_records
 WHERE division = 'PHG' AND length BETWEEN 30000 AND 70000
 ORDER BY distance
-LIMIT 20;
+LIMIT 1000;

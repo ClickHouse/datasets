@@ -26,4 +26,4 @@ FROM
 WHERE operator != '' AND NOT match(operator, '[A-Za-z0-9]')
 GROUP BY operator
 ORDER BY packages DESC
-LIMIT 40;
+LIMIT 1000;

@@ -15,4 +15,4 @@ INNER JOIN debian_binary_packages AS p USING (package, version, architecture)
 WHERE f.member = 'control' AND f.path IN ('preinst', 'postinst', 'prerm', 'postrm', 'config')
   AND match(f.content, '\\b(wget|curl)\\b')
 ORDER BY f.package, script
-LIMIT 50;
+LIMIT 1000;

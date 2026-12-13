@@ -23,4 +23,4 @@ FROM
    ORDER BY resort_name ASC, total_snow DESC
    LIMIT 1 BY resort_name, station_id
 )
-ORDER BY total_snow DESC LIMIT 5;
+ORDER BY total_snow DESC LIMIT 1000;

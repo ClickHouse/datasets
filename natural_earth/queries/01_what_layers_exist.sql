@@ -4,4 +4,4 @@ SELECT scale, layer, geometry, features, length(property_keys) AS attributes,
        formatReadableSize(bytes) AS source_size
 FROM natural_earth_layers FINAL
 ORDER BY features DESC
-LIMIT 30;
+LIMIT 1000;

@@ -16,4 +16,4 @@ LEFT JOIN phenocam_cameras AS c ON c.site = i.site
 WHERE NOT i.infrared
 GROUP BY i.site, veg, c.site_description
 ORDER BY years DESC
-LIMIT 20;
+LIMIT 1000;

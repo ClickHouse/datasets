@@ -18,4 +18,4 @@ WHERE c.assembly = 'GRCh38'
   AND c.clinical_significance IN ('Pathogenic', 'Likely pathogenic', 'Pathogenic/Likely pathogenic')
   AND empty(g.filters) AND g.AF > 0.01
 ORDER BY g.AF DESC
-LIMIT 25;
+LIMIT 1000;

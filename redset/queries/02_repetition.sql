@@ -12,4 +12,4 @@ FROM redset_queries
 WHERE feature_fingerprint != ''
 GROUP BY source, instance_id
 HAVING executions > 100000
-ORDER BY repeats_per_shape DESC LIMIT 25;
+ORDER BY repeats_per_shape DESC LIMIT 1000;

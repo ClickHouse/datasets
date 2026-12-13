@@ -13,4 +13,4 @@ SELECT
 FROM tvmaze_shows
 GROUP BY country_code
 ORDER BY shows DESC
-LIMIT 25;
+LIMIT 1000;

@@ -6,4 +6,4 @@ FROM datasets.amcsd_powder_patterns
 WHERE arrayExists((d, i) -> abs(d - 3.343) < 0.01 AND i > 50, d_spacing, intensity)
   AND arrayExists((d, i) -> abs(d - 4.257) < 0.01 AND i > 10, d_spacing, intensity)
 ORDER BY rir DESC NULLS LAST
-LIMIT 10
+LIMIT 1000

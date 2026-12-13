@@ -24,4 +24,4 @@ LEFT JOIN
 ) AS d ON d.descriptor_digest = l.descriptor_digest
 GROUP BY operator
 ORDER BY weight DESC
-LIMIT 30;
+LIMIT 1000;

@@ -13,4 +13,4 @@ FROM datasets.alexandria
 WHERE functional = 'PBE' AND dimensionality = 2
   AND band_gap BETWEEN 1 AND 3 AND e_above_hull < 0.05
 ORDER BY e_above_hull, band_gap DESC
-LIMIT 30;
+LIMIT 1000;

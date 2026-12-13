@@ -10,4 +10,4 @@ FROM rum_archive_resources
 WHERE totalcount > 0 AND initiatortype != ''
 GROUP BY initiatortype
 ORDER BY sum(fetches) DESC
-LIMIT 20;
+LIMIT 1000;

@@ -19,5 +19,5 @@ JOIN gleif_lei AS p ON p.lei = if(r.end_lei = '', m.lei, r.end_lei)
 WHERE m.scheme = 'ISIN'
 GROUP BY ultimate_parent
 ORDER BY isins DESC
-LIMIT 20
+LIMIT 1000
 SETTINGS join_use_nulls = 0;

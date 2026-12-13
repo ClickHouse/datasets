@@ -14,4 +14,4 @@ ARRAY JOIN arrayFilter(p -> p.1 < p.2,
 WHERE length(fields) > 1
 GROUP BY field_a, field_b
 ORDER BY papers DESC
-LIMIT 25;
+LIMIT 1000;

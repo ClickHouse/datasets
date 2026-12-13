@@ -1,5 +1,5 @@
--- When people listen: clicks by hour of the day in UTC for the five countries with the most
--- clicks. The evening peak of each lands at a different UTC hour.
+-- When people listen: clicks by hour of the day in UTC for every country, the most clicks
+-- first. The evening peak of each lands at a different UTC hour.
 WITH
     latest AS
     (
@@ -13,7 +13,7 @@ WITH
         INNER JOIN latest AS s USING stationuuid
         GROUP BY countrycode, hour_utc
     ),
-    top AS (SELECT countrycode FROM by_hour GROUP BY countrycode ORDER BY sum(n) DESC LIMIT 5)
+    top AS (SELECT countrycode FROM by_hour GROUP BY countrycode ORDER BY sum(n) DESC LIMIT 1000)
 SELECT
     countrycode,
     sum(n) AS clicks,

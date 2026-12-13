@@ -14,4 +14,4 @@ SELECT
 FROM open_prices
 WHERE product_code = '3017620422003' AND duplicate_of IS NULL
 ORDER BY date DESC
-LIMIT 50;
+LIMIT 1000;

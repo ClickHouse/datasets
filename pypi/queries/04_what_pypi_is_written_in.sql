@@ -16,4 +16,4 @@ FROM pypi_files
 WHERE skipped = '' AND language != '' AND lines > 0
 GROUP BY language
 ORDER BY sum(lines) DESC
-LIMIT 25;
+LIMIT 1000;

@@ -28,4 +28,4 @@ SELECT spdx,
 FROM hackage_packages
 GROUP BY spdx
 ORDER BY packages DESC
-LIMIT 20;
+LIMIT 1000;

@@ -3,4 +3,4 @@ SELECT identifier, station, show, show_start, round(blocks / 6, 1) AS captioned_
     round(words / (blocks * 10)) AS words_per_minute
 FROM datasets.gdelt_tv_shows
 ORDER BY words DESC
-LIMIT 20;
+LIMIT 1000;

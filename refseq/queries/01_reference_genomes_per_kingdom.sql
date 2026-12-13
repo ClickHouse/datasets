@@ -11,4 +11,4 @@ FROM datasets.refseq_genomic
 WHERE length > 0
 GROUP BY domain, kingdom_or_phylum
 ORDER BY sum(length) DESC
-LIMIT 25;
+LIMIT 1000;

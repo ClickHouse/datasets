@@ -12,4 +12,4 @@ FROM datasets.oqmd
 WHERE NOT is_duplicate
 GROUP BY source
 ORDER BY materials DESC
-LIMIT 20;
+LIMIT 1000;

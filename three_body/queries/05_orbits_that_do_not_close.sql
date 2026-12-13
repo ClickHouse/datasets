@@ -14,4 +14,4 @@ SELECT family, orbit, round(period, 3) AS T, stability,
        return_error, energy_drift, integration_steps
 FROM three_body_orbits
 ORDER BY return_error DESC
-LIMIT 20;
+LIMIT 1000;

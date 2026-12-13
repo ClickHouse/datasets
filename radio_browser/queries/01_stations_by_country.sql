@@ -13,4 +13,4 @@ FROM datasets.radio_browser_stations
 WHERE snapshot_date = (SELECT max(snapshot_date) FROM datasets.radio_browser_stations)
 GROUP BY countrycode
 ORDER BY stations DESC
-LIMIT 30
+LIMIT 1000

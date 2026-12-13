@@ -9,4 +9,4 @@ SELECT
 FROM datasets.thousand_genomes_variants
 WHERE AF > 0.05
 ORDER BY spread DESC
-LIMIT 30;
+LIMIT 1000;

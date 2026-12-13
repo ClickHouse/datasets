@@ -9,4 +9,4 @@ FROM datasets.sra_runs
 WHERE organism = 'gut metagenome' AND host != ''
 GROUP BY host
 ORDER BY runs DESC
-LIMIT 30;
+LIMIT 1000;

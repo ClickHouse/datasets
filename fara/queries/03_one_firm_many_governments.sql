@@ -10,4 +10,4 @@ SELECT
 FROM datasets.fara_foreign_principals
 GROUP BY registration_number
 ORDER BY countries DESC
-LIMIT 15
+LIMIT 1000

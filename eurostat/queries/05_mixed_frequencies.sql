@@ -17,4 +17,4 @@ INNER JOIN eurostat_datasets AS d ON d.code = o.dataset
 GROUP BY o.dataset
 HAVING length(period_types) > 1
 ORDER BY count() DESC
-LIMIT 25;
+LIMIT 1000;

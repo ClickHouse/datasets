@@ -9,4 +9,4 @@ FROM world_bank_wdi_notes AS n
 WHERE n.scope = 'observation'
 GROUP BY n.note
 ORDER BY times DESC
-LIMIT 20;
+LIMIT 1000;

@@ -14,4 +14,4 @@ WHERE material_id != '' AND notEmpty(band_gaps) AND xc_functional_type IN ('GGA'
 GROUP BY material_id
 HAVING gga_entries > 0 AND hybrid_entries > 0 AND gga_gap_ev > 0.1
 ORDER BY gga_entries + hybrid_entries DESC
-LIMIT 30;
+LIMIT 1000;
