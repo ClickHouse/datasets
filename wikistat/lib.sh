@@ -283,25 +283,42 @@ pc_month() {
     # Every other loader here reads local files through `ch_insert_local` for this reason.
     local insert_args=(--max_threads "${PC_THREADS:-8}" --input_format_allow_errors_ratio 0.001)
     CH_INSERT_ARGS=(--max_insert_threads "${PC_THREADS:-8}")
-    # Retried, from the files already on disk. The writer's memory is shared with every other
-    # loader, and on 2026-12-09 2011-04's insert hit the 148 GiB limit after four and a half
-    # hours of downloading - and the month was thrown away, files and all, to be fetched again
-    # on the next run. A partial insert is cleared by recreating the staging table.
-    local load_try
-    for load_try in 1 2 3; do
-        if ch_insert_local "$staged" "$(pc_select "file('$dir/pagecounts-*.gz', LineAsString)")" \
-                           "${insert_args[@]}"; then
-            break
-        fi
-        if [ "$load_try" = 3 ]; then
-            ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
-            rm -rf "$dir" "$list" "$todo"; warn "$ym: the load failed three times"; return 1
-        fi
-        warn "$ym: the load failed (attempt $load_try of 3); retrying in 5 minutes from the same files"
-        sleep 300
-        staged="$(create_staging wikistat_pagecounts_old "pc_stage_${ym/-/_}")" || {
-            rm -rf "$dir" "$list" "$todo"; warn "$ym: could not recreate the staging table"; return 1; }
+    # In batches of PC_BATCH files (a day), each retried on its own. The writer's memory is
+    # shared with every other loader and sits near its limit; whatever asks for memory during a
+    # spike fails, however little it uses. A whole month went in as one three-hour insert, and
+    # 2011-04 lost that lottery four times out of four (2026-12-09..11) at ~280 MiB of its own.
+    # A batch takes minutes, so a spike now costs one batch and a five-minute wait.
+    #
+    # Each batch goes into a table of its own, so a failed one is cleared by recreating that
+    # table; a finished one is moved into the month's staging table (append_from_staging, one
+    # MOVE PARTITION). The month still reaches wikistat_pagecounts_old in one atomic move below.
+    local batch_dir b load_try nb=0 f
+    b="${staged}_batch"
+    while :; do
+        batch_dir="$dir/batch"
+        rm -rf "$batch_dir"; mkdir -p "$batch_dir"
+        for f in $(find "$dir" -maxdepth 1 -name 'pagecounts-*.gz' -type f | sort | head -n "${PC_BATCH:-24}"); do
+            mv "$f" "$batch_dir/"
+        done
+        [ -n "$(ls -A "$batch_dir")" ] || break
+        nb=$((nb + 1))
+        for load_try in 1 2 3 4 5; do
+            create_staging wikistat_pagecounts_old "$b" > /dev/null \
+                && ch_insert_local "$b" "$(pc_select "file('$batch_dir/pagecounts-*.gz', LineAsString)")" \
+                                   "${insert_args[@]}" \
+                && append_from_staging "$staged" "$b" \
+                && break
+            if [ "$load_try" = 5 ]; then
+                ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$b\` $DROP_LIMITS" || true
+                ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS" || true
+                rm -rf "$dir" "$list" "$todo"; warn "$ym: batch $nb failed five times; nothing loaded"; return 1
+            fi
+            warn "$ym: batch $nb failed (attempt $load_try of 5); retrying in 5 minutes"
+            sleep 300
+        done
+        rm -rf "$batch_dir"
     done
+    log "$ym: $nb batch(es) staged"
     rows="$(ch_query "SELECT count() FROM \`$DB\`.\`$staged\`")"
     if [ "${rows:-0}" -eq 0 ]; then
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\`"
