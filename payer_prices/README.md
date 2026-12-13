@@ -76,6 +76,15 @@ HCSC's files are about 0.6 TB a month gzipped, Aetna's 14 TB, UnitedHealthcare's
 here costs about 7.6 bytes compressed (measured on Cigna's 480 million). The large insurers need
 a fleet of machines and are the next phase.
 
+Some links in the insurers' own indexes go nowhere: a file that answers 403, 404 or 410, or one on
+a host that does not exist (Centene's 2026-12 index points a QualChoice file at `test.com`). Such a
+file has a `payer_prices_rate_files` row with no prices and the reason in `error`, and is not
+retried:
+
+```sql
+SELECT source, edition, file_key, error FROM payer_prices_rate_files WHERE error != ''
+```
+
 The files are read by `tic2tsv.c`, a streaming parser in C compiled on first use: no file is held
 whole, a 1.75 GB download that is 41 GB of JSON loads in about six minutes, and it keeps what the
 CMS schema does not name in `extra` rather than dropping it.

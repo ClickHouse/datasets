@@ -324,6 +324,24 @@ open(sys.argv[1], "w").write(f"{h.hexdigest()} {n}\n")' "$dir/digest" \
         dead="HTTP $http: the index points to a file the server does not have"
         pp_rate_undo "$fid"
     fi
+    # Likewise a link to a host that does not exist, which DNS answers definitively: Centene's
+    # 2026-12 index lists a QualChoice file at https://test.com/..., a placeholder - test.com has
+    # no address. curl says 6 for that and for a resolver that is down, so ask the resolver: no
+    # such name or no address is the link's fault; a temporary failure is ours to retry.
+    if [ -z "$dead" ] && [ "${st[0]}" = 6 ]; then
+        local host
+        host="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname or "")' "$url")"
+        if [ -n "$host" ] && python3 -I -c '
+import socket, sys
+try:
+    socket.getaddrinfo(sys.argv[1], 443)
+except socket.gaierror as e:
+    sys.exit(0 if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)) else 1)
+sys.exit(1)' "$host"; then
+            dead="host $host does not resolve: the index points to a server that does not exist"
+            pp_rate_undo "$fid"
+        fi
+    fi
     # curl, the digest or gzip failing is a download that did not complete: ours to retry.
     if [ -z "$dead" ] && { [ "${st[0]}" != 0 ] || [ "${st[1]}" != 0 ] || { [ "${st[2]}" != 0 ] && [ "${st[3]}" != 3 ]; }; }; then
         warn "$key: the stream broke (curl ${st[0]}, digest ${st[1]}, gzip ${st[2]}, tic2tsv ${st[3]}): $(tail -c 300 "$dir/parse.err" | tr "\n" " ") $(cat "$dir"/*.err 2>/dev/null | grep -o "Code: [0-9]*[^(]*" | head -n 1); will retry next run"
@@ -374,7 +392,7 @@ print(json.dumps(row))' "$dir/summary.json" "$source" "$edition" "$key" "$fid" "
         > "$dir/ledger.json"
     ch --query "INSERT INTO \`$DB\`.payer_prices_rate_files FORMAT JSONEachRow" < "$dir/ledger.json" \
         || { warn "$key: could not write the ledger row"; rm -rf "$dir"; return 1; }
-    log "$key: $(python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["items"], "items,", m["prices"], "prices,", m["provider_groups"], "provider groups,", round(m["json_bytes"]/1e9, 2), "GB of JSON", ("- " + m["error"]) if m["error"] else "")' "$dir/summary.json") in $((t1 - t0)) s"
+    log "$key: $(python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["items"], "items,", m["prices"], "prices,", m["provider_groups"], "provider groups,", round(m["json_bytes"]/1e9, 2), "GB of JSON", ("- " + (sys.argv[2] or m["error"])) if (sys.argv[2] or m["error"]) else "")' "$dir/summary.json" "$dead") in $((t1 - t0)) s"
     rm -rf "$dir"
 }
 
