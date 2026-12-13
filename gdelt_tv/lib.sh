@@ -182,7 +182,7 @@ gdelt_tv_prepare() {
 # file can be accepted with GDELT_TV_ACCEPT_MISSING (see populate/run.sh), which records the day
 # with files_loaded < files_listed so that the monitor still shows it.
 gdelt_tv_load_day() {
-    local day="$1" dir code listed got fails bad rows parts dup shows bytes qid token missing
+    local day="$1" dir code listed got fails bad rows parts dup shows bytes qid token missing fixed present=0
     [ ! -e "$(gdelt_tv_blocked_marker)" ] && [ ! -e "$WORK_DIR/stop" ] || return 1
     dir="$WORK_DIR/day-$day"; rm -rf "$dir"; mkdir -p "$dir/files"
 
@@ -230,6 +230,10 @@ gdelt_tv_load_day() {
         fi
         warn "$day: accepting $missing missing files (404 at the source) by request"
     fi
+    # Before the size, so that compressed_bytes is what was inserted; a rewritten file is a few
+    # bytes off the published one, which the log line says.
+    fixed="$(gdelt_tv_normalise_files "$dir")" \
+        || { gdelt_tv_count_failure "$day"; rm -rf "$dir"; return 1; }
     bytes="$(du -sb "$dir/files" | cut -f1)"
 
     # The source count, from the same files the insert reads. This is the number the ledger
@@ -261,7 +265,12 @@ gdelt_tv_load_day() {
                      WHERE query_id = '$qid' AND type = 'QueryFinish' ORDER BY event_time DESC LIMIT 1")"
     [ "${parts:-0}" -le 1 ] || gdelt_tv_fatal "$day: the insert made $parts parts - the day was split into several blocks; check GDELT_TV_INSERT_ARGS before going on"
     if [ "${parts:-0}" = 0 ] && [ "${dup:-0}" = 0 ]; then
-        gdelt_tv_fatal "$day: the insert made no part and reported no duplicate - nothing explains where $rows rows went"
+        # The server does not always say it dropped a duplicate: on 2026-12-01 the repeat of
+        # 20090606, whose n-grams an earlier run had committed before dying ahead of the ledger
+        # write, left neither a part_log entry nor DuplicatedInsertedBlocks. Ask the table instead.
+        gdelt_tv_day_in_table "$day" "$dir" \
+            || gdelt_tv_fatal "$day: the insert made no part, reported no duplicate, and the table does not hold the day - nothing explains where $rows rows went"
+        present=1
     fi
 
     CH_INSERT_ARGS=(--insert_deduplicate 1 --insert_deduplication_token "gdelt_tv:shows:$day${GDELT_TV_TOKEN_SUFFIX:-}")
@@ -276,7 +285,58 @@ gdelt_tv_load_day() {
               VALUES (toDate('$day'), $listed, $got, $shows, $bytes, $rows)" >/dev/null
     : > "$WORK_DIR/consecutive_failures"
     rm -rf "$dir"
-    log "$day: $got/$listed files, $shows programmes, $(printf "%'d" "$rows") rows$([ "${parts:-0}" = 0 ] && echo ' (already in the table; the token kept them from doubling)')"
+    log "$day: $got/$listed files, $shows programmes, $(printf "%'d" "$rows") rows$([ "${parts:-0}" = 0 ] && echo ' (already in the table; the token kept them from doubling)')$([ "$present" = 1 ] && echo ', confirmed by reading the table')$([ "${fixed:-0}" -gt 0 ] && echo ", $fixed file(s) with a trailing empty field repaired")"
+}
+
+# gdelt_tv_day_in_table <YYYYMMDD> <day dir> - true when gdelt_tv_ngrams holds exactly the day's rows
+# of its most frequent 1-gram. The programmes of one inventory are those whose show_start falls on
+# that UTC day, and (n, ngram) leads the sort key, so this reads a narrow range rather than the
+# table. The n-gram travels as hex so that no quoting can change it.
+gdelt_tv_day_in_table() {
+    local day="$1" dir="$2" probe hex expected actual
+    probe="$(ch_local --query "
+        SELECT hex(c4), count() FROM file('$dir/files/*.1gram.v2.txt.gz', TSVRaw, '$GDELT_TV_STRUCTURE')
+        GROUP BY c4 ORDER BY count() DESC, c4 LIMIT 1 FORMAT TSVRaw")" || return 1
+    IFS=$'\t' read -r hex expected <<<"$probe"
+    [ -n "$hex" ] && [ "${expected:-0}" -gt 0 ] || return 1
+    actual="$(ch_query "SELECT count() FROM \`$DB\`.gdelt_tv_ngrams
+        WHERE n = 1 AND ngram = unhex('$hex')
+          AND time >= toDateTime('$day', 'UTC') - INTERVAL 1 HOUR AND time < toDateTime('$day', 'UTC') + INTERVAL 3 DAY
+          AND toDate(time - toIntervalSecond(show_offset)) = toDate('$day')")" || return 1
+    log "$day: the table holds $actual of the $expected rows of the day's most frequent 1-gram"
+    [ "$actual" = "$expected" ]
+}
+
+# gdelt_tv_normalise_files <day dir> - prints how many files it rewrote.
+#
+# Some files end every line with one extra tab: a seventh, empty field after the show name. Found
+# 2026-12-07 in 22 files of BBCNEWS and RT between 2014 and 2020 (BBCNEWS_20190908_210000_BBC_News
+# 1-gram and 2-gram among them), always the whole file, and TSVRaw over six columns rejects the day
+# with "Tab found where line feed is expected". Such a file is rewritten without that one trailing
+# tab per line, which leaves its six fields exactly as published (an empty show stays empty: the
+# line "...\t5\t\t" becomes "...\t5\t").
+#
+# Only that shape is repaired, and only when it covers every line of the file. Any other line that
+# is not six fields - a mix inside one file, eight fields, a non-empty seventh - is a format this
+# loader does not know, and stops the load (see gdelt_tv_fatal).
+gdelt_tv_normalise_files() {
+    local dir="$1" shapes f fixed=0 other
+    shapes="$(ch_local --query "
+        SELECT _file, count() AS lines, countIf(fields = 6) AS six,
+               countIf(fields = 7 AND endsWith(line, '\t')) AS seven_empty
+        FROM (SELECT _file, line, length(splitByChar('\t', line)) AS fields
+              FROM file('$dir/files/*.gz', LineAsString))
+        GROUP BY _file HAVING six != lines
+        FORMAT TSVRaw")" || { warn "could not check the shape of the files in $dir"; return 1; }
+    [ -n "$shapes" ] || { echo 0; return 0; }
+    other="$(awk -F'\t' '$4 != $2' <<<"$shapes")"
+    [ -z "$other" ] || gdelt_tv_fatal "$(basename "$dir"): files with lines that are neither six fields nor six plus an empty seventh (file, lines, six, seven-empty): $(head -3 <<<"$other" | tr '\t\n' ' ;')"
+    while IFS=$'\t' read -r f _; do
+        zcat "$dir/files/$f" | sed 's/\t$//' | gzip -1 > "$dir/files/$f.tmp" && mv "$dir/files/$f.tmp" "$dir/files/$f" \
+            || gdelt_tv_fatal "$(basename "$dir"): could not rewrite $f"
+        fixed=$((fixed + 1))
+    done <<<"$shapes"
+    echo "$fixed"
 }
 
 # gdelt_tv_check_files <day dir> - writes missing.txt: listed files that are absent or not a
