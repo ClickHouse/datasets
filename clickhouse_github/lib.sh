@@ -36,23 +36,39 @@ chg_python() { python3 "$DATASET_DIR/collect.py" "$@"; }
 # Inserts every finished spool file. A file that fails stays for the next round; failing for an
 # hour it is set aside as .bad, where the monitor sees it. Returns 1 if any failed.
 chg_insert_ready() {
-    local f table rc=0
-    for f in "$CHG_SPOOL"/*.ready; do
-        [ -e "$f" ] || continue
-        table="$(basename "$f")"; table="${table%%.*}"
-        if ch --input_format_skip_unknown_fields 0 --date_time_input_format best_effort \
-              --query "INSERT INTO $T.clickhouse_github_$table FORMAT JSONEachRow" <"$f"; then
-            rm -f "$f"
-        elif [ -n "$(find "$f" -mmin +60)" ]; then
-            mv "$f" "${f%.ready}.bad"
-            warn "could not insert $(basename "$f") for an hour; set aside as .bad"
-            rc=1
-        else
-            warn "could not insert $(basename "$f"); keeping it for the next round"
-            rc=1
+    # One INSERT per table per round, of up to 500 files concatenated (JSONEachRow): one INSERT per
+    # file takes ~2 s on the busy writer, slower than the collector writes during a backfill
+    # (2026-12-13: 8,000 files behind). A batch that fails is retried file by file, so one bad
+    # file does not hold back the rest.
+    local table rc=0 f
+    local -a files
+    for table in $(ls "$CHG_SPOOL" 2>/dev/null | sed -n 's/^\([a-z_]*\)\..*\.ready$/\1/p' | sort -u); do
+        mapfile -t files < <(ls "$CHG_SPOOL"/"$table".*.ready 2>/dev/null | head -n 500)
+        [ ${#files[@]} -gt 0 ] || continue
+        if [ ${#files[@]} -gt 1 ] && cat "${files[@]}" | chg_insert_file "$table"; then
+            rm -f "${files[@]}" "${files[@]/%/.failed}"
+            continue
         fi
+        for f in "${files[@]}"; do
+            chg_insert_file "$table" <"$f" && { rm -f "$f" "$f.failed"; continue; }
+            rc=1
+            # an hour from the first failure, not from the file's age: behind a backlog every
+            # file is old, and one transient error (the writer's memory limit) would set it aside
+            [ -e "$f.failed" ] || touch "$f.failed"
+            if [ -n "$(find "$f.failed" -mmin +60)" ]; then
+                mv "$f" "${f%.ready}.bad"; rm -f "$f.failed"
+                warn "could not insert $(basename "$f") for an hour; set aside as .bad"
+            else
+                warn "could not insert $(basename "$f"); keeping it for the next round"
+            fi
+        done
     done
     return $rc
+}
+
+chg_insert_file() {
+    ch --input_format_skip_unknown_fields 0 --date_time_input_format best_effort \
+        --query "INSERT INTO $T.clickhouse_github_$1 FORMAT JSONEachRow"
 }
 
 # chg_collect <collect.py args...>
