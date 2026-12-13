@@ -340,7 +340,9 @@ CONNECTIONS = {
     ("Repository", "issues"): ("orderBy: {field: UPDATED_AT, direction: DESC}", "nodes { ...F_Issue }", 50, 1),
     ("Repository", "pullRequests"): ("orderBy: {field: UPDATED_AT, direction: DESC}", "nodes { ...F_PullRequest }", 50, 1),
     ("Repository", "discussions"): ("orderBy: {field: UPDATED_AT, direction: DESC}", "nodes { ...F_Discussion }", 50, 1),
-    ("Repository", "releases"): ("orderBy: {field: CREATED_AT, direction: DESC}", "nodes { ...F_Release }", 50, 2),
+    # 10: each release carries up to 50 assets inline; at 20 per page ClickHouse/ClickHouse answers
+    # thousands of RESOURCE_LIMITS_EXCEEDED errors (2026-12-13), at 10 none
+    ("Repository", "releases"): ("orderBy: {field: CREATED_AT, direction: DESC}", "nodes { ...F_Release }", 10, 2),
     ("Repository", "labels"): ("", "nodes { ...F_Label }", 100, 10),
     ("Repository", "milestones"): ("", "nodes { ...F_Milestone }", 100, 10),
     ("Repository", "commitComments"): ("", "nodes { ...F_CommitComment }", 100, 2),
