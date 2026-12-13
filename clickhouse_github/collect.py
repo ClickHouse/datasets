@@ -679,7 +679,7 @@ class Collector:
         return {"id": n["id"], "repo": n.get("nameWithOwner", ""), "description": n.get("description") or "",
                 "created_at": n.get("createdAt"), "updated_at": n.get("updatedAt"), "pushed_at": n.get("pushedAt"),
                 "is_archived": n.get("isArchived") or False, "is_fork": n.get("isFork") or False,
-                "stars": (n.get("stargazers") or {}).get("totalCount") or 0,
+                "stars": n.get("stargazerCount") or 0,
                 "forks": n.get("forkCount") or 0, "watchers": (n.get("watchers") or {}).get("totalCount") or 0,
                 "default_branch": (n.get("defaultBranchRef") or {}).get("name", ""),
                 "homepage": n.get("homepageUrl") or "", "license": (n.get("licenseInfo") or {}).get("name", ""),
@@ -973,6 +973,8 @@ def list_repos(col):
             log(f"errors listing repositories: {json.dumps(errors)[:300]}")
         org = data["organization"]
         for n in org["c"]["nodes"]:
+            if not n:  # a whole repository nulled by a FORBIDDEN field
+                continue
             col.collect_users(n)
             col.emit("repos", col.repo_row(n))
             repos.append(n)
@@ -1029,13 +1031,22 @@ def small_lists(col, repo, since):
                  for c in ("releases", "labels", "milestones", "commitComments")])
         col.state.set(key, time.time())
     for conn, field in (("stargazers", "starredAt"), ("forks", "createdAt")):
+        if col.state.get(f"forbidden:{conn}", 0):
+            continue
         cursor = None
         while True:
             t = Task(repo["id"], "Repository", conn, cursor, ctx)
             data, errors = col.gh.graphql(f"query {{ n0: node(id: {json.dumps(repo['id'])}) {{ {t.selection()} }} }}")
             c = (data.get("n0") or {}).get("c")
             if not c:
-                log(f"{repo['nameWithOwner']} {conn}: {json.dumps(errors)[:300]}")
+                # An App installation token may not list stargazers at all (FORBIDDEN): the
+                # `star` webhook records them instead, so say it once and stop asking.
+                if any(e.get("type") == "FORBIDDEN" for e in errors or []):
+                    if not col.state.get(f"forbidden:{conn}", 0):
+                        log(f"{conn}: FORBIDDEN to this token, skipped from now on (webhooks record them)")
+                    col.state.set(f"forbidden:{conn}", 1)
+                else:
+                    log(f"{repo['nameWithOwner']} {conn}: {json.dumps(errors)[:300]}")
                 break
             items = c.get("edges") if conn == "stargazers" else c.get("nodes")
             fresh = [x for x in items or [] if not since or (x.get(field) or "") >= since]

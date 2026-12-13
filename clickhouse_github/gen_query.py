@@ -115,17 +115,12 @@ INLINE = {
         "releaseAssets(first: 50) { totalCount pageInfo { hasNextPage endCursor } nodes { ...F_ReleaseAsset } }",
     ("Repository", "repositoryTopics"): "repositoryTopics(first: 20) { nodes { topic { name } } }",
     ("Repository", "languages"): "languages(first: 20) { totalSize edges { size node { name } } }",
-    # counts only, for the UI's "1.2k stars" - the stargazers themselves are paginated
-    ("Repository", "stargazers"): "stargazers { totalCount }",
     ("Repository", "watchers"): "watchers { totalCount }",
     ("User", "followers"): "followers { totalCount }",
     ("User", "following"): "following { totalCount }",
     ("User", "repositories"): "repositories(privacy: PUBLIC) { totalCount }",
-    ("Organization", "membersWithRole"): "membersWithRole { totalCount }",
     ("User", "status"): "status { emoji message indicatesLimitedAvailability createdAt updatedAt }",
     ("User", "socialAccounts"): "socialAccounts(first: 10) { nodes { provider displayName url } }",
-    # the organizations themselves need read:org; the count does not
-    ("User", "organizations"): "organizations { totalCount }",
     ("PullRequestReview", "comments"): "comments { totalCount }",
     ("PullRequestReviewThread", "comments"):
         "comments(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { id } }",
