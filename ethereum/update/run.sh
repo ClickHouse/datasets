@@ -13,7 +13,7 @@ dataset_init
 source "$DATASET_DIR/lib.sh"
 
 if [ "${1:-}" = "--unit" ]; then
-    awsbc_load_unit "$2"
+    awsbc_unit "$2"
     exit $?
 fi
 

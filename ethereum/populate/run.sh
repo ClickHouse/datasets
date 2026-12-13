@@ -21,7 +21,7 @@ source "$DATASET_DIR/lib.sh"
 
 # One unit, run by the parent through xargs.
 if [ "${1:-}" = "--unit" ]; then
-    awsbc_load_unit "$2"
+    awsbc_unit "$2"
     exit $?
 fi
 
