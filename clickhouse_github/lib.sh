@@ -145,42 +145,64 @@ chg_webhooks_s3() {
 # Objects are keyed deliveries/YYYY/MM/DD/HH/<received ms>-<delivery>.json by the Worker, so an
 # hour is one glob. Re-reading an hour is harmless: the table and the events are keyed on the
 # delivery id.
+# The earliest object key in the bucket (keys sort by receive time), from one LIST request,
+# so the first run need not read every delivery to find where to start.
+chg_webhooks_first_key() {
+    curl -sf --max-time 60 --aws-sigv4 "aws:amz:auto:s3" \
+        -u "${CLICKHOUSE_GITHUB_WEBHOOKS_KEY_ID:-${R2_ACCESS_KEY_ID:-}}:${CLICKHOUSE_GITHUB_WEBHOOKS_SECRET:-${R2_SECRET_ACCESS_KEY:-}}" \
+        "${CLICKHOUSE_GITHUB_WEBHOOKS_URL%/}?list-type=2&prefix=deliveries/&max-keys=1" \
+        | grep -o '<Key>[^<]*</Key>' | sed -E 's#</?Key>##g'
+}
+
 chg_ingest_webhooks() {
     if [ -z "${CLICKHOUSE_GITHUB_WEBHOOKS_URL:-}" ]; then
         log "CLICKHOUSE_GITHUB_WEBHOOKS_URL is not set; no webhooks to ingest"
         return 0
     fi
-    # hours as epoch seconds: `date -d "<ISO> - 1 hour"` can read the "- 1" as a time zone
-    local done_through hour now_hour first from
-    now_hour=$(( $(date -u +%s) / 3600 * 3600 ))
-    done_through="$(state_get webhooks_through "")"
-    if [ -z "$done_through" ]; then
-        # the first run: everything the bucket has, which is at most since the Worker went live
-        first="$(ch_query "SELECT toUnixTimestamp(toStartOfHour(min(parseDateTime64BestEffort(JSONExtractString(json, 'received_at'), 3))))
-                           FROM $(chg_webhooks_s3 'deliveries/*/*/*/*/*.json') SETTINGS s3_throw_on_zero_files_match = 0")"
-        [ -n "$first" ] && [ "$first" != 0 ] || { log "no webhook deliveries yet"; return 0; }
-        done_through="$first"
+    # Watermark: the receive time in ms that every earlier delivery has been read up to. Object
+    # names start with that time, so `_file >= '<ms>'` skips reading the rest of the hour - at
+    # ~1 M deliveries a day, re-reading whole hours every pass would be ~20 M GETs a day.
+    # Hours as epoch seconds: `date -d "<ISO> - 1 hour"` can read the "- 1" as a time zone.
+    local through_ms start_ms from_ms hour now_hour key
+    start_ms=$(( $(date -u +%s) * 1000 ))
+    now_hour=$(( start_ms / 1000 / 3600 * 3600 ))
+    through_ms="$(state_get webhooks_through_ms "")"
+    if [ -z "$through_ms" ]; then
+        key="$(chg_webhooks_first_key)" || { log "cannot list the webhook bucket"; return 1; }
+        [ -n "$key" ] || { log "no webhook deliveries yet"; return 0; }
+        through_ms="$(basename "$key" | cut -d- -f1)"
+        [[ "$through_ms" =~ ^[0-9]{13}$ ]] || { log "unexpected object key: $key"; return 1; }
     fi
-    hour=$(( done_through - 3600 ))
-    from=$hour
+    # the Worker names an object when the request arrives and writes it a moment later
+    from_ms=$(( through_ms - 3 * 60 * 1000 ))
+    hour=$(( from_ms / 1000 / 3600 * 3600 ))
     while [ "$hour" -le "$now_hour" ]; do
-        ch_query "
-            INSERT INTO $T.clickhouse_github_webhooks
-            SELECT JSONExtractString(json, 'delivery_id'), JSONExtractString(json, 'event'), JSONExtractString(json, 'action'),
-                   parseDateTime64BestEffort(JSONExtractString(json, 'received_at'), 3),
-                   JSONExtractString(json, 'repo'), JSONExtractUInt(json, 'number'), JSONExtractString(json, 'sender'),
-                   JSONExtractUInt(json, 'hook_id'), JSONExtractUInt(json, 'installation_id'),
-                   JSONExtractString(json, 'payload')
+        # Read by clickhouse-local: on the busy writer the s3() function managed
+        # ~14 objects a second (GitHub sends ~13), clickhouse-local ~800.
+        # Staged in a file: an hour with nothing new gives no output, and an INSERT of nothing fails.
+        ch_local --query "
+            SELECT JSONExtractString(json, 'delivery_id') AS delivery_id, JSONExtractString(json, 'event') AS event,
+                   JSONExtractString(json, 'action') AS action,
+                   parseDateTime64BestEffort(JSONExtractString(json, 'received_at'), 3, 'UTC') AS received_at,
+                   JSONExtractString(json, 'repo') AS repo, toUInt32(JSONExtractUInt(json, 'number')) AS number,
+                   JSONExtractString(json, 'sender') AS sender,
+                   JSONExtractUInt(json, 'hook_id') AS hook_id, JSONExtractUInt(json, 'installation_id') AS installation_id,
+                   JSONExtractString(json, 'payload') AS payload
             FROM $(chg_webhooks_s3 "deliveries/$(date -u -d "@$hour" +%Y/%m/%d/%H)/*.json")
-            SETTINGS s3_throw_on_zero_files_match = 0" || return 1
+            WHERE _file >= '$from_ms'
+            SETTINGS s3_throw_on_zero_files_match = 0
+            FORMAT Native" > "$WORK_DIR/webhooks.native" || return 1
+        if [ -s "$WORK_DIR/webhooks.native" ]; then
+            ch --query "INSERT INTO $T.clickhouse_github_webhooks FORMAT Native" < "$WORK_DIR/webhooks.native" || return 1
+        fi
+        rm -f "$WORK_DIR/webhooks.native"
         hour=$(( hour + 3600 ))
     done
     # events and refetch list for everything received in the window
     ch_query "SELECT delivery_id, event, action, received_at, repo, number, payload
               FROM $T.clickhouse_github_webhooks FINAL
-              WHERE received_at >= toDateTime64($from, 3) FORMAT JSONEachRow" \
+              WHERE received_at >= fromUnixTimestamp64Milli($from_ms) FORMAT JSONEachRow" \
         | CHG_DIRTY="$WORK_DIR/dirty.tsv" chg_python webhooks || return 1
     chg_insert_ready || return 1
-    # the hour that ended more than 15 minutes ago is done; the Worker writes as it receives
-    state_set webhooks_through $(( ($(date -u +%s) - 75 * 60) / 3600 * 3600 ))
+    state_set webhooks_through_ms "$start_ms"
 }
