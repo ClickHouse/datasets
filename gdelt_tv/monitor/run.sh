@@ -14,8 +14,14 @@ assert_min_rows gdelt_tv_shows 1
 assert_query "every day GDELT published is loaded (5,605 days, 2009-06-04 to 2024-10-10)" "
     SELECT count() >= 5605 AND min(day) = '2009-06-04' AND max(day) >= '2024-10-10'
     FROM $T.gdelt_tv_days FINAL"
-assert_query "every file GDELT listed is loaded (9,244,233)" "
-    SELECT sum(files_loaded) >= 9244233 FROM $T.gdelt_tv_days FINAL"
+# Days loaded with GDELT_TV_ACCEPT_MISSING: files the inventory lists that are 404 at the source,
+# recorded short on purpose. 'day:missing'; anything short and not here is a failure.
+#   20230619: CNNW_20230619_160000_Inside_Politics_With_Dana_Bash.5gram, RT_20230619_133000_Interview.5gram
+GDELT_TV_ACCEPTED_SHORT="20230619:2"
+accepted_short_sql="[$(tr ',' '\n' <<<"$GDELT_TV_ACCEPTED_SHORT" | sed -E "s/^([0-9]{4})([0-9]{2})([0-9]{2}):([0-9]+)$/(toDate('\1-\2-\3'), \4)/" | paste -sd,)]"
+accepted_missing=$(( $(tr ',' '\n' <<<"$GDELT_TV_ACCEPTED_SHORT" | cut -d: -f2 | paste -sd+) ))
+assert_query "every file GDELT listed is loaded (9,244,233, less $accepted_missing accepted 404s)" "
+    SELECT sum(files_loaded) >= 9244233 - $accepted_missing FROM $T.gdelt_tv_days FINAL"
 # And the inventories themselves, again, for the newest day and two others at random: a day that
 # GDELT has since added files to is a day whose ledger row no longer matches the source.
 for d in $(ch_query "SELECT formatDateTime(day, '%Y%m%d') FROM (SELECT day FROM $T.gdelt_tv_days FINAL ORDER BY day DESC LIMIT 1
@@ -31,8 +37,9 @@ for d in $(ch_query "SELECT formatDateTime(day, '%Y%m%d') FROM (SELECT day FROM 
     rm -f "$tmp"
 done
 
-assert_query "every loaded day has every file its inventory lists" "
-    SELECT countIf(files_loaded != files_listed) = 0 FROM $T.gdelt_tv_days FINAL"
+assert_query "every loaded day has every file its inventory lists, bar the accepted 404s" "
+    SELECT countIf(files_loaded != files_listed AND (day, toUInt32(files_listed - files_loaded)) NOT IN $accepted_short_sql) = 0
+    FROM $T.gdelt_tv_days FINAL"
 assert_query "a day is loaded once" "
     SELECT count() = uniqExact(day) FROM $T.gdelt_tv_days FINAL"
 # No year inside the archive's span is thin. 2010 has the three days GDELT never published.
