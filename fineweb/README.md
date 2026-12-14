@@ -21,7 +21,8 @@ trafilatura, filtered for language and quality, and MinHash-deduplicated within 
 ## Notes
 
 - **The sort key is `(domain, url)`**, so everything about one website is one range of the table.
-  `domain` is the URL's host without a leading `www.`.
+  `domain` is the URL's host without a leading `www.`. It is empty for 70 pages whose URLs have
+  more than two slashes after the scheme (`https:////collectiony.com/`), as Common Crawl recorded them.
 - **A page appears once per snapshot that kept it.** FineWeb deduplicated within each crawl, never
   across crawls, so `count()` over a domain counts fetches, not distinct URLs.
 - **Not loaded:** the `sample-10BT`, `sample-100BT` and `sample-350BT` configurations, which are
