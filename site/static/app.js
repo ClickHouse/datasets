@@ -734,9 +734,20 @@ class Runner {
       const response = await fetch(this.url(plain, own),
                                    { method: 'POST', body: this.sql, signal: ctl.signal });
 
-      /* A query that fails before producing output has a plain-text body and a non-200 status. */
+      /* A query that fails before producing output has a non-200 status. Its body is plain text,
+         except for a query read through framing: the server keeps to the framing for the error
+         too, so the body is an event stream with the message in an `exception` event, after a
+         `profile_events` one. Shown as text, the reader got the whole stream instead of the
+         message. `readFramed` takes the message out and renders it; a stream with no exception
+         event in it falls back to whatever payload it did carry. */
       if (!response.ok) {
-        el.renderError(await response.text());
+        if (/event-stream/i.test(response.headers.get('Content-Type') || '')) {
+          const bytes = await this.readFramed(response, el);
+          if (bytes === null) return;                     // rendered and ended there
+          el.renderError(new TextDecoder().decode(bytes).trim() || 'HTTP ' + response.status);
+        } else {
+          el.renderError(await response.text());
+        }
         this.ended(false);
         return;
       }
