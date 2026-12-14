@@ -140,12 +140,10 @@ publish_incrementally() {
     local local_db canon published changed gone n_new n_changed n_gone
 
     log "rendering the canonical form of ${#datasets[@]} datasets locally"
-    local_db="$work/canon"
     { printf "CREATE DATABASE \`%s\` UUID '%s' ENGINE = Atomic;\n" "$DB" "$db_uuid"
       tail -n +2 "$work/publish.sql"; } > "$work/canon.sql"
-    clickhouse local --path "$local_db" --multiquery < "$work/canon.sql" \
+    canon="$(python3 "$LIB_DIR/publish-canon.py" "$work/canon.sql" "$work/canon")" \
         || die "the definitions do not load even locally; not touching the bucket"
-    canon="$local_db/$db_dir"
     [ -d "$canon" ] || die "no canonical definitions were produced"
 
     log "reading what is published"
@@ -193,10 +191,16 @@ publish_incrementally() {
           "$work" "$work" "$work" "$work"; } > "$work/disks.yaml"
     mkdir -p "$work/dsk/workload" "$work/dsk/files" "$work/dsk/tmp" "$work/dsk/retired"
 
-    while read -r name; do
-        [ -n "$name" ] || continue
-        $disks "write /$db_dir/$name" < "$canon/$name" || die "could not write $name"
-    done < "$work/write.txt"
+    # In parallel: about a second an object one at a time (1,126 took 17 minutes on 2026-12-13).
+    # Writing a file into an existing directory leaves the path map alone, so concurrent writers
+    # do not race; creating the directory does change it, so the first file goes alone - after
+    # that the database directory exists for everyone.
+    local first
+    first="$(grep -m1 . "$work/write.txt")"
+    $disks "write /$db_dir/$first" < "$canon/$first" || die "could not write $first"
+    grep . "$work/write.txt" | tail -n +2 | DISKS="$disks" DIR="$db_dir" CANON="$canon" \
+        xargs -r -P "${PUBLISH_JOBS:-16}" -I{} bash -c '$DISKS "write /$DIR/$1" < "$CANON/$1"' _ {} \
+        || die "could not write every definition"
 
     log "invalidating the reader snapshot and rebuilding it"
     r2 rm --quiet "s3://$R2_BUCKET/${DATASETS_DB_PREFIX:-db/}__meta/snapshot.bin" >/dev/null 2>&1 || true
