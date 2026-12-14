@@ -34,6 +34,7 @@ import base64
 import collections
 import concurrent.futures
 import datetime
+import http.client
 import json
 import os
 import random
@@ -216,7 +217,10 @@ class GitHub:
                         raise RetryLater("502 repeatedly - the query is probably too heavy")
                     continue
                 raise RuntimeError(f"HTTP {e.code}: {text}")
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+            # OSError covers URLError, timeouts, resets and TLS errors; HTTPException a body cut off
+            # mid-read (IncompleteRead ended the first update pass on 2026-12-14) and a server
+            # that hung up. All of them are worth another attempt.
+            except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:
                 log(f"transport error {e!r}; retrying in {delay}s")
                 time.sleep(delay + random.random())
                 delay = min(delay * 2, 120)
