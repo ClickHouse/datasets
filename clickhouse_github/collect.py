@@ -580,7 +580,7 @@ class Collector:
                 "diff_side": n.get("diffSide") or "", "subject_type": n.get("subjectType") or "",
                 "is_resolved": n.get("isResolved") or False, "resolved_by": login(n.get("resolvedBy")),
                 "is_outdated": n.get("isOutdated") or False, "is_collapsed": n.get("isCollapsed") or False,
-                "comment_ids": [x["id"] for x in c.get("nodes") or []], "data": n})
+                "comment_ids": [x["id"] for x in c.get("nodes") or [] if x], "data": n})
             if c.get("pageInfo", {}).get("hasNextPage"):
                 log(f"review thread {nid} has more than 100 comments; comment_ids is truncated")
         elif t in NOT_EVENTS:
@@ -686,7 +686,7 @@ class Collector:
                 "default_branch": (n.get("defaultBranchRef") or {}).get("name", ""),
                 "homepage": n.get("homepageUrl") or "", "license": (n.get("licenseInfo") or {}).get("name", ""),
                 "primary_language": (n.get("primaryLanguage") or {}).get("name", ""),
-                "topics": [x["topic"]["name"] for x in (n.get("repositoryTopics") or {}).get("nodes") or []],
+                "topics": [x["topic"]["name"] for x in (n.get("repositoryTopics") or {}).get("nodes") or [] if x and x.get("topic")],
                 "data": n}
 
     def issue_row(self, n):
@@ -702,8 +702,8 @@ class Collector:
             "last_edited_at": n.get("lastEditedAt"),
             "merged_at": n.get("mergedAt"), "merged_by": login(n.get("mergedBy")),
             "is_draft": n.get("isDraft") or False, "locked": n.get("locked") or False,
-            "labels": [x["name"] for x in (n.get("labels") or {}).get("nodes") or []],
-            "assignees": [x.get("login", "") for x in (n.get("assignees") or {}).get("nodes") or []],
+            "labels": [x["name"] for x in (n.get("labels") or {}).get("nodes") or [] if x],
+            "assignees": [x.get("login", "") for x in (n.get("assignees") or {}).get("nodes") or [] if x],
             "milestone": (n.get("milestone") or {}).get("title", ""),
             "comments": n.get("totalCommentsCount") or (n.get("comments") or {}).get("totalCount") or 0,
             "reactions": reactions_map(n),
@@ -769,6 +769,10 @@ class Collector:
         if nodes is None and conn.get("edges") is not None:
             nodes = conn["edges"]
         for n in nodes or []:
+            if n is None:
+                # a node this token may not read (a fork in an organization with an IP allow
+                # list) or one deleted while the page was read: GitHub nulls it in place
+                continue
             if task.conn == "stargazers":
                 u = n.get("node") or {}
                 self.collect_users(u)
@@ -1011,7 +1015,7 @@ def listing(col, repo, conn, since, ctx):
                 col.listing_failures += 1
                 return
         c = data["n0"]["c"]
-        page = c["nodes"] or []
+        page = [n for n in c["nodes"] or [] if n is not None]
         fresh = [n for n in page if not since or (n.get("updatedAt") or "") >= since]
         tasks = []
         for n in fresh:
@@ -1062,7 +1066,8 @@ def small_lists(col, repo, since):
                     log(f"{repo['nameWithOwner']} {conn}: {json.dumps(errors)[:300]}")
                 break
             items = c.get("edges") if conn == "stargazers" else c.get("nodes")
-            fresh = [x for x in items or [] if not since or (x.get(field) or "") >= since]
+            items = [x for x in items or [] if x is not None]
+            fresh = [x for x in items if not since or (x.get(field) or "") >= since]
             c2 = dict(c)
             if conn == "stargazers":
                 c2["edges"] = fresh

@@ -59,6 +59,7 @@ fragment F_Issue on Issue {
   bodyUrl
   closed
   closedAt
+  comments { totalCount }
   createdAt
   createdViaEmail
   databaseId
@@ -154,6 +155,7 @@ fragment F_Discussion on Discussion {
   category { __typename id name }
   closed
   closedAt
+  comments { totalCount }
   createdAt
   createdViaEmail
   databaseId
