@@ -1274,11 +1274,23 @@ def users(args):
                                 (time.time() - ttl, int(os.environ.get("CHG_USERS_PER_RUN", "20000")))).fetchall()
     ids = [r[0] for r in rows]
     log(f"{len(ids)} profiles to read")
-    fetched = 0
-    for i in range(0, len(ids), 50):
-        chunk = ids[i:i + 50]
-        data, errors = gh.graphql("query { nodes(ids: %s) { __typename ... on Node { id } "
-                                  "...F_User ...F_Bot ...F_Organization ...F_Mannequin } }" % json.dumps(chunk))
+    fetched = skipped = 0
+    queue = [ids[i:i + 50] for i in range(0, len(ids), 50)]
+    while queue:
+        chunk = queue.pop(0)
+        try:
+            data, errors = gh.graphql("query { nodes(ids: %s) { __typename ... on Node { id } "
+                                      "...F_User ...F_Bot ...F_Organization ...F_Mannequin } }" % json.dumps(chunk))
+        except RetryLater as e:
+            # a batch GitHub keeps answering with 502: split it; a single account that still
+            # fails keeps its old fetched_at, so the next run asks for it again
+            if len(chunk) > 1:
+                half = len(chunk) // 2
+                queue[:0] = [chunk[:half], chunk[half:]]
+            else:
+                log(f"profiles: skipping {chunk[0]}: {e}")
+                skipped += 1
+            continue
         if errors and not data.get("nodes"):
             # the whole batch failed (a field the credentials may not read): stop rather than
             # mark fifty accounts as gone
@@ -1303,7 +1315,7 @@ def users(args):
         fetched += len(got)
         spool.flush()
     spool.flush(force=True)
-    log(f"read {fetched} profiles; cost {gh.cost}")
+    log(f"read {fetched} profiles, skipped {skipped}; cost {gh.cost}")
     stats(col, "users", start)
     return 0
 
