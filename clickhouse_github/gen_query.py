@@ -122,6 +122,11 @@ INLINE = {
     ("User", "status"): "status { emoji message indicatesLimitedAvailability createdAt updatedAt }",
     ("User", "socialAccounts"): "socialAccounts(first: 10) { nodes { provider displayName url } }",
     ("PullRequestReview", "comments"): "comments { totalCount }",
+    # the count only, for the thread row: PullRequest has totalCommentsCount, Issue and Discussion
+    # do not, and without this their `comments` column was 0 (2026-12-14). The comments themselves
+    # are paginated by the collector.
+    ("Issue", "comments"): "comments { totalCount }",
+    ("Discussion", "comments"): "comments { totalCount }",
     ("PullRequestReviewThread", "comments"):
         "comments(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { id } }",
 }
