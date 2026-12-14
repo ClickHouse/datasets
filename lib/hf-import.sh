@@ -26,9 +26,11 @@
 
 # hf_domain_sql <url column> -> SQL for the host without a leading 'www.'. domainWithoutWWW() gives ''
 # for a fully qualified host with a trailing dot ('http://www.rom.on.ca./en' - 868,265 fineweb pages),
-# so those fall back to the host cut out of the URL by hand, the dot dropped.
+# so those fall back to the host cut out of the URL by hand, the dot dropped. The fallback takes any
+# number of slashes after the scheme: 70 fineweb pages have URLs like 'https:////collectiony.com/',
+# which got an empty domain when it required exactly two (fineweb's load predates the fix).
 hf_domain_sql() {
-    printf "if(domainWithoutWWW(%s) != '', domainWithoutWWW(%s), replaceRegexpOne(trimRight(extract(%s, '^[^:/?#]+://(?:[^@/?#]*@)?([^/:?#]+)'), '.'), '^www[.]', ''))" "$1" "$1" "$1"
+    printf "if(domainWithoutWWW(%s) != '', domainWithoutWWW(%s), replaceRegexpOne(trimRight(extract(%s, '^[^:/?#]+:/+(?:[^@/?#]*@)?([^/:?#]+)'), '.'), '^www[.]', ''))" "$1" "$1" "$1"
 }
 
 hf_prepare() {
