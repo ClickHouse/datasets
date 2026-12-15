@@ -199,10 +199,15 @@ WITH
         LEFT JOIN sizes AS s ON s.name = d.name
         -- See __STARS__ at the top. A dataset nobody has starred has no row: 0.
         LEFT JOIN __STARS__ AS k ON k.dataset = d.name
+        -- An empty dataset is not listed: one that is defined but not loaded yet, or whose
+        -- tables are all empty, is a row of zeroes that promises data a visitor cannot query.
+        -- Its own page stays reachable at /dataset/<name>; only the list leaves it out.
+        WHERE ifNull(s.rows, 0) > 0
         ORDER BY d.name
     ),
     (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
-    (SELECT count() FROM datasets.site_datasets FINAL) AS n,
+    -- The headline count is of the datasets listed, so it agrees with the list under it.
+    (SELECT count() FROM rows) AS n,
     (SELECT sum(rows) FROM sizes)  AS all_rows,
     (SELECT sum(bytes) FROM sizes) AS all_bytes,
     (SELECT sum(bytes_uncompressed) FROM sizes) AS all_bytes_uncompressed
