@@ -223,8 +223,11 @@ SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            '__BYTES__', formatReadableSize(all_bytes)),
            '__BYTES_U__', formatReadableSize(all_bytes_uncompressed)),
            '__DATA__',  data)
+-- The metadata tables are on R2 with no file cache; without this every page view fetched them
+-- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
-         enable_http_compression = 1
+         enable_http_compression = 1,
+         use_page_cache_for_disks_without_file_cache = 1
 FORMAT RawBLOB;
 
 -- A dataset page. The name is a path segment, captured by the regexp and used as a query
@@ -299,6 +302,9 @@ SELECT replaceOne(replaceAll(replaceAll(replaceOne(
            concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),
                   ',"tables":', tables_json, ',"queries":', queries_json,
                   ',"datasets":', names_json, '}'))
+-- The metadata tables are on R2 with no file cache; without this every page view fetched them
+-- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
-         enable_http_compression = 1
+         enable_http_compression = 1,
+         use_page_cache_for_disks_without_file_cache = 1
 FORMAT RawBLOB;
