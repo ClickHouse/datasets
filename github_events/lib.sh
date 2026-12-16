@@ -142,6 +142,92 @@ gha_enum() {
     esac
     printf "transform(COALESCE(%s, '%s'), %s, %s, '%s')" "$1" "$fb" "$known" "$known" "$fb"
 }
+# Deletion requests.
+#
+# An account or a repository that asked to be removed is listed in deleted_actors.tsv or
+# deleted_repos.tsv next to this file. ghe_sync_deletions copies the lists into the tables of the
+# same names; every insert reads those tables through gha_select's WHERE and drops what matches,
+# github_events/purge removes what was loaded before the entry existed, and the monitor fails
+# while any of it is still in the table.
+#
+# An actor entry covers three things: events by the account (actor_login), events adding or
+# removing it as a member (member_login), and every event in a repository it owns (repo_name
+# starting with `<login>/`). A repository entry covers exactly that repository. GitHub logins and
+# repository names are case-insensitive, so the matching is too.
+#
+# The entries are validated rather than escaped. A login is letters, digits and hyphens and a
+# repository is <login>/<name>; anything else is a typo - a trailing slash, a URL pasted whole -
+# that would otherwise match nothing and look like a deletion that worked.
+GHE_LOGIN_RE='^[A-Za-z0-9-]+$'
+GHE_REPO_RE='^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'
+
+# ghe_deletion_list <actors|repos> - the entries of one list, validated, one per line.
+ghe_deletion_list() {
+    local f re line
+    case "$1" in
+        actors) f="$DATASET_DIR/deleted_actors.tsv"; re="$GHE_LOGIN_RE" ;;
+        repos)  f="$DATASET_DIR/deleted_repos.tsv";  re="$GHE_REPO_RE" ;;
+        *) die "ghe_deletion_list: actors or repos, got $1" ;;
+    esac
+    [ -f "$f" ] || die "$f is missing"
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        [ -n "$line" ] && [ "${line:0:1}" != '#' ] || continue
+        [[ "$line" =~ $re ]] || die "$(basename "$f"): not a valid entry: '$line'"
+        printf '%s\n' "$line"
+    done < "$f"
+}
+
+# ghe_check_deletion_lists - die on a malformed entry. ghe_deletion_list dies too, but it is mostly
+# read through $(...) or <(...), where die ends only the subshell and the caller carries on with a
+# shortened list; this runs it in the caller's own shell first.
+ghe_check_deletion_lists() {
+    ghe_deletion_list actors >/dev/null
+    ghe_deletion_list repos >/dev/null
+}
+
+# ghe_sync_deletions - add whatever the lists have that the tables do not.
+#
+# Additive only, never a truncate and reload: the collector filters every insert against these
+# tables, and a moment with the table empty would let a deleted account's events back in. An
+# entry taken out of a file therefore stays in force until it is removed from the table by hand,
+# which is the safe direction for a deletion request to fail in.
+ghe_sync_deletions() {
+    local kind t col values entry
+    ghe_check_deletion_lists
+    for kind in actors repos; do
+        t="deleted_$kind"; col=login; [ "$kind" = repos ] && col=name
+        values=""
+        while IFS= read -r entry; do values+="('$entry'), "; done < <(ghe_deletion_list "$kind")
+        [ -n "$values" ] || continue
+        ch_query "INSERT INTO \`$DB\`.$t ($col)
+                  SELECT c1 FROM values('c1 String', ${values%, })
+                  WHERE lower(c1) NOT IN (SELECT lower($col) FROM \`$DB\`.$t)" \
+            || die "could not update $t"
+    done
+}
+
+# ghe_deleted_match [literal] - SQL that is true for a row a deletion request covers.
+#
+# By default it reads the two tables in subqueries, which is what the insert filter wants: the
+# firehose wrapper is generated once when the daemon starts, and an entry added later still has
+# to apply to it. `literal` spells the lists out instead, for the purge's mutation, so that the
+# mutation is deterministic and its text in system.mutations says what it deleted.
+ghe_deleted_match() {
+    local a r
+    if [ "${1:-}" = literal ]; then
+        ghe_check_deletion_lists
+        a="$(ghe_deletion_list actors | tr 'A-Z' 'a-z' | sed "s/.*/'&'/" | paste -sd, -)"
+        r="$(ghe_deletion_list repos  | tr 'A-Z' 'a-z' | sed "s/.*/'&'/" | paste -sd, -)"
+        a="(${a:-''})"; r="(${r:-''})"
+    else
+        a="(SELECT lower(login) FROM \`$DB\`.deleted_actors)"
+        r="(SELECT lower(name) FROM \`$DB\`.deleted_repos)"
+    fi
+    printf "(lower(actor_login) IN %s OR lower(member_login) IN %s OR lower(splitByChar('/', repo_name)[1]) IN %s OR lower(repo_name) IN %s)" \
+        "$a" "$a" "$a" "$r"
+}
+
 # gha_select <table function> <file_time expression> <source>
 #
 # The 80 columns of github_events, in the table's own order - ch_insert_local inserts positionally.
@@ -149,6 +235,11 @@ gha_enum() {
 # Every ID goes through toUInt64OrZero. The event id arrives as a JSON string, the rest as JSON
 # numbers, the old format omits most of them, and an absent id has to become 0 rather than NULL
 # because the columns are not Nullable. One spelling handles all four cases.
+#
+# The WHERE is the deletion filter, and it is here because every path into the table - the
+# monthly backfill, the hourly archive and the firehose wrapper - goes through this one SELECT.
+# It refers to the SELECT's own aliases, so it sees the logins exactly as they are stored, old
+# archive format included.
 gha_select() {
     cat <<SQL
 SELECT
@@ -233,6 +324,7 @@ SELECT
     ifNull(toUInt64OrZero(payload.review.id), 0) AS review_id,
     ifNull(toUInt64OrZero(payload.forkee.id), 0) AS forkee_id
 FROM $1
+WHERE NOT $(ghe_deleted_match)
 SQL
 }
 
@@ -407,6 +499,10 @@ ghe_firehose_stats() {
 # GHE_FROM starts at a given hour instead of after the last one loaded; GHE_UNTIL stops early.
 ghe_archive_catchup() {
     local t until_t last f rc
+    # Picks up a deletion request merged while the daemon was running: the collector and the
+    # archive both filter against the tables, so adding the entry there is all it takes. In a
+    # subshell so that a malformed entry is a warning here rather than the end of the daemon.
+    ( ghe_sync_deletions ) || warn "the deletion lists could not be synced; filtering with what the tables already hold"
     # The cursor is the ledger, and it looks for the first hole rather than the high-water mark.
     #
     # Two reasons. The collector writes rows at the current hour, so max(file_time) of the TABLE

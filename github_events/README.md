@@ -139,6 +139,32 @@ of becoming a permanent gap.
 | `github_events` | 7 B+ | One row per event; `file_time` is its hour, `created_at` the event time |
 | `github_events_hours` | one per hour | What each archive file held and how much of it was new |
 | `github_events_firehose` | one per minute | Collector health: cycles, overlap, quota, whether it kept up |
+| `deleted_actors` | a handful | Accounts removed at their request; see below |
+| `deleted_repos` | a handful | Repositories removed at their request; see below |
+
+## Deletion requests
+
+An account or repository that asks to be removed is listed in
+[`deleted_actors.tsv`](deleted_actors.tsv) or [`deleted_repos.tsv`](deleted_repos.tsv), and the
+loaders copy the lists into the `deleted_actors` and `deleted_repos` tables.
+
+- An **actor** entry removes events by the account (`actor_login`), events adding or removing it
+  as a member (`member_login`), and every event in a repository it owns (`repo_name` starting with
+  `<login>/`).
+- A **repository** entry removes events whose `repo_name` is exactly that `owner/name`.
+
+Matching ignores case, as GitHub does. Every insert into `github_events` (backfill, hourly
+archive and firehose) filters against the tables, so an entry stops new data as soon as it is
+synced, within one archive pass of the daemon. To remove what was already loaded:
+
+```
+# add the entry to the .tsv, merge, then:
+lib/run.sh github_events purge --local   # ALTER TABLE ... DELETE, verified afterwards
+lib/publish.sh                           # no arguments - moves readers onto the rewritten parts
+```
+
+The monitor fails while any matching row remains, or while an entry in a file is missing from its
+table.
 
 ## The ids
 

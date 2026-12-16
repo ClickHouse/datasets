@@ -20,6 +20,11 @@ dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse python3 aws wget curl
 create_tables
+# Before the collector starts, so its first insert already filters against the deletion lists.
+# Each archive pass syncs them again, so a list change reaches a running daemon within one nap.
+# A subshell, because a malformed entry must not take the collector down with it: the tables
+# still hold every entry that was valid before, and the filter goes on applying those.
+( ghe_sync_deletions ) || warn "the deletion lists could not be synced; filtering with what the tables already hold"
 cd "$WORK_DIR"
 
 # The three things the collector needs from bash: how to insert events, how to record its own

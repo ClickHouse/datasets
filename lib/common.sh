@@ -213,6 +213,10 @@ dataset_init() {
             # gaia/dr4 loads the DR4 release - 82 TB over days - into dr4_* tables while
             # gaia/populate finishes DR3's gaia_source. Different tables, its own lock.
             dr4)         acquire_lock dr4 ;;
+            # github_events/purge deletes the rows a deletion request covers. The update daemon
+            # holds `write` for as long as it runs - that is, always - and the purge is one
+            # mutation that cannot conflict with its inserts, which filter the same rows out.
+            purge)       acquire_lock purge ;;
             *)           acquire_lock write ;;
         esac
     else
