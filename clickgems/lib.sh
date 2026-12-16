@@ -237,10 +237,13 @@ cg_clean() {
                   INNER JOIN (SELECT hour, groupArray(factor) AS fs FROM $W.\`$hours\` GROUP BY hour) AS f ON g._h = f.hour)
               ARRAY JOIN range(intDiv(_n, _k)) AS _copy
               SETTINGS max_threads = 4, join_algorithm = 'hash'" || return 1
+    # The same groups as the copy above - by the columns, not by cityHash64(*): the two disagree on
+    # values that compare equal but hash differently or the reverse (-0.0 and 0.0, NaN), and a unit
+    # then fails clean + removed = raw by a few rows on every attempt (p134, p142, p143, 2026-12-16).
     ch_query "INSERT INTO $W.\`$rep\` SELECT _h AS hour, toUInt8(_k) AS factor, sum(_n - intDiv(_n, _k)) AS rows_removed FROM (
                   SELECT g._h, g._n, arrayMax(arrayConcat([1], arrayFilter(k -> g._n % k = 0, f.fs))) AS _k
-                  FROM (SELECT toStartOfHour(timestamp) AS _h, cityHash64(*) AS _x, count() AS _n FROM $W.\`$raw\`
-                        WHERE _h IN (SELECT hour FROM $W.\`$hours\`) GROUP BY _h, _x) AS g
+                  FROM (SELECT $CG_RAW_COLUMNS, toStartOfHour(timestamp) AS _h, count() AS _n FROM $W.\`$raw\`
+                        WHERE _h IN (SELECT hour FROM $W.\`$hours\`) GROUP BY ALL) AS g
                   INNER JOIN (SELECT hour, groupArray(factor) AS fs FROM $W.\`$hours\` GROUP BY hour) AS f ON g._h = f.hour)
               WHERE _k > 1 GROUP BY hour, factor
               SETTINGS max_threads = 4" || return 1
