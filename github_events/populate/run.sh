@@ -19,6 +19,8 @@ dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 create_tables
+# Before anything is loaded: the backfill filters against these tables like every other insert.
+ghe_sync_deletions
 
 month="$(ch_query "SELECT if(count() = 0, toDate('${GHA_FROM:-2015-01-01}'), toStartOfMonth(max(file_time)) + INTERVAL 1 MONTH) FROM \`$DB\`.github_events")"
 # The earlier of "last complete month" and "the month before the collector's earliest row".

@@ -48,6 +48,21 @@ assert_query "source is only ever one of the three values the loaders write" "
     SELECT count() = 0 FROM \`$DB\`.github_events
     WHERE file_time >= now() - INTERVAL 30 DAY AND source NOT IN ('gharchive', 'firehose', 'none')"
 
+# Deletion requests (see "Deletion requests" in lib.sh). Three checks, because each catches a
+# different way of failing: an entry merged but never synced into the table means the inserts are
+# not filtering it; the table is what the inserts filter against; and rows still in github_events
+# mean the purge has not been run since the entry was added, or an insert path bypassed the filter.
+# The last one reads three columns of the whole table - minutes, which a daily check can afford.
+ghe_check_deletion_lists
+assert_query "every entry of deleted_actors.tsv is in deleted_actors" "
+    SELECT count() = 0 FROM values('c1 String', $(ghe_deletion_list actors | sed "s/.*/('&')/" | paste -sd, - | grep . || echo "('')"))
+    WHERE c1 != '' AND lower(c1) NOT IN (SELECT lower(login) FROM \`$DB\`.deleted_actors)"
+assert_query "every entry of deleted_repos.tsv is in deleted_repos" "
+    SELECT count() = 0 FROM values('c1 String', $(ghe_deletion_list repos | sed "s/.*/('&')/" | paste -sd, - | grep . || echo "('')"))
+    WHERE c1 != '' AND lower(c1) NOT IN (SELECT lower(name) FROM \`$DB\`.deleted_repos)"
+assert_query "no events of deleted actors or repositories remain (run github_events/purge if this fails)" "
+    SELECT count() = 0 FROM \`$DB\`.github_events WHERE $(ghe_deleted_match)"
+
 # Events have carried an id since 2015. If this starts failing, the extraction has drifted.
 assert_query "every event since 2015 has an id" "
     SELECT countIf(id = 0 AND event_type != 'Event') = 0 FROM \`$DB\`.github_events
