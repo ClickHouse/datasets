@@ -6,7 +6,8 @@
 # mode: cron
 # schedule: 30 3 * * *
 # timeout: 48h
-# Applies the OpenStreetMap replication diffs that have not been applied yet.
+# Applies the OpenStreetMap replication diffs that have not been applied yet, to the nodes, ways
+# and relations, and rebuilds the road graph weekly.
 #
 # Daily, because a diff costs one pass over the id column of a ten-billion-row table to remove the
 # nodes it changes, and that pass does not get cheaper by running it every minute. A day's diff is
@@ -31,6 +32,16 @@ mkdir -p "$WORK_DIR"
 # longer be answered from part metadata - the lightweight deletes mean it has to read _row_exists
 # across ten billion rows - and that turned into five minutes of this script doing nothing useful.
 [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.osm_nodes LIMIT 1")" ] || die "osm_nodes is empty; run populate first"
+
+# Ways and relations, the first time: there is no copy of them to import, so they come straight
+# from the planet export, about fifteen minutes each. The export is newer than the node diffs
+# already applied, and the per-table watermark in osm_apply_elements skips what it contains.
+for t in osm_ways osm_relations; do
+    if [ -z "$(ch_query "SELECT 1 FROM \`$DB\`.$t LIMIT 1")" ]; then
+        log "$t is empty; loading it from the planet export"
+        "osm_rebuild_${t#osm_}"
+    fi
+done
 
 from="$(ch_query "SELECT max(sequence) FROM \`$DB\`.osm_replication FINAL")"
 if [ -z "$from" ] || [ "$from" = 0 ]; then
@@ -74,6 +85,17 @@ while [ "$next" -le "$latest" ]; do
     next=$(( OSM_LAST_IN_BATCH + 1 ))
     [ -z "${OSM_MAX_DIFFS:-}" ] || [ "$applied" -lt "$OSM_MAX_DIFFS" ] || { log "stopping after $applied diffs (OSM_MAX_DIFFS)"; break; }
 done
+
+# The road graph is derived from osm_ways and osm_nodes as a whole rather than kept up diff by diff:
+# a moved node moves every segment it ends, and finding those is the same join as building them
+# all. So it is rebuilt when it is older than OSM_EDGES_MAX_AGE_DAYS - a week by default - which
+# bounds how far it trails the two tables it comes from.
+built="$(state_get road_edges_built)"
+if [ -z "$built" ] || [ "$(sql_scalar "toDateTime('${built%Z}') < now() - INTERVAL ${OSM_EDGES_MAX_AGE_DAYS:-7} DAY")" = 1 ]; then
+    log "rebuilding osm_road_edges (last built ${built:-never})"
+    osm_rebuild_road_edges || die "osm_road_edges rebuild failed; the previous version is still live"
+    log "osm_road_edges: approximately $(ch_query "SELECT formatReadableQuantity(sum(rows)) FROM system.parts WHERE database = '$DB' AND active AND table = 'osm_road_edges'") segments"
+fi
 
 # From part metadata rather than count(), for the same reason. It counts rows a lightweight
 # delete has marked but not yet merged away, so it reads slightly high until merges catch up -
