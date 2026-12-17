@@ -89,7 +89,7 @@ pc_compounds() {
     # which DROPs and recreates `pubchem_compounds_staging` - so naming this table that makes
     # full_load delete its own input and then replace the published table with nothing, with no
     # error until the DROP at the end of this function finds the table gone.
-    local s=pubchem_compounds_merge path rows
+    local s=pubchem_compounds_merge path rows max_rows=0
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` SYNC"
     ch_query "CREATE TABLE \`$DB\`.\`$s\` (
         cid UInt32,
@@ -111,6 +111,7 @@ pc_compounds() {
         path="$(pc_get "Compound/Extras/CID-$f.gz")"
         rows="$(pc_load compound_text "$s" "$path" -e "s|__COLUMN__|$col|g")"
         log "CID-$f: $(printf "%'d" "$rows") rows -> $col"
+        [ "$rows" -le "$max_rows" ] || max_rows="$rows"
         pc_ledger "Compound/Extras/CID-$f.gz" pubchem_compounds "$path" "$rows"
     done
     for f in InChI-Key:inchi Mass:mass Parent:parent Date:date; do
@@ -118,17 +119,34 @@ pc_compounds() {
         path="$(pc_get "Compound/Extras/CID-$f.gz")"
         rows="$(pc_load "compound_$kind" "$s" "$path")"
         log "CID-$f: $(printf "%'d" "$rows") rows"
+        [ "$rows" -le "$max_rows" ] || max_rows="$rows"
         pc_ledger "Compound/Extras/CID-$f.gz" pubchem_compounds "$path" "$rows"
     done
 
-    # The merge is the join. One part, one row per cid, every column filled by whichever file
-    # set it.
+    # The merge is the join: one row per cid, every column filled by whichever file set it.
+    #
+    # The OPTIMIZE is only a speed-up. On 2026-12-09 it gave up waiting for five running merges
+    # ("Cannot OPTIMIZE table: Timeout ... while waiting for already running merges"), and
+    # without optimize_throw_if_noop that is reported as success. The plain SELECT then copied
+    # 23 unmerged parts, and pubchem_compounds was published holding every cid seven times as
+    # seven partial rows (869,753,000 rows for 125 million compounds). So the read is FINAL,
+    # which combines whatever has not merged yet, and the swap is guarded by the row count.
     log "merging the compound facts ($(ch_query "SELECT count() FROM system.parts WHERE database = '$DB' AND table = '$s' AND active") parts)"
-    ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL"
-    full_load pubchem_compounds "
+    ch_query "OPTIMIZE TABLE \`$DB\`.\`$s\` FINAL" --optimize_throw_if_noop 1 \
+        || warn "OPTIMIZE FINAL on $s did not complete; the FINAL read below combines the parts instead"
+    local st n
+    st="$(create_staging pubchem_compounds)"
+    ch_query "INSERT INTO \`$DB\`.\`$st\`
         SELECT cid, title, smiles, iupac_name, inchi, inchikey, formula,
                monoisotopic_mass, exact_mass, parent_cid, created
-        FROM \`$DB\`.\`$s\`" --max_memory_usage 30000000000
+        FROM \`$DB\`.\`$s\` FINAL" --max_memory_usage 30000000000
+    # One row per cid: no more rows than the largest of the seven files, and not far fewer.
+    n="$(table_rows "$st")"
+    if [ "$n" -gt "$max_rows" ] || [ "$n" -lt $((max_rows * 9 / 10)) ]; then
+        die "pubchem_compounds: staging has $n rows but the largest compound file has $max_rows; not swapping (inspect $st and $s)"
+    fi
+    replace_from_staging pubchem_compounds "$st"
+    log "pubchem_compounds: $(printf "%'d" "$n") compounds"
     ch_query "DROP TABLE \`$DB\`.\`$s\` SYNC"
 }
 
