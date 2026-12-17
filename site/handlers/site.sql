@@ -223,15 +223,15 @@ SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            '__BYTES__', formatReadableSize(all_bytes)),
            '__BYTES_U__', formatReadableSize(all_bytes_uncompressed)),
            '__DATA__',  data)
--- The metadata tables are on R2 with no file cache; without this every page view fetched them
--- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
--- On top of that the finished page is kept in the query cache for five minutes (keyed by the
--- query text and the {ds} parameter), so a repeat view does no work at all. The live sizes from
--- system.tables may therefore be up to five minutes old - they are hourly figures anyway - hence
--- query_cache_system_table_handling = 'save', without which the query cache refuses the query.
+-- The metadata tables are on R2 with no cache in front of them, so building a page fetches them
+-- (56 GETs, 28 MB for a dataset page, ~0.6 s). The finished page is therefore kept in the query
+-- cache for five minutes (keyed by the query text and the {ds} parameter), and a repeat view
+-- does no work at all (3 ms). The live sizes from system.tables may be up to five minutes old -
+-- they are hourly figures anyway - hence query_cache_system_table_handling = 'save', without
+-- which the query cache refuses the query. (The userspace page cache cannot help here: see
+-- infra/reader/config.d/site-cache-and-log.yaml.)
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1,
-         use_page_cache_for_disks_without_file_cache = 1,
          use_query_cache = 1,
          query_cache_ttl = 300,
          query_cache_system_table_handling = 'save'
@@ -309,15 +309,15 @@ SELECT replaceOne(replaceAll(replaceAll(replaceOne(
            concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),
                   ',"tables":', tables_json, ',"queries":', queries_json,
                   ',"datasets":', names_json, '}'))
--- The metadata tables are on R2 with no file cache; without this every page view fetched them
--- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
--- On top of that the finished page is kept in the query cache for five minutes (keyed by the
--- query text and the {ds} parameter), so a repeat view does no work at all. The live sizes from
--- system.tables may therefore be up to five minutes old - they are hourly figures anyway - hence
--- query_cache_system_table_handling = 'save', without which the query cache refuses the query.
+-- The metadata tables are on R2 with no cache in front of them, so building a page fetches them
+-- (56 GETs, 28 MB for a dataset page, ~0.6 s). The finished page is therefore kept in the query
+-- cache for five minutes (keyed by the query text and the {ds} parameter), and a repeat view
+-- does no work at all (3 ms). The live sizes from system.tables may be up to five minutes old -
+-- they are hourly figures anyway - hence query_cache_system_table_handling = 'save', without
+-- which the query cache refuses the query. (The userspace page cache cannot help here: see
+-- infra/reader/config.d/site-cache-and-log.yaml.)
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1,
-         use_page_cache_for_disks_without_file_cache = 1,
          use_query_cache = 1,
          query_cache_ttl = 300,
          query_cache_system_table_handling = 'save'
