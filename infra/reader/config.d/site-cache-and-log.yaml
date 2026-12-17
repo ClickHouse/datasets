@@ -24,3 +24,12 @@ query_log:
   table: query_log
   flush_interval_milliseconds: 7500
   ttl: event_date + INTERVAL 30 DAY DELETE
+
+# 3. Room in the query cache for a whole page.
+#
+# The site handlers also cache their finished result for five minutes (use_query_cache in
+# site/handlers/site.sql). The default cap of 1 MiB per entry is smaller than the /datasets page,
+# which carries every README for the search box (1.7 MB on 2026-12-16), so that page - the one
+# that most needs it - would silently never be cached.
+query_cache:
+  max_entry_size_in_bytes: 16777216
