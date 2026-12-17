@@ -225,9 +225,16 @@ SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            '__DATA__',  data)
 -- The metadata tables are on R2 with no file cache; without this every page view fetched them
 -- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
+-- On top of that the finished page is kept in the query cache for five minutes (keyed by the
+-- query text and the {ds} parameter), so a repeat view does no work at all. The live sizes from
+-- system.tables may therefore be up to five minutes old - they are hourly figures anyway - hence
+-- query_cache_system_table_handling = 'save', without which the query cache refuses the query.
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1,
-         use_page_cache_for_disks_without_file_cache = 1
+         use_page_cache_for_disks_without_file_cache = 1,
+         use_query_cache = 1,
+         query_cache_ttl = 300,
+         query_cache_system_table_handling = 'save'
 FORMAT RawBLOB;
 
 -- A dataset page. The name is a path segment, captured by the regexp and used as a query
@@ -304,7 +311,14 @@ SELECT replaceOne(replaceAll(replaceAll(replaceOne(
                   ',"datasets":', names_json, '}'))
 -- The metadata tables are on R2 with no file cache; without this every page view fetched them
 -- again (56 GETs, 28 MB). See infra/reader/config.d/site-cache-and-log.yaml.
+-- On top of that the finished page is kept in the query cache for five minutes (keyed by the
+-- query text and the {ds} parameter), so a repeat view does no work at all. The live sizes from
+-- system.tables may therefore be up to five minutes old - they are hourly figures anyway - hence
+-- query_cache_system_table_handling = 'save', without which the query cache refuses the query.
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
          enable_http_compression = 1,
-         use_page_cache_for_disks_without_file_cache = 1
+         use_page_cache_for_disks_without_file_cache = 1,
+         use_query_cache = 1,
+         query_cache_ttl = 300,
+         query_cache_system_table_handling = 'save'
 FORMAT RawBLOB;
