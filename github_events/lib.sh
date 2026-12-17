@@ -490,52 +490,74 @@ ghe_firehose_stats() {
     ghe_wrapper "$1" "INSERT INTO \`$DB\`.github_events_firehose FORMAT TSV"
 }
 
-# ghe_archive_catchup - load every GH Archive hour after the last one loaded, up to an hour ago.
+# ghe_archive_catchup - load every archive hour the ledger does not have yet, up to an hour ago.
 #
 # The archive is the backstop, not the source of truth, from 2026 onwards: it runs behind and
 # incomplete, so whatever its file holds that the collector did not already have is precisely
 # what the firehose missed. That difference is what github_events_hours records.
 #
-# GHE_FROM starts at a given hour instead of after the last one loaded; GHE_UNTIL stops early.
+# GHE_FROM reloads every hour from a given one instead of only the holes; GHE_UNTIL stops early.
+# GHE_OD_GRACE_DAYS (3) is how long a GH Archive hour waits for Open Digger before it is final;
+# GHE_MAX_CONSECUTIVE_FAILURES (3) ends a pass early.
 ghe_archive_catchup() {
-    local t until_t last f rc
+    local t until_t f rc hours failed=0
     # Picks up a deletion request merged while the daemon was running: the collector and the
     # archive both filter against the tables, so adding the entry there is all it takes. In a
     # subshell so that a malformed entry is a warning here rather than the end of the daemon.
     ( ghe_sync_deletions ) || warn "the deletion lists could not be synced; filtering with what the tables already hold"
-    # The cursor is the ledger, and it looks for the first hole rather than the high-water mark.
+    until_t="${GHE_UNTIL:-}"
+    # The cursor is the ledger, and it looks for holes rather than the high-water mark.
     #
     # Two reasons. The collector writes rows at the current hour, so max(file_time) of the TABLE
     # runs ahead of the archive by however long the collector has been up - using it skipped a
     # week of hourly files the first time both ran together. And a high-water mark over the
     # ledger would still never go back for an hour that was missed, which is how an archive
-    # develops a permanent hole nobody notices. Resuming at the earliest hour with no ledger row
-    # self-heals both.
+    # develops a permanent hole nobody notices.
+    #
+    # A pass visits the holes and only the holes. It used to start at the first one and walk
+    # every hour after it, which is fine while the first hole is recent and ruinous when it is
+    # not: from 2026-11-30 the first hole was six weeks back, every pass re-read about 1,300
+    # hours of half-gigabyte files at five minutes each to insert nothing, and a single failure
+    # anywhere sent it back to the start. It never reached December again.
+    #
+    # GHE_FROM is the exception: an explicit window, so it walks every hour from there.
     if [ -n "${GHE_FROM:-}" ]; then
-        t="$(sql_scalar "toDateTime('$GHE_FROM')")"
+        hours="$(ch_query "
+            SELECT toDateTime('$GHE_FROM') + INTERVAL number HOUR AS h
+            FROM numbers(toUInt64(greatest(0, dateDiff('hour', toDateTime('$GHE_FROM'), now() - INTERVAL 1 HOUR) + 1)))
+            WHERE h < now() - INTERVAL 1 HOUR $( [ -n "$until_t" ] && echo "AND h <= toDateTime('$until_t')" )
+            ORDER BY h FORMAT TSV")"
     else
         # An hour recorded is not necessarily an hour done. Everything loaded from GH Archive
-        # since early 2026 holds about 2% of that hour's events, so any such hour that Open
-        # Digger now covers is treated as a hole and re-read from there; the dedup on event id
-        # means the second pass adds only what was missing and costs nothing where it was not.
-        t="$(ch_query "
+        # since early 2026 holds about 2% of that hour's events, so an hour Open Digger covers
+        # that was loaded from GH Archive is a hole, to be re-read from there; the dedup on event
+        # id means the second pass adds only what was missing.
+        #
+        # But only while Open Digger might still publish it. A GH Archive row loaded three days
+        # or more after its hour was loaded because Open Digger did not have the file then -
+        # and it never will: 2026-10-16 22:00, 10-17 00:00, 10-23 19:00 and 11-15 21:00 are
+        # still 404 there two months on. Counting those as holes for ever is what pinned the
+        # cursor to October. A GH Archive row loaded sooner than that is the edge of the window
+        # (Open Digger runs about forty minutes behind) and stays a hole until it is re-read.
+        hours="$(ch_query "
             WITH assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)) AS first_hour,
-                 (SELECT groupUniqArray(file_time) FROM \`$DB\`.github_events_hours
-                  WHERE source = 'opendigger') AS from_od
-            SELECT ifNull((SELECT min(h) FROM (
-                       SELECT first_hour + INTERVAL number HOUR AS h
-                       FROM numbers(toUInt64(dateDiff('hour', first_hour, now()) + 1))
-                       WHERE h NOT IN (SELECT file_time FROM \`$DB\`.github_events_hours)
-                          OR (h >= toDateTime('$GHA_OD_FROM') AND NOT has(from_od, h))
-                   )), toDateTime(0))")"
-        [ -n "$t" ] && [ "$t" != "1970-01-01 00:00:00" ] || {
-            warn "the archive ledger is empty or complete; set GHE_FROM to load a specific window"; return 0; }
-        log "archive resumes at $t (first hour with no ledger row)"
+                 (SELECT groupUniqArray(file_time) FROM \`$DB\`.github_events_hours FINAL
+                  WHERE source = 'opendigger'
+                     OR loaded_at >= file_time + INTERVAL ${GHE_OD_GRACE_DAYS:-3} DAY) AS final_hours
+            SELECT first_hour + INTERVAL number HOUR AS h
+            FROM numbers(toUInt64(dateDiff('hour', first_hour, now()) + 1))
+            WHERE h < now() - INTERVAL 1 HOUR
+              AND (h NOT IN (SELECT file_time FROM \`$DB\`.github_events_hours)
+                   OR (h >= toDateTime('$GHA_OD_FROM') AND NOT has(final_hours, h)))
+              $( [ -n "$until_t" ] && echo "AND h <= toDateTime('$until_t')" )
+            ORDER BY h FORMAT TSV")" || { warn "could not read the archive ledger"; return 1; }
     fi
-    until_t="${GHE_UNTIL:-}"
+    [ -n "$hours" ] || { log "the archive is current"; return 0; }
+    log "archive pass: $(wc -l <<<"$hours") hours to load, from $(head -1 <<<"$hours")"
 
-    while [ "$(sql_scalar "toDateTime('$t') < now() - INTERVAL 1 HOUR")" = 1 ]; do
-        [ -z "$until_t" ] || [ "$(sql_scalar "toDateTime('$t') <= toDateTime('$until_t')")" = 1 ] || break
+    # Descriptor 3, not stdin: ghe_load_hour runs clickhouse-client and curl, and either would
+    # read the rest of the list as its own input.
+    while IFS= read -r -u 3 t; do
         f="$(ghe_file "$t")"
         rc=0; ghe_load_hour "$t" || rc=$?
         if [ "$rc" = 1 ]; then
@@ -551,8 +573,17 @@ ghe_archive_catchup() {
                 log "$f not published yet"; break
             fi
         elif [ "$rc" != 0 ]; then
-            warn "$f failed to load; leaving it for the next pass"; break
+            # One hour failing is no reason to abandon the rest: it has no ledger row, so the
+            # next pass comes back for it. The failures seen in practice are the writer running
+            # out of memory for everyone, though, and in that state every insert fails after a
+            # half-gigabyte download - so three in a row ends the pass.
+            failed=$((failed + 1))
+            if [ "$failed" -ge "${GHE_MAX_CONSECUTIVE_FAILURES:-3}" ]; then
+                warn "$f failed to load, $failed in a row; ending this pass"; break
+            fi
+            warn "$f failed to load; leaving it for the next pass and going on"
+            continue
         fi
-        t="$(sql_scalar "toDateTime('$t') + INTERVAL 1 HOUR")"
-    done
+        failed=0
+    done 3<<<"$hours"
 }
