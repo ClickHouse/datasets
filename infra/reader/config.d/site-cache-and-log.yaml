@@ -1,19 +1,16 @@
 # Two things the website was missing, found on 2026-12-16 when pages were "sometimes slow".
 #
-# 1. A cache for the metadata the pages are built from.
+# 1. Not the page cache, though it looks like the fit.
 #
 # Every page is one query over datasets.site_datasets / site_tables / site_queries / table_stats /
-# dataset_stars, and every one of those lives on its own inline s3_plain_rewritable disk with no
-# filesystem cache in front. So each page view went back to R2 for all of it: a /dataset/<name>
-# page was 56 GETs and 28 MB (site_datasets alone, 4 MB, is read three times - every README of
-# every dataset, to pick out one), 0.7-1 s warm, and 4-11 s whenever an R2 request landed in the
-# tail. The userspace page cache is the cache for exactly this case - remote disks without a file
-# cache - and needs no change to the published table definitions. It is off unless it has a size.
-#
-# The site handlers opt in with use_page_cache_for_disks_without_file_cache = 1 (site/handlers/
-# site.sql); visitors' own queries do not, so a scan of a 100 GB table cannot evict the pages.
-# The metadata is ~15 MB; the size is the cap, not a reservation.
-page_cache_max_size: 4294967296
+# dataset_stars, each on its own inline s3_plain_rewritable disk with no file cache, so a
+# /dataset/<name> page is 56 GETs and 28 MB from R2. page_cache_max_size + the query setting
+# use_page_cache_for_disks_without_file_cache was tried on 2026-12-17 and cached nothing
+# (PageCacheBytes stayed 0): DiskObjectStorage::readFile only uses the page cache when
+# metadata_storage->areBlobPathsRandom() || metadata_storage->isReadOnly(), and plain_rewritable
+# has deterministic blob paths - a rewritten file would be served stale - while `readonly = true`
+# on the disk is isReadOnlyDisk(), a different method. So the pages are cached whole instead,
+# in the query cache (section 3).
 
 # 2. A query log.
 #
