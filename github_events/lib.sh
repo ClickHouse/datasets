@@ -69,6 +69,12 @@ GHA_MIRROR="https://clickhouse-public-datasets.s3.amazonaws.com/gharchive/origin
 GHA_OD="${GHA_OD:-https://gharchive.open-digger.net}"
 GHA_OD_FROM="${GHA_OD_FROM:-2026-09-06 00:00:00}"
 
+# The hourly archive pass never looks below this. Everything earlier is github_events/history's,
+# loaded a month at a time; without the floor the history's ledger rows would move the pass's
+# first hour back to 2011, and every hour of every month not yet loaded would look like a hole
+# for the daemon to fill one by one - beside, and on top of, the monthly load.
+GHE_HOURLY_FROM="${GHE_HOURLY_FROM:-2026-09-01 00:00:00}"
+
 # The JSON structure read from GH Archive files (both the old 2011-2014 format and the current one).
 #
 # Every numeric ID is read as Nullable(String) and cast later. GitHub sends the event id as a JSON
@@ -540,7 +546,8 @@ ghe_archive_catchup() {
         # cursor to October. A GH Archive row loaded sooner than that is the edge of the window
         # (Open Digger runs about forty minutes behind) and stays a hole until it is re-read.
         hours="$(ch_query "
-            WITH assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)) AS first_hour,
+            WITH greatest(assumeNotNull((SELECT min(file_time) FROM \`$DB\`.github_events_hours)),
+                          toDateTime('$GHE_HOURLY_FROM')) AS first_hour,
                  (SELECT groupUniqArray(file_time) FROM \`$DB\`.github_events_hours FINAL
                   WHERE source = 'opendigger'
                      OR loaded_at >= file_time + INTERVAL ${GHE_OD_GRACE_DAYS:-3} DAY) AS final_hours
