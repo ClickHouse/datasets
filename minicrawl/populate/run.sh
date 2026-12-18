@@ -144,7 +144,26 @@ wait
 done_n="$(find "$marks" -type f | wc -l)"
 [ "$done_n" = "$N" ] || die "$done_n of $N slices are done; re-run to continue"
 
-want="$(cloud_check "date <= '$CUTOFF'")" || die "could not check the source"
-got="$(local_check "\`$DB\`.minicrawl" "date <= '$CUTOFF'")"
-[ "$got" = "$want" ] || die "the table has [$got], the source [$want]"
-log "done: $(printf "%'d" "$(cut -f1 <<<"$got")") rows up to $CUTOFF, count and hash equal to the source"
+# The final check goes slice by slice. One check of the whole range deduplicates ~700 M rows in a
+# single GROUP BY at the source, and on 2026-12-16 the shared service (106 GiB) stopped it at its
+# memory limit after all 512 slices had loaded. Slice-sized checks are what passed during the
+# load, and a mismatch now names its slice. Re-running with every slice marked comes straight here.
+total=0
+for (( i = 0; i < N; i++ )); do
+    cond="$(slice_cond "$i")"
+    want=""
+    for try in 1 2 3; do
+        want="$(cloud_check "$cond")" && [ -n "$want" ] && break
+        want=""; [ "$try" = 3 ] || sleep 60
+    done
+    [ -n "$want" ] || die "slice $i: could not check the source; re-run to check again"
+    got="$(local_check "\`$DB\`.minicrawl" "$cond")"
+    [ -n "$got" ] || die "slice $i: could not check the table; re-run to check again"
+    [ "$got" = "$want" ] || die "slice $i: the table has [$got], the source [$want]"
+    total=$(( total + $(cut -f1 <<<"$got") ))
+    (( (i + 1) % 64 )) || log "final check: $((i + 1)) of $N slices equal to the source"
+done
+all_rows="$(ch_query "SELECT count() FROM \`$DB\`.minicrawl WHERE date <= '$CUTOFF'" </dev/null)" \
+    || die "could not count the table"
+[ "$all_rows" = "$total" ] || die "the table has $all_rows rows up to $CUTOFF, the slices $total"
+log "done: $(printf "%'d" "$total") rows up to $CUTOFF, count and hash equal to the source in every slice"
