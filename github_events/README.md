@@ -126,7 +126,14 @@ parent does an archive pass between naps and restarts the child if it dies.
 ```
 github_events/populate/run.sh   # 2015-01 onwards by month, from the S3 mirror
 github_events/update/run.sh     # the daemon: collector + hourly archive catch-up
+github_events/history/run.sh    # GH Archive's past, 2011-02 to 2026-08, month by month, beside the daemon
 ```
+
+`history` and the daemon split the timeline at 2026-09-01 (`GHE_HISTORY_UNTIL` /
+`GHE_HOURLY_FROM`): history loads whole months below it from the S3 mirror (2015 onwards) and
+data.gharchive.org (2011-2014, whose old format it reads with `actor` as a string), the daemon's
+archive pass never looks below it. History resumes by itself: a month already in the table is
+skipped.
 
 ## Knowing whether it is keeping up
 

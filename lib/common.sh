@@ -217,6 +217,10 @@ dataset_init() {
             # holds `write` for as long as it runs - that is, always - and the purge is one
             # mutation that cannot conflict with its inserts, which filter the same rows out.
             purge)       acquire_lock purge ;;
+            # github_events/history loads GH Archive's past (2011 to 2026-08) month by month,
+            # for days, beside the update daemon that holds `write` for ever. They split the
+            # timeline at GHE_HOURLY_FROM / GHE_HISTORY_UNTIL, so neither writes the other's hours.
+            history)     acquire_lock history ;;
             *)           acquire_lock write ;;
         esac
     else
