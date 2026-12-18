@@ -32,6 +32,12 @@ What the API gives you, measured rather than assumed:
     worth 5,000 - nine of the ten in GITHUB_TOKENS report a limit of 60 and always have, which
     is the whole reason the pacing below works on the pool rather than on a token. See the note
     in Budget.observe.
+  - A GitHub App installation token has a REST pool of its own: 15,000 an hour for the
+    ClickHouse organisation's installation of the clickhouse_github App, three times the rest of
+    the pool together. It is used alongside GITHUB_TOKENS when CLICKHOUSE_GITHUB_APP_ID and
+    CLICKHOUSE_GITHUB_APP_KEY are set; see AppToken. Measured on 2026-12-18 with that pool, a
+    sweep every 0.5 s lost ground once in 1,080 sweeps, against 40-50% at 1.95 s, and held
+    99.99% of what OpenDigger's archive had for the same minutes. That is the whole stream.
 
 The shape of the loop. A sweep asks for every page the endpoint offers, all at once; every
 event not seen before goes in the batch. Sweeps are issued on the quota's pace and read in the
@@ -54,6 +60,7 @@ It does not transform anything. The batch is the raw event JSON exactly as GitHu
 into a wrapper script that hands it to the same SQL the hourly archive loader uses. There is one
 definition of the eighty columns and the firehose cannot drift from the files.
 """
+import calendar
 import collections
 import concurrent.futures
 import json
@@ -62,6 +69,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -72,9 +80,12 @@ API = os.environ.get("GHE_API", "https://api.github.com/events")
 MAX_PAGES = int(os.environ.get("GHE_MAX_PAGES", "10"))
 # A floor on the adaptive interval only; in practice the quota sets the pace, not this.
 MIN_INTERVAL = float(os.environ.get("GHE_MIN_INTERVAL", "0.3"))
-# How many sweeps may be on the wire at once. Two is what makes the period the pace rather than
-# the pace plus however long the last sweep happened to take - see the note in the loop.
-MAX_SWEEPS = int(os.environ.get("GHE_MAX_SWEEPS", "2"))
+# How many sweeps may be on the wire at once. More than one is what makes the period the pace
+# rather than the pace plus however long the last sweep happened to take - see the note in the
+# loop. It has to cover the sweep's latency divided by the pace: a sweep takes 1.4-1.8 s and
+# sometimes longer, and with the App in the pool the pace is about 0.5 s, so two would hold the
+# period at ~0.85 s whatever the quota allowed. Eight leaves room for the slow ones.
+MAX_SWEEPS = int(os.environ.get("GHE_MAX_SWEEPS", "8"))
 # A sweep that has not come back by now is abandoned so the ones behind it can be read. `fetch`
 # gives up at 30s on its own, which is fifteen windows.
 SWEEP_DEADLINE = float(os.environ.get("GHE_SWEEP_DEADLINE", "10"))
@@ -89,6 +100,13 @@ INSERT = os.environ["GHE_INSERT"]
 STATS = os.environ.get("GHE_STATS", "")
 SEED = os.environ.get("GHE_SEED", "")
 TOKENS = [t for t in os.environ.get("GITHUB_TOKENS", "").replace(",", " ").split() if t]
+# The clickhouse_github App, whose installation token has its own REST pool. Its GraphQL pool,
+# which clickhouse_github spends, is separate and untouched by this.
+APP_ID = os.environ.get("GHE_APP_ID", os.environ.get("CLICKHOUSE_GITHUB_APP_ID", ""))
+APP_KEY = os.environ.get("GHE_APP_KEY_FILE", os.environ.get("CLICKHOUSE_GITHUB_APP_KEY", ""))
+APP_ORG = os.environ.get("GHE_APP_ORG", "ClickHouse")
+# Requests an hour of the App's REST pool left for anything else that uses the installation.
+APP_RESERVE = int(os.environ.get("GHE_APP_RESERVE", "500"))
 
 
 def log(msg):
@@ -104,6 +122,75 @@ def log(msg):
         pass
 
 
+class AppToken:
+    """An installation token of a GitHub App, kept fresh off the main loop.
+
+    An installation token lasts an hour. Minting one is two requests signed with the App's key
+    (they spend no installation quota) and takes up to a second, which is two sweeps - so it is
+    never done in the loop. The first token is minted at startup; after that a thread replaces
+    it ten minutes before it expires, and the loop only ever reads the current one. If a refresh
+    fails the old token stays in use, and the thread tries again a minute later.
+    """
+
+    def __init__(self, app_id, key_file, org):
+        self.app_id, self.key_file, self.org = app_id, key_file, org
+        self.token, self.expires = None, 0.0
+        self.refreshing = False
+        self.lock = threading.Lock()
+
+    def _jwt(self):
+        import base64
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        def b64(b):
+            return base64.urlsafe_b64encode(b).rstrip(b"=")
+        now = int(time.time())
+        head = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+        body = b64(json.dumps({"iat": now - 60, "exp": now + 540, "iss": self.app_id}).encode())
+        with open(self.key_file, "rb") as f:
+            key = serialization.load_pem_private_key(f.read(), password=None)
+        sig = key.sign(head + b"." + body, padding.PKCS1v15(), hashes.SHA256())
+        return (head + b"." + body + b"." + b64(sig)).decode()
+
+    def _call(self, method, path, jwt):
+        req = urllib.request.Request("https://api.github.com" + path, method=method, headers={
+            "Authorization": "Bearer " + jwt, "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "clickhouse-datasets-github-events"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def mint(self):
+        try:
+            jwt = self._jwt()
+            inst = self._call("GET", "/orgs/%s/installation" % self.org, jwt)
+            r = self._call("POST", "/app/installations/%s/access_tokens" % inst["id"], jwt)
+            expires = calendar.timegm(time.strptime(r["expires_at"], "%Y-%m-%dT%H:%M:%SZ"))
+            with self.lock:
+                self.token, self.expires = r["token"], expires
+            log("installation token for app %s, installation %s, expires %s"
+                % (self.app_id, inst["id"], r["expires_at"]))
+            return True
+        except Exception as e:
+            log("could not mint an installation token for app %s: %s" % (self.app_id, e))
+            return False
+
+    def get(self):
+        """The current token, or None if there is no valid one; starts a refresh when it is due."""
+        now = time.time()
+        if now > self.expires - 600 and not self.refreshing:
+            self.refreshing = True
+            threading.Thread(target=self._refresh, daemon=True).start()
+        with self.lock:
+            return self.token if now < self.expires - 30 else None
+
+    def _refresh(self):
+        if not self.mint():
+            time.sleep(60)                                   # `refreshing` stays set meanwhile
+        self.refreshing = False
+
+
 class Budget:
     """What one credential is allowed to spend, straight from the response headers.
 
@@ -113,13 +200,23 @@ class Budget:
     up to an hour, which is far worse than polling slightly slower.
     """
 
-    def __init__(self, token):
-        self.token = token
-        self.limit = 60 if token is None else 5000
+    def __init__(self, token, app=None, reserve=0):
+        self._token = token
+        self.app = app                                       # an AppToken, or None
+        self.reserve = reserve                               # requests an hour left untouched
+        self.limit = 15000 if app else 60 if token is None else 5000
         self.remaining = self.limit
         self.reset = time.time() + 3600
         self.blocked_until = 0.0                             # a 403 that asked us to stop
         self.next_ok = 0.0                                   # this credential's own pace
+
+    @property
+    def token(self):
+        return self.app.get() if self.app else self._token
+
+    def spendable(self):
+        """What is left to spend, less what is held back for other users of the credential."""
+        return max(0, self.remaining - self.reserve)
 
     def roll(self):
         """A quota window that has passed has refilled, whether or not we have asked since."""
@@ -129,7 +226,8 @@ class Budget:
 
     def usable(self):
         self.roll()
-        return time.time() >= self.blocked_until and self.remaining > 0
+        return (time.time() >= self.blocked_until and self.spendable() > 0
+                and (self.app is None or self.token is not None))
 
     def take(self):
         """Book a request against this credential and push its turn back by what it can afford.
@@ -189,7 +287,7 @@ class Budget:
         A continuous poller wants the sustained rate, not the sprint.
         """
         left = max(1.0, self.reset - time.time())
-        return max(3600.0 / max(1, self.limit), left / max(1, self.remaining))
+        return max(3600.0 / max(1, self.limit - self.reserve), left / max(1, self.spendable()))
 
 
 def pick(budgets):
@@ -326,14 +424,23 @@ def main():
     # Same reason as the try in log(): a dead reader on stderr must not take the process down
     # before the buffer is written.
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
-    budgets = [Budget(t) for t in TOKENS] or [Budget(None)]
-    log("%d credential(s); %s" % (len(budgets), "authenticated" if TOKENS else
-                                  "UNAUTHENTICATED - 60 requests an hour, expect to capture a few percent"))
+    budgets = [Budget(t) for t in TOKENS]
+    if APP_ID and APP_KEY:
+        app = AppToken(APP_ID, APP_KEY, APP_ORG)
+        if app.mint():
+            budgets.append(Budget(None, app=app, reserve=APP_RESERVE))
+        else:
+            log("going on without the App; restart the collector once the App key works")
+    authenticated = bool(budgets)
+    budgets = budgets or [Budget(None)]
+    log("%d credential(s)%s; %s" % (len(budgets), " including the App" if any(b.app for b in budgets) else "",
+                                    "authenticated" if authenticated else
+                                    "UNAUTHENTICATED - 60 requests an hour, expect to capture a few percent"))
     seen = collections.OrderedDict()
     seed_seen(seen)
     etags = {}
     batch = []
-    interval = MIN_INTERVAL if TOKENS else 60.0
+    interval = MIN_INTERVAL if authenticated else 60.0
     last_flush = time.time()
     stat = collections.Counter()
     stat_minute = int(time.time() // 60)
@@ -512,7 +619,7 @@ def main():
                 stat["overlap"], stat["lost_ground"], stat["deepest"],
                 sum(b.remaining for b in budgets), int(pace * 1000),
                 # A token that is rejected is not authentication, whatever the config says.
-                1 if TOKENS and not stat["unauthorized"] else 0))
+                1 if authenticated and not stat["unauthorized"] else 0))
             if STATS:
                 pipe(STATS, line + "\n", "stats")
             log("%d new, %d overlap, %d requests, %d sweeps that lost ground, pace %.2fs, "
