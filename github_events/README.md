@@ -83,6 +83,17 @@ requests an hour against a 5,000 budget, with the rest as headroom for the cycle
 reach for pages 2 and 3. A second account's token turns that headroom from comfortable into
 generous; it is not required.
 
+**The GitHub App is what makes the capture complete.** When `CLICKHOUSE_GITHUB_APP_ID` and
+`CLICKHOUSE_GITHUB_APP_KEY` are set (the clickhouse_github App), the collector mints an
+installation token and adds it to the pool. Its REST pool is its own - 15,000 requests an hour
+for the ClickHouse organisation, separate from the GraphQL pool clickhouse_github spends - and it
+is refreshed in the background before each hourly expiry. `GHE_APP_RESERVE` (500 an hour) is held
+back for anything else using the installation. Measured on 2026-12-18: with ~20,000 requests an
+hour a sweep goes out every ~0.5 s, one sweep in 1,080 lost ground (against 40-50% at the 1.95 s
+that 5,540 an hour buys), and the capture held 99.99% of what OpenDigger's archive had for the
+same minutes. The sweeps have to be pipelined to get there - a request takes ~1.7 s - which is
+why up to `GHE_MAX_SWEEPS` (8) are in flight at once.
+
 **An expired token is the failure mode to watch**, because it still looks like a token from here.
 The collector now treats HTTP 401 specially: it logs `CAPTURING NOTHING until GITHUB_TOKENS is
 fixed`, and `github_events_firehose.authenticated` flips to 0 for that minute even though a token
