@@ -23,6 +23,14 @@
 # run that dies between the two finds the file still pending, inserts it again, and adds nothing.
 # A file's row count comes from its Parquet footer, so the ledger and the table are measured
 # independently, and hf_verify and the monitor compare them exactly.
+#
+# GATED REPOSITORIES. With HF_TOKEN set (config.env), the listing and the resolve requests carry
+# it, and a gated repository the token's account has accepted reads like any other. The signed CDN
+# URL a resolve redirects to needs no token. Unset, nothing is sent: public repositories never
+# depended on it.
+#
+# SEVERAL REPOSITORIES INTO ONE TABLE. HF_PLAN names the plan file (default $STATE_DIR/files.txt);
+# give each repository its own, and its own HF_REVISION. The ledger tells them apart by revision.
 
 # hf_domain_sql <url column> -> SQL for the host without a leading 'www.'. domainWithoutWWW() gives ''
 # for a fully qualified host with a trailing dot ('http://www.rom.on.ca./en' - 868,265 fineweb pages),
@@ -33,6 +41,9 @@ hf_domain_sql() {
     printf "if(domainWithoutWWW(%s) != '', domainWithoutWWW(%s), replaceRegexpOne(trimRight(extract(%s, '^[^:/?#]+:/+(?:[^@/?#]*@)?([^/:?#]+)'), '.'), '^www[.]', ''))" "$1" "$1" "$1"
 }
 
+# hf_auth: curl arguments for HF_TOKEN, one per line (none without a token)
+hf_auth() { [ -z "${HF_TOKEN:-}" ] || printf '%s\n' -H "Authorization: Bearer $HF_TOKEN"; }
+
 hf_prepare() {
     : "${HF_REPO:?}" "${HF_REVISION:?}" "${HF_FILES:?}" "${HF_DST:?}" "${HF_LEDGER:?}" "${HF_STRUCTURE:?}" "${HF_SELECT:?}"
     ch_query "ALTER TABLE \`$DB\`.\`$HF_DST\` MODIFY SETTING non_replicated_deduplication_window = 100000"
@@ -42,10 +53,11 @@ hf_prepare() {
 
 # hf_plan: $STATE_DIR/files.txt, the dataset's files at the revision, sorted. Written once.
 hf_plan() {
-    local plan="$STATE_DIR/files.txt"
+    local plan="${HF_PLAN:-$STATE_DIR/files.txt}" auth
     [ ! -s "$plan" ] || return 0
     mkdir -p "$WORK_DIR"
-    curl -sSf --retry 5 -m 300 "https://huggingface.co/api/datasets/$HF_REPO/revision/$HF_REVISION" -o "$WORK_DIR/revision.json" \
+    mapfile -t auth < <(hf_auth)
+    curl -sSf --retry 5 -m 300 ${auth[@]+"${auth[@]}"} "https://huggingface.co/api/datasets/$HF_REPO/revision/$HF_REVISION" -o "$WORK_DIR/revision.json" \
         || die "$HF_DST: could not list $HF_REPO at $HF_REVISION"
     python3 -I -c '
 import json, re, sys
@@ -61,12 +73,15 @@ for s in sorted(x["rfilename"] for x in d["siblings"]):
 
 # hf_resolve <path> -> the signed CDN URL of the file (or the resolve URL itself if it is not redirected)
 hf_resolve() {
-    local u="https://huggingface.co/datasets/$HF_REPO/resolve/$HF_REVISION/$1" r n
+    local u="https://huggingface.co/datasets/$HF_REPO/resolve/$HF_REVISION/$1" r n auth
+    mapfile -t auth < <(hf_auth)
     for n in 1 2 3 4 5; do
-        r="$(curl -sS -o /dev/null -m 60 -w '%{http_code} %{redirect_url}' "$u")" || r=""
+        r="$(curl -sS -o /dev/null -m 60 ${auth[@]+"${auth[@]}"} -w '%{http_code} %{redirect_url}' "$u")" || r=""
         case "$r" in
             30[27]\ http*) printf '%s' "${r#* }"; return 0 ;;
-            200\ *) printf '%s' "$u"; return 0 ;;
+            # Served directly, without a redirect, only to an anonymous request for a public file:
+            # a reader handed this URL sends no token.
+            200\ *) [ -z "${HF_TOKEN:-}" ] || return 1; printf '%s' "$u"; return 0 ;;
             429\ *) sleep 60 ;;
             *) sleep $(( n * 10 )) ;;
         esac
@@ -108,7 +123,7 @@ hf_load_file_retrying() {
 # hf_run <parallel>: every planned file not in the ledger; non-zero if any is still missing after.
 # A file named `stop` in the state dir ends the run after the files in flight.
 hf_run() {
-    local par="$1" plan="$STATE_DIR/files.txt" path n_total n_left
+    local par="$1" plan="${HF_PLAN:-$STATE_DIR/files.txt}" path n_total n_left
     n_total="$(wc -l < "$plan")"
     ch_query "SELECT path FROM \`$DB\`.\`$HF_LEDGER\` WHERE revision = '$HF_REVISION' ORDER BY path FORMAT TSV" > "$WORK_DIR/loaded.txt" \
         || die "$HF_DST: could not read the ledger"
@@ -127,12 +142,12 @@ hf_run() {
 
 # hf_verify [expected rows]: the ledger names every planned file once, and its sum is the table's count.
 hf_verify() {
-    local want="${1:-}" files dup ledger rows
+    local want="${1:-}" files dup ledger rows plan="${HF_PLAN:-$STATE_DIR/files.txt}"
     files="$(ch_query "SELECT uniqExact(path) FROM \`$DB\`.\`$HF_LEDGER\` WHERE revision = '$HF_REVISION'")"
     dup="$(ch_query "SELECT count() - uniqExact(path) FROM \`$DB\`.\`$HF_LEDGER\`")"
     ledger="$(ch_query "SELECT sum(rows) FROM \`$DB\`.\`$HF_LEDGER\`")"
     rows="$(table_rows "$HF_DST")"
-    [ "$files" = "$(wc -l < "$STATE_DIR/files.txt")" ] || die "$HF_DST: the ledger has $files files, the plan $(wc -l < "$STATE_DIR/files.txt")"
+    [ "$files" = "$(wc -l < "$plan")" ] || die "$HF_DST: the ledger has $files files, the plan $(wc -l < "$plan")"
     [ "$dup" = 0 ] || die "$HF_DST: $dup files are in the ledger twice"
     [ "$rows" = "$ledger" ] || die "$HF_DST: holds $rows rows, the ledger says $ledger"
     [ -z "$want" ] || [ "$rows" = "$want" ] || die "$HF_DST: holds $rows rows, Hugging Face states $want"

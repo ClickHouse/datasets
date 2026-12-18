@@ -305,7 +305,7 @@ this project writes to the bucket.
 | [jsonbench](jsonbench/) | JSONBench — one billion Bluesky events, the JSON analytics benchmark | `jsonbench` | static |
 | [kexp](kexp/) | kexp — every play on KEXP 90.3 FM Seattle since 2001: songs, DJs, shows, MusicBrainz ids | `kexp_hosts`, `kexp_lists`, `kexp_plays`, `kexp_plays_months`, `kexp_programs`, `kexp_shows`, `kexp_timeslots` | cron `25 11 * * *` |
 | [kontur_population](kontur_population/) | Kontur population — global population density as 33 million H3 hexagons | `kontur_population` | static |
-| [laion_400m](laion_400m/) | LAION-400M — 400 million image-text pairs with CLIP embeddings of both | `laion_400m` | static |
+| [laion_400m](laion_400m/) | LAION-400M, cleaned — 361 million image-text pairs with CLIP embeddings of both | `laion_400m`, `laion_400m_files` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) — image-text pairs with 768-dimension CLIP embeddings | `laion_5b_100m` | static |
 | [lichess](lichess/) | Lichess — every rated game played since 2013, around eight billion of them | `lichess_games` | cron `0 7 8 * *` |
 | [loc_marc](loc_marc/) | Library of Congress MARC records — the national catalogue, its authorities and its classification | `loc_marc_authorities`, `loc_marc_bibliographic`, `loc_marc_classification`, `loc_marc_files` | static |
@@ -395,6 +395,7 @@ this project writes to the bucket.
 | [reactome](reactome/) | Reactome — curated biological pathways and who takes part in them | `reactome_hierarchy`, `reactome_mappings`, `reactome_pathways` | cron `0 9 * * 3` |
 | [redset](redset/) | Redset — Amazon Redshift query metadata | `redset_queries` | static |
 | [refseq](refseq/) | RefSeq — NCBI's reference genomes, transcripts and proteins, parsed | `refseq_files`, `refseq_genomic`, `refseq_protein`, `refseq_rna` | static |
+| [relaion_5b](relaion_5b/) | Re-LAION-5B — 5.3 billion image URLs and captions, LAION-5B with the unsafe links removed | `relaion_5b`, `relaion_5b_files` | static |
 | [repology](repology/) | Repology — every package in 670 repositories, and which of them are out of date | `repology_links`, `repology_maintainers`, `repology_packages`, `repology_problems`, `repology_project_cpe`, `repology_project_events`, `repology_project_releases`, `repology_projects`, `repology_repo_versions`, `repology_repositories`, `repology_repository_history`, `repology_snapshot`, `repology_statistics_history`, `repology_version_events`, `repology_vulnerable_cpes` | cron `30 6 * * *` |
 | [retrosheet](retrosheet/) | Baseball — the play-by-play record of the major leagues, reconstructed by Retrosheet | `retrosheet_ejections`, `retrosheet_games`, `retrosheet_parks`, `retrosheet_people`, `retrosheet_plays`, `retrosheet_teams` | cron `0 6 3 * *` |
 | [reversedns](reversedns/) | Reverse DNS — a PTR record for every named address on the IPv4 Internet | `reversedns` | static |
