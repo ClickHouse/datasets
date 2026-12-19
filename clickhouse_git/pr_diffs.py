@@ -80,6 +80,13 @@ def git_lines(repo, *args):
             p.stdout.close()
 
 
+def unix_time(t):
+    """A unix time as ClickHouse reads one in TSV: exactly ten digits. Git prints a commit dated
+    1970-01-01 as "0" (there is one, in pull request 141171), which does not parse; a date before
+    1970 or after 2286 is clamped to what DateTime holds."""
+    return f"{min(max(int(t), 0), 4294967295):010d}"
+
+
 def clean(s):
     # The output is TSV: a tab, newline or backslash in a value would break the row.
     return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
@@ -273,7 +280,7 @@ def write_commits(repo, merge_base, head, key, out):
             stats = "\t".join(str(commit[k]) for k in (
                 "files_added", "files_deleted", "files_renamed", "files_modified",
                 "lines_added", "lines_deleted", "hunks_added", "hunks_removed", "hunks_changed"))
-            out.write(f"{key}\t{h}\t{clean(author)}\t{t}\t{clean(subject)}\t{stats}\n")
+            out.write(f"{key}\t{h}\t{clean(author)}\t{unix_time(t)}\t{clean(subject)}\t{stats}\n")
             n += 1
 
     lines = git_lines(repo, "log", "--no-merges", "--reverse", "--raw", "-p", "-U0", *DIFF_OPTIONS,
@@ -308,7 +315,7 @@ def diff(repo, number, head, merge_commit, base_ref, base, rows, lines, commits)
     if not base:
         raise NoBase()
     merge_base = git(repo, "merge-base", base, head).decode().strip()
-    head_time = git(repo, "log", "-1", "--format=%ct", head).decode().strip()
+    head_time = unix_time(git(repo, "log", "-1", "--format=%ct", head).decode().strip())
     out = git(repo, "diff", "--raw", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv",
               "--ignore-submodules=none", merge_base, head)
     files = parse(out)
