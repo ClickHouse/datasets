@@ -227,8 +227,8 @@ osm_apply_range() {
         ENGINE = MergeTree ORDER BY id" >/dev/null || return 1
     osm_diff_element_staging || return 1
 
-    hist_wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.osm_nodes_history")"
-    node_wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.osm_nodes")"
+    hist_wm="$(osm_max_timestamp osm_nodes_history)"
+    node_wm="$(osm_max_timestamp osm_nodes)"
     # An empty answer is a failed query (the writer's shared memory limit killed this one on
     # 2026-12-19), not an empty table - both tables are checked non-empty before this runs. Going
     # on would compare every timestamp with '' and fail later, less clearly.
@@ -380,7 +380,7 @@ osm_apply_elements() {
     # Not loaded yet: the bootstrap in update/run.sh loads the planet export, which is newer than
     # anything applied here, so there is nothing to keep in step with.
     [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.\`$t\` LIMIT 1")" ] || return 0
-    wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.\`$t\`")"
+    wm="$(osm_max_timestamp "$t")"
     [ -n "$wm" ] || { warn "batch $label: could not read the $t watermark"; return 1; }
     latest="${t}_diff_latest"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$latest\` $DROP_LIMITS" >/dev/null
@@ -407,4 +407,19 @@ osm_apply_elements() {
     fi
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$latest\` $DROP_LIMITS" >/dev/null
     log "batch $label: $changed ${t#osm_} changed"
+}
+
+# osm_max_timestamp <table> - the newest element timestamp, retried.
+#
+# A scan of ten billion rows for one number, and on the shared writer it is refused outright when
+# the server is at its memory limit (MEMORY_LIMIT_EXCEEDED twice on 2026-12-19, at 144 and 151 GiB,
+# though the aggregate itself needs almost nothing). Fewer threads mean fewer read buffers, and
+# the limit is a moment, not a state, so waiting it out is the fix. Empty output means it failed.
+osm_max_timestamp() {
+    local t="$1" i v
+    for (( i = 1; i <= 10; i++ )); do
+        v="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.\`$t\` SETTINGS max_threads = 8" 2>/dev/null)" && [ -n "$v" ] && { echo "$v"; return 0; }
+        sleep 60
+    done
+    return 1
 }
