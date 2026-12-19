@@ -141,25 +141,27 @@ pr_update() {
                   FROM \`$DB\`.clickhouse_github_issues FINAL
                   WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND NOT deleted AND head_sha != ''
                   FORMAT TSV" > "$d/wanted.tsv"
-        ch_query "SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_file_changes
-                  UNION DISTINCT
-                  SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_commits
+        # What the tables have is what clickhouse_pr_commits has: it is replaced last, so a run
+        # killed between the three swaps diffs those pull requests again. One with no commits is
+        # remembered in done.tsv instead.
+        ch_query "SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_commits
                   FORMAT TSV" > "$d/have.tsv"
-        # todo: in the order of the batches - the hundred pull requests with the latest activity, so
-        # that a push reaches the tables within minutes even during a backfill, then by number: a
-        # batch replaces whole partitions, and a backfill in order of activity would rewrite each
-        # of them dozens of times.
-        # Not in the tables, and not known to leave no rows (no base; an empty diff with no
-        # commits). Errors are tried again after an hour, not every minute.
+        # todo: in the order of the batches - pull requests active in the last day first, so that a
+        # push reaches the tables within minutes even during a backfill, then by number: a batch
+        # replaces whole partitions, and a backfill in any order of activity rewrites every
+        # partition in every batch (taking the next hundred by activity did: 19 partitions a batch,
+        # 21 minutes, 18 hours for the backfill).
+        # Not in the tables, and not known to have no commits (no base; nothing but merges).
+        # Errors are tried again after an hour, not every minute.
         ch_local --query "
             SELECT number, head, mc, base_ref, base_oid
             FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, updated UInt32')
             WHERE (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
               AND (number, head, mc, base_ref) NOT IN (
                     SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, '$PR_DONE_STRUCTURE')
-                    WHERE status = 'no base' OR (status = 'ok' AND files = 0 AND commits = 0)
+                    WHERE status = 'no base' OR (status = 'ok' AND commits = 0)
                        OR (status LIKE 'error%' AND time > toUnixTimestamp(now()) - 3600))
-            ORDER BY row_number() OVER (ORDER BY updated DESC, number DESC) <= 100 DESC, number DESC
+            ORDER BY updated > toUnixTimestamp(now() - INTERVAL 1 DAY) DESC, number DESC
             FORMAT TSV" > "$d/todo.tsv"
         [ -s "$d/todo.tsv" ] || break
         # For smoke tests only: stop after N batches.
@@ -221,13 +223,14 @@ pr_update() {
         # keeps the rows it had, out of date, until it is diffed again.
         awk -F'\t' '$5 == "ok" || $5 == "no base" { print $1 }' "$b/done.tsv" > "$b/processed.tsv"
         if [ -s "$b/processed.tsv" ]; then
-            pr_replace clickhouse_pr_file_changes "$PR_FILE_COLUMNS" "$b/files.tsv" "$b/processed.tsv"
             pr_replace clickhouse_pr_line_changes "$PR_LINE_COLUMNS" "$b/lines.tsv" "$b/processed.tsv"
+            pr_replace clickhouse_pr_file_changes "$PR_FILE_COLUMNS" "$b/files.tsv" "$b/processed.tsv"
+            # Last: it is what says a pull request is done (see have.tsv).
             pr_replace clickhouse_pr_commits "$PR_COMMIT_COLUMNS" "$b/commits-rows.tsv" "$b/processed.tsv"
         fi
-        # What leaves no rows, and errors, are remembered; what is in the tables is known from them.
+        # What leaves no commits, and errors, are remembered; what is in the tables is known from them.
         cat "$d/done.tsv" "$b/done.tsv" \
-            | awk -F'\t' '$5 == "no base" || ($5 == "ok" && $6 == 0 && $7 == 0) || $5 ~ /^error/' > "$d/done.tsv.tmp"
+            | awk -F'\t' '$5 == "no base" || ($5 == "ok" && $7 == 0) || $5 ~ /^error/' > "$d/done.tsv.tmp"
         mv "$d/done.tsv.tmp" "$d/done.tsv"
         log "$(grep -c . "$b/processed.tsv" || true) pull requests updated, $(grep -c $'\terror' "$b/done.tsv" || true) errors"
     done
