@@ -23,8 +23,8 @@ blame columns):
     line_number_new  hunk_num  hunk_start_line_number_old  hunk_start_line_number_new
     hunk_lines_added  hunk_lines_deleted  hunk_context  line  indent  line_type
 
-with `--commits`, one row per commit from the merge base to the head, merges left out as
-clickhouse-git-import leaves them out:
+with `--commits`, one row per commit of the head that the base does not have (what GitHub lists
+as the pull request's commits), merges left out as clickhouse-git-import leaves them out:
 
     number  head_sha  merge_commit  base_ref  hash  author  time  message  files_added
     files_deleted  files_renamed  files_modified  lines_added  lines_deleted  hunks_added
@@ -266,9 +266,12 @@ def write_lines(repo, merge_base, head, files, key, out):
     return n
 
 
-def write_commits(repo, merge_base, head, key, out):
-    """The commits from the merge base to the head, oldest first, with the statistics
-    clickhouse-git-import computes for clickhouse_commits."""
+def write_commits(repo, base, head, key, out):
+    """The commits of the head that the base does not have, oldest first, with the statistics
+    clickhouse-git-import computes for clickhouse_commits. Not merge_base..head: the robot's
+    cherry-pick heads merge the backport base into a branch cut from master, so everything of
+    master since the release branched is reachable from the head and not from the merge base -
+    60,719 commits for pull request 141171, against its base branch's current tip."""
     fmt = COMMIT_MARK + "%H%x00%ct%x00%aN%x00%s"
     commit = None
     n = 0
@@ -284,7 +287,7 @@ def write_commits(repo, merge_base, head, key, out):
             n += 1
 
     lines = git_lines(repo, "log", "--no-merges", "--reverse", "--raw", "-p", "-U0", *DIFF_OPTIONS,
-                      f"--format={fmt}", f"{merge_base}..{head}")
+                      f"--format={fmt}", head, "--not", base, "--")
     for what, value in patch_files(lines):
         if what == "other":
             if value.startswith(COMMIT_MARK):
@@ -325,7 +328,7 @@ def diff(repo, number, head, merge_commit, base_ref, base, rows, lines, commits)
     key = f"{number}\t{head}\t{merge_commit}\t{clean(base_ref)}"
     if lines is not None:
         write_lines(repo, merge_base, head, files, key, lines)
-    n_commits = write_commits(repo, merge_base, head, key, commits) if commits is not None else 0
+    n_commits = write_commits(repo, base, head, key, commits) if commits is not None else 0
     return len(files), n_commits
 
 
