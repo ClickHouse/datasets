@@ -13,13 +13,18 @@
 -- gtest unit tests), a gtest_* file; 'docs' - docs/ or a .md file; 'contrib' - contrib/ (a submodule
 -- bump is one line added and one deleted) and .gitmodules; 'code' - everything else.
 --
--- One set of rows per pull request, for its current head; a pull request with an empty diff has no
--- rows. Join clickhouse_github_issues on number (repo = 'ClickHouse/ClickHouse') for the title,
--- state and author.
+-- One set of rows per pull request, for the head, merge commit and base branch that
+-- clickhouse_github_issues has now; a pull request with an empty diff has no rows. Kept up to date
+-- every minute (clickhouse_git/prs). Join clickhouse_github_issues on number (repo =
+-- 'ClickHouse/ClickHouse') for the title, state and author. clickhouse_pr_line_changes has the
+-- lines of the same diff, clickhouse_pr_commits the commits.
+--
+-- Partitioned by thousands of pull request numbers: a minute's changes replace only the partitions
+-- of the pull requests that changed.
 ATTACH TABLE datasets.clickhouse_pr_file_changes UUID 'aee78a45-e401-5b23-a0d5-3ba31ec3ec08'
 (
     number UInt32 COMMENT 'pull request number',
-    head_sha String COMMENT 'the head commit the diff was computed for',
+    head_sha String COMMENT 'the head commit the diff was computed for (clickhouse_github_issues.head_sha)',
     head_time DateTime COMMENT 'committer time of the head commit',
     merge_base String COMMENT 'where the diff starts',
     merge_commit String COMMENT 'for merged pull requests; empty otherwise',
@@ -39,5 +44,6 @@ ATTACH TABLE datasets.clickhouse_pr_file_changes UUID 'aee78a45-e401-5b23-a0d5-3
         'code')
 )
 ENGINE = MergeTree
+PARTITION BY intDiv(number, 1000)
 ORDER BY (number, path)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 300;

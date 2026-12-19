@@ -70,130 +70,187 @@ scc_snapshot() {
 }
 
 
-# pr_diffs_update: clickhouse_pr_file_changes, the per-file diff of every pull request, from
-# refs/pull/<n>/head. Run inside the clone. A pull request is diffed again only when its head, its
-# merge commit or its base branch changes, so a daily run diffs the few hundred that moved. The
-# first run fetches ~12 k commits of deleted branches by hash (~3.5 h, once) and diffs ~105 k pull
-# requests (~3.5 h); it is resumable: pr/rows.tsv and pr/done.tsv keep what is finished until the
-# swap, pr/unfetchable.tsv what GitHub refused.
-PR_COLUMNS="number, head_sha, head_time, merge_base, merge_commit, base_ref, change_type, path, old_path, binary, lines_added, lines_deleted"
-PR_ROW_STRUCTURE="number UInt32, head_sha String, head_time DateTime, merge_base String, merge_commit String, base_ref String, change_type String, path String, old_path String, binary Bool, lines_added UInt32, lines_deleted UInt32"
 
-pr_diffs_update() {
-    local d="$WORK_DIR/pr" table=clickhouse_pr_file_changes s
+################################################################################
+# Pull requests: clickhouse_pr_file_changes, clickhouse_pr_line_changes, clickhouse_pr_commits.
+# Run every minute by clickhouse_git/prs, from a bare clone of its own: the update's checkout is
+# busy for an hour a day with git-import and checkouts, and two gits in one repository collide.
+#
+# What to diff comes from clickhouse_github_issues, which the clickhouse_github crawl keeps current
+# within a minute or two: every pull request whose (head_sha, merge commit, base branch) differs
+# from what the tables hold is diffed again, newest activity first, in batches; each batch replaces
+# only the partitions (thousands of pull request numbers) of the pull requests in it. The first
+# run diffs all ~105 k pull requests (hours; later ticks exit on the lock meanwhile).
+################################################################################
+PR_FILE_COLUMNS="number, head_sha, head_time, merge_base, merge_commit, base_ref, change_type, path, old_path, binary, lines_added, lines_deleted"
+PR_LINE_COLUMNS="number, head_sha, merge_commit, base_ref, file_change_type, path, old_path, sign, line_number_old, line_number_new, hunk_num, hunk_start_line_number_old, hunk_start_line_number_new, hunk_lines_added, hunk_lines_deleted, hunk_context, line, indent, line_type"
+PR_COMMIT_COLUMNS="number, head_sha, merge_commit, base_ref, hash, author, time, message, files_added, files_deleted, files_renamed, files_modified, lines_added, lines_deleted, hunks_added, hunks_removed, hunks_changed"
+PR_DONE_STRUCTURE="number UInt32, head String, mc String, base_ref String, status String, files UInt32, commits UInt32, time UInt32"
+
+pr_prepare() {
+    PR_REPO="$WORK_DIR/ClickHouse.git"
+    if [ ! -d "$PR_REPO" ]; then
+        local seed="$STATE_DIR/update/ClickHouse"
+        rm -rf "$PR_REPO.tmp"
+        if [ -d "$seed/.git" ]; then
+            # Hard links to the update's objects (git clone --local): minutes rather than the
+            # half hour of a clone from GitHub. --mirror copies its origin/* branches as they are.
+            log "making the pull request clone from $seed"
+            git clone -q --mirror "$seed" "$PR_REPO.tmp"
+        else
+            log "cloning $REPO_URL for pull requests (this takes a while)"
+            git clone -q --bare "$REPO_URL" "$PR_REPO.tmp"
+        fi
+        git -C "$PR_REPO.tmp" config --unset-all remote.origin.mirror || true
+        git -C "$PR_REPO.tmp" remote set-url origin "$REPO_URL"
+        git -C "$PR_REPO.tmp" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+        mv "$PR_REPO.tmp" "$PR_REPO"
+    fi
+    # Every branch: a pull request's base is one of them. Not pruned, so that the base branch of
+    # a pull request diffed long ago is still there if it is diffed again.
+    git -C "$PR_REPO" fetch -q origin
+}
+
+# pr_fetch_by_hash <file of hashes> <dir>: what is not in the clone yet, one hash per fetch
+# (GitHub refuses a whole batch for one hash it has lost, and loses most of those on deleted
+# branches), eight at a time. --negotiation-tip keeps the client from offering every ref it has,
+# which makes a single fetch take minutes instead of a second or two. Each lands under
+# refs/prbase/ so that gc does not prune it. What GitHub refuses goes to unfetchable.tsv, and is
+# not asked for again.
+pr_fetch_by_hash() {
+    local list="$1" d="$2"
+    git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' < "$list" \
+        | awk '$2 != "commit" { print $1 }' | sort -u | comm -23 - <(sort -u "$d/unfetchable.tsv") > "$d/missing.tsv"
+    [ -s "$d/missing.tsv" ] || return 0
+    log "fetching $(wc -l < "$d/missing.tsv") commits by hash"
+    # Only GitHub's own refusal counts: a failure of the network must not make a commit missing for good.
+    xargs -P 8 -n 1 sh -c 'out=$(git -C "$0" fetch -q --no-write-fetch-head --negotiation-tip=refs/remotes/origin/master \
+            origin "$1:refs/prbase/$1" 2>&1) || case "$out" in *"not our ref"*) echo "$1" ;; esac' "$PR_REPO" \
+        < "$d/missing.tsv" >> "$d/unfetchable.tsv"
+}
+
+pr_update() {
+    local d="$WORK_DIR/pr" b first previous="" batches=0
     local -x LC_ALL=C
     mkdir -p "$d"
-    log "fetching pull request heads"
-    git fetch -q origin '+refs/pull/*/head:refs/pull/*/head'
-    git for-each-ref --format='%(refname)%09%(objectname)' 'refs/pull/*/head' \
-        | sed -E 's|^refs/pull/([0-9]+)/head|\1|' > "$d/heads.tsv"
-    git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin > "$d/branches.tsv"
-    # State, base branch and merge commit come from the GitHub crawl (clickhouse_github). A pull
-    # request it has not read yet is compared against master, and diffed again once it has been.
-    ch_query "SELECT number, state, base_ref, merge_commit, data.baseRefOid::String
-              FROM \`$DB\`.clickhouse_github_issues FINAL
-              WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND NOT deleted FORMAT TSV" > "$d/meta.tsv"
-    # The merge commits and base commits the diffs need. One that is only on a branch since deleted
-    # is not in the clone - every merged cherry-pick pull request: the robot's backport/X.Y/<n>
-    # branches go once the backport is merged - but GitHub still serves it by hash. Fetched once;
-    # whatever GitHub no longer has stays missing, and the next rule in the list below is used.
-    pr_commits() {
-        awk -F'\t' -v branches="$d/branches.tsv" '
-            BEGIN { while ((getline b < branches) > 0) have[b] = 1 }
-            $2 == "MERGED" && $4 != "" { print $4 }
-            !($3 in have) && $5 != "" { print $5 }' "$d/meta.tsv" | sort -u
-    }
-    pr_present() { git cat-file --batch-check='%(objectname) %(objecttype)' | awk '$2 == "commit" { print $1 }'; }
-    pr_commits | pr_present > "$d/commits.tsv"
-    pr_commits | comm -23 - <(sort "$d/commits.tsv") | comm -23 - <(sort -u "$d/unfetchable.tsv" 2>/dev/null) > "$d/missing.tsv"
-    if [ -s "$d/missing.tsv" ]; then
-        log "fetching $(wc -l < "$d/missing.tsv") merge and base commits of deleted branches by hash"
-        # One hash per fetch: GitHub refuses a whole batch ("not our ref") for one commit it has
-        # lost, and loses about two in three of these. --negotiation-tip keeps the client from
-        # offering all ~110 k refs it has, which made a single fetch take minutes rather than 1.5 s.
-        # Each lands under refs/prbase/ so that gc does not prune it again.
-        xargs -P 8 -n 1 sh -c 'git fetch -q --no-write-fetch-head --negotiation-tip=refs/remotes/origin/master \
-                origin "$1:refs/prbase/$1" 2>/dev/null || echo "$1"' _ < "$d/missing.tsv" >> "$d/unfetchable.tsv"
-        pr_commits | pr_present > "$d/commits.tsv"
-        log "$(comm -23 "$d/missing.tsv" <(sort "$d/commits.tsv") | wc -l) of them GitHub no longer has"
-    fi
-    ch_query "SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.\`$table\` FORMAT TSV" > "$d/have.tsv"
-    touch "$d/rows.tsv" "$d/done.tsv"
+    touch "$d/done.tsv" "$d/unfetchable.tsv"
+    while :; do
+        # wanted: what every pull request is now, according to the crawl.
+        ch_query "SELECT number, head_sha, if(state = 'MERGED', merge_commit, ''), base_ref,
+                         data.baseRefOid::String, toUnixTimestamp(updated_at)
+                  FROM \`$DB\`.clickhouse_github_issues FINAL
+                  WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND NOT deleted AND head_sha != ''
+                  FORMAT TSV" > "$d/wanted.tsv"
+        ch_query "SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_file_changes
+                  UNION DISTINCT
+                  SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_commits
+                  FORMAT TSV" > "$d/have.tsv"
+        # todo: in the order of the batches - the hundred pull requests with the latest activity, so
+        # that a push reaches the tables within minutes even during a backfill, then by number: a
+        # batch replaces whole partitions, and a backfill in order of activity would rewrite each
+        # of them dozens of times.
+        # Not in the tables, and not known to leave no rows (no base; an empty diff with no
+        # commits). Errors are tried again after an hour, not every minute.
+        ch_local --query "
+            SELECT number, head, mc, base_ref, base_oid
+            FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, updated UInt32')
+            WHERE (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
+              AND (number, head, mc, base_ref) NOT IN (
+                    SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, '$PR_DONE_STRUCTURE')
+                    WHERE status = 'no base' OR (status = 'ok' AND files = 0 AND commits = 0)
+                       OR (status LIKE 'error%' AND time > toUnixTimestamp(now()) - 3600))
+            ORDER BY row_number() OVER (ORDER BY updated DESC, number DESC) <= 100 DESC, number DESC
+            FORMAT TSV" > "$d/todo.tsv"
+        [ -s "$d/todo.tsv" ] || break
+        # For smoke tests only: stop after N batches.
+        [ -z "${CLICKHOUSE_GIT_PR_MAX_BATCHES:-}" ] || [ "$((batches += 1))" -le "$CLICKHOUSE_GIT_PR_MAX_BATCHES" ] || break
+        # A batch whose rows do not reach the tables would be diffed again for ever.
+        first="$(head -n 1 "$d/todo.tsv")"
+        [ "$first" != "$previous" ] || die "pull request $(cut -f1 <<<"$first") was diffed but is still not in the tables"
+        previous="$first"
+        b="$d/batch"; rm -rf "$b"; mkdir -p "$b"
+        head -n "${CLICKHOUSE_GIT_PR_BATCH:-2000}" "$d/todo.tsv" > "$b/todo.tsv"
+        log "$(wc -l < "$d/todo.tsv") pull requests to diff; diffing $(wc -l < "$b/todo.tsv")"
 
-    # wanted: number, head, merge_commit, base_ref, base - how every pull request is to be diffed now.
-    # The base, first that exists: the first parent of the merge commit; the base branch; the base
-    # commit GitHub last reported (baseRefOid), for a base branch since deleted; master, if that is
-    # the base branch or the crawl has not read the pull request yet. Otherwise there is no base
-    # and no rows: the robot's cherry-pick pull requests into backport/X.Y/<n> branches, merged,
-    # their branches deleted and the commits gone from GitHub (the backport pull request into X.Y
-    # carries the same change). Not the release branch a backport/X.Y/<n> base was cut from: a
-    # cherry-pick branch starts at the original merge commit on master, so against X.Y its diff is
-    # all of master since the branch point - 88,000 files for a 33-line backport.
-    ch_local --query "
-        WITH (SELECT groupArray(c) FROM file('$d/commits.tsv', TSV, 'c String')) AS commits,
-             (SELECT groupArray(b) FROM file('$d/branches.tsv', TSV, 'b String')) AS branches
-        SELECT h.number, h.head,
-               if(m.state = 'MERGED' AND has(commits, m.merge_commit), m.merge_commit, '') AS mc,
-               m.base_ref,
-               multiIf(mc != '', mc || '^1',
-                       has(branches, m.base_ref), 'origin/' || m.base_ref,
-                       m.base_oid != '' AND has(commits, m.base_oid), m.base_oid,
-                       m.base_ref IN ('', 'master'), 'origin/master',
-                       '')
-        FROM file('$d/heads.tsv', TSV, 'number UInt32, head String') AS h
-        LEFT JOIN file('$d/meta.tsv', TSV, 'number UInt32, state String, base_ref String, merge_commit String, base_oid String') AS m USING (number)
-        ORDER BY h.number DESC FORMAT TSV" > "$d/wanted.tsv"
-    # todo: neither in the table nor diffed by an earlier, interrupted run (or found to have no base).
-    # Errors are tried again every time; there are few, and a missing object can arrive with the
-    # next fetch.
-    ch_local --query "
-        SELECT * FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base String')
-        WHERE (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, status String, files UInt32') WHERE status IN ('ok', 'no base'))
-          AND (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
-        FORMAT TSV" > "$d/todo.tsv"
-    # For smoke tests only: diff the newest N of them.
-    if [ -n "${CLICKHOUSE_GIT_PR_LIMIT:-}" ]; then
-        head -n "$CLICKHOUSE_GIT_PR_LIMIT" "$d/todo.tsv" > "$d/todo.tsv.tmp"; mv "$d/todo.tsv.tmp" "$d/todo.tsv"
-    fi
-    log "$(wc -l < "$d/wanted.tsv") pull requests, $(wc -l < "$d/todo.tsv") to diff"
-    if [ -s "$d/todo.tsv" ]; then
-        python3 "$DATASET_DIR/pr_diffs.py" --repo "$(pwd)" --rows "$d/rows.tsv" --done "$d/done.tsv" \
-            --jobs "${CLICKHOUSE_GIT_PR_JOBS:-8}" < "$d/todo.tsv"
-    fi
-    if [ ! -s "$d/rows.tsv" ] && [ ! -s "$d/todo.tsv" ]; then log "$table: nothing changed"; return 0; fi
+        # Heads. A backfill takes all of refs/pull at once (~25 min the first time); a minute's few
+        # are fetched by name, and whatever is still missing - a head force-pushed away since the
+        # crawl read it - by hash.
+        cut -f2 "$b/todo.tsv" | git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' \
+            | awk '$2 != "commit" { print $1 }' > "$b/missing-heads.tsv"
+        if [ "$(wc -l < "$b/missing-heads.tsv")" -gt 500 ]; then
+            log "fetching the heads of all pull requests"
+            git -C "$PR_REPO" fetch -q origin '+refs/pull/*/head:refs/pull/*/head'
+        elif [ -s "$b/missing-heads.tsv" ]; then
+            grep -F -f "$b/missing-heads.tsv" "$b/todo.tsv" | cut -f1 | sed 's|.*|+refs/pull/&/head:refs/pull/&/head|' \
+                | xargs -r git -C "$PR_REPO" fetch -q --negotiation-tip=refs/remotes/origin/master origin 2>/dev/null || true
+        fi
+        # Merge commits, and base commits of base branches that are gone (the robot's
+        # backport/X.Y/<n> branches are deleted once the backport is merged).
+        git -C "$PR_REPO" for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin > "$b/branches.tsv"
+        { cut -f2 "$b/todo.tsv"
+          cut -f3 "$b/todo.tsv"
+          awk -F'\t' -v branches="$b/branches.tsv" 'BEGIN { while ((getline x < branches) > 0) have[x] = 1 }
+                                                    !($4 in have) { print $5 }' "$b/todo.tsv"
+        } | { grep . || true; } > "$b/needed.tsv"
+        pr_fetch_by_hash "$b/needed.tsv" "$d"
+        git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' < "$b/needed.tsv" \
+            | awk '$2 == "commit" { print $1 }' > "$b/commits.tsv"
 
-    # The new rows that are still current: a head that moved during an interrupted run left rows
-    # for the old head behind in rows.tsv.
-    ch_local --query "
-        SELECT r.* FROM file('$d/rows.tsv', TSV, '$PR_ROW_STRUCTURE') AS r
-        WHERE (number, head_sha, merge_commit, base_ref) IN (SELECT number, head, mc, base_ref FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base String'))
-        FORMAT TSV" > "$d/new.tsv"
-    # The rows to keep: current, and not diffed again in this run.
-    ch_local --query "
-        SELECT number, head, mc, base_ref FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base String')
-        WHERE number NOT IN (SELECT DISTINCT number FROM file('$d/new.tsv', TSV, '$PR_ROW_STRUCTURE'))
-        FORMAT TSV" > "$d/keep.tsv"
+        # The base, first that exists: the first parent of the merge commit; the base branch; the
+        # base commit GitHub last reported, for a base branch since deleted; master, if that is the
+        # base branch. Otherwise there is no base and no rows: the robot's cherry-pick pull requests
+        # into deleted backport/X.Y/<n> branches whose commits GitHub no longer has (the backport
+        # pull request into X.Y carries the same change). Not the release branch a backport/X.Y/<n>
+        # base was cut from: a cherry-pick branch starts at the original merge commit on master, so
+        # against X.Y its diff is all of master since the branch point - 88,000 files for 33 lines.
+        ch_local --query "
+            WITH (SELECT groupArray(c) FROM file('$b/commits.tsv', TSV, 'c String')) AS commits,
+                 (SELECT groupArray(x) FROM file('$b/branches.tsv', TSV, 'x String')) AS branches
+            SELECT number, head, mc, base_ref,
+                   multiIf(mc != '' AND has(commits, mc), mc || '^1',
+                           has(branches, base_ref), 'origin/' || base_ref,
+                           base_oid != '' AND has(commits, base_oid), base_oid,
+                           base_ref = 'master', 'origin/master',
+                           '')
+            FROM file('$b/todo.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String')
+            FORMAT TSV" > "$b/in.tsv"
+        python3 "$DATASET_DIR/pr_diffs.py" --repo "$PR_REPO" --rows "$b/files.tsv" --lines "$b/lines.tsv" \
+            --commits "$b/commits-rows.tsv" --done "$b/done.tsv" --jobs "${CLICKHOUSE_GIT_PR_JOBS:-8}" < "$b/in.tsv"
 
-    # Old rows are copied through the column list rather than as they are, so file_extension and
-    # kind are computed again: a change to their DEFAULT reaches every row on the next run.
-    s="$(create_staging "$table")"
+        # Replaced: the pull requests that got an answer (rows, or definitely none). One that failed
+        # keeps the rows it had, out of date, until it is diffed again.
+        awk -F'\t' '$5 == "ok" || $5 == "no base" { print $1 }' "$b/done.tsv" > "$b/processed.tsv"
+        if [ -s "$b/processed.tsv" ]; then
+            pr_replace clickhouse_pr_file_changes "$PR_FILE_COLUMNS" "$b/files.tsv" "$b/processed.tsv"
+            pr_replace clickhouse_pr_line_changes "$PR_LINE_COLUMNS" "$b/lines.tsv" "$b/processed.tsv"
+            pr_replace clickhouse_pr_commits "$PR_COMMIT_COLUMNS" "$b/commits-rows.tsv" "$b/processed.tsv"
+        fi
+        # What leaves no rows, and errors, are remembered; what is in the tables is known from them.
+        cat "$d/done.tsv" "$b/done.tsv" \
+            | awk -F'\t' '$5 == "no base" || ($5 == "ok" && $6 == 0 && $7 == 0) || $5 ~ /^error/' > "$d/done.tsv.tmp"
+        mv "$d/done.tsv.tmp" "$d/done.tsv"
+        log "$(grep -c . "$b/processed.tsv" || true) pull requests updated, $(grep -c $'\terror' "$b/done.tsv" || true) errors"
+    done
+}
+
+# pr_replace <table> <columns> <new rows> <processed numbers>: the partitions of the processed pull
+# requests, rebuilt from their other pull requests' rows and the new ones. A partition left with
+# no rows at all is dropped, which replace_partitions_from_staging would not do.
+pr_replace() {
+    local t="$1" cols="$2" rows="$3" processed="$4" s parts p
+    parts="$(awk '{ print int($1 / 1000) }' "$processed" | sort -un | paste -sd,)"
+    s="$(create_staging "$t")"
     ch --multiquery --query "
-        CREATE TEMPORARY TABLE keep (number UInt32, head_sha String, merge_commit String, base_ref String);
-        INSERT INTO keep FROM INFILE '$d/keep.tsv' FORMAT TSV;
-        INSERT INTO \`$DB\`.\`$s\` ($PR_COLUMNS) SELECT $PR_COLUMNS FROM \`$DB\`.\`$table\`
-            WHERE (number, head_sha, merge_commit, base_ref) IN keep;"
-    [ ! -s "$d/new.tsv" ] || ch --query "INSERT INTO \`$DB\`.\`$s\` ($PR_COLUMNS) FORMAT TSV" < "$d/new.tsv"
-    local old new
-    old="$(table_rows "$table")"; new="$(table_rows "$s")"
-    # A diff never shrinks the table by much in a day. If it did, something upstream broke (the
-    # fetch, the crawl) and yesterday's table is the better one.
-    [ "$new" -ge $(( old * 9 / 10 )) ] || die "$table: staging has $new rows against $old live, not swapping"
-    replace_from_staging "$table" "$s"
-    rm -f "$d/rows.tsv" "$d/new.tsv" "$d/keep.tsv"
-    # What is in the table is known from the table. done.tsv keeps only what leaves no rows - no
-    # base, an empty diff - so that those are not diffed again every day, and a table that loses
-    # rows gets them back on the next run instead of being told they are done.
-    awk -F'\t' '$5 == "no base" || ($5 == "ok" && $6 == 0)' "$d/done.tsv" > "$d/done.tsv.tmp"
-    mv "$d/done.tsv.tmp" "$d/done.tsv"
-    log "$table: $(table_rows "$table") rows, $(ch_query "SELECT uniqExact(number) FROM \`$DB\`.\`$table\`") pull requests"
+        CREATE TEMPORARY TABLE processed (number UInt32);
+        INSERT INTO processed FROM INFILE '$processed' FORMAT TSV;
+        INSERT INTO \`$DB\`.\`$s\` ($cols) SELECT $cols FROM \`$DB\`.\`$t\`
+            WHERE intDiv(number, 1000) IN ($parts) AND number NOT IN processed;"
+    [ ! -s "$rows" ] || ch --query "INSERT INTO \`$DB\`.\`$s\` ($cols) FORMAT TSV" < "$rows"
+    local staged; staged="$(ch_query "SELECT DISTINCT partition_id FROM system.parts WHERE database = '$DB' AND table = '$s' AND active")"
+    # Not compacted first: at most two parts per partition, the kept rows and the new ones, and
+    # waiting for merges of thirty partitions took nine minutes a table.
+    COMPACT_STAGING_MAX_PARTS=1000000 replace_partitions_from_staging "$t" "$s"
+    for p in ${parts//,/ }; do
+        grep -qx "$p" <<<"$staged" || ch_query "ALTER TABLE \`$DB\`.\`$t\` DROP PARTITION ID '$p' $DROP_LIMITS" 2>/dev/null || true
+    done
 }

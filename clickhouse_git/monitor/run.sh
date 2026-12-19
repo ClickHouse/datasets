@@ -30,12 +30,21 @@ assert_query "no snapshot is wildly out of line with its neighbours" "
         FROM (SELECT time, count() AS files FROM \`$DB\`.clickhouse_files GROUP BY time)
     ) WHERE prev > 1000 AND next > 1000 AND files > 1.2 * greatest(prev, next)"
 
-# Pull request diffs. Fresh: master moves every day, and so do the heads of open pull requests.
-assert_query "clickhouse_pr_file_changes is fresh" "SELECT max(head_time) > now() - INTERVAL 3 DAY FROM \`$DB\`.clickhouse_pr_file_changes"
-assert_min_rows clickhouse_pr_file_changes 500000   # ~13 files per pull request, ~96 k pull requests with a base
-# Our diff is the one GitHub shows. GitHub's own totals (clickhouse_github_issues) must agree for
-# nearly every open pull request; they differ where GitHub has not recomputed after a push, or
-# where rename detection gave up differently.
+# Pull request tables (clickhouse_git/prs, every minute). Current: an open pull request the crawl
+# has had for half an hour is in them with the head the crawl has. Not all: one with an empty diff
+# and no commits has no rows.
+assert_query "pull request tables follow clickhouse_github_issues" "
+    SELECT countIf((number, head_sha) IN (SELECT number, head_sha FROM \`$DB\`.clickhouse_pr_file_changes
+                                          UNION DISTINCT SELECT number, head_sha FROM \`$DB\`.clickhouse_pr_commits))
+           >= 0.97 * count()
+    FROM \`$DB\`.clickhouse_github_issues FINAL
+    WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'OPEN' AND NOT deleted
+      AND updated_at < now() - INTERVAL 30 MINUTE"
+assert_min_rows clickhouse_pr_file_changes 500000
+assert_min_rows clickhouse_pr_line_changes 10000000
+assert_min_rows clickhouse_pr_commits 500000
+# The diff is the one GitHub shows: its own totals must agree for nearly every open pull request.
+# They differ where GitHub has not recomputed after a push, or rename detection gave up differently.
 assert_query "pull request diffs agree with GitHub's totals" "
     SELECT countIf(g.additions = d.added AND g.deletions = d.deleted) >= 0.9 * count()
     FROM (SELECT number, sum(lines_added) AS added, sum(lines_deleted) AS deleted, any(head_sha) AS head
@@ -43,5 +52,12 @@ assert_query "pull request diffs agree with GitHub's totals" "
     INNER JOIN (SELECT number, additions, deletions, head_sha FROM \`$DB\`.clickhouse_github_issues FINAL
                 WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'OPEN') AS g
         ON g.number = d.number AND g.head_sha = d.head"
+# The lines are the same diff as the files: their counts add up, per pull request and head.
+assert_query "pull request lines add up to their files" "
+    SELECT countIf(l.added = f.added AND l.deleted = f.deleted) >= 0.999 * count()
+    FROM (SELECT number, head_sha, sum(lines_added) AS added, sum(lines_deleted) AS deleted
+          FROM \`$DB\`.clickhouse_pr_file_changes GROUP BY ALL HAVING added + deleted > 0) AS f
+    LEFT JOIN (SELECT number, head_sha, countIf(sign = 1) AS added, countIf(sign = -1) AS deleted
+               FROM \`$DB\`.clickhouse_pr_line_changes GROUP BY ALL) AS l USING (number, head_sha)"
 
 monitor_finish
