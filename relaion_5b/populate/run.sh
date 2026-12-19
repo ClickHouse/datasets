@@ -75,4 +75,8 @@ rows="$(table_rows relaion_5b)"
 # The sum of the 384 files' Parquet footers at the pinned revisions, read 2026-12-18.
 want="${RELAION_EXPECTED_ROWS:-5346926774}"
 [ "$rows" = "$want" ] || die "relaion_5b holds $rows rows, the three repositories have $want"
-log "relaion_5b: $(printf "%'d" "$rows") rows from $files files, matching the ledger"
+# Content, once: research-safe removed everything LAION's detector scored above 0.45, and the size
+# columns are NULL exactly when LAION's download failed. Both scan the table (~20 minutes).
+[ "$(ch_query "SELECT countIf(punsafe > 0.45) FROM \`$DB\`.relaion_5b")" = 0 ] || die "relaion_5b has rows above the research-safe NSFW threshold"
+[ "$(ch_query "SELECT countIf((status = 'success') != isNotNull(width)) FROM \`$DB\`.relaion_5b")" = 0 ] || die "relaion_5b: size columns disagree with the download status"
+log "relaion_5b: $(printf "%'d" "$rows") rows from $files files, matching the ledger and the repositories"

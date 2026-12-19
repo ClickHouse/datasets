@@ -13,10 +13,9 @@
 # supplies the embeddings at their position.
 #
 # THE MATCH. relaion400m has no shard_id, and its key is the row within a 10,000-image shard, so
-# (url, caption, key) is what identifies a row in both. Measured 2026-12-18: 361,020,613 rows,
-# 360,828,088 distinct triples - the rest are 177,082 triples present twice with identical metadata
-# (the same image in two shards, as in the original) and 15,443 with a NULL caption, which match
-# on ''. For file 0, all 887,150 matched rows agree with relaion400m on every other column too.
+# (url, caption, key) is what identifies a row in both. For file 0, all 887,150 matched rows agree
+# with relaion400m on every other column too. relaion400m's repeats and its rows the original does
+# not have are described at step 4.
 #
 # MEMORY. The 361 M triples are hashed (sipHash128) into $WORK_DIR/keep_<p>.native, split eight
 # ways by key % 8: one query holding all of them peaked at 27.6 GB, one eighth is ~3 GB. Each file
@@ -49,7 +48,8 @@ ORDERED=(--max_threads 1 --max_parsing_threads 1 --input_format_parallel_parsing
 # The row's identity, from columns named and typed the same in both sources.
 TRIPLE="sipHash128(url, ifNull(caption, ''), key)"
 # Everything a row carries but the embeddings, for comparing the table with relaion400m as a whole.
-ROW_SUM="sumWithOverflow(sipHash64(toString(tuple(url, caption, toUInt16(key), NSFW, toFloat32(similarity), LICENSE, toUInt32(original_width), toUInt32(original_height)))))"
+ROW_HASH="sipHash64(toString(tuple(url, caption, toUInt16(key), NSFW, toFloat32(similarity), LICENSE, toUInt32(original_width), toUInt32(original_height))))"
+ROW_SUM="sumWithOverflow($ROW_HASH)"
 
 # 1. The cleaned release on local disk: 128 files, 45 GB, kept until the load is verified.
 fetch_relaion() {
@@ -81,7 +81,6 @@ if [ ! -s "$STATE_DIR/relaion-rows" ]; then
     mv "$STATE_DIR/relaion-rows.tmp" "$STATE_DIR/relaion-rows"
     log "relaion400m: $(cut -f1 "$STATE_DIR/relaion-rows") rows, keep sets built"
 fi
-read -r REL_ROWS REL_SUM < "$STATE_DIR/relaion-rows"
 
 # 3. One original file.
 load_file() {
@@ -148,14 +147,37 @@ for i in $(seq ${LAION_FIRST_FILE:-0} ${LAION_LAST_FILE:-$((FILES - 1))}); do
 done
 wait
 
-# 4. Every original file loaded once, and the table is the cleaned release: same count, same rows.
+# 4. Every original file loaded once, and the table is the cleaned release, row for row.
+#
+# Not count for count: relaion400m is not a set of rows of the original. Measured 2026-12-19 over the
+# whole load, its 361,020,613 rows are 360,828,088 distinct with a caption, plus
+#   - 177,090 that repeat one of those exactly (the original has each once);
+#   - 15,443 with a NULL caption (15,440 with a NULL similarity too), which the original release lacks:
+#     of their 15,435 (url, key) pairs one is in its 410 metadata files, with a caption;
+#   - and among the captioned, one distinct row the original lacks: a junebridals.com image the
+#     original has at key 5123, which relaion400m lists at key 5123 and, twice, at key 9774.
+# And the original repeats three rows of content at two positions each, all kept, with their own ids.
+# So the table holds 360,828,090 rows, 360,828,087 distinct. What is checked is what matters:
+#   - nothing outside the cleaned release: every distinct row of the table is a row of relaion400m;
+#   - nothing of it left out but the captioned rows the original lacks (LAION_ABSENT_FROM_ORIGINAL).
+# Both are computed in clickhouse-local. A DISTINCT over 361 M hashes on the writer grew past 8 GB
+# and was the query the overcommit tracker killed when the server hit its total limit (2026-12-19),
+# taking four other sessions' queries with it.
 [ -z "${LAION_LAST_FILE:-}" ] || { log "partial run up to file $LAION_LAST_FILE; not verifying"; exit 0; }
 files="$(ch_query "SELECT uniqExact(file) FROM \`$DB\`.laion_400m_files")"
 [ "$files" = "$FILES" ] || die "$files of $FILES files loaded; re-run to continue"
 [ "$(ch_query "SELECT count() - uniqExact(file) FROM \`$DB\`.laion_400m_files")" = 0 ] || die "a file is in the ledger twice"
 rows="$(table_rows laion_400m)"
 [ "$rows" = "$(ch_query "SELECT sum(kept) FROM \`$DB\`.laion_400m_files")" ] || die "laion_400m holds $rows rows, the ledger disagrees"
-[ "$rows" = "$REL_ROWS" ] || die "laion_400m holds $rows rows, relaion400m has $REL_ROWS"
-sum="$(ch_query "SELECT $ROW_SUM FROM \`$DB\`.laion_400m")"
-[ "$sum" = "$REL_SUM" ] || die "laion_400m has the right count but not the same rows as relaion400m (checksum $sum, expected $REL_SUM)"
-log "laion_400m: $(printf "%'d" "$rows") rows, the same rows as relaion400m, each with both embeddings"
+ch_local --query "SELECT DISTINCT $ROW_HASH AS h FROM file('$REL_DIR/*.parquet', Parquet) WHERE caption IS NOT NULL
+                  INTO OUTFILE '$WORK_DIR/relaion_hashes.native' TRUNCATE FORMAT Native" || die "could not read relaion400m"
+# Every row's hash, streamed out (~2.9 GB): nothing is held on the writer. Repeats do not matter to
+# either comparison.
+ch_query "SELECT $ROW_HASH AS h FROM \`$DB\`.laion_400m FORMAT Native" --max_threads 4 \
+    > "$WORK_DIR/table_hashes.native" || die "could not read laion_400m"
+outside="$(ch_local --query "SELECT count() FROM file('$WORK_DIR/table_hashes.native', Native) WHERE h NOT IN (SELECT h FROM file('$WORK_DIR/relaion_hashes.native', Native))")" || die "could not compare"
+absent="$(ch_local --query "SELECT count() FROM file('$WORK_DIR/relaion_hashes.native', Native) WHERE h NOT IN (SELECT h FROM file('$WORK_DIR/table_hashes.native', Native))")" || die "could not compare"
+rm -f "$WORK_DIR/relaion_hashes.native" "$WORK_DIR/table_hashes.native"
+[ "$outside" = 0 ] || die "laion_400m has $outside distinct rows that relaion400m does not"
+[ "$absent" = "${LAION_ABSENT_FROM_ORIGINAL:-1}" ] || die "$absent captioned rows of relaion400m are not in laion_400m, ${LAION_ABSENT_FROM_ORIGINAL:-1} expected"
+log "laion_400m: $(printf "%'d" "$rows") rows, all of them rows of relaion400m, each with both embeddings; $absent captioned row of relaion400m has no original and so is not here"
