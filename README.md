@@ -305,7 +305,7 @@ this project writes to the bucket.
 | [jsonbench](jsonbench/) | JSONBench — one billion Bluesky events, the JSON analytics benchmark | `jsonbench` | static |
 | [kexp](kexp/) | kexp — every play on KEXP 90.3 FM Seattle since 2001: songs, DJs, shows, MusicBrainz ids | `kexp_hosts`, `kexp_lists`, `kexp_plays`, `kexp_plays_months`, `kexp_programs`, `kexp_shows`, `kexp_timeslots` | cron `25 11 * * *` |
 | [kontur_population](kontur_population/) | Kontur population — global population density as 33 million H3 hexagons | `kontur_population` | static |
-| [laion_400m](laion_400m/) | LAION-400M, cleaned — 361 million image-text pairs with CLIP embeddings of both | `laion_400m`, `laion_400m_files` | static |
+| [laion_400m](laion_400m/) | LAION-400M, cleaned — 360.8 million image-text pairs with CLIP embeddings of both | `laion_400m`, `laion_400m_files` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) — image-text pairs with 768-dimension CLIP embeddings | `laion_5b_100m` | static |
 | [lichess](lichess/) | Lichess — every rated game played since 2013, around eight billion of them | `lichess_games` | cron `0 7 8 * *` |
 | [loc_marc](loc_marc/) | Library of Congress MARC records — the national catalogue, its authorities and its classification | `loc_marc_authorities`, `loc_marc_bibliographic`, `loc_marc_classification`, `loc_marc_files` | static |

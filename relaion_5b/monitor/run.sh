@@ -12,8 +12,6 @@ assert_query "the table holds what the ledger says was loaded" "
     SELECT (SELECT count() FROM \`$DB\`.relaion_5b) = (SELECT sum(rows) FROM \`$DB\`.relaion_5b_files)"
 assert_query "384 files, 128 from each of three revisions, once each" "
     SELECT count() = 384 AND uniqExact(path) = 384 AND uniqExact(revision) = 3 FROM \`$DB\`.relaion_5b_files"
-# research-safe removed everything LAION's detector scored above 0.45.
-assert_query "no row above the research-safe NSFW threshold" "SELECT countIf(punsafe > 0.45) = 0 FROM \`$DB\`.relaion_5b"
-assert_query "size columns are NULL exactly when the download failed" "
-    SELECT countIf((status = 'success') != isNotNull(width)) = 0 FROM \`$DB\`.relaion_5b"
+# The content checks (no punsafe above 0.45; sizes NULL exactly when the download failed) scan all
+# 5.3 billion rows - 21 minutes on the writer - so populate makes them once, at the end of the load.
 monitor_finish

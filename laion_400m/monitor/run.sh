@@ -3,10 +3,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 
-# The cleaned release's own count (laion/relaion400m at the pinned revision); populate checked the
-# table against it row for row when the load finished.
-assert_min_rows laion_400m 361020613
-assert_query "exactly the cleaned release's rows" "SELECT count() = 361020613 FROM \`$DB\`.laion_400m"
+# Every row of laion/relaion400m that the original release has (see populate/run.sh, step 4, for why
+# that is 360,828,090 of its 361,020,613); populate checked the table against it row for row.
+assert_min_rows laion_400m 360828090
+assert_query "the cleaned release's rows, as verified at the load" "SELECT count() = 360828090 FROM \`$DB\`.laion_400m"
 assert_query "all 410 original files in the ledger, once each" "
     SELECT count() = 410 AND uniqExact(file) = 410 AND min(file) = 0 AND max(file) = 409 FROM \`$DB\`.laion_400m_files"
 assert_query "the table holds what the ledger says was kept" "

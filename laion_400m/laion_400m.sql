@@ -1,4 +1,4 @@
--- LAION-400M, as cleaned in Re-LAION: 361 million image URLs with their captions and the CLIP ViT-B/32
+-- LAION-400M, as cleaned in Re-LAION: 360.8 million image URLs with their captions and the CLIP ViT-B/32
 -- embeddings (512 dimensions) of both the image and the caption.
 --
 -- The rows are exactly those of LAION's 2024 cleaned release, laion/relaion400m on Hugging Face,
@@ -17,7 +17,7 @@ ATTACH TABLE datasets.laion_400m UUID 'a5dbff66-c63c-5e68-9020-9dd218ca7d9a'
     -- of ~1 M rows). The cleaned release dropped rows, so ids have gaps.
     id UInt64,
     url String,
-    caption Nullable(String),                   -- the <img> alt text; NULL for 15,443 rows
+    caption Nullable(String),                   -- the <img> alt text; never NULL here (see the README)
     NSFW LowCardinality(Nullable(String)),      -- 'UNLIKELY', 'UNSURE' or 'NSFW', from CLIP
     similarity Nullable(Float32),               -- CLIP cosine similarity of the image and the caption
     LICENSE LowCardinality(Nullable(String)),   -- a Creative Commons licence URL when the page declared one, else '?'
