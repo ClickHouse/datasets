@@ -307,6 +307,7 @@ this project writes to the bucket.
 | [kontur_population](kontur_population/) | Kontur population — global population density as 33 million H3 hexagons | `kontur_population` | static |
 | [laion_400m](laion_400m/) | LAION-400M, cleaned — 360.8 million image-text pairs with CLIP embeddings of both | `laion_400m`, `laion_400m_files` | static |
 | [laion_5b_100m](laion_5b_100m/) | LAION-5B (100 M subset) — image-text pairs with 768-dimension CLIP embeddings | `laion_5b_100m` | static |
+| [laion_natural](laion_natural/) | LAION-Natural — CLIP embeddings of 514 million natural photographs from Re-LAION | `laion_natural`, `laion_natural_files` | static |
 | [lichess](lichess/) | Lichess — every rated game played since 2013, around eight billion of them | `lichess_games` | cron `0 7 8 * *` |
 | [loc_marc](loc_marc/) | Library of Congress MARC records — the national catalogue, its authorities and its classification | `loc_marc_authorities`, `loc_marc_bibliographic`, `loc_marc_classification`, `loc_marc_files` | static |
 | [lodes](lodes/) | LODES — every commute in America, 2002 to 2023 | `lodes_files`, `lodes_od`, `lodes_rac`, `lodes_wac`, `lodes_xwalk` | cron `10 8 * * 2` |
