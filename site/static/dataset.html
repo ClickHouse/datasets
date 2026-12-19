@@ -389,7 +389,11 @@ query editor and result table are the ones from the server's own Play UI.</foote
     });
   }
 
-  D.$('#readme').innerHTML = D.md(P.readme, MD);
+  /* The link to the dataset's directory in the repository is appended here rather than written
+     into every README, so it is on every page, new datasets included, and cannot go stale. */
+  const src = D.REPO_URL + '/tree/main/' + encodeURIComponent(P.name);
+  D.$('#readme').innerHTML = D.md(P.readme, MD) +
+    '<p class="source">Source code: <a href="' + D.esc(src) + '">' + D.esc(src) + '</a></p>';
 
   /* The SQL in the prose gets the same lexer the editors use. Not awaited: the lexer is WASM
      and instantiates on first use, so the page paints the plain text now and takes the colour
