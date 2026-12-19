@@ -141,6 +141,7 @@ kexp	music,radio,timeseries
 kontur_population	geo
 laion_400m	images,vector
 laion_5b_100m	images,vector
+laion_natural	images,vector
 lichess	sport
 loc_marc	text,government
 lodes	transport
