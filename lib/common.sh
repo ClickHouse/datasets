@@ -221,6 +221,9 @@ dataset_init() {
             # for days, beside the update daemon that holds `write` for ever. They split the
             # timeline at GHE_HOURLY_FROM / GHE_HISTORY_UNTIL, so neither writes the other's hours.
             history)     acquire_lock history ;;
+            # clickhouse_git/prs diffs pull requests every minute into tables of their own, from a
+            # clone of its own, and must not wait out the daily git-import behind `write`.
+            prs)         acquire_lock prs ;;
             *)           acquire_lock write ;;
         esac
     else

@@ -62,6 +62,24 @@ EOF
         esac
         printf '%s %s cd %s && lib/run.sh %s update --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds"
     done
+    # Other actions that declare a schedule of their own - clickhouse_git/prs, every minute -
+    # beside their dataset's update, under the same allowlist. One without a cron or daemon
+    # mode (populate, one-off backfills) is not scheduled, as before.
+    local action
+    for script in "$REPO_ROOT"/*/*/run.sh; do
+        action="$(basename "$(dirname "$script")")"
+        case "$action" in update|monitor|populate) continue ;; esac
+        ds="$(basename "$(dirname "$(dirname "$script")")")"
+        is_selected "$ds" || continue
+        mode="$(script_meta "$script" mode)"
+        schedule="$(script_meta "$script" schedule)"
+        case "$mode" in
+            daemon) schedule="* * * * *" ;;
+            cron) [ -n "$schedule" ] || { warn "$ds/$action: mode cron without schedule; skipping"; continue; } ;;
+            *) continue ;;
+        esac
+        printf '%s %s cd %s && lib/run.sh %s %s --local >/dev/null 2>&1\n' "$schedule" "$user" "$repo" "$ds" "$action"
+    done
     # Monitors are staggered across the hour, one minute apart, and that is not tidiness.
     #
     # They all used to default to the same "30 6 * * *". With the 27 datasets this machine
