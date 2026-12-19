@@ -226,6 +226,10 @@ osm_apply_range() {
 
     hist_wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.osm_nodes_history")"
     node_wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.osm_nodes")"
+    # An empty answer is a failed query (the writer's shared memory limit killed this one on
+    # 2026-12-19), not an empty table - both tables are checked non-empty before this runs. Going
+    # on would compare every timestamp with '' and fail later, less clearly.
+    [ -n "$hist_wm" ] && [ -n "$node_wm" ] || { warn "could not read the node watermarks"; return 1; }
 
     for (( seq = first; seq <= last; seq++ )); do
         ts="$(osm_seq_timestamp "$seq")"
@@ -374,6 +378,7 @@ osm_apply_elements() {
     # anything applied here, so there is nothing to keep in step with.
     [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.\`$t\` LIMIT 1")" ] || return 0
     wm="$(ch_query "SELECT max(timestamp) FROM \`$DB\`.\`$t\`")"
+    [ -n "$wm" ] || { warn "batch $label: could not read the $t watermark"; return 1; }
     latest="${t}_diff_latest"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$latest\` $DROP_LIMITS" >/dev/null
     # Aliases differ from the source columns for the reason osm_apply_range gives.
