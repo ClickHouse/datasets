@@ -1502,7 +1502,7 @@ function initStars() {
 }
 
 window.DS = {
-  esc, $, $$, rows, bytes, updated, bar,barScales, md, mdInline, resolveLink, resolveImage, cadence, initTheme, initStars,
+  esc, $, $$, rows, bytes, updated, bar,barScales, md, mdInline, resolveLink, resolveImage, REPO_URL, cadence, initTheme, initStars,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
   CH, DB,
