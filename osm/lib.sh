@@ -92,7 +92,9 @@ osm_rebuild_relations() {
 #    spatially, not by id, so this is a hash join, and the build side - billions of references -
 #    is far too big for memory. grace_hash spills both sides to local disk in buckets and needs
 #    one scan of osm_nodes' id/lat/lon (about 150 GiB compressed) rather than one per bucket.
-#    The result goes to a scratch table sorted by (way_id, seq) on the local disk.
+#    The result goes to a scratch table sorted by (way_id, seq) on the local disk. The join's
+#    hash tables are capped (max_bytes_in_join) so grace_hash spills early: the writer's memory
+#    is shared by every loader, and on 2026-12-19 it stood at 137 of 151 GiB before this began.
 # 2. Reading that back in order, each way's points are reassembled and paired off. The ordering
 #    makes the aggregation streaming rather than one huge hash table.
 #
@@ -117,6 +119,7 @@ osm_rebuild_road_edges() {
             WHERE highway != ''
         ) AS r ON n.id = r.node
         SETTINGS join_algorithm = 'grace_hash', grace_hash_join_initial_buckets = ${OSM_EDGE_BUCKETS:-128},
+                 max_bytes_in_join = ${OSM_EDGE_JOIN_BYTES:-8589934592}, max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960},
                  max_insert_threads = 16, max_threads = 32" || return 1
     log "osm_road_edges: $(table_rows "$pts") road points located"
 
@@ -136,7 +139,7 @@ osm_rebuild_road_edges() {
         )
         ARRAY JOIN arrayPopBack(pts) AS p, arrayPopFront(pts) AS q
         WHERE q.1 = p.1 + 1
-        SETTINGS optimize_aggregation_in_order = 1, $GEO_LOAD_SETTINGS" || return 1
+        SETTINGS optimize_aggregation_in_order = 1, max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960}, $GEO_LOAD_SETTINGS" || return 1
     replace_from_staging osm_road_edges "$s"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$pts\` $DROP_LIMITS"
     state_set road_edges_built "$(date -u +%FT%TZ)"
