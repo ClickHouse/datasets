@@ -30,8 +30,41 @@ osm_rebuild_history() {
 # (mostly broken edits) and dropping them would make the table disagree with the planet's count.
 OSM_ORC_STRUCTURE="id Int64, type LowCardinality(String), tags Map(String, String), nds Array(Tuple(ref Int64)), members Array(Tuple(type String, ref Int64, role String)), changeset Int64, timestamp DateTime64(9), uid Int64, user String, version Int64"
 
+# osm_insert_retry <table> <INSERT query> - run an insert into a staging or scratch table, starting
+# over from an empty table up to OSM_INSERT_ATTEMPTS times (default 3).
+#
+# R2 now and then fails a part write with an S3_ERROR whose message is empty (three times on the
+# writer between 2026-12-17 and 2026-12-18, across all loaders). The first ways load died that way
+# twelve minutes in. Inserts here run for fifteen minutes to hours, so one such error in a run is
+# likely enough to plan for. The table is truncated before each attempt, so a retry never stacks on
+# the rows of the failed one, and the caller only swaps after this returns success.
+osm_insert_retry() {
+    local t="$1" q="$2" i
+    for (( i = 1; i <= ${OSM_INSERT_ATTEMPTS:-3}; i++ )); do
+        ch_query "TRUNCATE TABLE \`$DB\`.\`$t\` $DROP_LIMITS" >/dev/null || return 1
+        ch_query "$q" && return 0
+        warn "$t: insert attempt $i failed"
+        sleep 60
+    done
+    return 1
+}
+
+# osm_rebuild_from_planet <table> <SELECT> - geo_rebuild with osm_insert_retry, and the same
+# refusal to swap in an empty or much smaller table.
+osm_rebuild_from_planet() {
+    local t="$1" q="$2" s new_rows old_rows
+    s="$(create_staging "$t")"
+    osm_insert_retry "$s" "INSERT INTO \`$DB\`.\`$s\` $q" || die "$t: load failed; the live table is untouched"
+    new_rows="$(table_rows "$s")"; old_rows="$(table_rows "$t")"
+    log "$t: $new_rows rows loaded into staging ($old_rows live)"
+    if [ "${GEO_ALLOW_SHRINK:-0}" != 1 ] && { [ "$new_rows" -eq 0 ] || [ "$new_rows" -lt $((old_rows / 2)) ]; }; then
+        die "$t: staging has $new_rows rows against $old_rows live; not swapping (inspect $s; GEO_ALLOW_SHRINK=1 overrides)"
+    fi
+    replace_from_staging "$t" "$s"
+}
+
 osm_rebuild_ways() {
-    geo_rebuild osm_ways "
+    osm_rebuild_from_planet osm_ways "
         SELECT toUInt64(id) AS id, arrayMap(n -> toUInt64(n.ref), nds) AS nodes, toDateTime(timestamp) AS timestamp,
                toUInt64(greatest(changeset, 0)) AS changeset, toUInt32(greatest(uid, 0)) AS uid, user,
                toUInt32(greatest(version, 0)) AS version, tags
@@ -41,7 +74,7 @@ osm_rebuild_ways() {
 }
 
 osm_rebuild_relations() {
-    geo_rebuild osm_relations "
+    osm_rebuild_from_planet osm_relations "
         SELECT toUInt64(id) AS id,
                arrayMap(m -> (m.type, toUInt64(m.ref), m.role), members)::Array(Tuple(type LowCardinality(String), ref UInt64, role LowCardinality(String))) AS members,
                toDateTime(timestamp) AS timestamp, toUInt64(greatest(changeset, 0)) AS changeset,
@@ -75,7 +108,7 @@ osm_rebuild_road_edges() {
          highway LowCardinality(String), oneway LowCardinality(String), junction LowCardinality(String),
          maxspeed LowCardinality(String), access LowCardinality(String), name String)
         ENGINE = MergeTree ORDER BY (way_id, seq)" || return 1
-    ch_query "INSERT INTO \`$DB\`.\`$pts\`
+    osm_insert_retry "$pts" "INSERT INTO \`$DB\`.\`$pts\`
         SELECT r.way_id, r.seq, r.node, n.lat, n.lon, r.highway, r.oneway, r.junction, r.maxspeed, r.access, r.name
         FROM (SELECT id, lat, lon FROM \`$DB\`.osm_nodes) AS n
         INNER JOIN (
@@ -90,7 +123,7 @@ osm_rebuild_road_edges() {
     # Every alias differs from the column it reads (the alias-shadowing trap), and the pairing
     # sits in its own subquery so its WHERE sees the tuples rather than the aggregate.
     s="$(create_staging osm_road_edges)"
-    ch_query "INSERT INTO \`$DB\`.\`$s\`
+    osm_insert_retry "$s" "INSERT INTO \`$DB\`.\`$s\`
         (way_id, seq, from_node, to_node, from_lat, from_lon, to_lat, to_lon, length_m,
          highway, oneway, junction, maxspeed, access, name)
         SELECT way_id, p.1, p.2, q.2, p.3, p.4, q.3, q.4, geoDistance(p.4, p.3, q.4, q.3),
