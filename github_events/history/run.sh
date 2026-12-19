@@ -58,15 +58,21 @@ HIST_SETTINGS="$(sed -e 's/input_format_allow_errors_ratio = [0-9.]*/input_forma
 #   payload.issue    the issue id as a number, 2011-2014 - about 5% of all events
 #   payload.forkee   the new repository's id as a number, 2011-02 to 2011-05
 #   payload.member   the login as a string, 2011-02 to 2011-05
+#   pull_request     a number, 2011-06 (287 in a sample of two hours a day)
 #
-# (Measured 2026-12-19 over one hour of every month 2011-2014; every other object-typed field is
-# always an object or absent.) So those months are not read by url() at all. Each hourly file is
+# A number in any object-typed payload key is wrapped as {"id": n}, so the same shape on comment,
+# release, review or milestone would not stop the load either. Surveyed 2026-12-19 over two hours
+# of every day 2011-2014 for every object-typed key at any depth; the only other scalars are
+# payload.head (the push SHA, a string where the structure expects one) and payload.repo (a string
+# the structure does not read).
+#
+# So those months are not read by url() at all. Each hourly file is
 # fetched and its lines rewritten into the modern shape - each scalar wrapped in the object it
 # stands for, and the file's hour added as `_ft` - and the month is streamed through input() into
 # the same gha_select, so the eighty columns stay defined in one place and the native parser
 # handles the old "2012/03/11 00:00:12 -0800" dates. The patterns cannot match inside a string
 # value: there every quote is escaped, so `"issue":` never appears literally.
-GHE_OLD_SED='s/"actor":"([^"\\]*)"/"actor":{"login":"\1"}/; s/"issue":([0-9]+)/"issue":{"id":\1}/; s/"forkee":([0-9]+)/"forkee":{"id":\1}/; s/"member":"([^"\\]*)"/"member":{"login":"\1"}/'
+GHE_OLD_SED='s/"actor":"([^"\\]*)"/"actor":{"login":"\1"}/; s/"(issue|forkee|pull_request|comment|release|review|milestone)":([0-9]+)/"\1":{"id":\2}/g; s/"member":"([^"\\]*)"/"member":{"login":"\1"}/'
 
 # ghe_fetch_old <name> <hour> <dir> - one hourly file, rewritten to <dir>/<name>.json. Run by
 # xargs; a 404 is an hour GH Archive never published, anything else fails the month.
