@@ -106,6 +106,17 @@ pr_prepare() {
         git -C "$PR_REPO.tmp" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
         mv "$PR_REPO.tmp" "$PR_REPO"
     fi
+    # No automatic gc. A fetch starts it detached, and the detached repack inherits the run's lock
+    # descriptor: on 2026-12-19 a cruft repack of this 29 GB clone held the lock for 40 minutes at
+    # 26 GB of memory, and every minute's tick exited "another instance is running". Instead, an
+    # incremental repack once a day, here, in the foreground.
+    git -C "$PR_REPO" config gc.auto 0
+    git -C "$PR_REPO" config maintenance.auto false
+    if [ "$(state_get prs-maintenance 0)" -lt "$(( $(date +%s) - 86400 ))" ]; then
+        log "repacking the pull request clone"
+        git -C "$PR_REPO" maintenance run --quiet --task=loose-objects --task=incremental-repack
+        state_set prs-maintenance "$(date +%s)"
+    fi
     # Every branch: a pull request's base is one of them. Not pruned, so that the base branch of
     # a pull request diffed long ago is still there if it is diffed again.
     git -C "$PR_REPO" fetch -q origin
