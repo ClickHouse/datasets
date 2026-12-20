@@ -1,6 +1,6 @@
 -- Who reviews the pull requests of GroeneAI. `groeneai` is an AI agent account with 21 thousand pull
 -- requests; per reviewer: reviews by verdict, line comments, and how many of its pull requests they
--- merged.
+-- merged. The AI review bots `clickhouse-gh` and `coderabbitai` are left out.
 SELECT
     e.actor AS reviewer,
     uniqExact(e.repo, e.number) AS pull_requests,
@@ -15,7 +15,7 @@ INNER JOIN
     SELECT repo, number, merged_by FROM clickhouse_github_issues FINAL
     WHERE type = 'PullRequest' AND author = 'groeneai'
 ) AS i USING (repo, number)
-WHERE e.type IN ('reviewed', 'review_commented') AND e.actor != 'groeneai'
+WHERE e.type IN ('reviewed', 'review_commented') AND e.actor NOT IN ('groeneai', 'clickhouse-gh', 'coderabbitai')
 GROUP BY reviewer
 ORDER BY pull_requests DESC
 LIMIT 1000;
