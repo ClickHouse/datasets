@@ -117,11 +117,6 @@ pr_prepare() {
         git -C "$PR_REPO" maintenance run --quiet --task=loose-objects --task=incremental-repack
         state_set prs-maintenance "$(date +%s)"
     fi
-    # Every branch: an open pull request's base is one of them. Pruned: a deleted branch must not
-    # linger as a base. The clone started with the update checkout's remote-tracking refs, which
-    # still had robot backport/X.Y/<n> branches long deleted on GitHub - merged pull requests
-    # compared against those stale tips came out as 70,000 files instead of 10.
-    git -C "$PR_REPO" fetch -q --prune origin
 }
 
 # pr_fetch_by_hash <file of hashes> <dir>: what is not in the clone yet, one hash per fetch
@@ -149,7 +144,7 @@ pr_update() {
     local d="$WORK_DIR/pr" b first previous="" batches=0
     local -x LC_ALL=C
     mkdir -p "$d"
-    touch "$d/done.tsv" "$d/unfetchable.tsv"
+    touch "$d/done.tsv" "$d/unfetchable.tsv" "$d/redo.tsv"
     while :; do
         # wanted: what every pull request is now, according to the crawl.
         ch_query "SELECT number, head_sha, if(state = 'MERGED', merge_commit, ''), base_ref,
@@ -169,15 +164,20 @@ pr_update() {
         # 20-50 partitions, 5-15 minutes of swaps, instead of 2 or 3. Activity waits until the
         # backlog is gone.
         # Not in the tables, and not known to have no commits (no base; nothing but merges).
-        # Errors are tried again after an hour, not every minute.
+        # Errors are tried again after an hour, not every minute. redo.tsv, pull request numbers
+        # one per line, is diffed again whatever the tables have - for a change of the rules; each
+        # leaves it once its rows are replaced.
         ch_local --query "
             SELECT number, head, mc, base_ref, base_oid, state
             FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, updated UInt32, state String')
-            WHERE (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
+            WHERE (number IN (SELECT n FROM file('$d/redo.tsv', TSV, 'n UInt32'))
+                   OR ((number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
+                       AND (number, head, mc, base_ref) NOT IN (
+                            SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, '$PR_DONE_STRUCTURE')
+                            WHERE status = 'no base' OR (status = 'ok' AND commits = 0))))
               AND (number, head, mc, base_ref) NOT IN (
                     SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, '$PR_DONE_STRUCTURE')
-                    WHERE status = 'no base' OR (status = 'ok' AND commits = 0)
-                       OR (status LIKE 'error%' AND time > toUnixTimestamp(now()) - 3600))
+                    WHERE status LIKE 'error%' AND time > toUnixTimestamp(now()) - 3600)
             ORDER BY updated > toUnixTimestamp(now() - INTERVAL 1 DAY) DESC, number DESC
             FORMAT TSV" > "$d/todo.tsv"
         [ -s "$d/todo.tsv" ] || break
@@ -191,6 +191,14 @@ pr_update() {
         [ "$first" != "$previous" ] || die "pull request $(cut -f1 <<<"$first") was diffed but is still not in the tables"
         previous="$first"
         b="$d/batch"; rm -rf "$b"; mkdir -p "$b"
+        # Every branch, before every batch: an open pull request's base is the tip of one of them,
+        # and a head that merged a newer master than the clone has came out with master's changes
+        # in its diff (207 files for 136618, which changes 2, once the clone's master was 9 hours
+        # old in a backfill). Pruned: a deleted branch must not linger as a base. The clone started
+        # with the update checkout's remote-tracking refs, which still had robot backport/X.Y/<n>
+        # branches long deleted on GitHub - merged pull requests compared against those stale tips
+        # came out as 70,000 files instead of 10.
+        git -C "$PR_REPO" fetch -q --prune origin
         head -n "${CLICKHOUSE_GIT_PR_BATCH:-2000}" "$d/todo.tsv" > "$b/todo.tsv"
         log "$(wc -l < "$d/todo.tsv") pull requests to diff; diffing $(wc -l < "$b/todo.tsv")"
 
@@ -218,13 +226,16 @@ pr_update() {
         git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' < "$b/needed.tsv" \
             | awk '$2 == "commit" { print $1 }' > "$b/commits.tsv"
 
-        # The base, first that exists: the first parent of the merge commit, unless the merge
-        # commit is the head itself - GitHub fast-forwarded the base branch to a head that had
-        # merged the base in, and its first parent is the branch's own previous commit (555 files
-        # for pull request 107565, which changes 1); for a pull request
-        # that is closed or merged, the base commit GitHub last reported (baseRefOid) - its branch
-        # has moved on or is gone - and for an open one the tip of its base branch; then the other
-        # of the two; master, if that is the base branch. Otherwise there is no base and no rows:
+        # The base, first that exists: for a pull request that is closed or merged, the base commit
+        # GitHub last reported (baseRefOid) - its branch has moved on or is gone - which is what
+        # GitHub's own counts are against; then the first parent of the merge commit, unless the
+        # merge commit is the head itself - GitHub fast-forwarded the base branch to a head that
+        # had merged the base in, and its first parent is the branch's own previous commit (555
+        # files for pull request 107565, which changes 1). The two agree for 389 of 389 sampled
+        # merged pull requests; where they differ, baseRefOid is right: criss-cross merges (542
+        # files against mc^1 for 67141, 4 on GitHub and against baseRefOid). For an open pull
+        # request the tip of its base branch; then baseRefOid; master, if that is the base
+        # branch. Otherwise there is no base and no rows:
         # the robot's cherry-pick pull requests
         # into deleted backport/X.Y/<n> branches whose commits GitHub no longer has (the backport
         # pull request into X.Y carries the same change). Not the release branch a backport/X.Y/<n>
@@ -234,8 +245,8 @@ pr_update() {
             WITH (SELECT groupArray(c) FROM file('$b/commits.tsv', TSV, 'c String')) AS commits,
                  (SELECT groupArray(x) FROM file('$b/branches.tsv', TSV, 'x String')) AS branches
             SELECT number, head, mc, base_ref,
-                   multiIf(mc != '' AND mc != head AND has(commits, mc), mc || '^1',
-                           state != 'OPEN' AND base_oid != '' AND has(commits, base_oid), base_oid,
+                   multiIf(state != 'OPEN' AND base_oid != '' AND has(commits, base_oid), base_oid,
+                           mc != '' AND mc != head AND has(commits, mc), mc || '^1',
                            has(branches, base_ref), 'origin/' || base_ref,
                            base_oid != '' AND has(commits, base_oid), base_oid,
                            base_ref = 'master', 'origin/master',
@@ -258,6 +269,10 @@ pr_update() {
         cat "$d/done.tsv" "$b/done.tsv" \
             | awk -F'\t' '$5 == "no base" || ($5 == "ok" && $7 == 0) || $5 ~ /^error/' > "$d/done.tsv.tmp"
         mv "$d/done.tsv.tmp" "$d/done.tsv"
+        if [ -s "$d/redo.tsv" ]; then
+            grep -vxF -f "$b/processed.tsv" "$d/redo.tsv" > "$d/redo.tsv.tmp" || true
+            mv "$d/redo.tsv.tmp" "$d/redo.tsv"
+        fi
         log "$(grep -c . "$b/processed.tsv" || true) pull requests updated, $(grep -c $'\terror' "$b/done.tsv" || true) errors"
     done
 }
