@@ -3,10 +3,10 @@
 -- the sum of the square roots of those sizes, which counts a large pull request for more than a small
 -- one but not proportionally.
 --
--- The ranking is by the square-root sum; `kind` tells people from bots.
+-- The ranking is by the square-root sum. Bots (GitHub Apps such as the AI reviewers, and the CI's
+-- `robot-*` accounts) are left out.
 SELECT
     r.reviewer,
-    any(u.type) AS kind,
     count() AS pull_requests,
     sum(i.lines) AS lines,
     round(sum(sqrt(i.lines))) AS sqrt_lines,
@@ -16,16 +16,14 @@ FROM
     SELECT DISTINCT number, actor AS reviewer
     FROM clickhouse_github_events
     WHERE repo = 'ClickHouse/ClickHouse' AND type IN ('reviewed', 'review_commented')
+        AND actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot')
+        AND NOT startsWith(actor, 'robot-')
 ) AS r
 INNER JOIN
 (
     SELECT number, author, additions + deletions AS lines FROM clickhouse_github_issues FINAL
     WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest'
 ) AS i USING (number)
-LEFT JOIN
-(
-    SELECT login, type FROM clickhouse_github_users FINAL
-) AS u ON u.login = r.reviewer
 WHERE r.reviewer != i.author
 GROUP BY r.reviewer
 ORDER BY sqrt_lines DESC
