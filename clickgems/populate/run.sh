@@ -87,7 +87,13 @@ cg_run_units "$plan" "$PAR" p || die "not every unit is done; re-run to continue
 
 # The whole: what we hold plus what was removed is the source's count to the row.
 want="$(CLICKGEMS_CLOUD_THREADS=8 cg_cloud --query "SELECT count() FROM \`$CLOUD_DB\`.downloads WHERE toDate(timestamp) <= '$cutoff'")" || die "could not count the source"
-got="$(ch_query "SELECT count() FROM \`$DB\`.clickgems_downloads WHERE toDate(timestamp) <= '$cutoff'")"
+# Every unit ends at the cutoff, so the table holds nothing after it - checked on the per-day table,
+# which is small - and a plain count() stands for the cutoff-bounded one. The bounded count scans the
+# timestamp column of 263 billion rows and ran the shared writer out of memory on 2026-12-20; the
+# plain one used 6.8 MiB (it still reads every part, because one part carries a lightweight delete).
+late="$(ch_query "SELECT count() FROM \`$DB\`.clickgems_downloads_per_day WHERE date > '$cutoff'")"
+[ "$late" = 0 ] || die "clickgems_downloads_per_day has $late rows after the cutoff $cutoff"
+got="$(ch_query "SELECT count() FROM \`$DB\`.clickgems_downloads")"
 removed="$(cat "$STATE_DIR"/units.removed.d/* 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')"
 [ $(( got + removed )) = "$want" ] || die "clickgems_downloads has $got rows up to $cutoff and $removed were removed as replays; the source has $want"
 cg_check_replays
