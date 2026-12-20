@@ -16,7 +16,8 @@ INNER JOIN
     WHERE type = 'PullRequest' AND author = 'groeneai'
 ) AS i USING (repo, number)
 WHERE e.type IN ('reviewed', 'review_commented') AND e.actor != 'groeneai'
-    AND e.actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot') AND NOT startsWith(e.actor, 'robot-')
+    AND e.actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot')
+    AND NOT startsWith(e.actor, 'robot-')
 GROUP BY reviewer
 ORDER BY pull_requests DESC
 LIMIT 1000;

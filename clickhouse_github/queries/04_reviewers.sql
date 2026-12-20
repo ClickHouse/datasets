@@ -10,7 +10,8 @@ SELECT
     uniqExactIf(number, type IN ('reviewed', 'review_commented')) AS pull_requests
 FROM clickhouse_github_events FINAL
 WHERE repo = 'ClickHouse/ClickHouse' AND type IN ('reviewed', 'review_commented')
-    AND actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot') AND NOT startsWith(actor, 'robot-')
+    AND actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot')
+    AND NOT startsWith(actor, 'robot-')
 GROUP BY actor
 ORDER BY approved + changes_requested + commented DESC
 LIMIT 1000;
