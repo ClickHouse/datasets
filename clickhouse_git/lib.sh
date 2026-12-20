@@ -218,7 +218,10 @@ pr_update() {
         git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' < "$b/needed.tsv" \
             | awk '$2 == "commit" { print $1 }' > "$b/commits.tsv"
 
-        # The base, first that exists: the first parent of the merge commit; for a pull request
+        # The base, first that exists: the first parent of the merge commit, unless the merge
+        # commit is the head itself - GitHub fast-forwarded the base branch to a head that had
+        # merged the base in, and its first parent is the branch's own previous commit (555 files
+        # for pull request 107565, which changes 1); for a pull request
         # that is closed or merged, the base commit GitHub last reported (baseRefOid) - its branch
         # has moved on or is gone - and for an open one the tip of its base branch; then the other
         # of the two; master, if that is the base branch. Otherwise there is no base and no rows:
@@ -231,7 +234,7 @@ pr_update() {
             WITH (SELECT groupArray(c) FROM file('$b/commits.tsv', TSV, 'c String')) AS commits,
                  (SELECT groupArray(x) FROM file('$b/branches.tsv', TSV, 'x String')) AS branches
             SELECT number, head, mc, base_ref,
-                   multiIf(mc != '' AND has(commits, mc), mc || '^1',
+                   multiIf(mc != '' AND mc != head AND has(commits, mc), mc || '^1',
                            state != 'OPEN' AND base_oid != '' AND has(commits, base_oid), base_oid,
                            has(branches, base_ref), 'origin/' || base_ref,
                            base_oid != '' AND has(commits, base_oid), base_oid,
