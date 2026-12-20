@@ -35,7 +35,7 @@ interrupted run resumes where it stopped:
 
     number  head_sha  merge_commit  base_ref  status  files  commits  unix_time
 
-status is `ok`, `no base` (an empty `base`: nothing to compare against) or `error: ...`. A pull
+status is `ok`, `no base` (an empty `base`, or a head with no history in common with it) or `error: ...`. A pull
 request whose diff could not be computed is written to --done with its error and no rows; the
 caller decides whether to retry it.
 """
@@ -234,20 +234,10 @@ def change_blocks(lines):
             run = []
 
 
-def write_lines(repo, merge_base, head, files, key, out):
-    """The changed lines of the pull request's diff. The files come in the order of `--raw`, which
-    is the order of the patch; each patch file is matched to its entry by position."""
-    index, hunk_num, n = -1, 0, 0
-    change = path = old = ""
-    for what, value in change_blocks(git_lines(repo, "diff", "-p", *DIFF_OPTIONS, merge_base, head)):
-        if what == "file":
-            index += 1
-            if index >= len(files):
-                raise RuntimeError(f"the patch has more files than the diff ({len(files)})")
-            change, path, old = files[index][0], clean(files[index][1]), clean(files[index][2])
-            hunk_num = 0
-            continue
-        old_start, old_count, new_start, new_count, context, run = value
+def write_blocks(blocks, key, change, path, old, out):
+    """Writes the line rows of one file's change blocks; returns how many."""
+    hunk_num = n = 0
+    for old_start, old_count, new_start, new_count, context, run in blocks:
         # As clickhouse-git-import: a hunk that removes everything starts at new line 1.
         new_start = new_start or 1
         hunk_num += 1
@@ -261,6 +251,48 @@ def write_lines(repo, merge_base, head, files, key, out):
             else:
                 new_no += 1
             n += 1
+    return n
+
+
+def write_lines(repo, merge_base, head, files, key, out):
+    """The changed lines of the pull request's diff. The files come in the order of `--raw`, which
+    is the order of the patch; each patch file is matched to its entry by position.
+
+    A type change (a symlink that became a regular file) is two patch sections, the whole old side
+    deleted and the whole new side added, while --numstat and GitHub count the difference of the
+    contents - 0 and 0 for a symlink replaced by a file holding its target. Its lines come from a
+    diff of the two blobs instead, and only when the counts say the contents differ."""
+    index, n = -1, 0
+    second_half = False
+    blocks = []
+
+    def flush():
+        nonlocal n
+        if index < 0:
+            return
+        change, path, old, _, added, deleted = files[index]
+        if change == "Type":
+            if not (added or deleted):
+                return
+            source = old or path
+            blocks[:] = [v for what, v in change_blocks(git_lines(
+                repo, "diff", "-p", *DIFF_OPTIONS, f"{merge_base}:{source}", f"{head}:{path}")) if what == "block"]
+        n += write_blocks(blocks, key, change, clean(path), clean(old), out)
+
+    for what, value in change_blocks(git_lines(repo, "diff", "-p", *DIFF_OPTIONS, merge_base, head)):
+        if what == "file":
+            if index >= 0 and files[index][0] == "Type" and not second_half:
+                second_half = True
+                continue
+            flush()
+            second_half = False
+            blocks = []
+            index += 1
+            if index >= len(files):
+                raise RuntimeError(f"the patch has more files than the diff ({len(files)})")
+            continue
+        blocks.append(value)
+    flush()
     if index + 1 != len(files):
         raise RuntimeError(f"the patch has {index + 1} files, the diff {len(files)}")
     return n
@@ -317,7 +349,14 @@ class NoBase(Exception):
 def diff(repo, number, head, merge_commit, base_ref, base, rows, lines, commits):
     if not base:
         raise NoBase()
-    merge_base = git(repo, "merge-base", base, head).decode().strip()
+    try:
+        merge_base = git(repo, "merge-base", base, head).decode().strip()
+    except subprocess.CalledProcessError as e:
+        # Exit status 1 and nothing on stderr: the head shares no history with the base (an
+        # orphan branch; GitHub counts the whole tree, 76,255 files for pull request 114098).
+        if e.returncode == 1 and not e.stderr:
+            raise NoBase()
+        raise
     head_time = unix_time(git(repo, "log", "-1", "--format=%ct", head).decode().strip())
     out = git(repo, "diff", "--raw", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv",
               "--ignore-submodules=none", merge_base, head)
