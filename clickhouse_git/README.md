@@ -17,9 +17,9 @@ to its previous change (blame-like data). Plus daily snapshots of per-file code 
 | `clickhouse_file_changes` | 2 M | Files changed in every commit |
 | `clickhouse_line_changes` | 20 M | Every changed line in every commit |
 | `clickhouse_files` | 55 M | Per-file lines/code/comments/complexity for every day since 2008 |
-| `clickhouse_pr_file_changes` | 1 M | Files changed by every pull request - open, merged and closed - with lines added and deleted, and whether a file is code, test, docs, CI or contrib |
-| `clickhouse_pr_line_changes` | 100 M | Every changed line of every pull request's diff |
-| `clickhouse_pr_commits` | 2 M | Every commit of every pull request, with change statistics |
+| `clickhouse_pr_file_changes` | 1.75 M | Files changed by every pull request - open, merged and closed - with lines added and deleted, and whether a file is code, test, docs, CI or contrib |
+| `clickhouse_pr_line_changes` | 109 M | Every changed line of every pull request's diff |
+| `clickhouse_pr_commits` | 0.96 M | Every commit of every pull request, with change statistics |
 
 ## Pull requests
 
