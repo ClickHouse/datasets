@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # runner: inline
+# timeout: 6h
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 
@@ -26,10 +27,33 @@ assert_query "there are no gaps between the first month and the last" "
 # key, so optimize_aggregation_in_order streams it in constant memory. What it cannot see is
 # the same game id under a different started_at, which no reload produces: lichess writes one
 # start time per game and a second copy carries the same one.
-assert_query "games are unique" "
-    SELECT max(c) = 1 FROM (
-        SELECT count() AS c FROM \`$DB\`.lichess_games GROUP BY started_at, game_id
-        SETTINGS optimize_aggregation_in_order = 1, max_bytes_before_external_group_by = 3000000000)"
+#
+# Constant memory is not constant time. Over the whole table this reads every row in sort order
+# out of R2 in one stream, and the run that began 2026-12-01 22:59 was still inside this single
+# query 18.8 days later - 1,628,107 s, 8,315,708,510 rows, about 5,100 rows a second - when a
+# server restart killed it. The group-by is not the cost; eight billion rows fetched one stream
+# at a time over the network, against two hundred other loaders, is.
+#
+# And it is worse than slow. dataset_init takes a per-action lock, so for as long as that run
+# sat here every scheduled run answered "another instance of lichess/monitor is running;
+# exiting" - and exited 0. Twenty-nine of them between 2026-12-02 and 2026-12-20. The dataset
+# went eighteen days unchecked and nothing reported it, which is the opposite of a monitor.
+#
+# So the default is the recent window: the same one the checks below use, and the only part a
+# reload can disturb, because lichess republishes a month, it does not rewrite 2013. That reads
+# 270,912,914 rows and 3.78 GiB in 58 seconds, measured while the server was still busy loading
+# parts after a restart. Set LICHESS_FULL_UNIQUE=1 to sweep the whole table, and expect days.
+if [ "${LICHESS_FULL_UNIQUE:-0}" = 1 ]; then
+    assert_query "games are unique" "
+        SELECT max(c) = 1 FROM (
+            SELECT count() AS c FROM \`$DB\`.lichess_games GROUP BY started_at, game_id
+            SETTINGS optimize_aggregation_in_order = 1, max_bytes_before_external_group_by = 3000000000)"
+else
+    assert_query "games are unique over the last 90 days" "
+        SELECT max(c) = 1 FROM (
+            SELECT count() AS c FROM \`$DB\`.lichess_games WHERE $RECENT GROUP BY started_at, game_id
+            SETTINGS optimize_aggregation_in_order = 1, max_bytes_before_external_group_by = 3000000000)"
+fi
 
 # The parser's own invariants. A clock array is written one entry a ply or not at all, so a
 # length that is neither is the parser having lost its place inside a comment.
