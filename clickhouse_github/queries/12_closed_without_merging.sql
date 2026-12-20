@@ -2,12 +2,14 @@
 -- closed them.
 --
 -- The closer is the actor of the last `closed` event: the author giving up, a maintainer declining,
--- or a bot closing a stale pull request.
+-- or a bot closing a stale pull request. The CI's own "Cherry pick #N to <release>" pull requests,
+-- closed by the thousand once their backport is made, are left out.
 WITH closed AS
 (
     SELECT closed_at, number, title, author, created_at, comments, additions, deletions, labels
     FROM clickhouse_github_issues FINAL
     WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'CLOSED'
+        AND NOT startsWith(title, 'Cherry pick')
     ORDER BY closed_at DESC
     LIMIT 1000
 )
