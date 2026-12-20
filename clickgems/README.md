@@ -135,7 +135,9 @@ over 30 minutes. The table's `order_by_time` projection answers time ranges, but
 attached on 2025-12-26 lack it, and any part without it sends the query through the key. So the
 update writes its days as a timestamp range and leaves those parts out by name; new rows only ever
 go into new parts. The same two-day count then takes 3 seconds, and every loaded window is checked
-day by day against the source's `downloads_per_day`. The update records those per-day sums and
+day by day against the source's `downloads_per_day`; a day that disagrees is counted exactly at
+the source instead, since that table falls short of the raw rows on replay days (57 million rows
+over 12 days before 2026-12-13). The update records those per-day sums and
 reloads a window whole when they move during the next seven runs (the source's queue keeps
 receiving files after their day, replays included). It then rebuilds the totals and reloads the
 RubyGems.org tables when `rubygems-org-db-dumps` names a new dump.

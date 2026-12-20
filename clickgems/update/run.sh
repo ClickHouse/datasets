@@ -80,15 +80,26 @@ cg_load_window() {
     cg_source_sums "$from" "$to" > "$w.sums.tmp" || die "could not read the source's sums of $from..$to"
     cg_run_units "$w.units" "$PAR" "w${from}_" || die "not every unit of $from..$to is done; re-run to continue"
     # Each day against the source's own per-day sums, which its materialized view writes on every
-    # insert whatever part the rows end up in: the guard on leaving the old parts out.
-    bad="$(ch_query "SELECT arrayStringConcat(groupArray(concat(toString(d), ': ', toString(have), ' held + removed, ', toString(want), ' at the source')), '; ')
+    # insert whatever part the rows end up in: the guard on leaving the old parts out. Those sums are
+    # not the raw count on every day - on 12 days before 2026-12-13, ten of them replay days, the raw
+    # table holds 57 million more rows than downloads_per_day - so a day that disagrees is counted
+    # exactly at the source, through the key and over every part (minutes, not seconds), and only a
+    # difference from that count stops the update.
+    local d have want exact mismatched
+    mismatched="$(ch_query "SELECT d, have, want
         FROM (SELECT d, sum(c) AS have FROM (
                   SELECT date AS d, toUInt64(sum(count)) AS c FROM \`$DB\`.clickgems_downloads_per_day WHERE date BETWEEN '$from' AND '$to' GROUP BY d
                   UNION ALL SELECT toDate(hour), toUInt64(sum(rows_removed)) FROM \`$DB\`.clickgems_downloads_replays WHERE toDate(hour) BETWEEN '$from' AND '$to' GROUP BY 1)
               GROUP BY d) AS h
         FULL JOIN (SELECT toDate(c1) AS d, toUInt64(c2) AS want FROM format(TSV, '$(cat "$w.sums.tmp")')) AS s USING d
-        WHERE have != want")" || die "could not compare $from..$to with the source's sums"
-    [ -z "$bad" ] || die "$from..$to does not match the source's per-day sums: $bad"
+        WHERE have != want ORDER BY d FORMAT TSV")" || die "could not compare $from..$to with the source's sums"
+    while IFS=$'\t' read -r d have want; do
+        [ -n "$d" ] || continue
+        exact="$(cg_cloud --max_execution_time 7200 --query "SELECT count() FROM \`$CLOUD_DB\`.downloads WHERE toDate(timestamp) = '$d'")" \
+            || die "could not count $d at the source"
+        [ "$exact" = "$have" ] || die "$d: $have held + removed, the source has $exact rows ($want in its downloads_per_day)"
+        warn "$d: $have held + removed is the source's exact count; its downloads_per_day says $want"
+    done <<< "$mismatched"
     mv "$w.sums.tmp" "$w.sums"
 }
 
