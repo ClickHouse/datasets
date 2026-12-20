@@ -1,13 +1,13 @@
 -- Pull requests removed from the merge queue, the newest first. In ClickHouse/ClickHouse, without being
 -- merged: why (failed checks, a merge conflict, a timeout, or `manual` - by the person in `removed_by`),
--- and what became of the pull request since.
+-- and what became of the pull request since. `removed_by` is empty when the queue itself removed it.
 SELECT
     e.time,
     e.number,
     i.title,
     i.author,
     e.data.reason::String AS reason,
-    e.actor AS removed_by,
+    if(e.actor = 'github-merge-queue', '', e.actor) AS removed_by,
     i.state AS state_now
 FROM clickhouse_github_events AS e FINAL
 LEFT JOIN
