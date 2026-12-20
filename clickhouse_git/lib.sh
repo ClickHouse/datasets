@@ -124,7 +124,7 @@ pr_prepare() {
 
 # pr_fetch_by_hash <file of hashes> <dir>: what is not in the clone yet, one hash per fetch
 # (GitHub refuses a whole batch for one hash it has lost, and loses most of those on deleted
-# branches), eight at a time. --negotiation-tip keeps the client from offering every ref it has,
+# branches), 32 at a time. --negotiation-tip keeps the client from offering every ref it has,
 # which makes a single fetch take minutes instead of a second or two. Each lands under
 # refs/prbase/ so that gc does not prune it. What GitHub refuses goes to unfetchable.tsv, and is
 # not asked for again.
@@ -135,7 +135,10 @@ pr_fetch_by_hash() {
     [ -s "$d/missing.tsv" ] || return 0
     log "fetching $(wc -l < "$d/missing.tsv") commits by hash"
     # Only GitHub's own refusal counts: a failure of the network must not make a commit missing for good.
-    xargs -P 8 -n 1 sh -c 'out=$(git -C "$0" fetch -q --no-write-fetch-head --negotiation-tip=refs/remotes/origin/master \
+    # 32 at a time and at most a minute each: the time is GitHub's, not this machine's, and some
+    # fetches hang for minutes - eight at a time spent ~20 minutes of every backfill batch here.
+    # A timeout is not a refusal; that hash is asked for again next time.
+    xargs -P 32 -n 1 sh -c 'out=$(timeout 60 git -C "$0" fetch -q --no-write-fetch-head --negotiation-tip=refs/remotes/origin/master \
             origin "$1:refs/prbase/$1" 2>&1) || case "$out" in *"not our ref"*) echo "$1" ;; esac' "$PR_REPO" \
         < "$d/missing.tsv" >> "$d/unfetchable.tsv"
 }
@@ -157,11 +160,12 @@ pr_update() {
         # remembered in done.tsv instead.
         ch_query "SELECT DISTINCT number, head_sha, merge_commit, base_ref FROM \`$DB\`.clickhouse_pr_commits
                   FORMAT TSV" > "$d/have.tsv"
-        # todo: in the order of the batches - pull requests active in the last day first, so that a
-        # push reaches the tables within minutes even during a backfill, then by number: a batch
-        # replaces whole partitions, and a backfill in any order of activity rewrites every
-        # partition in every batch (taking the next hundred by activity did: 19 partitions a batch,
-        # 21 minutes, 18 hours for the backfill).
+        # todo: in the order of the batches - pull requests active in the last day first, then by
+        # number. But while more than a batch is waiting (a backfill), by number only: a batch
+        # replaces whole partitions at ~6 s per partition and table, and activity is spread over
+        # all of them - the fifty pull requests that turn active in the time of one batch made it
+        # 20-50 partitions, 5-15 minutes of swaps, instead of 2 or 3. Activity waits until the
+        # backlog is gone.
         # Not in the tables, and not known to have no commits (no base; nothing but merges).
         # Errors are tried again after an hour, not every minute.
         ch_local --query "
@@ -175,6 +179,9 @@ pr_update() {
             ORDER BY updated > toUnixTimestamp(now() - INTERVAL 1 DAY) DESC, number DESC
             FORMAT TSV" > "$d/todo.tsv"
         [ -s "$d/todo.tsv" ] || break
+        if [ "$(wc -l < "$d/todo.tsv")" -gt "${CLICKHOUSE_GIT_PR_BATCH:-2000}" ]; then
+            sort -t $'\t' -k1,1nr "$d/todo.tsv" > "$d/todo.tsv.tmp" && mv "$d/todo.tsv.tmp" "$d/todo.tsv"
+        fi
         # For smoke tests only: stop after N batches.
         [ -z "${CLICKHOUSE_GIT_PR_MAX_BATCHES:-}" ] || [ "$((batches += 1))" -le "$CLICKHOUSE_GIT_PR_MAX_BATCHES" ] || break
         # A batch whose rows do not reach the tables would be diffed again for ever.
