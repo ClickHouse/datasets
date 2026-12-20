@@ -216,7 +216,8 @@ osm_seq_after() {
 # single-diff granularity. If the batch dies partway nothing is recorded and the whole range is
 # redone, which is why OSM_BATCH should not be enormous.
 osm_apply_range() {
-    local first="$1" last="$2" seq ts f stage hist_wm node_wm changed any=0 stamps=()
+    local first="$1" last="$2" seq ts f stage hist_wm node_wm ways_wm rel_wm changed any=0 stamps=()
+    local pending="$STATE_DIR/pending_watermarks"
     stage="osm_diff_staging"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\` $DROP_LIMITS" >/dev/null
     ch_query "CREATE TABLE \`$DB\`.\`$stage\`
@@ -227,12 +228,29 @@ osm_apply_range() {
         ENGINE = MergeTree ORDER BY id" >/dev/null || return 1
     osm_diff_element_staging || return 1
 
-    hist_wm="$(osm_max_timestamp osm_nodes_history)"
-    node_wm="$(osm_max_timestamp osm_nodes)"
+    # The watermarks of a batch are fixed when it first starts and saved, and a rerun of the same
+    # batch reuses them. Recomputing them is wrong after a partial failure: an insert that died
+    # halfway (the writer restarted under the history insert on 2026-12-20) has already raised
+    # max(timestamp), and the rerun would skip the rest of the batch for good. With the saved
+    # watermark the rerun first removes the partial history rows and then inserts all of them. The
+    # other tables need no clean-up - they are cleared of the changed ids before each insert.
+    if [ -f "$pending" ] && [ "$(cut -f1 "$pending")" = "$first" ]; then
+        IFS=$'\t' read -r _ hist_wm node_wm ways_wm rel_wm <"$pending"
+        log "batch from $first was interrupted before; redoing it from its saved watermarks"
+        ch_query "DELETE FROM \`$DB\`.osm_nodes_history WHERE timestamp > '$hist_wm'" \
+            || { warn "could not remove the interrupted batch's history rows"; return 1; }
+    else
+        hist_wm="$(osm_max_timestamp osm_nodes_history)"
+        node_wm="$(osm_max_timestamp osm_nodes)"
+        ways_wm="$(osm_max_timestamp osm_ways)"
+        rel_wm="$(osm_max_timestamp osm_relations)"
+        [ -n "$hist_wm" ] && [ -n "$node_wm" ] && [ -n "$ways_wm" ] && [ -n "$rel_wm" ] \
+            || { warn "could not read the watermarks"; return 1; }
+        printf '%s\t%s\t%s\t%s\t%s\n' "$first" "$hist_wm" "$node_wm" "$ways_wm" "$rel_wm" >"$pending.tmp" && mv "$pending.tmp" "$pending"
+    fi
     # An empty answer is a failed query (the writer's shared memory limit killed this one on
     # 2026-12-19), not an empty table - both tables are checked non-empty before this runs. Going
     # on would compare every timestamp with '' and fail later, less clearly.
-    [ -n "$hist_wm" ] && [ -n "$node_wm" ] || { warn "could not read the node watermarks"; return 1; }
 
     for (( seq = first; seq <= last; seq++ )); do
         ts="$(osm_seq_timestamp "$seq")"
@@ -307,8 +325,8 @@ osm_apply_range() {
 
     # Ways and relations before the ledger, so a batch that dies here is redone whole. Redoing is
     # harmless: each table is cleared of the changed ids and given their latest version again.
-    osm_apply_elements osm_ways "$first-$OSM_LAST_IN_BATCH" || return 1
-    osm_apply_elements osm_relations "$first-$OSM_LAST_IN_BATCH" || return 1
+    osm_apply_elements osm_ways "$first-$OSM_LAST_IN_BATCH" "$ways_wm" || return 1
+    osm_apply_elements osm_relations "$first-$OSM_LAST_IN_BATCH" "$rel_wm" || return 1
 
     # One row per sequence, carrying that sequence's own numbers, so the ledger describes diffs
     # and not batches - the batch size is a tuning decision and should leave no trace in it. The
@@ -322,6 +340,7 @@ osm_apply_range() {
                    uniqExactIf(id, timestamp > '$node_wm')
             FROM \`$DB\`.\`$stage\` WHERE sequence = ${pair%%:*}" || return 1
     done
+    rm -f "$pending"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\` $DROP_LIMITS" >/dev/null
     ch_query "DROP TABLE IF EXISTS \`$DB\`.osm_diff_latest $DROP_LIMITS" >/dev/null
     ch_query "DROP TABLE IF EXISTS \`$DB\`.osm_diff_ways_staging $DROP_LIMITS" >/dev/null
@@ -334,7 +353,7 @@ osm_apply_range() {
 # batch replaces whatever the table had, and a deletion just removes it. Both tables are sorted by
 # id, so unlike osm_nodes the removal is a primary-key lookup rather than a scan.
 #
-# The watermark is each table's own max(timestamp), because the ways and relations come from a
+# The watermark is each table's own max(timestamp), taken when the batch starts, because the ways and relations come from a
 # newer planet export than the nodes' starting point: diffs the export already contains are skipped
 # for these tables while still being applied to the nodes.
 osm_diff_element_staging() {
@@ -370,9 +389,9 @@ osm_stage_elements() {
                 FORMAT JSONEachRow" --date_time_input_format best_effort <"$f.relations"
 }
 
-# osm_apply_elements <osm_ways|osm_relations> <batch label>
+# osm_apply_elements <osm_ways|osm_relations> <batch label> <watermark saved at the batch's start>
 osm_apply_elements() {
-    local t="$1" label="$2" stage col wm latest changed
+    local t="$1" label="$2" wm="$3" stage col latest changed
     case "$t" in
         osm_ways) stage=osm_diff_ways_staging; col=nodes ;;
         osm_relations) stage=osm_diff_relations_staging; col=members ;;
@@ -380,8 +399,6 @@ osm_apply_elements() {
     # Not loaded yet: the bootstrap in update/run.sh loads the planet export, which is newer than
     # anything applied here, so there is nothing to keep in step with.
     [ -n "$(ch_query "SELECT 1 FROM \`$DB\`.\`$t\` LIMIT 1")" ] || return 0
-    wm="$(osm_max_timestamp "$t")"
-    [ -n "$wm" ] || { warn "batch $label: could not read the $t watermark"; return 1; }
     latest="${t}_diff_latest"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$latest\` $DROP_LIMITS" >/dev/null
     # Aliases differ from the source columns for the reason osm_apply_range gives.
