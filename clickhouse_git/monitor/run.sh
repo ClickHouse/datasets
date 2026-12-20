@@ -40,9 +40,9 @@ assert_query "pull request tables follow clickhouse_github_issues" "
     FROM \`$DB\`.clickhouse_github_issues FINAL
     WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'OPEN' AND NOT deleted
       AND updated_at < now() - INTERVAL 30 MINUTE"
-assert_min_rows clickhouse_pr_file_changes 500000
-assert_min_rows clickhouse_pr_line_changes 10000000
-assert_min_rows clickhouse_pr_commits 500000
+assert_min_rows clickhouse_pr_file_changes 1500000      # 1.75 M after the backfill of 2026-12-20
+assert_min_rows clickhouse_pr_line_changes 95000000      # 108.9 M
+assert_min_rows clickhouse_pr_commits 850000            # 964 k
 # The diff is the one GitHub shows: its own totals must agree for nearly every open pull request.
 # They differ where GitHub has not recomputed after a push, or rename detection gave up differently.
 assert_query "pull request diffs agree with GitHub's totals" "
