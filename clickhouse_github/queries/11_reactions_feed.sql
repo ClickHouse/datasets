@@ -2,7 +2,8 @@
 -- whose it is.
 --
 -- A reaction that was taken back stays in the table with `removed = 1`; this feed shows only the ones
--- still there.
+-- still there. Reactions by bots (GitHub Apps, and the CI's `robot-*` accounts) are left out, and so
+-- are those of AI agents writing from ordinary user accounts (`groeneai` and the like).
 SELECT
     r.created_at,
     r.repo,
@@ -25,5 +26,9 @@ LEFT JOIN
     WHERE id IN (SELECT subject_id FROM clickhouse_github_reactions WHERE created_at >= now() - INTERVAL 30 DAY)
 ) AS c ON c.id = r.subject_id
 WHERE r.removed = 0 AND r.created_at >= now() - INTERVAL 30 DAY
+    AND NOT endsWith(r.user, '[bot]') AND NOT startsWith(r.user, 'robot-')
+    AND r.user NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot')
+    AND r.user NOT IN ('groeneai', 'snelheidai', 'oranjeai', 'clickgapai', 'polyglotAI-bot', 'nerveai',
+                       'neuroalexey', 'loomsai', 'connectorsec', 'codecov-commenter', 'golangcibot')
 ORDER BY r.created_at DESC
 LIMIT 1000;
