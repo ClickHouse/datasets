@@ -7,7 +7,7 @@ SELECT
     countIf(type = 'reviewed' AND state = 'COMMENTED') AS commented,
     countIf(type = 'review_commented') AS line_comments,
     uniqExactIf(number, type IN ('reviewed', 'review_commented')) AS pull_requests
-FROM clickhouse_github_events
+FROM clickhouse_github_events FINAL
 WHERE repo = 'ClickHouse/ClickHouse' AND type IN ('reviewed', 'review_commented')
 GROUP BY actor
 ORDER BY approved + changes_requested + commented DESC

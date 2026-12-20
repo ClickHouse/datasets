@@ -9,7 +9,7 @@ SELECT
     countIf(e.type IN ('commented', 'review_commented')) AS comments,
     countIf(e.type = 'reviewed') AS reviews,
     min(e.time) AS first_seen
-FROM clickhouse_github_events AS e
+FROM clickhouse_github_events AS e FINAL
 LEFT JOIN
 (
     SELECT id, argMax(name, updated_at) AS name, argMax(company, updated_at) AS company,
