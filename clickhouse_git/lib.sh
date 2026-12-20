@@ -117,9 +117,11 @@ pr_prepare() {
         git -C "$PR_REPO" maintenance run --quiet --task=loose-objects --task=incremental-repack
         state_set prs-maintenance "$(date +%s)"
     fi
-    # Every branch: a pull request's base is one of them. Not pruned, so that the base branch of
-    # a pull request diffed long ago is still there if it is diffed again.
-    git -C "$PR_REPO" fetch -q origin
+    # Every branch: an open pull request's base is one of them. Pruned: a deleted branch must not
+    # linger as a base. The clone started with the update checkout's remote-tracking refs, which
+    # still had robot backport/X.Y/<n> branches long deleted on GitHub - merged pull requests
+    # compared against those stale tips came out as 70,000 files instead of 10.
+    git -C "$PR_REPO" fetch -q --prune origin
 }
 
 # pr_fetch_by_hash <file of hashes> <dir>: what is not in the clone yet, one hash per fetch
@@ -151,7 +153,7 @@ pr_update() {
     while :; do
         # wanted: what every pull request is now, according to the crawl.
         ch_query "SELECT number, head_sha, if(state = 'MERGED', merge_commit, ''), base_ref,
-                         data.baseRefOid::String, toUnixTimestamp(updated_at)
+                         data.baseRefOid::String, toUnixTimestamp(updated_at), state
                   FROM \`$DB\`.clickhouse_github_issues FINAL
                   WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND NOT deleted AND head_sha != ''
                   FORMAT TSV" > "$d/wanted.tsv"
@@ -169,8 +171,8 @@ pr_update() {
         # Not in the tables, and not known to have no commits (no base; nothing but merges).
         # Errors are tried again after an hour, not every minute.
         ch_local --query "
-            SELECT number, head, mc, base_ref, base_oid
-            FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, updated UInt32')
+            SELECT number, head, mc, base_ref, base_oid, state
+            FROM file('$d/wanted.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, updated UInt32, state String')
             WHERE (number, head, mc, base_ref) NOT IN (SELECT number, head, mc, base_ref FROM file('$d/have.tsv', TSV, 'number UInt32, head String, mc String, base_ref String'))
               AND (number, head, mc, base_ref) NOT IN (
                     SELECT number, head, mc, base_ref FROM file('$d/done.tsv', TSV, '$PR_DONE_STRUCTURE')
@@ -210,15 +212,17 @@ pr_update() {
         { cut -f2 "$b/todo.tsv"
           cut -f3 "$b/todo.tsv"
           awk -F'\t' -v branches="$b/branches.tsv" 'BEGIN { while ((getline x < branches) > 0) have[x] = 1 }
-                                                    !($4 in have) { print $5 }' "$b/todo.tsv"
+                                                    $6 != "OPEN" || !($4 in have) { print $5 }' "$b/todo.tsv"
         } | { grep . || true; } > "$b/needed.tsv"
         pr_fetch_by_hash "$b/needed.tsv" "$d"
         git -C "$PR_REPO" cat-file --batch-check='%(objectname) %(objecttype)' < "$b/needed.tsv" \
             | awk '$2 == "commit" { print $1 }' > "$b/commits.tsv"
 
-        # The base, first that exists: the first parent of the merge commit; the base branch; the
-        # base commit GitHub last reported, for a base branch since deleted; master, if that is the
-        # base branch. Otherwise there is no base and no rows: the robot's cherry-pick pull requests
+        # The base, first that exists: the first parent of the merge commit; for a pull request
+        # that is closed or merged, the base commit GitHub last reported (baseRefOid) - its branch
+        # has moved on or is gone - and for an open one the tip of its base branch; then the other
+        # of the two; master, if that is the base branch. Otherwise there is no base and no rows:
+        # the robot's cherry-pick pull requests
         # into deleted backport/X.Y/<n> branches whose commits GitHub no longer has (the backport
         # pull request into X.Y carries the same change). Not the release branch a backport/X.Y/<n>
         # base was cut from: a cherry-pick branch starts at the original merge commit on master, so
@@ -228,11 +232,12 @@ pr_update() {
                  (SELECT groupArray(x) FROM file('$b/branches.tsv', TSV, 'x String')) AS branches
             SELECT number, head, mc, base_ref,
                    multiIf(mc != '' AND has(commits, mc), mc || '^1',
+                           state != 'OPEN' AND base_oid != '' AND has(commits, base_oid), base_oid,
                            has(branches, base_ref), 'origin/' || base_ref,
                            base_oid != '' AND has(commits, base_oid), base_oid,
                            base_ref = 'master', 'origin/master',
                            '')
-            FROM file('$b/todo.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String')
+            FROM file('$b/todo.tsv', TSV, 'number UInt32, head String, mc String, base_ref String, base_oid String, state String')
             FORMAT TSV" > "$b/in.tsv"
         python3 "$DATASET_DIR/pr_diffs.py" --repo "$PR_REPO" --rows "$b/files.tsv" --lines "$b/lines.tsv" \
             --commits "$b/commits-rows.tsv" --done "$b/done.tsv" --jobs "${CLICKHOUSE_GIT_PR_JOBS:-8}" < "$b/in.tsv"

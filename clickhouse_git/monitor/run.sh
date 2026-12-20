@@ -52,6 +52,13 @@ assert_query "pull request diffs agree with GitHub's totals" "
     INNER JOIN (SELECT number, additions, deletions, head_sha FROM \`$DB\`.clickhouse_github_issues FINAL
                 WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'OPEN') AS g
         ON g.number = d.number AND g.head_sha = d.head"
+# No diff wildly larger than GitHub's: a wrong base - a stale or moved branch tip - turns a
+# ten-file pull request into seventy thousand files, and nothing else catches that.
+assert_query "no pull request diff is far larger than GitHub's" "
+    SELECT count() <= 10 FROM (SELECT number, count() AS files FROM \`$DB\`.clickhouse_pr_file_changes GROUP BY number) AS d
+    INNER JOIN (SELECT number, changed_files FROM \`$DB\`.clickhouse_github_issues FINAL
+                WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND changed_files > 0) AS g USING (number)
+    WHERE d.files > 10 * g.changed_files + 100"
 # The lines are the same diff as the files: their counts add up, per pull request and head.
 assert_query "pull request lines add up to their files" "
     SELECT countIf(l.added = f.added AND l.deleted = f.deleted) >= 0.999 * count()
