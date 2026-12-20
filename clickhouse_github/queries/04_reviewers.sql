@@ -1,6 +1,6 @@
 -- Who reviews pull requests in ClickHouse/ClickHouse, and how. Approvals, requests for changes, plain
--- comments and line comments per reviewer; the AI review bots `clickhouse-gh` and `coderabbitai`, which
--- review nearly every pull request, are left out.
+-- comments and line comments per reviewer. Bots (GitHub Apps such as the AI reviewers, and the CI's
+-- `robot-*` accounts) are left out.
 SELECT
     actor,
     countIf(type = 'reviewed' AND state = 'APPROVED') AS approved,
@@ -10,7 +10,7 @@ SELECT
     uniqExactIf(number, type IN ('reviewed', 'review_commented')) AS pull_requests
 FROM clickhouse_github_events FINAL
 WHERE repo = 'ClickHouse/ClickHouse' AND type IN ('reviewed', 'review_commented')
-    AND actor NOT IN ('clickhouse-gh', 'coderabbitai')
+    AND actor NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot') AND NOT startsWith(actor, 'robot-')
 GROUP BY actor
 ORDER BY approved + changes_requested + commented DESC
 LIMIT 1000;
