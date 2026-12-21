@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Turn an OsmChange replication diff into JSONEachRow for ClickHouse, nodes only.
+"""Turn an OsmChange replication diff into JSONEachRow for ClickHouse.
 
-    python3 parse_osc.py 000/005/052.osc.gz > rows.jsonl
-    python3 parse_osc.py a.osc.gz b.osc.gz ...      # several diffs, one stream
+    python3 parse_osc.py 000/005/052.osc.gz > nodes.jsonl
+    python3 parse_osc.py --ways ways.jsonl --relations relations.jsonl a.osc.gz b.osc.gz ...
 
-An `.osc` is three kinds of block - create, modify, delete - each holding elements. Only `node`
-matters here; ways and relations are skipped, which is most of the file by element count and why
-this is worth doing in a streaming parser rather than loading the document.
+An `.osc` is three kinds of block - create, modify, delete - each holding elements. Nodes go to
+stdout, as they always have. Ways and relations are written to the files named by --ways and
+--relations, in the same pass, and skipped when those are not given.
+
+A way row carries `nodes`, its node ids in order. A relation row carries its members as three
+parallel arrays - `member_types`, `member_refs`, `member_roles` - which the caller zips into
+tuples; parallel arrays are the one shape JSONEachRow reads without any format settings.
 
 Two things the format does that the output has to carry:
 
@@ -29,7 +33,26 @@ import xml.etree.ElementTree as ET
 ACTIONS = {"create", "modify", "delete"}
 
 
-def parse(path, out):
+def common(elem, action):
+    a = elem.attrib
+    return {
+        "action": action or "modify",
+        "id": int(a["id"]),
+        "timestamp": a.get("timestamp", ""),
+        "changeset": int(a.get("changeset", 0) or 0),
+        "uid": int(a.get("uid", 0) or 0),
+        "user": a.get("user", ""),
+        "version": int(a.get("version", 0) or 0),
+        "tags": {t.attrib["k"]: t.attrib["v"] for t in elem.findall("tag")},
+    }
+
+
+def write(out, row):
+    out.write(json.dumps(row, ensure_ascii=False))
+    out.write("\n")
+
+
+def parse(path, out, ways=None, relations=None):
     rows = 0
     with gzip.open(path, "rb") as fh:
         action = None
@@ -44,10 +67,26 @@ def parse(path, out):
                 action = None
                 elem.clear()
                 continue
+            if tag == "way":
+                if ways is not None:
+                    row = common(elem, action)
+                    # A deletion has no <nd> children, so its node list is empty.
+                    row["nodes"] = [int(nd.attrib["ref"]) for nd in elem.findall("nd")]
+                    write(ways, row)
+                # Cleared either way, or they accumulate.
+                elem.clear()
+                continue
+            if tag == "relation":
+                if relations is not None:
+                    row = common(elem, action)
+                    members = elem.findall("member")
+                    row["member_types"] = [m.attrib.get("type", "") for m in members]
+                    row["member_refs"] = [int(m.attrib["ref"]) for m in members]
+                    row["member_roles"] = [m.attrib.get("role", "") for m in members]
+                    write(relations, row)
+                elem.clear()
+                continue
             if tag != "node":
-                # Ways and relations still have to be cleared or they accumulate.
-                if tag in ("way", "relation"):
-                    elem.clear()
                 continue
 
             a = elem.attrib
@@ -75,12 +114,22 @@ def parse(path, out):
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit("usage: parse_osc.py <file.osc.gz> [...]")
+    args = sys.argv[1:]
+    outputs = {"--ways": None, "--relations": None}
+    while args and args[0] in outputs:
+        if len(args) < 2:
+            sys.exit(f"{args[0]} needs a file name")
+        outputs[args[0]] = open(args[1], "w", encoding="utf-8")
+        args = args[2:]
+    if not args:
+        sys.exit("usage: parse_osc.py [--ways FILE] [--relations FILE] <file.osc.gz> [...]")
     total = 0
-    for path in sys.argv[1:]:
-        total += parse(path, sys.stdout)
-    print(f"parsed {total} node versions from {len(sys.argv) - 1} diff(s)", file=sys.stderr)
+    for path in args:
+        total += parse(path, sys.stdout, outputs["--ways"], outputs["--relations"])
+    for f in outputs.values():
+        if f is not None:
+            f.close()
+    print(f"parsed {total} node versions from {len(args)} diff(s)", file=sys.stderr)
 
 
 if __name__ == "__main__":
