@@ -6,7 +6,7 @@ dataset_init
 # Each loaded database holds exactly the entries NCBI's metadata states for it.
 assert_query "loaded databases hold NCBI's stated number of entries" "
     SELECT countIf(d.sequences != s.n) = 0
-    FROM \`$DB\`.blast_databases FINAL AS d
+    FROM \`$DB\`.blast_databases AS d FINAL
     INNER JOIN (SELECT db, count() AS n FROM \`$DB\`.blast_sequences GROUP BY db) AS s USING (db)
     WHERE d.loaded"
 assert_query "the ledger adds up to the table" "
