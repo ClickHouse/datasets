@@ -40,6 +40,12 @@ key="${BQ_SA_KEY_FILE:-/etc/datasets/gcp-crux-key.json}"
 billing="${BQ_BILLING_PROJECT:-}"
 bucket="${GCS_STAGING_BUCKET:-}"
 
+# One named collection per source project. Overriding `dataset` and `table` at the call site needs
+# no privilege, but overriding `project` requires SHOW NAMED COLLECTIONS SECRETS, which the
+# default user cannot grant itself - hence one collection per project rather than one with an
+# override.
+COLLECTIONS="${BQ_COLLECTIONS:-crux_bq:chrome-ux-report rum_akamai:akamai-mpulse-rumarchive rum_cloudflare:cf-open-web-performance deps_dev_bq:bigquery-public-data}"
+
 # Returns 0 deliberately: every check should run and report, so one missing role does not hide
 # the next. The exit status comes from `rc` at the end.
 sa_email() { $SUDO python3 -c "import json;print(json.load(open('$key'))['client_email'])" 2>/dev/null || echo '<service-account>'; }
@@ -82,9 +88,16 @@ if [ "$check" = 1 ]; then
         fail "cannot write to gs://$bucket" \
              "gcloud storage buckets add-iam-policy-binding gs://$bucket --member serviceAccount:$(sa_email) --role roles/storage.objectAdmin"
     fi
-    n="$(ch_query "SELECT count() FROM system.named_collections WHERE name IN ('crux_bq','rum_akamai','rum_cloudflare')" 2>/dev/null || echo 0)"
-    [ "${n:-0}" = 3 ] && ok "ClickHouse has all three named collections" \
-        || fail "ClickHouse has $n of 3 named collections" "lib/bigquery-credentials.sh"
+    # Derived from COLLECTIONS, never written out again. On 2026-12-21 this check was a hardcoded
+    # list of the original three and reported "all three named collections" while deps_dev_bq -
+    # added to COLLECTIONS weeks earlier but never installed, because nobody re-ran this script -
+    # was missing, and deps_dev's import died with "There is no named collection `deps_dev_bq`".
+    # A check that cannot see a new entry is worse than no check: it says the thing is fine.
+    want="$(for spec in $COLLECTIONS; do printf "'%s'," "${spec%%:*}"; done)"
+    n="$(ch_query "SELECT count() FROM system.named_collections WHERE name IN (${want%,})" 2>/dev/null || echo 0)"
+    total="$(set -- $COLLECTIONS; echo $#)"
+    [ "${n:-0}" = "$total" ] && ok "ClickHouse has all $total named collections" \
+        || fail "ClickHouse has $n of $total named collections" "lib/bigquery-credentials.sh"
     # Existing is not the same as working. The collection having the right *shape* was true on
     # 2026-10-16 while every read through it returned 403, because it carried a billing_project
     # the service account may not charge reads to. So the last check actually reads something.
@@ -101,11 +114,6 @@ if [ "$check" = 1 ]; then
     exit $rc
 fi
 
-# One named collection per source project. Overriding `dataset` and `table` at the call site needs
-# no privilege, but overriding `project` requires SHOW NAMED COLLECTIONS SECRETS, which the
-# default user cannot grant itself - hence one collection per project rather than one with an
-# override.
-COLLECTIONS="${BQ_COLLECTIONS:-crux_bq:chrome-ux-report rum_akamai:akamai-mpulse-rumarchive rum_cloudflare:cf-open-web-performance deps_dev_bq:bigquery-public-data}"
 # No billing_project here, deliberately. These collections are used only to *read* public tables,
 # and a read of a public table needs no project at all - but naming one makes ClickHouse send it
 # as the user project, and that requires roles/serviceusage.serviceUsageConsumer on it. Writing
