@@ -3,6 +3,14 @@
 #
 #   site/install-handlers.sh                 the reader on $SITE_URL (default localhost:8223)
 #   SITE_URL=http://host:8123 site/install-handlers.sh
+#   SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=... site/install-handlers.sh
+#                                            a server where an anonymous request is not an
+#                                            administrator, such as play.clickhouse.com
+#
+# SITE_USER (and SITE_PASSWORD) is who installs; unset, the server's own default applies.
+# SITE_DEFINER is who the handlers run as; unset, whoever installs. It matters where visitors have
+# readonly = 1: that carries over into the handler, whose SETTINGS are then allowed only if the
+# definer has them CHANGEABLE_IN_READONLY. See "Serving it from a shared server" in site/README.md.
 #
 # Handlers are server-local objects rather than data, so they are not published with the
 # datasets; whichever server is to serve the site runs this. It also uploads site/static/* into a
@@ -16,14 +24,34 @@ SITE_URL="${SITE_URL:-http://localhost:8223}"
 
 # One statement at a time: the HTTP interface takes a single query per request.
 python3 - "$SITE_URL" <<'PY'
-import glob, os, sys, urllib.parse, urllib.request
+import glob, os, re, sys, urllib.parse, urllib.request
 url = sys.argv[1]
 sql = open('site/handlers/site.sql').read()
 
+headers = {}
+if os.environ.get('SITE_USER'):
+    headers['X-ClickHouse-User'] = os.environ['SITE_USER']
+    if os.environ.get('SITE_PASSWORD'):
+        headers['X-ClickHouse-Key'] = os.environ['SITE_PASSWORD']
+
+definer = os.environ.get('SITE_DEFINER')
+if definer:
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', definer):
+        sys.exit('SITE_DEFINER is not a plain user name: ' + definer)
+    sql = sql.replace('DEFINER = CURRENT_USER', 'DEFINER = ' + definer)
+
+
+# To /query and never to a bare /: a server may redirect / to a page of its own (play.clickhouse.com
+# does, whatever the method), and urllib follows that with a GET and gets a 200 - so every statement
+# looked installed and none had run.
+def request(body, timeout, **params):
+    target = url + '/query' + ('?' + urllib.parse.urlencode(params) if params else '')
+    req = urllib.request.Request(target, data=body, headers=headers)
+    return urllib.request.urlopen(req, timeout=timeout).read().decode()
+
 
 def post(query, body=b''):
-    req = urllib.request.Request(url + '/?' + urllib.parse.urlencode({'query': query}), data=body)
-    return urllib.request.urlopen(req, timeout=300).read().decode()
+    return request(body, 300, query=query)
 
 
 # The static files, into a server-local table. ReplacingMergeTree keyed on the path, so a
@@ -89,8 +117,7 @@ print('uploaded %d file(s) to site.assets on %s' % (loaded, url))
 # Does this server's site_tables carry the recorded sizes yet? A published schema only changes
 # with a full republish, so the handlers have to work either way.
 def q(text):
-    return urllib.request.urlopen(
-        urllib.request.Request(url + '/', data=text.encode()), timeout=60).read().decode().strip()
+    return request(text.encode(), 60).strip()
 try:
     cols = q("SELECT groupArray(name) FROM system.columns WHERE database = 'datasets'"
              " AND table = 'site_tables'")
@@ -156,7 +183,7 @@ for s in stmts:
     body = '\n'.join(l for l in s.split('\n') if not l.strip().startswith('--')).strip()
     if not body: continue
     try:
-        urllib.request.urlopen(urllib.request.Request(url + '/', data=s.encode()), timeout=60).read()
+        request(s.encode(), 60)
         ok += 1
     except Exception as e:
         detail = e.read().decode()[:400] if hasattr(e, 'read') else str(e)
