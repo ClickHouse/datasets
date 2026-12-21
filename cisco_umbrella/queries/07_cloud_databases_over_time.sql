@@ -1,6 +1,7 @@
--- Approximate usage (1e9 / rank) of managed analytical databases by the host of the service, month by month.
--- Where a service has several hosts, the most popular one counts: the same clients can use more than one.
--- The days when a host is outside the top million count as zero.
+-- Trends of managed analytical databases by the host of the service, month by month (1e9 / rank).
+-- This is trend analysis, not a comparison: follow each line over time, and do not rank the services by its height.
+-- They differ in how often clients look up their hosts, in how many hosts they use, and in who their customers are.
+-- Where a service has several hosts, the most popular one counts. A day outside the top million counts as zero.
 -- Many hosts step up or down together around March 2026, when the composition of the list changed.
 SELECT month, service, round(sum(usage) / any(days)) AS usage
 FROM
@@ -8,12 +9,15 @@ FROM
     SELECT toStartOfMonth(date) AS month, date, max(1e9 / rank) AS usage,
            transform(domain,
                ['clickhouse.cloud', 'cloud2.influxdata.com', 'tsdb.cloud.timescale.com', 'api.tinybird.co',
-                'snowflakecomputing.com', 'cloud.databricks.com', 'azuredatabricks.net', 'bigquery.googleapis.com', 'redshift.amazonaws.com'],
+                'api.imply.io', 'api.lumi.imply.io', 'snowflakecomputing.com', 'cloud.databricks.com',
+                'azuredatabricks.net', 'gcp.databricks.com'],
                ['ClickHouse Cloud', 'InfluxDB Cloud', 'Tiger Cloud (Timescale)', 'Tinybird',
-                'Snowflake', 'Databricks', 'Databricks', 'BigQuery', 'Redshift'], '') AS service
+                'Imply', 'Imply', 'Snowflake', 'Databricks',
+                'Databricks', 'Databricks'], '') AS service
     FROM cisco_umbrella
     WHERE domain IN ('clickhouse.cloud', 'cloud2.influxdata.com', 'tsdb.cloud.timescale.com', 'api.tinybird.co',
-                     'snowflakecomputing.com', 'cloud.databricks.com', 'azuredatabricks.net', 'bigquery.googleapis.com', 'redshift.amazonaws.com')
+                     'api.imply.io', 'api.lumi.imply.io', 'snowflakecomputing.com', 'cloud.databricks.com',
+                     'azuredatabricks.net', 'gcp.databricks.com')
       AND date >= '2020-01-01' AND rank > 0
     GROUP BY date, service
 ) AS daily

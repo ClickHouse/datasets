@@ -1,4 +1,5 @@
--- API and infrastructure hosts of ClickHouse and other analytical databases, by approximate usage (1e9 / rank).
+-- API and infrastructure hosts of ClickHouse and other analytical databases, and their trend over a year (1e9 / rank).
+-- This is trend analysis, not a comparison: read each row against its own past (`times_year_ago`), not against other rows.
 -- `cloud` is the endpoint of a managed service, `telemetry` and `packages` show self-managed installations.
 -- A day when a host is outside the top million counts as zero. A domain already includes its subdomains, so do not
 -- add up a host and its parent. Hosts shared with other uses are not comparable: Microsoft's own products, for
@@ -30,7 +31,12 @@ WITH
             ('Google BigQuery', 'cloud', 'bigquery.googleapis.com'),
             ('Google BigQuery', 'cloud', 'bigquerystorage.googleapis.com'),
             ('Amazon Redshift', 'cloud', 'redshift.amazonaws.com'),
+            ('Amazon Redshift', 'cloud', 'redshift.us-east-1.amazonaws.com'),
+            ('Amazon Redshift', 'cloud', 'redshift.us-west-2.amazonaws.com'),
+            ('Amazon Redshift', 'cloud', 'redshift.eu-west-1.amazonaws.com'),
             ('Amazon Athena', 'cloud', 'athena.us-east-1.amazonaws.com'),
+            ('Amazon Athena', 'cloud', 'athena.us-west-2.amazonaws.com'),
+            ('Amazon Athena', 'cloud', 'athena.eu-west-1.amazonaws.com'),
             ('Amazon Timestream', 'cloud', 'timestream.us-east-1.amazonaws.com'),
             ('Azure Data Explorer', 'cloud', 'kusto.windows.net'),
             ('Azure Synapse', 'cloud', 'azuresynapse.net'),
@@ -54,6 +60,7 @@ WITH
 SELECT product, kind, domain,
        round(sumIf(1e9 / rank, date > last_date - 30) / 30) AS usage,
        round(sumIf(1e9 / rank, date > last_date - 395 AND date <= last_date - 365) / 30) AS usage_year_ago,
+       if(usage_year_ago > 0, round(usage / usage_year_ago, 2), NULL) AS times_year_ago,
        min(rank) AS best_rank,
        count() AS days_in_list,
        min(date) AS first_seen,
@@ -62,4 +69,4 @@ FROM cisco_umbrella
 INNER JOIN hosts USING (domain)
 WHERE domain IN (SELECT domain FROM hosts) AND rank > 0
 GROUP BY product, kind, domain
-ORDER BY usage DESC, days_in_list DESC;
+ORDER BY product, kind, domain;

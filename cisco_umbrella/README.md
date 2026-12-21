@@ -18,7 +18,11 @@ reflects DNS queries, so it includes CDNs, APIs, telemetry and other infrastruct
 ## Reading the rank as usage
 
 The list has ranks, not counts. The inverse of the rank, `1e9 / rank`, approximates the relative usage of a
-domain, because popularity follows Zipf's law. Keep in mind:
+domain, because popularity follows Zipf's law.
+
+**Use it for trend analysis rather than for comparison.** A host against its own past is informative. Two different
+hosts are not directly comparable: services differ in how often their clients look up a name, how many hosts they
+spread over, and how many of their customers use Cisco's resolvers. Keep in mind:
 
 - The rank is reported to reflect the number of unique client addresses that look a domain up, rather than the
   number of requests, and only among the users of Cisco's resolvers, many of which are companies.
