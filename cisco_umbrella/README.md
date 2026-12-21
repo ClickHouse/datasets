@@ -15,6 +15,17 @@ reflects DNS queries, so it includes CDNs, APIs, telemetry and other infrastruct
 |---|---|---|
 | `cisco_umbrella` | 3 B | (date, rank, domain); rows with rank 0 mark days without a published list |
 
+## Reading the rank as usage
+
+The list has ranks, not counts. The inverse of the rank, `1e9 / rank`, approximates the relative usage of a
+domain, because popularity follows Zipf's law. Keep in mind:
+
+- The rank is reported to reflect the number of unique client addresses that look a domain up, rather than the
+  number of requests, and only among the users of Cisco's resolvers, many of which are companies.
+- A domain includes its subdomains, so a host and its parent should not be added up.
+- A domain outside the top million has no row, which means a usage below 1000 on this scale.
+- The composition of the list changed around March 2026, and many hosts step up or down at that point.
+
 ## Example queries
 
 See [`queries/`](queries/).
