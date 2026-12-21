@@ -324,7 +324,8 @@ osm_update_road_edges() {
         SELECT nd, 1, any(pla), any(plo) FROM (
             SELECT node AS nd, la AS pla, lo AS plo FROM \`$DB\`.osm_road_refs_scratch WHERE NOT isNaN(la)
             UNION ALL
-            SELECT arrayJoin([(from_node, from_lat, from_lon), (to_node, to_lat, to_lon)]) AS t, t.1, t.2, t.3 FROM \`$DB\`.\`$hits\`
+            SELECT t.1, t.2, t.3 FROM (
+                SELECT arrayJoin([(from_node, from_lat, from_lon), (to_node, to_lat, to_lon)]) AS t FROM \`$DB\`.\`$hits\`)
         )
         WHERE nd IN (SELECT node FROM \`$DB\`.osm_road_refs_scratch) AND nd NOT IN (SELECT id FROM \`$DB\`.\`$pos\`)
         GROUP BY nd" || return 1
