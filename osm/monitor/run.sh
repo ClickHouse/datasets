@@ -20,7 +20,9 @@ assert_query "nodes are at most 3 days old" "SELECT max(timestamp) >= now() - IN
 # The ways keep up with the same diffs as the nodes, and the road graph is rebuilt weekly.
 assert_query "ways are at most 3 days old" "SELECT max(timestamp) >= now() - INTERVAL 3 DAY FROM \`$DB\`.osm_ways"
 assert_query "relations are at most 3 days old" "SELECT max(timestamp) >= now() - INTERVAL 3 DAY FROM \`$DB\`.osm_relations"
-# A segment joins two consecutive nodes of a way, so it cannot be absurdly long; one that is means
-# the pairing bridged a gap (a missing node) or paired the wrong points.
-assert_query "no road segment is longer than 100 km" "SELECT max(length_m) < 100000 FROM \`$DB\`.osm_road_edges"
+# A segment joins two consecutive nodes of a way, so very few can be long. Some genuinely are: on
+# 2026-12-21 the longest of 15 over 100 km was the 366 km Mirny-Vostok traverse in Antarctica,
+# and the rest were highway=proposed roads drawn with a handful of points. A pairing bug - bridging
+# a missing node, or pairing points of different ways - would make thousands, and some absurd.
+assert_query "road segments are not implausibly long" "SELECT countIf(length_m > 100000) < 1000 AND max(length_m) < 1000000 FROM \`$DB\`.osm_road_edges"
 monitor_finish
