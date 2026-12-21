@@ -17,7 +17,7 @@ density visualization draws the world map by itself (see the OSM layers on https
   `s3://osm-pds/planet-history/history-latest.orc`, 218 GB)
 - License: (c) OpenStreetMap contributors, ODbL 1.0
 - Updates: daily, from the OSM replication diffs, for nodes, node history, ways and relations; the road graph is
-  rebuilt from the ways and nodes weekly, so it trails them by up to seven days
+  updated in the same run, by recomputing the segments of every way the diffs changed or whose nodes they moved
 
 ## Tables
 

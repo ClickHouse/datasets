@@ -7,7 +7,7 @@
 # schedule: 30 3 * * *
 # timeout: 48h
 # Applies the OpenStreetMap replication diffs that have not been applied yet, to the nodes, ways
-# and relations, and rebuilds the road graph weekly.
+# and relations, and redoes the road segments of the ways they touched.
 #
 # Daily, because a diff costs one pass over the id column of a ten-billion-row table to remove the
 # nodes it changes, and that pass does not get cheaper by running it every minute. A day's diff is
@@ -86,15 +86,20 @@ while [ "$next" -le "$latest" ]; do
     [ -z "${OSM_MAX_DIFFS:-}" ] || [ "$applied" -lt "$OSM_MAX_DIFFS" ] || { log "stopping after $applied diffs (OSM_MAX_DIFFS)"; break; }
 done
 
-# The road graph is derived from osm_ways and osm_nodes as a whole rather than kept up diff by diff:
-# a moved node moves every segment it ends, and finding those is the same join as building them
-# all. So it is rebuilt when it is older than OSM_EDGES_MAX_AGE_DAYS - a week by default - which
-# bounds how far it trails the two tables it comes from.
+# The road graph: built in full once (about four hours), then kept current by redoing only the
+# ways the applied diffs touched (osm_update_road_edges). OSM_EDGES_FULL=1 forces a full rebuild.
 built="$(state_get road_edges_built)"
-if [ -z "$built" ] || [ "$(sql_scalar "toDateTime('${built%Z}') < now() - INTERVAL ${OSM_EDGES_MAX_AGE_DAYS:-7} DAY")" = 1 ]; then
-    log "rebuilding osm_road_edges (last built ${built:-never})"
+if [ -z "$built" ] || [ "${OSM_EDGES_FULL:-0}" = 1 ]; then
+    log "rebuilding osm_road_edges in full (last built ${built:-never})"
     osm_rebuild_road_edges || die "osm_road_edges rebuild failed; the previous version is still live"
     log "osm_road_edges: approximately $(ch_query "SELECT formatReadableQuantity(sum(rows)) FROM system.parts WHERE database = '$DB' AND active AND table = 'osm_road_edges'") segments"
+else
+    # Repeatable as a whole, so a query the shared writer kills at its memory limit is simply retried.
+    for attempt in 1 2 3; do
+        osm_update_road_edges && break
+        [ "$attempt" = 3 ] && die "osm_road_edges update failed; its marks are kept and the next run redoes it"
+        warn "osm_road_edges update attempt $attempt failed; retrying in five minutes"; sleep 300
+    done
 fi
 
 # From part metadata rather than count(), for the same reason. It counts rows a lightweight
