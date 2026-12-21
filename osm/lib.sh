@@ -89,12 +89,14 @@ osm_rebuild_relations() {
 # Two steps through a local scratch table, because the naive one-step form does not fit:
 #
 # 1. Every node reference of every highway way is looked up in osm_nodes. osm_nodes is sorted
-#    spatially, not by id, so this is a hash join, and the build side - billions of references -
-#    is far too big for memory. grace_hash spills both sides to local disk in buckets and needs
-#    one scan of osm_nodes' id/lat/lon (about 150 GiB compressed) rather than one per bucket.
-#    The result goes to a scratch table sorted by (way_id, seq) on the local disk. The join's
-#    hash tables are capped (max_bytes_in_join) so grace_hash spills early: the writer's memory
-#    is shared by every loader, and on 2026-12-19 it stood at 137 of 151 GiB before this began.
+#    spatially, not by id, so this is a hash join, and the build side is far too big for memory:
+#    2,967,162,352 references from 271,254,982 highway ways (2026-12-21), over 100 GiB as a hash
+#    table. grace_hash was tried and fails in its final phase, where a bucket it can no longer
+#    split exceeds any cap set to protect the shared writer (12.11 GiB against 8, every attempt).
+#    So the split is done here instead: OSM_EDGE_PASSES passes (24) by node id modulo, each a
+#    plain hash join of about an eighth of a billion references against one scan of osm_nodes
+#    (3.5 minutes on the writer). The result goes to a scratch table on the local disk, sorted
+#    by (way_id, seq).
 # 2. Reading that back in order, each way's points are reassembled and paired off. The ordering
 #    makes the aggregation streaming rather than one huge hash table.
 #
@@ -110,17 +112,30 @@ osm_rebuild_road_edges() {
          highway LowCardinality(String), oneway LowCardinality(String), junction LowCardinality(String),
          maxspeed LowCardinality(String), access LowCardinality(String), name String)
         ENGINE = MergeTree ORDER BY (way_id, seq)" || return 1
-    osm_insert_retry "$pts" "INSERT INTO \`$DB\`.\`$pts\`
-        SELECT r.way_id, r.seq, r.node, n.lat, n.lon, r.highway, r.oneway, r.junction, r.maxspeed, r.access, r.name
-        FROM (SELECT id, lat, lon FROM \`$DB\`.osm_nodes) AS n
-        INNER JOIN (
-            SELECT id AS way_id, toUInt32(s) AS seq, node, highway, oneway, junction, maxspeed, access, name
-            FROM \`$DB\`.osm_ways ARRAY JOIN nodes AS node, arrayEnumerate(nodes) AS s
-            WHERE highway != ''
-        ) AS r ON n.id = r.node
-        SETTINGS join_algorithm = 'grace_hash', grace_hash_join_initial_buckets = ${OSM_EDGE_BUCKETS:-128},
-                 max_bytes_in_join = ${OSM_EDGE_JOIN_BYTES:-8589934592}, max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960},
-                 max_insert_threads = 16, max_threads = 32" || return 1
+    ch_query "TRUNCATE TABLE \`$DB\`.\`$pts\`" >/dev/null || return 1
+    local k i n="${OSM_EDGE_PASSES:-24}" ok
+    for (( k = 0; k < n; k++ )); do
+        ok=0
+        for (( i = 1; i <= ${OSM_INSERT_ATTEMPTS:-3}; i++ )); do
+            # A failed attempt may have left part of this pass behind; only this pass is removed.
+            [ "$i" = 1 ] || ch_query "DELETE FROM \`$DB\`.\`$pts\` WHERE node % $n = $k" >/dev/null || return 1
+            if ch_query "INSERT INTO \`$DB\`.\`$pts\`
+                SELECT r.way_id, r.seq, r.node, n.lat, n.lon, r.highway, r.oneway, r.junction, r.maxspeed, r.access, r.name
+                FROM (SELECT id, lat, lon FROM \`$DB\`.osm_nodes WHERE id % $n = $k) AS n
+                INNER JOIN (
+                    SELECT id AS way_id, toUInt32(s) AS seq, node, highway, oneway, junction, maxspeed, access, name
+                    FROM \`$DB\`.osm_ways ARRAY JOIN nodes AS node, arrayEnumerate(nodes) AS s
+                    WHERE highway != '' AND node % $n = $k
+                ) AS r ON n.id = r.node
+                SETTINGS join_algorithm = 'hash', max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960},
+                         max_insert_threads = 16, max_threads = 32"; then
+                ok=1; break
+            fi
+            warn "osm_road_edges: pass $((k + 1))/$n attempt $i failed"; sleep 60
+        done
+        [ "$ok" = 1 ] || return 1
+        log "osm_road_edges: pass $((k + 1))/$n done"
+    done
     log "osm_road_edges: $(table_rows "$pts") road points located"
 
     # Every alias differs from the column it reads (the alias-shadowing trap), and the pairing
