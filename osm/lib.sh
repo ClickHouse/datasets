@@ -138,26 +138,113 @@ osm_rebuild_road_edges() {
     done
     log "osm_road_edges: $(table_rows "$pts") road points located"
 
-    # Every alias differs from the column it reads (the alias-shadowing trap), and the pairing
-    # sits in its own subquery so its WHERE sees the tuples rather than the aggregate.
     s="$(create_staging osm_road_edges)"
-    osm_insert_retry "$s" "INSERT INTO \`$DB\`.\`$s\`
-        (way_id, seq, from_node, to_node, from_lat, from_lon, to_lat, to_lon, length_m,
-         highway, oneway, junction, maxspeed, access, name)
-        SELECT way_id, p.1, p.2, q.2, p.3, p.4, q.3, q.4, geoDistance(p.4, p.3, q.4, q.3),
-               hw, ow, jn, ms, ac, nm
-        FROM (
-            SELECT way_id, arraySort(groupArray((seq, node, lat, lon))) AS pts,
-                   any(highway) AS hw, any(oneway) AS ow, any(junction) AS jn,
-                   any(maxspeed) AS ms, any(access) AS ac, any(name) AS nm
-            FROM \`$DB\`.\`$pts\` GROUP BY way_id
-        )
-        ARRAY JOIN arrayPopBack(pts) AS p, arrayPopFront(pts) AS q
-        WHERE q.1 = p.1 + 1
-        SETTINGS optimize_aggregation_in_order = 1, max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960}, $GEO_LOAD_SETTINGS" || return 1
+    osm_insert_retry "$s" "$(osm_pair_points_sql "$pts" "$s")" || return 1
     replace_from_staging osm_road_edges "$s"
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$pts\` $DROP_LIMITS"
+    # Everything marked so far is in the graph just built.
+    osm_road_dirty_table && ch_query "TRUNCATE TABLE \`$DB\`.osm_road_dirty" >/dev/null
     state_set road_edges_built "$(date -u +%FT%TZ)"
+}
+
+# osm_pair_points_sql <points table> <target table> - the INSERT that turns located road points
+# (way_id, seq, node, lat, lon and the way's tags) into segments.
+#
+# Every alias differs from the column it reads (the alias-shadowing trap), and the pairing sits
+# in its own subquery so its WHERE sees the tuples rather than the aggregate. Points sorted by
+# (way_id, seq) make the aggregation stream; it is still correct, only slower, when they are not.
+osm_pair_points_sql() {
+    local pts="$1" target="$2"
+    cat <<SQL
+INSERT INTO \`$DB\`.\`$target\`
+    (way_id, seq, from_node, to_node, from_lat, from_lon, to_lat, to_lon, length_m,
+     highway, oneway, junction, maxspeed, access, name)
+SELECT way_id, p.1, p.2, q.2, p.3, p.4, q.3, q.4, geoDistance(p.4, p.3, q.4, q.3),
+       hw, ow, jn, ms, ac, nm
+FROM (
+    SELECT way_id, arraySort(groupArray((seq, node, lat, lon))) AS pts,
+           any(highway) AS hw, any(oneway) AS ow, any(junction) AS jn,
+           any(maxspeed) AS ms, any(access) AS ac, any(name) AS nm
+    FROM \`$DB\`.\`$pts\` GROUP BY way_id
+)
+ARRAY JOIN arrayPopBack(pts) AS p, arrayPopFront(pts) AS q
+WHERE q.1 = p.1 + 1
+SETTINGS optimize_aggregation_in_order = 1, max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960}, $GEO_LOAD_SETTINGS
+SQL
+}
+
+################################################################################
+# Keeping the road graph current without rebuilding it
+################################################################################
+# A segment depends on one way (its node list and tags) and two nodes (their positions). So after
+# a day's diffs the only segments that can be wrong are those of ways the diffs changed or deleted,
+# and of ways passing through a node the diffs changed or deleted. Each diff batch marks those ids in
+# osm_road_dirty as it applies them, and osm_update_road_edges redoes exactly those ways: delete
+# their segments, locate their points, pair them again. A day is a few million node ids and a few
+# hundred thousand ways, against 2.7 billion segments for a full rebuild.
+#
+# The marks stay until the update succeeds, so a failed or skipped update is redone next run, and
+# every step is safe to repeat: the segments of an affected way are always deleted before they are
+# inserted. The table is a writer-side scratch table on the local disk and is never published.
+osm_road_dirty_table() {
+    ch_query "CREATE TABLE IF NOT EXISTS \`$DB\`.osm_road_dirty
+        (kind LowCardinality(String), id UInt64) ENGINE = MergeTree ORDER BY (kind, id)" >/dev/null
+}
+
+# osm_mark_road_dirty <node|way> <table with an id column>
+osm_mark_road_dirty() {
+    osm_road_dirty_table || return 1
+    ch_query "INSERT INTO \`$DB\`.osm_road_dirty SELECT '$1', id FROM \`$DB\`.\`$2\`"
+}
+
+osm_update_road_edges() {
+    local aff=osm_road_affected_scratch pts=osm_road_points_scratch marks ways
+    osm_road_dirty_table || return 1
+    marks="$(ch_query "SELECT count() FROM \`$DB\`.osm_road_dirty")"
+    if [ "${marks:-0}" = 0 ]; then log "osm_road_edges: nothing changed"; return 0; fi
+
+    # The affected ways: marked directly, or passing through a marked node. The second half reads
+    # the node lists of the highway ways once, about three billion references.
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$aff\` $DROP_LIMITS" >/dev/null
+    ch_query "CREATE TABLE \`$DB\`.\`$aff\` ENGINE = MergeTree ORDER BY way_id AS
+        SELECT DISTINCT way_id FROM (
+            SELECT id AS way_id FROM \`$DB\`.osm_road_dirty WHERE kind = 'way'
+            UNION ALL
+            SELECT id AS way_id FROM \`$DB\`.osm_ways ARRAY JOIN nodes AS node
+            WHERE highway != '' AND node IN (SELECT id FROM \`$DB\`.osm_road_dirty WHERE kind = 'node')
+        )
+        SETTINGS max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960}" || return 1
+    ways="$(table_rows "$aff")"
+
+    ch_query "DELETE FROM \`$DB\`.osm_road_edges WHERE way_id IN (SELECT way_id FROM \`$DB\`.\`$aff\`)" || return 1
+
+    # Their points, as in the full build but for these ways only: the references come from the
+    # ways themselves, and only the nodes they name are read from osm_nodes (a hash join against
+    # one scan of it). A way no longer tagged highway simply has no references here, so its
+    # segments, deleted above, stay deleted.
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$pts\` $DROP_LIMITS" >/dev/null
+    ch_query "CREATE TABLE \`$DB\`.\`$pts\`
+        (way_id UInt64, seq UInt32, node UInt64, lat Float64, lon Float64,
+         highway LowCardinality(String), oneway LowCardinality(String), junction LowCardinality(String),
+         maxspeed LowCardinality(String), access LowCardinality(String), name String)
+        ENGINE = MergeTree ORDER BY (way_id, seq)" || return 1
+    ch_query "INSERT INTO \`$DB\`.\`$pts\`
+        WITH refs AS (
+            SELECT id AS way_id, toUInt32(s) AS seq, node, highway, oneway, junction, maxspeed, access, name
+            FROM \`$DB\`.osm_ways ARRAY JOIN nodes AS node, arrayEnumerate(nodes) AS s
+            WHERE highway != '' AND id IN (SELECT way_id FROM \`$DB\`.\`$aff\`)
+        )
+        SELECT r.way_id, r.seq, r.node, n.lat, n.lon, r.highway, r.oneway, r.junction, r.maxspeed, r.access, r.name
+        FROM (SELECT id, lat, lon FROM \`$DB\`.osm_nodes WHERE id IN (SELECT node FROM refs)) AS n
+        INNER JOIN refs AS r ON n.id = r.node
+        SETTINGS join_algorithm = 'hash', max_memory_usage = ${OSM_EDGE_MEMORY:-42949672960}" || return 1
+    ch_query "$(osm_pair_points_sql "$pts" osm_road_edges)" || return 1
+
+    log "osm_road_edges: $marks changed ids touched $ways ways; $(table_rows "$pts") points located again"
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$pts\` $DROP_LIMITS" >/dev/null
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$aff\` $DROP_LIMITS" >/dev/null
+    # Only now: had anything above failed, the marks would still be here for the next run.
+    ch_query "TRUNCATE TABLE \`$DB\`.osm_road_dirty" >/dev/null
 }
 
 # The weekly export's Last-Modified header tells whether there is a new planet file.
@@ -321,6 +408,7 @@ osm_apply_range() {
 
     if [ "$changed" -gt 0 ]; then
         local t mod
+        osm_mark_road_dirty node osm_diff_latest || { warn "batch $first-$OSM_LAST_IN_BATCH: marking road nodes failed"; return 1; }
         for t in osm_nodes osm_nodes_sample10 osm_nodes_sample100; do
             ch_query "DELETE FROM \`$DB\`.\`$t\` WHERE id IN (SELECT id FROM \`$DB\`.osm_diff_latest)" \
                 || { warn "batch $first-$OSM_LAST_IN_BATCH: clearing $t failed"; return 1; }
@@ -430,6 +518,9 @@ osm_apply_elements() {
         )" >/dev/null || { warn "batch $label: could not reduce the $t diffs"; return 1; }
     changed="$(table_rows "$latest")"; changed="${changed:-0}"
     if [ "$changed" -gt 0 ]; then
+        if [ "$t" = osm_ways ]; then
+            osm_mark_road_dirty way "$latest" || { warn "batch $label: marking road ways failed"; return 1; }
+        fi
         ch_query "DELETE FROM \`$DB\`.\`$t\` WHERE id IN (SELECT id FROM \`$DB\`.\`$latest\`)" \
             || { warn "batch $label: clearing $t failed"; return 1; }
         ch_query "INSERT INTO \`$DB\`.\`$t\` (id, $col, timestamp, changeset, uid, user, version, tags)
