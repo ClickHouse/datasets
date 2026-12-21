@@ -94,7 +94,12 @@ if [ -z "$built" ] || [ "${OSM_EDGES_FULL:-0}" = 1 ]; then
     osm_rebuild_road_edges || die "osm_road_edges rebuild failed; the previous version is still live"
     log "osm_road_edges: approximately $(ch_query "SELECT formatReadableQuantity(sum(rows)) FROM system.parts WHERE database = '$DB' AND active AND table = 'osm_road_edges'") segments"
 else
-    osm_update_road_edges || die "osm_road_edges update failed; its marks are kept and the next run redoes it"
+    # Repeatable as a whole, so a query the shared writer kills at its memory limit is simply retried.
+    for attempt in 1 2 3; do
+        osm_update_road_edges && break
+        [ "$attempt" = 3 ] && die "osm_road_edges update failed; its marks are kept and the next run redoes it"
+        warn "osm_road_edges update attempt $attempt failed; retrying in five minutes"; sleep 300
+    done
 fi
 
 # From part metadata rather than count(), for the same reason. It counts rows a lightweight
