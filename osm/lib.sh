@@ -266,47 +266,65 @@ osm_update_road_edges() {
                       argMax(access, version) AS access, argMax(name, version) AS name
                FROM \`$DB\`.osm_road_dirty_ways GROUP BY id)"
 
-    # The affected ways, with where their node lists come from: the mark (changed) or their own
-    # segments (unchanged, but through a moved node). One read of the segments' node columns.
+    # One scan of the segments' node columns finds every segment touching a node of interest: a
+    # marked node, or any node of a changed way. Coordinates are read only for the granules that
+    # match. Scans of osm_road_edges are the cost of this whole update - each took 17 to 51 minutes
+    # on the loaded writer (2026-12-21) - so everything else below reads this small result instead.
+    local hits=osm_road_hits_scratch
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.osm_road_wanted_scratch $DROP_LIMITS" >/dev/null
+    ch_query "CREATE TABLE \`$DB\`.osm_road_wanted_scratch ENGINE = MergeTree ORDER BY id AS
+        SELECT DISTINCT id FROM (
+            SELECT id FROM \`$DB\`.osm_road_dirty_nodes
+            UNION ALL
+            SELECT arrayJoin(nodes) AS id FROM \`$DB\`.osm_road_dirty_ways WHERE present AND highway != ''
+        )" || return 1
+    ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$hits\` $DROP_LIMITS" >/dev/null
+    ch_query "CREATE TABLE \`$DB\`.\`$hits\` ENGINE = MergeTree ORDER BY way_id AS
+        SELECT way_id, from_node, to_node, from_lat, from_lon, to_lat, to_lon FROM \`$DB\`.osm_road_edges
+        WHERE from_node IN (SELECT id FROM \`$DB\`.osm_road_wanted_scratch)
+           OR to_node IN (SELECT id FROM \`$DB\`.osm_road_wanted_scratch)" || return 1
+
+    # The affected ways: changed (their node lists come from the marks), or unchanged but through a
+    # moved node (their node lists come from their own segments).
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$aff\` $DROP_LIMITS" >/dev/null
     ch_query "CREATE TABLE \`$DB\`.\`$aff\` ENGINE = MergeTree ORDER BY way_id AS
         SELECT way_id, max(changed) AS changed FROM (
             SELECT id AS way_id, 1 AS changed FROM \`$DB\`.osm_road_dirty_ways
             UNION ALL
-            SELECT way_id, 0 AS changed FROM \`$DB\`.osm_road_edges
+            SELECT way_id, 0 AS changed FROM \`$DB\`.\`$hits\`
             WHERE from_node IN (SELECT id FROM \`$DB\`.osm_road_dirty_nodes)
                OR to_node IN (SELECT id FROM \`$DB\`.osm_road_dirty_nodes)
         ) GROUP BY way_id" || return 1
 
-    # Every point of every affected way that is still a road, without a position yet: the ways that
-    # changed from their marks, the others from their segments (each segment gives its start, and
-    # the last one its end too).
+    # Every point of every affected way that is still a road: the changed ways from their marks,
+    # the others from their segments - the one other read of osm_road_edges, by way_id, and it
+    # brings their coordinates along (each segment gives its start, and the last one its end too).
     ch_query "DROP TABLE IF EXISTS \`$DB\`.osm_road_refs_scratch $DROP_LIMITS" >/dev/null
     ch_query "CREATE TABLE \`$DB\`.osm_road_refs_scratch ENGINE = MergeTree ORDER BY (way_id, seq) AS
-        SELECT id AS way_id, toUInt32(s) AS seq, node, highway, oneway, junction, maxspeed, access, name
+        SELECT id AS way_id, toUInt32(s) AS seq, node, nan AS la, nan AS lo, highway, oneway, junction, maxspeed, access, name
         FROM $dw ARRAY JOIN nodes AS node, arrayEnumerate(nodes) AS s
         WHERE present AND highway != ''
         UNION ALL
-        SELECT DISTINCT way_id, sq AS seq, nd AS node, highway, oneway, junction, maxspeed, access, name
+        SELECT DISTINCT way_id, toUInt32(sq) AS seq, nd AS node, pla AS la, plo AS lo, highway, oneway, junction, maxspeed, access, name
         FROM (
-            SELECT way_id, arrayJoin([(seq, from_node), (seq + 1, to_node)]) AS t, t.1 AS sq, t.2 AS nd,
-                   highway, oneway, junction, maxspeed, access, name
+            SELECT way_id, arrayJoin([(seq, from_node, from_lat, from_lon), (seq + 1, to_node, to_lat, to_lon)]) AS t,
+                   t.1 AS sq, t.2 AS nd, t.3 AS pla, t.4 AS plo, highway, oneway, junction, maxspeed, access, name
             FROM \`$DB\`.osm_road_edges
             WHERE way_id IN (SELECT way_id FROM \`$DB\`.\`$aff\` WHERE changed = 0)
         )" || return 1
 
-    # Positions: moved nodes from their marks; the rest from the existing segments; the remainder,
-    # if any, from osm_nodes. A node marked as gone gets no position, so its point drops out.
+    # Positions: a marked node's mark wins (a node marked as gone gets no position, so its point
+    # drops out); then the coordinates already on segments; then, for whatever is left, osm_nodes.
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$pos\` $DROP_LIMITS" >/dev/null
     ch_query "CREATE TABLE \`$DB\`.\`$pos\` (id UInt64, present UInt8, lat Float64, lon Float64)
-        ENGINE = ReplacingMergeTree ORDER BY id" || return 1
+        ENGINE = MergeTree ORDER BY id" || return 1
     ch_query "INSERT INTO \`$DB\`.\`$pos\` SELECT id, present, lat, lon FROM $dn
         WHERE id IN (SELECT node FROM \`$DB\`.osm_road_refs_scratch)" || return 1
     ch_query "INSERT INTO \`$DB\`.\`$pos\`
-        SELECT nd, 1, any(la), any(lo) FROM (
-            SELECT arrayJoin([(from_node, from_lat, from_lon), (to_node, to_lat, to_lon)]) AS t, t.1 AS nd, t.2 AS la, t.3 AS lo
-            FROM \`$DB\`.osm_road_edges
-            WHERE from_node IN (SELECT node FROM \`$DB\`.osm_road_refs_scratch) OR to_node IN (SELECT node FROM \`$DB\`.osm_road_refs_scratch)
+        SELECT nd, 1, any(pla), any(plo) FROM (
+            SELECT node AS nd, la AS pla, lo AS plo FROM \`$DB\`.osm_road_refs_scratch WHERE NOT isNaN(la)
+            UNION ALL
+            SELECT arrayJoin([(from_node, from_lat, from_lon), (to_node, to_lat, to_lon)]) AS t, t.1, t.2, t.3 FROM \`$DB\`.\`$hits\`
         )
         WHERE nd IN (SELECT node FROM \`$DB\`.osm_road_refs_scratch) AND nd NOT IN (SELECT id FROM \`$DB\`.\`$pos\`)
         GROUP BY nd" || return 1
@@ -325,7 +343,7 @@ osm_update_road_edges() {
     ch_query "INSERT INTO \`$DB\`.\`$pts\`
         SELECT r.way_id, r.seq, r.node, p.lat, p.lon, r.highway, r.oneway, r.junction, r.maxspeed, r.access, r.name
         FROM \`$DB\`.osm_road_refs_scratch AS r
-        INNER JOIN (SELECT id, lat, lon FROM \`$DB\`.\`$pos\` FINAL WHERE present) AS p ON p.id = r.node" || return 1
+        INNER JOIN (SELECT id, lat, lon FROM \`$DB\`.\`$pos\` WHERE present) AS p ON p.id = r.node" || return 1
     state_set road_points_ready 1
 
     ch_query "DELETE FROM \`$DB\`.osm_road_edges WHERE way_id IN (SELECT way_id FROM \`$DB\`.\`$aff\`)" || return 1
@@ -334,7 +352,7 @@ osm_update_road_edges() {
 
     log "osm_road_edges: $nodes node and $ways way marks touched $(table_rows "$aff") ways; $(table_rows "$pts") points ($missing read from osm_nodes)"
     local t
-    for t in "$pts" "$aff" "$pos" osm_road_refs_scratch; do
+    for t in "$pts" "$aff" "$pos" "$hits" osm_road_refs_scratch osm_road_wanted_scratch; do
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$t\` $DROP_LIMITS" >/dev/null
     done
     osm_road_dirty_clear
