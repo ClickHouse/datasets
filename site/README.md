@@ -82,6 +82,40 @@ everything, and the first request to a given dataset pays for that dataset's att
 server, and it installs the handlers. Both are local to the serving node, so neither needs a
 publish — only a change to a dataset's README, queries or tags does.
 
+### Serving it from a shared server
+
+The reader treats an anonymous request as an administrator. A server such as play.clickhouse.com
+does not: there it is a user with `readonly = 1`, and two things change.
+
+- The installer has to say who it is: `SITE_USER=default` (and `SITE_PASSWORD`, if there is one).
+- The handlers need a definer of their own: `SITE_DEFINER=datasets_site`. The visitor's
+  `readonly = 1` carries over into the handler, so the settings a page uses must be
+  `CHANGEABLE_IN_READONLY` for the definer. Otherwise every page answers `Cannot modify
+  'http_response_headers' setting in readonly mode`.
+
+```sql
+CREATE USER IF NOT EXISTS datasets_site IDENTIFIED WITH no_password HOST NONE
+SETTINGS http_response_headers CHANGEABLE_IN_READONLY,
+         enable_http_compression CHANGEABLE_IN_READONLY,
+         use_query_cache CHANGEABLE_IN_READONLY,
+         query_cache_ttl CHANGEABLE_IN_READONLY,
+         query_cache_system_table_handling CHANGEABLE_IN_READONLY;
+GRANT SELECT ON site.* TO datasets_site;
+GRANT SELECT ON datasets.* TO datasets_site;
+GRANT SELECT ON system.tables TO datasets_site;
+```
+
+`HOST NONE` means nobody can log in as it. The visitors' own user needs
+`GRANT SELECT ON datasets.*` as well, to run the example queries.
+
+```
+SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
+```
+
+The query cache has to accept an entry of 16 MiB, as in
+[`site-cache-and-log.yaml`](../infra/reader/config.d/site-cache-and-log.yaml): with the default of
+1 MiB the list page is never cached.
+
 ### "File ... does not exist" from the reader means restart it
 
 A reader that has been up across a mutation can end up holding an object-key map that has moved
