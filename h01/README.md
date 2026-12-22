@@ -1,0 +1,37 @@
+# H01 — a fragment of human brain: every cell, every synapse, and every contact between them
+
+A cubic millimeter of temporal cortex from a surgery, imaged by the Lichtman lab at Harvard and
+reconstructed by Google Research: some 50,000 cells and 166 million synapses, across all six cortical layers.
+
+- Source: [h01-release.storage.googleapis.com](https://h01-release.storage.googleapis.com/data.html), bucket `h01-release`
+- Coverage: one sample; the c3 segmentation of 2021 and the objects of the c2 agglomeration
+- Updates: none
+- License: [CC BY 4.0](LICENSE-cc-by-4.0.txt). Cite Shapson-Coe et al., *A petavoxel fragment of human
+  cerebral cortex reconstructed at nanoscale resolution*, Science 384 (2024).
+
+## Tables
+
+| Table | Rows | Description |
+|---|---|---|
+| `h01_synapses` | 166 M | every synapse: the two segments, their compartments, position, type, confidence |
+| `h01_somas` | 49 K | every cell body, with its type and cortical layer |
+| `h01_segments` | 777 M | what each c3 segment is made of, and its synapses in and out |
+| `h01_objects` | ~3.6 B | every c2 object: size, bounding box, and the objects it touches |
+| `h01_files` | 201 | the load ledger of `h01_objects` |
+
+## Notes
+
+- **Two segmentations.** Segment ids of `h01_synapses` and `h01_segments` are c3 (cautious, more fragments); those
+  of `h01_objects` are c2 (more merges). `h01_somas` has both for every cell and is the bridge.
+- **Positions are voxels** of 4 × 4 × 33 nm.
+- **Little of it is proofread**: 104 cells were, and `proofread_segment_id` marks them. An axon that leaves a
+  cell body is usually cut off early, so most outgoing synapses belong to fragments without a cell.
+- **`neighbors` and `contacts`** in `h01_objects` are parallel arrays; neighbor 0 is the background.
+
+## What is not here
+
+The images and voxel segmentations (petabytes), the meshes and skeletons, and the SegCLR embeddings (2.5 TB zipped).
+
+## Example queries
+
+See [`queries/`](queries/).
