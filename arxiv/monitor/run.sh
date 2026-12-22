@@ -44,9 +44,19 @@ assert_query "the big categories are all here" "
         SELECT DISTINCT arrayJoin(categories) AS c FROM \`$DB\`.arxiv_papers
         WHERE c IN ('hep-th', 'math.AG', 'cs.LG', 'astro-ph', 'cond-mat.str-el'))"
 
+# arXiv announces on weekdays, and pauses for some days at the end of December.
+assert_query "the metadata is fresh" "
+    SELECT max(datestamp) >= today() - 10 FROM \`$DB\`.arxiv_papers"
+
 # The full-contents half is optional - it needs a requester-pays bucket - so these only assert
 # once something has been loaded.
 if [ "$(ch_query "SELECT count() FROM \`$DB\`.arxiv_text")" -gt 0 ]; then
+    # A month's tarballs appear in the first week or so of the next month; this allows until about
+    # the 25th. yymm sorts wrongly across the century, hence the full year.
+    assert_query "last month's full contents have arrived" "
+        SELECT max(if(yymm >= '90', '19', '20') || yymm)
+            >= formatDateTime(addMonths(today() - 25, -1), '%Y%m')
+        FROM \`$DB\`.arxiv_tarballs WHERE papers_loaded > 0"
     assert_query "stored source is non-empty exactly when the format says so" "
         SELECT countIf(format = 'latex' AND source_bytes = 0) = 0
            AND countIf(format = 'pdf-only' AND source_bytes > 0) = 0 FROM \`$DB\`.arxiv_text"

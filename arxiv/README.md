@@ -34,12 +34,27 @@ collection's writer runs — S3 transfer within the region is free and the bill 
 requests alone, which for 13,711 objects is cents. If you are going to load this, do it from
 us-east-1.
 
-The loader therefore does the metadata unconditionally and the full contents only when AWS
-credentials are present. Without them it loads the metadata, says so, and stops.
+The loader therefore does the metadata unconditionally and the full contents only when it can
+read the bucket. Otherwise it loads the metadata, says so, and stops.
 
-### What to set
+### Credentials
 
-In `config.env` (git-ignored, machine-local):
+On an EC2 instance, an instance role is enough and nothing needs configuring. The loader tries it
+first, because it does not expire. The minimal policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::arxiv/src/*"}
+  ]
+}
+```
+
+The writer's existing role, `datasets-commoncrawl-read`, already covers this: it is read-only on
+buckets of other accounts. An instance holds one role at a time, so do not replace it.
+
+Elsewhere, set the credentials in `config.env` (git-ignored, machine-local):
 
 ```sh
 AWS_ACCESS_KEY_ID=AKIA...
@@ -48,26 +63,11 @@ ARXIV_S3_REGION=us-east-1          # optional; the bucket is in N. Virginia
 ARXIV_S3_JOBS=4                    # optional; tarballs in flight, kept small on purpose
 ```
 
-The credentials need nothing but the ability to pay: `s3:GetObject` on `arn:aws:s3:::arxiv/*`
-plus `s3:ListBucket`.
-
-ClickHouse reads requester-pays buckets directly — the header is a table-function argument:
-
-```sql
-SELECT count() FROM s3(url, key, secret, headers('x-amz-request-payer' = 'requester'))
-```
-
-The loader does not write it that way, because a secret in a query lands in `system.query_log`.
-It renders an endpoint-scoped server config instead, carrying the credentials *and*
-`header: 'x-amz-request-payer: requester'`, so the call site names neither. That is how the
-manifest is read.
-
-The tarballs themselves still go through the AWS CLI, for an unrelated reason: each member is a
-`.gz` that is *either* a TeX file or a tar of the whole submission, and telling them apart needs
-the decompressed bytes sniffed. That is two levels of nesting with a format decision in the
-middle, which no table function expresses, so the extractor needs the bytes on disk whoever
-fetches them. They are deleted immediately after — at ~500 MB each and billed once,
-re-downloading costs real money, which is what `arxiv_tarballs` exists to prevent.
+The manifest is fetched on every run, and the tarballs it lists that are not in `arxiv_tarballs`
+are loaded. Both go through the AWS CLI: each member of a tarball is a `.gz` that is *either* a TeX
+file or a tar of the whole submission, and telling them apart needs the decompressed bytes
+sniffed, which no table function expresses. The tarballs are deleted immediately after — at
+~500 MB each, re-downloading can cost real money, which is what `arxiv_tarballs` exists to prevent.
 
 ## `arxiv_text` is source, not prose
 
@@ -96,7 +96,7 @@ it wrong.
 ## Loading
 
 ```
-lib/run.sh arxiv populate --local          # metadata; full contents too if AWS creds are set
+lib/run.sh arxiv populate --local          # metadata; full contents too if S3 is readable
 ARXIV_SKIP_TEXT=1 lib/run.sh arxiv populate --local   # metadata only
 ```
 
