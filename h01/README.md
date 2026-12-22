@@ -26,6 +26,10 @@ reconstructed by Google Research: some 50,000 cells and 166 million synapses, ac
 - **Positions are voxels** of 4 × 4 × 33 nm.
 - **Little of it is proofread**: 104 cells were, and `proofread_segment_id` marks them. An axon that leaves a
   cell body is usually cut off early, so most outgoing synapses belong to fragments without a cell.
+- **`type` is 1 for inhibitory and 2 for excitatory.** The files do not say so; it was worked out here: type 2
+  per cell correlates 0.99 with the source's own excitatory counts, and type 1 dominates on somas and axon
+  initial segments, where inhibitory synapses sit. The totals still differ: `h01_segments` counts 109 M
+  excitatory and 41 M inhibitory, `h01_synapses` has 98 M and 68 M. Do not mix the two in one ratio.
 - **`neighbors` and `contacts`** in `h01_objects` are parallel arrays; neighbor 0 is the background.
 
 ## What is not here

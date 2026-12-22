@@ -4,7 +4,7 @@ ATTACH TABLE datasets.h01_synapses UUID 'ea42fe62-67ba-5f29-9ea9-98face9ed397'
 (
     pre_segment_id UInt64 COMMENT 'c3 segment of the presynaptic side; 0 if none',
     post_segment_id UInt64 COMMENT 'c3 segment of the postsynaptic side; 0 if none',
-    type UInt8 COMMENT '1 inhibitory, 2 excitatory',
+    type UInt8 COMMENT '1 inhibitory, 2 excitatory (inferred, see the README)',
     confidence Float32,
     x UInt32, y UInt32, z UInt32,
     size_x UInt16 COMMENT 'Bounding box', size_y UInt16, size_z UInt16,
