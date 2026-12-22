@@ -12,6 +12,11 @@
 # readonly = 1: that carries over into the handler, whose SETTINGS are then allowed only if the
 # definer has them CHANGEABLE_IN_READONLY. See "Serving it from a shared server" in site/README.md.
 #
+# SITE_CANONICAL is the address the pages give as their own to search engines and in previews,
+# whichever name they were requested by; the default is https://datasets.select.
+#
+# The preview cards are drawn here (site/cards.py), which takes Pillow: apt install python3-pil.
+#
 # Handlers are server-local objects rather than data, so they are not published with the
 # datasets; whichever server is to serve the site runs this. It also uploads site/static/* into a
 # local `site.assets` table on that server, because the files the handlers serve are server-local
@@ -24,7 +29,9 @@ SITE_URL="${SITE_URL:-http://localhost:8223}"
 
 # One statement at a time: the HTTP interface takes a single query per request.
 python3 - "$SITE_URL" <<'PY'
-import glob, os, re, sys, urllib.parse, urllib.request
+import glob, json, os, re, sys, urllib.parse, urllib.request
+sys.path.insert(0, 'site')
+import cards    # first, so that a machine without Pillow fails before anything is changed
 url = sys.argv[1]
 sql = open('site/handlers/site.sql').read()
 
@@ -33,6 +40,11 @@ if os.environ.get('SITE_USER'):
     headers['X-ClickHouse-User'] = os.environ['SITE_USER']
     if os.environ.get('SITE_PASSWORD'):
         headers['X-ClickHouse-Key'] = os.environ['SITE_PASSWORD']
+
+site = os.environ.get('SITE_CANONICAL', 'https://datasets.select').rstrip('/')
+if not re.fullmatch(r'https?://[A-Za-z0-9.:-]+', site):
+    sys.exit('SITE_CANONICAL is not an address: ' + site)
+sql = sql.replace('__SITE__', site)
 
 definer = os.environ.get('SITE_DEFINER')
 if definer:
@@ -93,24 +105,34 @@ for images in sorted(glob.glob(os.path.join('*', 'images', '*'))):
         continue
     files.append(('images/%s/%s' % (dataset, os.path.basename(images)), images))
 
+# RowBinary, so nothing in the file can be read as a delimiter: the templates are full of
+# tabs, newlines and quotes, and play.js is 400 KB of them.
+def varint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def row_binary(*values):
+    return b''.join(varint(len(v)) + v for v in values)
+
+
+# The handlers name this table, so it has to exist before them; it is filled after them, from a
+# view they are created with. One card per granule: a request reads its own and no other.
+post('CREATE TABLE IF NOT EXISTS site.cards (name String, body String) '
+     'ENGINE = MergeTree ORDER BY name SETTINGS index_granularity = 1')
+
 loaded = 0
 for name, path in files:
     ctype = CONTENT_TYPES.get(os.path.splitext(name)[1], 'application/octet-stream')
     with open(path, 'rb') as fh:
         body = fh.read()
-    # RowBinary, so nothing in the file can be read as a delimiter: the templates are full of
-    # tabs, newlines and quotes, and play.js is 400 KB of them.
-    def varint(n):
-        out = bytearray()
-        while True:
-            b = n & 0x7F
-            n >>= 7
-            out.append(b | (0x80 if n else 0))
-            if not n:
-                return bytes(out)
-    row = b''.join(varint(len(v)) + v for v in
-                   (name.encode(), ctype.encode(), body))
-    post('INSERT INTO site.assets (path, content_type, body) FORMAT RowBinary', row)
+    post('INSERT INTO site.assets (path, content_type, body) FORMAT RowBinary',
+         row_binary(name.encode(), ctype.encode(), body))
     loaded += 1
 print('uploaded %d file(s) to site.assets on %s' % (loaded, url))
 
@@ -190,4 +212,23 @@ for s in stmts:
         print('FAILED: ' + body.split('\n')[0][:80] + '\n  ' + detail, file=sys.stderr)
         sys.exit(1)
 print(f'installed {ok} handler statement(s) on {url}')
+
+# The preview cards. Swapped in whole, so a link shared during an install still has its picture.
+listed = [json.loads(l) for l in q('''
+    SELECT name, title, tags,
+           concat(formatReadableQuantity(rows), ' rows · ', formatReadableSize(bytes)) AS stats
+    FROM site.listing ORDER BY name FORMAT JSONEachRow''').splitlines()]
+total = q('''SELECT concat(toString(count()), ' datasets · ', formatReadableQuantity(sum(rows)),
+                    ' rows · ', formatReadableSize(sum(bytes))) FROM site.listing FORMAT TSVRaw''')
+rows = [row_binary(b'index', cards.card('datasets',
+        'Public datasets for research and testing, attachable from any ClickHouse', total, []))]
+for d in listed:
+    rows.append(row_binary(d['name'].encode(), cards.card(
+        d['name'], d['title'], d['stats'], d['tags'], cards.figure(d['name']))))
+post('DROP TABLE IF EXISTS site.cards_new SYNC')
+post('CREATE TABLE site.cards_new AS site.cards')
+post('INSERT INTO site.cards_new FORMAT RowBinary', b''.join(rows))
+post('EXCHANGE TABLES site.cards_new AND site.cards')
+post('DROP TABLE site.cards_new SYNC')
+print('drew %d preview card(s), %.1f MB' % (len(rows), sum(map(len, rows)) / 1e6))
 PY

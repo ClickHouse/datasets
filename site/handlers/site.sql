@@ -40,6 +40,11 @@
 --
 -- __STARS__ is the same again for datasets.dataset_stars (infra/writer/dataset_stars.sql): the
 -- latest daily snapshot of each dataset's star count, or an empty relation of the same shape.
+--
+-- __SITE__ is the address the site calls its own, https://datasets.select unless SITE_CANONICAL
+-- says otherwise. The same pages are served under several names, so every page names this one as
+-- canonical, whichever it was requested from, and search engines count them as one site.
+-- In the templates it is __URL__, which the queries replace with it.
 
 DROP HANDLER IF EXISTS site_index;
 DROP HANDLER IF EXISTS site_dataset;
@@ -52,6 +57,10 @@ DROP HANDLER IF EXISTS site_favicon_svg;
 DROP HANDLER IF EXISTS site_favicon_png;
 DROP HANDLER IF EXISTS site_favicon_ico;
 DROP HANDLER IF EXISTS site_apple_icon;
+DROP HANDLER IF EXISTS site_card;
+DROP HANDLER IF EXISTS site_robots;
+DROP HANDLER IF EXISTS site_sitemap;
+DROP HANDLER IF EXISTS site_llms;
 DROP HANDLER IF EXISTS site_font;
 DROP HANDLER IF EXISTS site_font_license;
 DROP HANDLER IF EXISTS site_font_licence;  -- the name before 2026-12-03; drops the old handler on reinstall
@@ -147,6 +156,41 @@ SETTINGS http_response_headers = {'Content-Type': 'application/javascript; chars
                                   'Cache-Control': 'max-age=31536000, immutable'}
 FORMAT RawBLOB;
 
+-- A live size if the reader has one, the recorded size otherwise. The published database is
+-- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
+-- nobody has touched - which is nearly all of them - and reading it alone showed zeroes on
+-- every row. site_tables carries the figure measured on the writer at refresh time.
+CREATE OR REPLACE VIEW site.dataset_sizes DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT st.dataset                              AS name,
+       sum(ifNull(t.total_rows,  if(u.table != '', u.rows, __ST_ROWS__)))  AS rows,
+       sum(ifNull(t.total_bytes, if(u.table != '', u.bytes, __ST_BYTES__))) AS bytes,
+       sum(ifNull(t.total_bytes_uncompressed,
+                  if(u.table != '', u.bytes_uncompressed, __ST_BYTES_U__))) AS bytes_uncompressed,
+       -- When rows last arrived in any of its tables. See __STATS__ at the top.
+       max(toUInt32(u.last_update))            AS last_update,
+       count()                                 AS n_tables
+FROM datasets.site_tables AS st FINAL
+LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
+LEFT JOIN __STATS__ AS u ON u.table = st.name
+GROUP BY st.dataset;
+
+-- The summaries as plain text. They are markdown in the READMEs, so links are reduced to their
+-- text and the emphasis is dropped.
+CREATE OR REPLACE VIEW site.summaries DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT name,
+       trim(replaceRegexpAll(replaceRegexpAll(replaceRegexpAll(summary,
+           '!?\\[([^\\]]*)\\]\\([^)]*\\)', '\\1'), '[`*]', ''), '\\s+', ' ')) AS plain
+FROM datasets.site_datasets FINAL;
+
+-- The datasets the site lists: what the sitemap, llms.txt and the preview cards (site/cards.py)
+-- are made from.
+CREATE OR REPLACE VIEW site.listing DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT d.name AS name, if(d.title = '', d.name, d.title) AS title, d.tags AS tags,
+       s.rows AS rows, s.bytes AS bytes, s.last_update AS last_update
+FROM datasets.site_datasets AS d FINAL
+INNER JOIN site.dataset_sizes AS s ON s.name = d.name
+WHERE s.rows > 0;
+
 -- The list page. The template is a file in the repository; this fills in its four placeholders.
 --
 -- Sizes come from system.tables rather than from the metadata, because they change hourly and a
@@ -168,25 +212,7 @@ WITH
     (SELECT lower(hex(cityHash64(arraySort(groupArray(cityHash64(body))))))
      FROM site.assets FINAL) AS ver,
 
-    -- A live size if the reader has one, the recorded size otherwise. The published database is
-    -- attached with lazy_load_tables = true, so system.tables.total_rows is NULL for every table
-    -- nobody has touched - which is nearly all of them - and reading it alone showed zeroes on
-    -- every row. site_tables carries the figure measured on the writer at refresh time.
-    sizes AS
-    (
-        SELECT st.dataset                              AS name,
-               sum(ifNull(t.total_rows,  if(u.table != '', u.rows, __ST_ROWS__)))  AS rows,
-               sum(ifNull(t.total_bytes, if(u.table != '', u.bytes, __ST_BYTES__))) AS bytes,
-               sum(ifNull(t.total_bytes_uncompressed,
-                          if(u.table != '', u.bytes_uncompressed, __ST_BYTES_U__))) AS bytes_uncompressed,
-               -- When rows last arrived in any of its tables. See __STATS__ at the top.
-               max(toUInt32(u.last_update))            AS last_update,
-               count()                                 AS n_tables
-        FROM datasets.site_tables AS st FINAL
-        LEFT JOIN system.tables AS t ON t.database = 'datasets' AND t.name = st.name
-        LEFT JOIN __STATS__ AS u ON u.table = st.name
-        GROUP BY st.dataset
-    ),
+    sizes AS (SELECT * FROM site.dataset_sizes),
     rows AS
     (
         SELECT tuple(d.name, d.title, d.summary,
@@ -213,6 +239,13 @@ WITH
     (SELECT toJSONString(groupArray(r)) FROM rows) AS data,
     -- The headline count is of the datasets listed, so it agrees with the list under it.
     (SELECT count() FROM rows) AS n,
+    -- The list as HTML, which the script replaces with the full one. It is what a visitor sees
+    -- while the data below is still arriving, and all that a crawler sees if it runs no scripts
+    -- or stops early: Googlebot reads the first 2 MB of a page, and this one is close to that.
+    (SELECT arrayStringConcat(groupArray(concat(
+         '<tr class="top"><td colspan="8"><a class="dsname" href="/dataset/', r.name, '">', r.name,
+         '</a></td></tr><tr class="desc"><td colspan="8">', encodeXMLComponent(r.title),
+         '</td></tr>')), '\n') FROM rows) AS list_html,
     (SELECT sum(rows) FROM sizes)  AS all_rows,
     (SELECT sum(bytes) FROM sizes) AS all_bytes,
     (SELECT sum(bytes_uncompressed) FROM sizes) AS all_bytes_uncompressed
@@ -220,13 +253,15 @@ WITH
 -- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
 -- data first and the counters afterwards would rewrite the inside of somebody's documentation.
 -- replaceAll rather than replaceOne because the templates use a placeholder more than once.
-SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
+SELECT replaceOne(replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            tpl,
+           '__URL__',   '__SITE__'),
            '__V__',     ver),
            '__COUNT__', toString(n)),
            '__ROWS__',  formatReadableQuantity(all_rows)),
            '__BYTES__', formatReadableSize(all_bytes)),
            '__BYTES_U__', formatReadableSize(all_bytes_uncompressed)),
+           '__LIST__',  list_html),
            '__DATA__',  data) AS body;
 
 CREATE HANDLER site_index URL '/datasets' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
@@ -278,7 +313,9 @@ WITH
         WHERE dataset = {ds:String}
         ORDER BY seq, file
     ),
-    (SELECT toJSONString(groupArray(r)) FROM tbls) AS tables_json,
+    -- Read once and used several times: each reading is a round of requests to the bucket.
+    (SELECT groupArray(r) FROM tbls) AS tables,
+    toJSONString(tables) AS tables_json,
     (SELECT toJSONString(groupArray(r)) FROM qs)   AS queries_json,
     -- Every dataset's name, so the page can tell a README link that points at a sibling dataset
     -- (`../cve/`) from one that points at a file in the repository (`../lib/common.sh`). A
@@ -295,8 +332,67 @@ WITH
         LEFT JOIN __STARS__ AS k ON k.dataset = d.name
         WHERE d.name = {ds:String}
     ),
-    ifNull((SELECT any(title) FROM datasets.site_datasets FINAL WHERE name = {ds:String}), '')
-        AS page_title
+    -- An aggregate, so that there is a row even for a dataset that does not exist.
+    (SELECT tuple(any(title), any(readme), any(tags))
+     FROM datasets.site_datasets FINAL WHERE name = {ds:String}) AS own,
+    own.1 AS page_title,
+    own.2 AS page_readme,
+    (SELECT any(plain) FROM site.summaries WHERE name = {ds:String}) AS summary,
+    arraySum(t -> t.rows, tables) AS total_rows,
+    arrayMax(t -> t.updated, tables) AS last_update,
+    if(total_rows = 0, '', concat(formatReadableQuantity(total_rows), ' rows, ',
+                                  formatReadableSize(arraySum(t -> t.bytes, tables)),
+                                  ' compressed, in ', toString(length(tables)),
+                                  if(length(tables) = 1, ' table', ' tables'))) AS size_text,
+    if(ifNull(summary, '') != '', assumeNotNull(summary),
+       concat(if(page_title = '', {ds:String}, page_title),
+              ': a public dataset to query or attach in ClickHouse. ', size_text)) AS about,
+    -- A search result shows about 160 characters and a preview about 200, so it is cut at a word.
+    if(lengthUTF8(about) <= 200, about,
+       concat(replaceRegexpOne(substringUTF8(about, 1, 199), '[\\s,;:]+\\S*$', ''), '…'))
+        AS description,
+    -- Only what one request can deliver in full; a larger table has to be attached.
+    arrayFilter(t -> t.rows BETWEEN 1 AND 100000000 AND t.bytes <= 100000000, tables) AS downloads,
+    -- schema.org annotations, which is what Google Dataset Search indexes. Every slash comes out
+    -- of toJSONString escaped, so no text can close the <script> element. The license and the
+    -- creator are left out: they are in the README, as prose, and a guess would be worse.
+    concat('{"@context":"https://schema.org","@graph":[{"@type":"Dataset"',
+           ',"@id":', toJSONString(concat('__SITE__/dataset/', {ds:String})),
+           ',"url":', toJSONString(concat('__SITE__/dataset/', {ds:String})),
+           ',"name":', toJSONString(if(page_title = '', {ds:String}, page_title)),
+           ',"alternateName":', toJSONString({ds:String}),
+           -- Google wants 50 to 5000 characters.
+           ',"description":', toJSONString(substringUTF8(concat(about,
+               ' Public dataset for ClickHouse', if(size_text = '', '', ': '), size_text, '.'),
+               1, 5000)),
+           ',"keywords":', toJSONString(own.3),
+           ',"isAccessibleForFree":true',
+           ',"image":', toJSONString(concat('__SITE__/og/', {ds:String}, '.png')),
+           if(size_text = '', '', concat(',"size":', toJSONString(size_text))),
+           if(last_update = 0, '', concat(',"dateModified":"', toString(toDate(last_update, 'UTC')), '"')),
+           ',"includedInDataCatalog":{"@type":"DataCatalog","name":"ClickHouse datasets"',
+           ',"url":"__SITE__/"}',
+           if(downloads = [], '', concat(',"distribution":[', arrayStringConcat(arrayMap(t ->
+                concat('{"@type":"DataDownload","name":', toJSONString(t.name),
+                       ',"encodingFormat":"application/vnd.apache.parquet","contentUrl":',
+                       toJSONString(concat('__SITE__/datasets/', t.name, '.parquet')), '}'),
+                downloads), ','), ']')),
+           '},{"@type":"BreadcrumbList","itemListElement":[',
+           '{"@type":"ListItem","position":1,"name":"datasets","item":"__SITE__/"},',
+           '{"@type":"ListItem","position":2,"name":', toJSONString({ds:String}), '}]}]}')
+        AS json_ld,
+    -- Everything but the README and the data, in two halves around the README.
+    splitByString('__README__',
+        replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(replaceOne(
+           tpl,
+           '__TITLE__', encodeXMLComponent(concat({ds:String}, if(page_title = '', '',
+                                                     concat(': ', page_title))))),
+           '__HEADLINE__', encodeXMLComponent(if(page_title = '', {ds:String}, page_title))),
+           '__DESCRIPTION__', encodeXMLComponent(description)),
+           '__URL__',  '__SITE__'),
+           '__V__',    ver),
+           '__NAME__', {ds:String}),
+           '__JSON_LD__', json_ld)) AS parts
 -- The <title> is the name and the README's title, as "cpp: C and C++ on GitHub - ...", so a
 -- tab, a bookmark or a search result says what the dataset is. It goes in first, as a README
 -- title is entitled to contain __NAME__; escaped, being text inside an element. A dataset with
@@ -307,16 +403,10 @@ WITH
 -- The page object is three queries stitched together: the dataset's own row, its tables and its
 -- examples. Stitching the JSON rather than building one nested value keeps each part a plain,
 -- readable SELECT.
-SELECT replaceOne(replaceAll(replaceAll(replaceOne(
-           tpl,
-           '__TITLE__', encodeXMLComponent(concat({ds:String}, if(page_title = '', '',
-                                                     concat(': ', page_title))))),
-           '__V__',    ver),
-           '__NAME__', {ds:String}),
-           '__DATA__',
+SELECT concat(parts[1], encodeXMLComponent(page_readme), replaceOne(parts[2], '__DATA__',
            concat(substring((SELECT j FROM page), 1, length((SELECT j FROM page)) - 1),
                   ',"tables":', tables_json, ',"queries":', queries_json,
-                  ',"datasets":', names_json, '}'))
+                  ',"datasets":', names_json, '}')))
 -- The metadata tables are on R2 with no cache in front of them, so building a page fetches them
 -- (56 GETs, 28 MB for a dataset page, ~0.6 s). The finished page is therefore kept in the query
 -- cache for five minutes (keyed by the query text and the {ds} parameter), and a repeat view
@@ -325,6 +415,81 @@ SELECT replaceOne(replaceAll(replaceAll(replaceOne(
 -- which the query cache refuses the query. (The userspace page cache cannot help here: see
 -- infra/reader/config.d/site-cache-and-log.yaml.)
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+         enable_http_compression = 1,
+         use_query_cache = 1,
+         query_cache_ttl = 300,
+         query_cache_system_table_handling = 'save'
+FORMAT RawBLOB;
+
+-- ---------- for crawlers ----------
+
+-- The preview cards, drawn by the installer into a table of their own: they are not in
+-- site.assets because their figures change with every install, and that would change __V__ and
+-- drop everybody's cached play.js. A dataset without one, being newer than the last install,
+-- gets the card of the collection.
+CREATE HANDLER site_card URL REGEXP '/og/(?P<card>[A-Za-z0-9_]+)[.]png' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT body FROM site.cards WHERE name IN ({card:String}, 'index')
+ORDER BY name = {card:String} DESC LIMIT 1
+SETTINGS http_response_headers = {'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
+-- What is kept from crawlers is the data: /datasets/<table>.<format> is a whole table, up to
+-- terabytes, and /?query= runs a query. `$` ends a path, so the list itself is not affected.
+CREATE HANDLER site_robots URL '/robots.txt' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT 'User-agent: *
+Allow: /datasets$
+Disallow: /datasets/
+Disallow: /?
+Disallow: /query
+
+Sitemap: __SITE__/sitemap.xml
+'
+SETTINGS http_response_headers = {'Content-Type': 'text/plain; charset=UTF-8',
+                                  'Cache-Control': 'max-age=86400'}
+FORMAT RawBLOB;
+
+CREATE HANDLER site_sitemap URL '/sitemap.xml' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT concat('<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>__SITE__/</loc></url>
+', arrayStringConcat(groupArray(concat('<url><loc>__SITE__/dataset/', name, '</loc>',
+    if(last_update = 0, '', concat('<lastmod>', toString(toDate(last_update, 'UTC')), '</lastmod>')),
+    '</url>')), '\n'), '
+</urlset>
+')
+FROM (SELECT name, last_update FROM site.listing ORDER BY name)
+SETTINGS http_response_headers = {'Content-Type': 'application/xml; charset=UTF-8'},
+         enable_http_compression = 1,
+         use_query_cache = 1,
+         query_cache_ttl = 300,
+         query_cache_system_table_handling = 'save'
+FORMAT RawBLOB;
+
+-- The list for a language model (llmstxt.org): what is here and how to query it, in markdown.
+CREATE HANDLER site_llms URL '/llms.txt' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT concat('# ClickHouse datasets
+
+> ', toString(count()), ' public datasets, ', formatReadableQuantity(sum(rows)), ' rows, that any ClickHouse 26.11+ can attach and query in place, with no account and no credentials.
+
+Attach the whole collection (metadata only, nothing is downloaded), then query `datasets.<table>`:
+
+```sql
+ATTACH DATABASE datasets UUID ''e053c139-f7b8-4c82-acb7-6b259c5b19e8'' ENGINE = Atomic
+SETTINGS disk = disk(type = ''s3_plain_rewritable'',
+                     endpoint = ''https://data.clickhouse.com/public-datasets/db/'',
+                     no_sign_request = true, readonly = true),
+         lazy_load_tables = true;
+```
+
+The page of a dataset has its tables, example queries and documentation, including its license.
+
+## Datasets
+
+', arrayStringConcat(groupArray(concat('- [', name, '](__SITE__/dataset/', name, '): ', title,
+    ' (', formatReadableQuantity(rows), ' rows)')), '\n'), '
+')
+FROM (SELECT name, title, rows FROM site.listing ORDER BY name)
+SETTINGS http_response_headers = {'Content-Type': 'text/plain; charset=UTF-8'},
          enable_http_compression = 1,
          use_query_cache = 1,
          query_cache_ttl = 300,
