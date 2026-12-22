@@ -270,13 +270,52 @@ query editor and result table are the ones from the server's own Play UI.</foote
       '# A part of it: name the columns, add a WHERE or a LIMIT',
       q(from + " WHERE ... INTO OUTFILE '" + name + "_part.parquet'"),
     ].join('\n');
+    showOnYourMachine({
+      title: 'Download ' + D.esc(name),
+      intro: '<p>This table is <b>' + D.bytes(t.bytes) + '</b> compressed' +
+        (num(t, 'bytes_uncompressed') ? ' and ' + D.bytes(t.bytes_uncompressed) + ' uncompressed' : '') +
+        ' &mdash; too large to download through the browser, where it would be one request ' +
+        'running for a long time that starts again from zero if it drops. Instead, run ClickHouse ' +
+        'on your own machine, attach the table, and export it from there: the export reads the ' +
+        'data straight from object storage, in parallel, and can take only the columns and rows ' +
+        'you need.</p>',
+      table: t,
+      heading: 'Export it',
+      blockTitle: 'From the shell, with the server still running',
+      text: exportText,
+      outro: '<p>The format and the compression come from the file name. Any of ClickHouse&rsquo;s ' +
+        'output formats works with an explicit <code>FORMAT</code>, and <code>.gz</code>, ' +
+        '<code>.zst</code>, <code>.xz</code>, <code>.bz2</code>, <code>.lz4</code> and ' +
+        '<code>.br</code> compress.</p>',
+    });
+  }
+
+  /* A query that ran into a limit or a quota of this server (see LIMIT_ERRORS in app.js): how to
+     run it on the reader's own machine, which has neither. The examples name their tables without
+     the database, hence the USE. */
+  D.onLimit = (reason, query) => showOnYourMachine({
+    title: 'Run this query on your own machine',
+    intro: '<p>The query was stopped: ' + D.esc(reason) + '. The data is public, so you can run ' +
+      'the query with ClickHouse on your own machine, without these limits. It reads only the ' +
+      'columns and rows the query needs, straight from object storage.</p>',
+    heading: 'Run the query',
+    blockTitle: 'In the client from step 2',
+    text: 'USE datasets;\n\n' + query.trim().replace(/;?$/, ';'),
+    isSQL: true,
+  });
+
+  /* The dialog of both: install ClickHouse, start it, attach the data, and then the last step,
+     which is the caller's - `heading`, `blockTitle`, `text` and `outro`. `table` adds the
+     statement for that table alone. One at a time: a second query may fail while it is open. */
+  function showOnYourMachine(o) {
+    if (D.$('dialog.bigdl')) return;
     const texts = {
       install: 'curl https://clickhouse.com/ | sh',
       server: './clickhouse server',
       client: './clickhouse client',
-      table: 'CREATE DATABASE IF NOT EXISTS datasets;\n\n' + t.create,
-      one: attachOne, all: attachAll, export: exportText,
+      one: attachOne, all: attachAll, last: o.text,
     };
+    if (o.table) texts.table = 'CREATE DATABASE IF NOT EXISTS datasets;\n\n' + o.table.create;
     const block = (title, key, cls) =>
       '<div class="card"><div class="head"><span class="t">' + title + '</span>' +
         '<button class="ico copy" data-c="' + key + '">copy</button></div>' +
@@ -285,33 +324,22 @@ query editor and result table are the ones from the server's own Play UI.</foote
     const dlg = document.createElement('dialog');
     dlg.className = 'bigdl';
     dlg.innerHTML =
-      '<div class="top"><span class="t">Download ' + D.esc(name) + '</span>' +
+      '<div class="top"><span class="t">' + o.title + '</span>' +
         '<form method="dialog"><button class="ico">close</button></form></div>' +
-      '<div class="body">' +
-      '<p>This table is <b>' + D.bytes(t.bytes) + '</b> compressed' +
-        (num(t, 'bytes_uncompressed') ? ' and ' + D.bytes(t.bytes_uncompressed) + ' uncompressed' : '') +
-        ' &mdash; too large to download through the browser, where it would be one request ' +
-        'running for a long time that starts again from zero if it drops. Instead, run ClickHouse ' +
-        'on your own machine, attach the table, and export it from there: the export reads the ' +
-        'data straight from object storage, in parallel, and can take only the columns and rows ' +
-        'you need.</p>' +
+      '<div class="body">' + o.intro +
       '<h3>1. Install ClickHouse</h3>' +
       block('A single binary, into the current directory', 'install') +
       '<h3>2. Start a server, and connect to it</h3>' +
       block('In one terminal &mdash; it keeps its files in the current directory', 'server') +
       block('In another', 'client') +
       '<h3>3. Attach the data &mdash; any one of these</h3>' +
-      block('Just this table', 'table', ' q-syntax') +
+      (o.table ? block('Just this table', 'table', ' q-syntax') : '') +
       block('All of ' + D.esc(P.name), 'one', ' q-syntax') +
       block('Or the whole collection', 'all', ' q-syntax') +
       '<p>Attaching reads only the metadata; nothing is downloaded until a query reads the ' +
         'table. Paste the statements into the client from step 2.</p>' +
-      '<h3>4. Export it</h3>' +
-      block('From the shell, with the server still running', 'export') +
-      '<p>The format and the compression come from the file name. Any of ClickHouse&rsquo;s ' +
-        'output formats works with an explicit <code>FORMAT</code>, and <code>.gz</code>, ' +
-        '<code>.zst</code>, <code>.xz</code>, <code>.bz2</code>, <code>.lz4</code> and ' +
-        '<code>.br</code> compress.</p>' +
+      '<h3>4. ' + o.heading + '</h3>' +
+      block(o.blockTitle, 'last', o.isSQL ? ' q-syntax' : '') + (o.outro || '') +
       '</div>';
     document.body.appendChild(dlg);
 
