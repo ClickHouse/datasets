@@ -11,7 +11,7 @@ ATTACH TABLE datasets.mifid_trades UUID '390ebc12-eda3-56ce-bf44-5a51de8afa6b'
     isin LowCardinality(String) COMMENT 'ISIN of the instrument',
     time DateTime64(9, 'UTC') COMMENT 'When the trade was executed. Nanoseconds from Deutsche Boerse, microseconds from the others',
     price Nullable(Decimal(28, 10)) COMMENT 'In price_currency if price_notation is MONE, percent of nominal if PERC. NULL if the venue published none',
-    missing_price LowCardinality(String) COMMENT 'Why there is no price: PNDG pending, NOAP not applicable',
+    missing_price LowCardinality(String) COMMENT 'Why there is no price: PNDG pending, NOAP not applicable. EEX and Eurex write a U',
     price_currency LowCardinality(String) COMMENT 'ISO 4217. GBX is pence',
     price_notation LowCardinality(String) COMMENT 'MONE money, PERC percent, YIEL yield, BAPO basis points. The Eurex and EEX files carry a numeric code of their own',
     quantity Nullable(Decimal(28, 10)) COMMENT 'Number of units. 0 in most rows of the certificate feeds, DXSC and GETTEX_MUND, as published. NULL where only notional_amount is given',
@@ -21,7 +21,7 @@ ATTACH TABLE datasets.mifid_trades UUID '390ebc12-eda3-56ce-bf44-5a51de8afa6b'
     measurement_unit LowCardinality(String) COMMENT 'E.g. MWh',
     venue LowCardinality(String) COMMENT 'MIC of the venue of execution. SINT is a systematic internaliser, XOFF is off venue',
     feed LowCardinality(String) COMMENT 'The file series the row came from: DETR Xetra, DFRA Frankfurt, DXSC Frankfurt certificates, DGAT Tradegate, DEUR Eurex, DEEX and DPOW EEX, NASDAQ_<asset class>, CBOE_<venue>, GETTEX_<segment>',
-    file_time DateTime('UTC') COMMENT 'The minute in the name of the source file, midnight for the daily files of Deutsche Boerse. (feed, file_time) identifies the file',
+    file_time DateTime('UTC') COMMENT 'The minute in the name of the source file, midnight for daily files. (feed, file_time) identifies the file',
     publication_time Nullable(DateTime64(9, 'UTC')) COMMENT 'When the venue first published the trade. NULL for gettex, which does not say',
     publication_venue LowCardinality(String) COMMENT 'MIC of the venue or APA that published it',
     trading_system LowCardinality(String) COMMENT 'CLOB order book, PATS periodic auction, QDTS quote driven, RFQT request for quote, RETL, OTHR',
@@ -30,5 +30,6 @@ ATTACH TABLE datasets.mifid_trades UUID '390ebc12-eda3-56ce-bf44-5a51de8afa6b'
 )
 ENGINE = MergeTree
 ORDER BY (date, isin, time)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600
+-- Without the second setting a delete waits for 20 free merge threads, which this server seldom has.
+SETTINGS disk = 'datasets', number_of_free_entries_in_pool_to_execute_mutation = 0, refresh_parts_interval = 3600
 COMMENT 'Trades on European exchanges, from the delayed post-trade files published under MiFIR Article 13. Source: Deutsche Boerse, Nasdaq, Cboe Europe, gettex. Data delayed at least 15 minutes. Not for commercial use without a licence from the venue.';

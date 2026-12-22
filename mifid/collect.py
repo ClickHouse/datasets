@@ -45,6 +45,7 @@ def get_retry(url):
         try:
             return get(url)
         except urllib.error.HTTPError as e:
+            e.close()
             if e.code < 500:
                 raise
             error = e
@@ -156,6 +157,7 @@ def download(item):
                 os.rename(tmp, path)
             return feed, None
         except urllib.error.HTTPError as e:
+            e.close()
             error = e
             if e.code == 403 and feed.startswith("CBOE_"):
                 open(path, "w").close()  # no trades in that minute
