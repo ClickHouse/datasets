@@ -1,7 +1,15 @@
 -- An issue as it is now: the header, then every comment in its current form with its reactions,
 -- and which comments are hidden ("minimized") or deleted. Review comments of a pull request are
 -- grouped into their conversations with clickhouse_github_review_threads.
-SELECT created_at, author, text, reactions, hidden
+SELECT
+    created_at,
+    author,
+    text,
+    arrayStringConcat(arrayMap((k, v) -> concat(
+        transform(k, ['THUMBS_UP', 'THUMBS_DOWN', 'LAUGH', 'HOORAY', 'CONFUSED', 'HEART', 'ROCKET', 'EYES'],
+                     ['👍', '👎', '😄', '🎉', '😕', '❤️', '🚀', '👀'], k), ' ', toString(v)),
+        mapKeys(reactions), mapValues(reactions)), '  ') AS reactions,
+    hidden
 FROM
 (
     SELECT 0 AS ord, created_at, author,
