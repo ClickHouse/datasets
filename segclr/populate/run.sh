@@ -8,11 +8,11 @@
 # segment is in exactly one shard (md5 of its id), so units never share a segment.
 #
 # A UNIT IS ONE BLOCK AND ONE PART. It is converted to a local file first and checked there against the
-# archives' own directories; the insert is a single block with a deduplication token, so it lands whole or
+# segments and lines counted while unpacking; the insert is a single block with a deduplication token, so it lands whole or
 # not at all, and a repeated one adds nothing. The ledger row follows the insert. Units are sized to
 # stay below the 1 GiB packed-part threshold, so a new part is a single object.
 #
-# SEGCLR_PARALLEL (3): units at a time; each takes about four cores while it parses and 2 GB on the writer.
+# SEGCLR_PARALLEL (3): units at a time; each takes about five cores while it parses and 2 GB on the writer.
 # SEGCLR_LAST_UNIT: only that many units of each table, for smoke tests.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
@@ -41,7 +41,7 @@ plan() {
 
 # unit <table> <url prefix> <dimensions> <first shard> <shards>
 unit() {
-    local t="$1" url="$2" dim="$3" a="$4" n="$5" w="$WORK_DIR/unit-$1-$4" i want bytes=0 list segs got rows
+    local t="$1" url="$2" dim="$3" a="$4" n="$5" w="$WORK_DIR/unit-$1-$4" i want bytes=0 segs got rows pids
     rm -rf "$w"; mkdir -p "$w"
     curl -sSf --retry 8 --retry-all-errors -m 3600 -Z --parallel-max 5 -o "$w/#1.zip" "$url[$a-$((a + n - 1))].zip" || { warn "$t/$a: the download failed"; return 1; }
     for ((i = a; i < a + n; i++)); do
@@ -49,16 +49,21 @@ unit() {
         [ "$(stat -c %s "$w/$i.zip" 2>/dev/null)" = "$want" ] || { warn "$t/$i: not $want bytes"; return 1; }
         bytes=$((bytes + want))
     done
-    segs="$(python3 -I -c 'import sys, zipfile; print(sum(i.file_size > 0 for f in sys.argv[1:] for i in zipfile.ZipFile(f).infolist()))' "$w"/*.zip)" || return 1
-    list="$(seq -s, "$a" $((a + n - 1)))"; [ "$n" = 1 ] || list="{$list}"
-    ch_local --max_threads 5 --query "
-        SELECT accurateCast(replaceOne(_file, '.csv', ''), 'UInt64') AS segment_id, node_id,
-            accurateCast(x, 'UInt32') AS x, accurateCast(y, 'UInt32') AS y, accurateCast(z, 'UInt32') AS z, [$(seq -s, -f 'e%g' 0 $((dim - 1)))] AS embedding
-        FROM file('$w/$list.zip :: *.csv', CSV, 'node_id UInt32, x Float64, y Float64, z Float64, $(seq -s, -f 'e%g Float32' 0 $((dim - 1)))')
-        INTO OUTFILE '$w/rows.native' FORMAT Native" || { warn "$t/$a: could not parse"; return 1; }
+    pids=()
+    for ((i = a; i < a + n; i++)); do
+        python3 -I "$DATASET_DIR/populate/unpack.py" "$w/$i.zip" > "$w/$i.csv" 2> "$w/$i.count" & pids+=($!)
+    done
+    for i in "${pids[@]}"; do wait "$i" || { warn "$t/$a: could not unpack: $(tail -qn 1 "$w"/*.count | paste -sd' ')"; return 1; }; done
+    read -r segs rows <<<"$(cat "$w"/*.count | awk '{s += $1; r += $2} END {print s, r}')"
     rm -f "$w"/*.zip
-    read -r rows got <<<"$(ch_local --query "SELECT count(), uniqExact(segment_id) FROM file('$w/rows.native', Native) FORMAT TSV")"
-    [ "${rows:-0}" -gt 0 ] && [ "$got" = "$segs" ] || { warn "$t/$a: parsed ${got:-nothing} segments, the archives have $segs"; return 1; }
+    ch_local --max_threads 5 --query "
+        SELECT segment_id, node_id, accurateCast(x, 'UInt32') AS x, accurateCast(y, 'UInt32') AS y, accurateCast(z, 'UInt32') AS z,
+            [$(seq -s, -f 'e%g' 0 $((dim - 1)))] AS embedding
+        FROM file('$w/*.csv', CSV, 'segment_id UInt64, node_id UInt32, x Float64, y Float64, z Float64, $(seq -s, -f 'e%g Float32' 0 $((dim - 1)))')
+        INTO OUTFILE '$w/rows.native' FORMAT Native" || { warn "$t/$a: could not parse"; return 1; }
+    rm -f "$w"/*.csv
+    got="$(ch_local --query "SELECT uniqExact(segment_id), count() FROM file('$w/rows.native', Native) FORMAT TSV" | tr '\t' ' ')"
+    [ "${rows:-0}" -gt 0 ] && [ "$got" = "$segs $rows" ] || { warn "$t/$a: parsed '$got' segments and rows, the archives have '$segs $rows'"; return 1; }
     ch --max_insert_threads 1 --max_memory_usage 12000000000 --min_insert_block_size_rows 0 --min_insert_block_size_bytes 8000000000 \
         --insert_deduplicate 1 --insert_deduplication_token "$t:$a:$n" --query "INSERT INTO \`$DB\`.\`$t\` FORMAT Native" < "$w/rows.native" \
         || { warn "$t/$a: the insert failed"; return 1; }
