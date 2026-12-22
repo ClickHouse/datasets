@@ -6,7 +6,7 @@
 -- "Scalar subquery returned more than one row" rather than return the wrong answer.
 WITH (SELECT id FROM hackernews WHERE type = 'comment' AND time >= now() - INTERVAL 1 DAY
       ORDER BY length(kids) DESC LIMIT 1) AS top_comment
-SELECT id, by, time, substring(text, 1, 100) FROM hackernews
+SELECT id, by, time, substring(text, 1, 100) FROM hackernews FINAL
 WHERE root_id = (SELECT argMax(root_id, update_time) FROM hackernews WHERE id = top_comment)
   AND dictIsIn('hackernews_parents', id, top_comment)
 ORDER BY time LIMIT 1000;

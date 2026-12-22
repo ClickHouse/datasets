@@ -6,12 +6,16 @@ assert_min_rows hackernews 40000000
 assert_fresh hackernews update_time '15 MINUTE'
 assert_fresh hackernews_changes update_time '15 MINUTE'
 assert_fresh hackernews_top update_time '15 MINUTE'
-# 90%, because that is what the API gives. Hacker News issues an id to everything and then
-# returns null for the ones that were deleted outright, so the ids are dense with holes in:
-# 46,441,293 items against a maximum id of 50,508,854 on 2026-11-15, which is 91.95%. A floor
-# of 95% was never met and could not be.
-assert_query "items are dense: >90% of ids up to max(id) present" "
-    SELECT uniqExact(id) > 0.90 * max(id) FROM \`$DB\`.hackernews"
+assert_fresh hackernews_user_changes update_time '1 HOUR'
+assert_min_rows hackernews_changes 100000000
+assert_min_rows hackernews_user_changes 32000000
+assert_min_rows hackernews_top 11000000
+# The ids are dense: the API has an item for all but a few dozen of the 51 million, deleted ones
+# included. This used to accept 90% on the belief that the rest were null, and that hid four
+# million real items the published history lacked, found on 2026-12-22 (see play/run.sh). The
+# daemon only fetches what the feed names, so an outage leaves holes that this has to see.
+assert_query "items are dense: >99.9% of ids up to max(id) present" "
+    SELECT uniqExact(id) > 0.999 * max(id) FROM \`$DB\`.hackernews"
 
 # What the dictionary was for, asserted directly on the data instead.
 #

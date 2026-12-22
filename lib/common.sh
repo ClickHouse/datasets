@@ -221,6 +221,9 @@ dataset_init() {
             # for days, beside the update daemon that holds `write` for ever. They split the
             # timeline at GHE_HOURLY_FROM / GHE_HISTORY_UNTIL, so neither writes the other's hours.
             history)     acquire_lock history ;;
+            # hackernews/play adds the history play.clickhouse.com kept beside the update daemon, which
+            # holds `write` for ever. It only inserts, and its rows are older than the daemon's.
+            play)        acquire_lock play ;;
             # clickhouse_git/prs diffs pull requests every minute into tables of their own, from a
             # clone of its own, and must not wait out the daily git-import behind `write`.
             prs)         acquire_lock prs ;;

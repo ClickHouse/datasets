@@ -286,7 +286,7 @@ this project writes to the bucket.
 | [h01](h01/) | H01 — a fragment of human brain: every cell, every synapse, and every contact between them | `h01_files`, `h01_objects`, `h01_segments`, `h01_somas`, `h01_synapses` | static |
 | [h2o](h2o/) | h2o db-benchmark — five billion-row tables that exist only to be grouped | `h2o_datasets`, `h2o_g1_1e9_1e1_0_0`, `h2o_g1_1e9_1e2_0_0`, `h2o_g1_1e9_1e2_0_1`, `h2o_g1_1e9_1e2_5_0`, `h2o_g1_1e9_2e0_0_0` | static |
 | [hackage](hackage/) | Hackage — every line of every Haskell package | `hackage_files`, `hackage_lines`, `hackage_packages` | cron `20 5 * * 6` |
-| [hackernews](hackernews/) | Hacker News — every story, comment, poll and job ever posted | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_users` | continuous |
+| [hackernews](hackernews/) | Hacker News — every story, comment, poll and job ever posted | `hackernews`, `hackernews_changes`, `hackernews_parent_links`, `hackernews_parents`, `hackernews_top`, `hackernews_user_changes`, `hackernews_users` | continuous |
 | [hansard](hansard/) | Hansard — everything said in the UK's parliaments, as the official report recorded it | `hansard_files`, `hansard_speeches` | cron `0 7 * * *` |
 | [hathitrust](hathitrust/) | HathiTrust — every volume in the digital library, and whether you may read it | `hathitrust_snapshots`, `hathitrust_volumes` | cron `40 8 * * *` |
 | [hls_crops](hls_crops/) | hls_crops — satellite imagery with the right answer attached | `hls_crops`, `hls_crops_classes` | static |
