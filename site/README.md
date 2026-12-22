@@ -116,6 +116,10 @@ To attach the database there with a local filesystem cache in front of the bucke
 [`infra/reader/attach-cached.sh`](../infra/reader/attach-cached.sh) instead of `ATTACH DATABASE`. It
 runs on the server itself, and again after every publish that adds a table or changes a definition.
 
+A table is loaded when a query first touches it, which takes seconds. To spare visitors that wait, run
+[`infra/reader/prewarm.sh`](../infra/reader/prewarm.sh) after attaching, and after a restart of the
+server: it reads a few rows of every table.
+
 The query cache has to accept an entry of 16 MiB, as in
 [`site-cache-and-log.yaml`](../infra/reader/config.d/site-cache-and-log.yaml): with the default of
 1 MiB the list page is never cached.
