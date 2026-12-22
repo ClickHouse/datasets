@@ -124,6 +124,33 @@ The query cache has to accept an entry of 16 MiB, as in
 [`site-cache-and-log.yaml`](../infra/reader/config.d/site-cache-and-log.yaml): with the default of
 1 MiB the list page is never cached.
 
+### The list page at /
+
+On a server with a name of its own for the site, `/` can serve the list itself. Rules in the configuration
+file are checked before the handlers created with SQL, and only they can tell one host name from another
+(`host`, since ClickHouse 27.1.1.1627), so it takes a rule there:
+
+```yaml
+http_handlers:
+    rule_datasets_main_page:
+        host: datasets.select, www.datasets.select
+        url: '/'
+        methods: GET, HEAD
+        empty_query_string:
+        handler:
+            type: predefined_query_handler
+            query: |
+                SELECT body FROM site.index_page
+                SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+                         use_query_cache = 1, query_cache_ttl = 300
+                FORMAT RawBLOB
+    defaults:
+```
+
+It runs as the visitor, who needs `GRANT SELECT ON site.index_page` and nothing more: the view, created by
+`install-handlers.sh`, runs as `SITE_DEFINER`. The settings have to be `CHANGEABLE_IN_READONLY` for the
+visitor.
+
 ### "File ... does not exist" from the reader means restart it
 
 A reader that has been up across a mutation can end up holding an object-key map that has moved
