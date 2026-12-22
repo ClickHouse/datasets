@@ -14,9 +14,12 @@ mkdir -p "$SPOOL"; touch "$EMPTY"
 rc=0
 # What a previous run has downloaded and not loaded goes first.
 mifid_load_spool || rc=1
-{ mifid_done "$(date -u -d '-5 days' +%Y%m%d)"; cat "$EMPTY"; } > "$WORK_DIR/done.tsv"
+# Nasdaq has to be asked slowly, which takes most of the hour, so the others are loaded before it.
 # A source that is down does not keep the rest from being loaded, but the run reports it.
-python3 -I "$DATASET_DIR/collect.py" "$WORK_DIR/done.tsv" "$SPOOL" || rc=1
-mifid_load_spool || rc=1
+for sources in DETR,DFRA,DXSC,DGAT,DEUR,DEEX,DPOW,CBOE,GETTEX NASDAQ; do
+    { mifid_done "$(date -u -d '-5 days' +%Y%m%d)"; cat "$EMPTY"; } > "$WORK_DIR/done.tsv"
+    MIFID_ONLY="$sources" python3 -I "$DATASET_DIR/collect.py" "$WORK_DIR/done.tsv" "$SPOOL" || rc=1
+    mifid_load_spool || rc=1
+done
 awk -v from="$(date -u -d '-10 days' +%Y%m%d)" 'substr($2, 1, 8) >= from' "$EMPTY" > "$EMPTY.tmp" && mv "$EMPTY.tmp" "$EMPTY"
 exit $rc

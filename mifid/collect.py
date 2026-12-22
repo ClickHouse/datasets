@@ -35,7 +35,26 @@ with open(done_path) as f:
 problems = []
 
 
+nasdaq_lock, nasdaq_next = threading.Lock(), [0.0]
+
+
+def pace(url, refused=False):
+    """Nasdaq refuses with a 403 after about eight requests a minute, for a minute or so. An hour has
+    180 new files and 8 listings, for which one request in 15 seconds is enough."""
+    if "nasdaq.com" not in url:
+        return
+    with nasdaq_lock:
+        now = time.monotonic()
+        if refused:
+            nasdaq_next[0] = now + 60
+            return
+        at = max(now, nasdaq_next[0])
+        nasdaq_next[0] = at + 15
+    time.sleep(at - now)
+
+
 def get(url, timeout=60):
+    pace(url)
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
         return r.read()
 
@@ -46,7 +65,9 @@ def get_retry(url):
             return get(url)
         except urllib.error.HTTPError as e:
             e.close()
-            if e.code < 500:
+            if e.code == 403 and "nasdaq.com" in url:
+                pace(url, refused=True)
+            elif e.code < 500:
                 raise
             error = e
         except OSError as e:
@@ -146,6 +167,7 @@ def download(item):
     tmp = f"{path}.{threading.get_ident()}.tmp"
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(3):
+        pace(url)
         try:
             save(url, tmp, ext.endswith("gz"))
             if ext == "csv.zip":
@@ -162,7 +184,9 @@ def download(item):
             if e.code == 403 and feed.startswith("CBOE_"):
                 open(path, "w").close()  # no trades in that minute
                 return feed, None
-            if e.code < 500 and e.code != 429:
+            if e.code == 403 and feed.startswith("NASDAQ_"):
+                pace(url, refused=True)
+            elif e.code < 500 and e.code != 429:
                 break
         except (OSError, EOFError, zlib.error, zipfile.BadZipFile) as e:
             error = e
@@ -209,11 +233,10 @@ def collect(name, listing, workers, pause=0, limit=None):
         problems.append(f"{name}: {len(failed)} of {len(items)} downloads failed")
 
 
-only = set(filter(None, os.environ.get("MIFID_ONLY", "").split(",")))
+only = set(filter(None, os.environ.get("MIFID_ONLY", "").split(",")))  # names of sources: DETR,CBOE,...
 sources = [(s, lambda s=s: list_dbag(s), 1) for s in DBAG]
 # gettex answers 429 to parallel downloads
-# Nasdaq answers 403 to everything after a few thousand requests. An hour has 180 new files.
-sources += [("NASDAQ", list_nasdaq, 1, 1, 1000), ("CBOE", list_cboe, 6), ("GETTEX", list_gettex, 1, 0.5)]
+sources += [("NASDAQ", list_nasdaq, 1, 0, 200), ("CBOE", list_cboe, 6), ("GETTEX", list_gettex, 1, 0.5)]
 with concurrent.futures.ThreadPoolExecutor(len(sources)) as pool:
     list(pool.map(lambda s: collect(*s), [s for s in sources if not only or s[0] in only]))
 for p in problems:
