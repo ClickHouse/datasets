@@ -61,6 +61,7 @@ DROP HANDLER IF EXISTS site_card;
 DROP HANDLER IF EXISTS site_robots;
 DROP HANDLER IF EXISTS site_sitemap;
 DROP HANDLER IF EXISTS site_llms;
+DROP HANDLER IF EXISTS site_search;
 DROP HANDLER IF EXISTS site_font;
 DROP HANDLER IF EXISTS site_font_license;
 DROP HANDLER IF EXISTS site_font_licence;  -- the name before 2026-12-03; drops the old handler on reinstall
@@ -215,14 +216,11 @@ WITH
     sizes AS (SELECT * FROM site.dataset_sizes),
     rows AS
     (
-        SELECT tuple(d.name, d.title, d.summary,
-                     -- The search index. The whole README goes in: searching "documentation"
-                     -- has to mean the documentation, not just the title.
-                     d.readme,
-                     d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0),
+        -- Not the README: the page fetches those separately, see site_search.
+        SELECT tuple(d.name, d.title, d.tags, ifNull(s.rows, 0), ifNull(s.bytes, 0),
                      ifNull(s.bytes_uncompressed, 0), ifNull(s.n_tables, 0),
                      ifNull(s.last_update, 0), k.stars
-               )::Tuple(name String, title String, summary String, doc String,
+               )::Tuple(name String, title String,
                         tags Array(String), rows UInt64, bytes UInt64,
                         bytes_uncompressed UInt64, tables UInt64, updated UInt32,
                         stars UInt64) AS r
@@ -240,8 +238,7 @@ WITH
     -- The headline count is of the datasets listed, so it agrees with the list under it.
     (SELECT count() FROM rows) AS n,
     -- The list as HTML, which the script replaces with the full one. It is what a visitor sees
-    -- while the data below is still arriving, and all that a crawler sees if it runs no scripts
-    -- or stops early: Googlebot reads the first 2 MB of a page, and this one is close to that.
+    -- before the script runs, and all that a crawler sees if it runs no scripts.
     (SELECT arrayStringConcat(groupArray(concat(
          '<tr class="top"><td colspan="8"><a class="dsname" href="/dataset/', r.name, '">', r.name,
          '</a></td></tr><tr class="desc"><td colspan="8">', encodeXMLComponent(r.title),
@@ -249,9 +246,9 @@ WITH
     (SELECT sum(rows) FROM sizes)  AS all_rows,
     (SELECT sum(bytes) FROM sizes) AS all_bytes,
     (SELECT sum(bytes_uncompressed) FROM sizes) AS all_bytes_uncompressed
--- The data goes in last, and the order is not arbitrary. The JSON carries every README
--- verbatim, and a README is perfectly entitled to contain the text __COUNT__; substituting the
--- data first and the counters afterwards would rewrite the inside of somebody's documentation.
+-- The data goes in last, and the order is not arbitrary. The JSON carries the titles of
+-- the READMEs verbatim, and a title is perfectly entitled to contain the text __COUNT__;
+-- substituting the data first and the counters afterwards would rewrite it.
 -- replaceAll rather than replaceOne because the templates use a placeholder more than once.
 SELECT replaceOne(replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            tpl,
@@ -274,6 +271,20 @@ SELECT body FROM site.index_page
 -- which the query cache refuses the query. (The userspace page cache cannot help here: see
 -- infra/reader/config.d/site-cache-and-log.yaml.)
 SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+         enable_http_compression = 1,
+         use_query_cache = 1,
+         query_cache_ttl = 300,
+         query_cache_system_table_handling = 'save'
+FORMAT RawBLOB;
+
+-- The text the search box looks through, as {"<dataset>": "<README>"}. The whole README goes in:
+-- searching "documentation" has to mean the documentation, not just the title. It is fifteen times
+-- the rest of the list page, so the page fetches it after it has loaded.
+CREATE HANDLER site_search URL '/search.json' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT toJSONString(mapFromArrays(groupArray(name), groupArray(readme)))
+FROM (SELECT name, readme FROM datasets.site_datasets FINAL ORDER BY name)
+SETTINGS http_response_headers = {'Content-Type': 'application/json; charset=UTF-8',
+                                  'Cache-Control': 'max-age=300'},
          enable_http_compression = 1,
          use_query_cache = 1,
          query_cache_ttl = 300,
