@@ -254,6 +254,39 @@ function resultExtension(format) {
    does in Play: the status line has been sent by then. */
 let downloadFrame = null;
 
+/* The limits and quotas a server puts on one visitor, by the name ClickHouse ends its error
+   message with, and what to say about each. A query that runs into one is not wrong: it is too
+   heavy for this server, and would run on the reader's own. */
+const LIMIT_ERRORS = {
+  TOO_MANY_ROWS: 'it reads more rows than this server allows one query to',
+  TOO_MANY_BYTES: 'it reads more data than this server allows one query to',
+  TOO_MANY_ROWS_OR_BYTES: 'its result is larger than this server allows',
+  TIMEOUT_EXCEEDED: 'it takes longer than this server allows',
+  TOO_SLOW: 'it would take longer than this server allows',
+  MEMORY_LIMIT_EXCEEDED: 'it needs more memory than this server allows',
+  QUOTA_EXCEEDED: 'you have used up what this server allows one visitor for now',
+  TOO_MANY_SIMULTANEOUS_QUERIES: 'this server is running too many queries at the moment',
+};
+
+/* Why the query hit a limit, or null for any other error. The last name in parentheses that is
+   an error's: a message may quote others before it. */
+function limitReason(message) {
+  const names = String(message).match(/\([A-Z][A-Z_]+\)/g) || [];
+  for (let i = names.length - 1; i >= 0; --i) {
+    const name = names[i].slice(1, -1);
+    if (Object.prototype.hasOwnProperty.call(LIMIT_ERRORS, name)) return LIMIT_ERRORS[name];
+  }
+  return null;
+}
+
+/* The page may set `DS.onLimit(reason, sql)` to offer something better than the error. */
+function offerOnLimit(message, sql) {
+  const reason = limitReason(message);
+  if (reason === null || !window.DS.onLimit) return false;
+  window.DS.onLimit(reason, sql);
+  return true;
+}
+
 async function reportDownloadFailure(action, query) {
   const ctl = new AbortController();
   const body = new FormData();
@@ -266,7 +299,7 @@ async function reportDownloadFailure(action, query) {
   } catch (e) {
     text = String(e);
   }
-  alert('The download failed:\n\n' + text);
+  if (!offerOnLimit(text, query)) alert('The download failed:\n\n' + text);
 }
 
 async function downloadResult(runner, format) {
@@ -496,6 +529,13 @@ class Runner {
     }
   }
 
+  /* The error goes under the query whatever it is; one about a limit also brings up the page's
+     instructions for running the query elsewhere. */
+  showError(el, message) {
+    el.renderError(message);
+    offerOnLimit(message, this.sql);
+  }
+
   /* Every path out of a run goes through here. The gradient means "this much of the query is
      done", so it belongs to a query that is still running: once one has ended - finished,
      failed or cancelled - it is cleared, and what remains is the check mark and the counters.
@@ -644,7 +684,10 @@ class Runner {
     };
 
     for (;;) {
-      const { done, value } = await reader.read();
+      let done, value;
+      /* The server may cut the connection after an exception. The exception is the better answer. */
+      try { ({ done, value } = await reader.read()); }
+      catch (e) { if (failure === null) throw e; break; }
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       /* Events are separated by a blank line; a field is "name: value". */
@@ -665,7 +708,7 @@ class Runner {
     }
 
     if (failure !== null) {
-      el.renderError(failure);
+      this.showError(el, failure);
       this.ended(false);
       return null;
     }
@@ -744,9 +787,9 @@ class Runner {
         if (/event-stream/i.test(response.headers.get('Content-Type') || '')) {
           const bytes = await this.readFramed(response, el);
           if (bytes === null) return;                     // rendered and ended there
-          el.renderError(new TextDecoder().decode(bytes).trim() || 'HTTP ' + response.status);
+          this.showError(el, new TextDecoder().decode(bytes).trim() || 'HTTP ' + response.status);
         } else {
-          el.renderError(await response.text());
+          this.showError(el, await response.text());
         }
         this.ended(false);
         return;
@@ -832,7 +875,7 @@ class Runner {
 
       if (exception !== null) {
         el.finalizeFailedTable(true);
-        el.renderError(exception);
+        this.showError(el, exception);
         this.ended(false);
         return;
       }
