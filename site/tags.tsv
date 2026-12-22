@@ -310,3 +310,7 @@ magnetdb	network,media,osint
 bittorrent_alluvion	network,timeseries
 pplive	network,media,timeseries
 gnutella	network,timeseries
+flyem	science,biology,neuroscience
+flywire	science,biology,neuroscience
+h01	science,biology,neuroscience
+microns	science,biology,neuroscience
