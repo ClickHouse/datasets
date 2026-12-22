@@ -5,7 +5,8 @@ FROM
    WITH resorts AS
    (
        SELECT resort_name, state, (lon, lat) AS resort_location, 'US' AS code
-       FROM url('https://gist.githubusercontent.com/gingerwizard/dd022f754fd128fdaf270e58fa052e35/raw/622e03c37460f17ef72907afe554cb1c07f91f23/ski_resort_stats.csv', CSVWithNames)
+       FROM noaa_ski_resorts
+       WHERE lat IS NOT NULL
    )
    SELECT resort_name, highest_snow.station_id,
           geoDistance(resort_location.1, resort_location.2, station_location.1, station_location.2) / 1000 AS distance_km,
