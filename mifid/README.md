@@ -90,4 +90,5 @@ by the next run. A source that fails does not hold up the others.
   only what unpacks as gzip, and asks again an hour later.
 - Cboe's files can only be found on the same day, because a part of their address changes. If the collector is down
   for a whole day, that day of Cboe is lost.
-- Nasdaq drops requests whose user agent it does not know, without an answer, and gettex refuses parallel downloads.
+- Nasdaq drops requests whose user agent it does not know, without an answer, and refuses more than about eight
+  requests a minute. It is asked every 15 seconds, which takes 50 minutes of the hour. gettex refuses parallel downloads.
