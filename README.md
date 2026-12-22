@@ -328,8 +328,10 @@ this project writes to the bucket.
 | [metrica](metrica/) | Anonymized web analytics — the Yandex.Metrica hits and visits used in ClickHouse benchmarks | `metrica_hits`, `metrica_hits_100m`, `metrica_visits` | static |
 | [mgbench](mgbench/) | MgBench — an analytical benchmark over machine-generated log data | `mgbench_logs1`, `mgbench_logs2`, `mgbench_logs3` | static |
 | [mgnify](mgnify/) | MGnify proteins — 5.7 billion proteins from environmental and microbiome DNA | `mgnify_biome_counts`, `mgnify_biomes`, `mgnify_cluster_seqs`, `mgnify_clusters`, `mgnify_clusters_metadata`, `mgnify_counts`, `mgnify_files`, `mgnify_protein_sequences`, `mgnify_proteins_metadata`, `mgnify_proteins_pfam` | static |
+| [mica](mica/) | MiCA — prices on a crypto exchange authorised in the EU, and the register of all of them | `mica_candles`, `mica_casps`, `mica_markets`, `mica_trades` | cron `48 * * * *` |
 | [microns](microns/) | MICrONS — a cubic millimeter of mouse visual cortex: 337 million synapses, and what the neurons saw | `microns_connections`, `microns_coregistration`, `microns_nuclei`, `microns_skeleton_nodes`, `microns_skeletons`, `microns_stimulus`, `microns_synapses`, `microns_unit_responses`, `microns_units`, `microns_volume_synapses` | static |
 | [microsoft_buildings](microsoft_buildings/) | Microsoft building footprints — ~1.4 billion buildings, as polygons | `microsoft_buildings`, `microsoft_buildings_files` | cron `40 3 * * 6` |
+| [mifid](mifid/) | MiFID — every trade on the European exchanges that let their data be passed on | `mifid_trades` | cron `23 * * * *` |
 | [minicrawl](minicrawl/) | Mini-crawl of the top million websites — the front page of each, fetched every day | `minicrawl` | cron `30 6 * * *` |
 | [mining_footprint](mining_footprint/) | Mining footprint — the land the world's mines occupy, traced from satellite imagery | `mining_area_per_country`, `mining_polygons` | static |
 | [mlab](mlab/) | M-Lab — how fast the internet actually was, by country, region and AS, since 2020 | `mlab_daily_stats`, `mlab_files` | cron `0 13 * * 1` |
