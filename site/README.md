@@ -203,7 +203,8 @@ clickable and combine.
 
 **`/dataset/<name>`** shows when the dataset last changed beside its cadence ("updated every
 hour · last 42 min ago", "static · loaded 56 days ago"), the tables with live sizes and their
-own last updates, the `curl | sh` install line, a
+own last updates, the `curl | sh` install line (`curl.exe | cmd` for a
+browser on Windows), a
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 

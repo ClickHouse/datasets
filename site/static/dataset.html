@@ -363,7 +363,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
   function showOnYourMachine(o) {
     if (D.$('dialog.bigdl')) return;
     const texts = {
-      install: 'curl https://clickhouse.com/ | sh',
+      install,
       server: './clickhouse server',
       client: './clickhouse client',
       one: attachOne, all: attachAll, last: o.text,
@@ -413,6 +413,12 @@ query editor and result table are the ones from the server's own Play UI.</foote
   }
 
   /* ---------- how to get it ---------- */
+  /* The same URL serves a script for both `sh` and `cmd`. On Windows it is `curl.exe`, because
+     plain `curl` is an alias of Invoke-WebRequest in Windows PowerShell. The second line is a
+     comment for `cmd`: a browser in Windows does not tell whether the reader works in WSL. */
+  const install = /windows/i.test(navigator.userAgent)
+    ? 'curl.exe https://clickhouse.com/ | cmd\n:: on Linux/WSL: curl https://clickhouse.com/ | sh'
+    : 'curl https://clickhouse.com/ | sh';
   /* The tables are attached into a database called `datasets`, which a fresh server does not
      have: without the CREATE the first ATTACH fails with UNKNOWN_DATABASE. */
   const attachOne = 'CREATE DATABASE IF NOT EXISTS datasets;\n\n' +
@@ -435,7 +441,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
     '<div class="card"><div class="head"><span class="t">Or the whole collection</span>' +
       '<button class="ico copy" data-c="all">copy</button></div>' +
     '<div class="sql play play-dark q-syntax" id="attach-all"></div></div>';
-  D.$('#install').textContent = 'curl https://clickhouse.com/ | sh';
+  D.$('#install').textContent = install;
   sql(D.$('#attach-one'), attachOne);
   sql(D.$('#attach-all'), attachAll);
 
