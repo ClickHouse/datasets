@@ -106,7 +106,8 @@ GRANT SELECT ON system.tables TO datasets_site;
 ```
 
 `HOST NONE` means nobody can log in as it. The visitors' own user needs
-`GRANT SELECT ON datasets.*` as well, to run the example queries.
+`GRANT SELECT ON datasets.*` as well, to run the example queries,
+and `GRANT dictGet ON datasets.*` for those that use a dictionary.
 
 ```
 SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
