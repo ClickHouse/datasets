@@ -24,6 +24,8 @@ cx_load microns_synapses 337312429 "
 CONN="$(csv $EX/connections_with_nuclei.csv.gz 'pre_root_id UInt64, post_root_id UInt64, synapses UInt32, sz Float64, pre_nucleus_id Int32, post_nucleus_id Int32')"
 cx_load microns_connections 303245723 "SELECT pre_root_id, post_root_id, synapses, toUInt64(sz) AS size, pre_nucleus_id, post_nucleus_id FROM $CONN"
 
+# The V1 column file numbers its rows with ids of its own, so it joins by position: 2,202 of its 2,204
+# cells are nuclei of the table. In the other two files the id is the nucleus id.
 POS='x UInt32, y UInt32, z UInt32'
 for f in nucleus_detection/nucleus_detection_v0 cell_types/nucleus_neuron_svm cell_types/allen_soma_ei_class_model_v1 cell_types/allen_visp_column_soma_coarse_types_v1; do
     fetch "$M/minnie65/$f.csv" "$WORK_DIR/$(basename "$f").csv" || die "no $f"
@@ -31,11 +33,11 @@ done
 loc() { printf "file('%s/%s.csv', CSV, '%s')" "$WORK_DIR" "$1" "$2"; }
 cx_load microns_nuclei "$(wc -l < "$WORK_DIR/nucleus_detection_v0.csv")" "
     SELECT n.id AS nucleus_id, n.x AS x, n.y AS y, n.z AS z, n.volume AS volume, n.sv AS supervoxel_id, n.root AS root_id_v117,
-        if(s.t = '', NULL, s.t = 'neuron') AS is_neuron, e.t AS soma_class, c.t AS column_type, c.k AS column_class
+        if(s.t = '', NULL, s.t = 'neuron') AS is_neuron, e.t AS soma_class, replaceOne(c.k, 'aibs_coarse_', '') AS column_class
     FROM $(loc nucleus_detection_v0 "id UInt32, valid String, sv UInt64, root UInt64, $POS, volume Float32") AS n
     LEFT JOIN $(loc nucleus_neuron_svm "id UInt32, valid String, sv UInt64, root UInt64, $POS, k String, t String") AS s ON s.id = n.id
     LEFT JOIN $(loc allen_soma_ei_class_model_v1 "id UInt32, valid String, k String, t String, $POS") AS e ON e.id = n.id
-    LEFT JOIN $(loc allen_visp_column_soma_coarse_types_v1 "id UInt32, valid String, k String, t String, $POS") AS c ON c.id = n.id"
+    LEFT JOIN $(loc allen_visp_column_soma_coarse_types_v1 "id UInt32, valid String, k String, t String, $POS") AS c ON c.x = n.x AND c.y = n.y AND c.z = n.z"
 
 fetch "$M/functional_coregistration/func_unit_em_match_release.csv" "$WORK_DIR/coreg.csv" || die "no coregistration"
 cx_load microns_coregistration "$(wc -l < "$WORK_DIR/coreg.csv")" "

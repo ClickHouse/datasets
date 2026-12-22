@@ -20,4 +20,5 @@ assert_query "the connection graph adds up to the synapses" "
     SELECT (SELECT sum(synapses) FROM \`$DB\`.microns_connections) = (SELECT count() FROM \`$DB\`.microns_synapses)"
 assert_query "every unit has a response to every frame" "
     SELECT min(length(responses)) = 75000 AND max(length(responses)) = 75000 FROM \`$DB\`.microns_unit_responses"
+assert_query "the V1 column's cells are labeled" "SELECT countIf(column_class != '') = 2202 FROM \`$DB\`.microns_nuclei"
 monitor_finish

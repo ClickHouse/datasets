@@ -9,8 +9,7 @@ ATTACH TABLE datasets.microns_nuclei UUID '0c11de09-2eb2-582e-a5f6-85daf5e9339e'
     root_id_v117 UInt64 COMMENT 'Segment at v117 (June 2021). Join microns_connections by nucleus id instead',
     is_neuron Nullable(Bool) COMMENT 'Classifier on the shape of the nucleus (nucleus_neuron_svm)',
     soma_class LowCardinality(String) COMMENT 'excitatory or inhibitory, from the soma (allen_soma_ei_class_model_v1)',
-    column_type LowCardinality(String) COMMENT 'Manual type of the cells in the V1 column (allen_visp_column_soma_coarse_types_v1)',
-    column_class LowCardinality(String) COMMENT 'aibs_coarse_excitatory, _inhibitory or _nonneuronal, for the same cells'
+    column_class LowCardinality(String) COMMENT 'excitatory, inhibitory, nonneuronal or error, by hand, for the 2,202 cells of the V1 column'
 )
 ENGINE = MergeTree
 ORDER BY nucleus_id
