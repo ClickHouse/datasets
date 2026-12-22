@@ -120,6 +120,9 @@ query editor and result table are the ones from the server's own Play UI.</foote
     const list = P.tables.slice();
     if (sortBy) list.sort((a, b) => num(b, sortBy) - num(a, sortBy));
     const on = f => sortBy === f ? ' on' : '';
+    /* A figure does what the row's `view` button does. */
+    const view = (t, html) => '<a class="figure" href="#' + D.esc(tableAnchor(t.name)) +
+      '" data-t="' + D.esc(t.name) + '">' + html + '</a>';
 
     D.$('#tables').innerHTML =
       '<div class="card"><div class="head"><span class="t">' + P.tables.length +
@@ -149,10 +152,10 @@ query editor and result table are the ones from the server's own Play UI.</foote
                 D.esc(t.name) + viewLimit(t) + '">view</button>' +
             '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
           '</span></td>' +
-        '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
-        '<td class="n bar"' + bar(t.bytes, maxBytes, byteScales) + '>' + (t.bytes ? D.bytes(t.bytes) : '') + '</td>' +
+        '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? view(t, D.rows(t.rows)) : '') + '</td>' +
+        '<td class="n bar"' + bar(t.bytes, maxBytes, byteScales) + '>' + (t.bytes ? view(t, D.bytes(t.bytes)) : '') + '</td>' +
         '<td class="n bar"' + bar(t.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
-            (t.bytes_uncompressed ? D.bytes(t.bytes_uncompressed) : '') + '</td>' +
+            (t.bytes_uncompressed ? view(t, D.bytes(t.bytes_uncompressed)) : '') + '</td>' +
         '<td class="n">' + D.updated(t.updated) + '</td></tr>' +
         '<tr class="viewrow"><td colspan="5"><div class="viewer" id="out-' + D.esc(t.name) + '"></div></td></tr>'
       ).join('') + '</tbody></table></div>';
@@ -210,8 +213,16 @@ query editor and result table are the ones from the server's own Play UI.</foote
       renderTables();
       return;
     }
-    const v = e.target.closest('.view');
-    if (v) { openViewer(v.dataset.t); return; }
+    const v = e.target.closest('.view, .figure');
+    if (v) {
+      /* A figure is a link, so a click with a modifier opens the table in a new tab. */
+      if (v.matches('.figure')) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+      }
+      openViewer(v.dataset.t);
+      return;
+    }
     const d = e.target.closest('.dl');
     if (d) { showMenu(d, d.dataset.t); }
   });

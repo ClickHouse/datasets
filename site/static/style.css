@@ -212,6 +212,12 @@ html[data-theme="dark"] .qnote { --inline-bg: #303030; }
    z-index. */
 td.bar { background-repeat: no-repeat; }
 
+/* A figure that is a link: it looks like the plain figure, and fills its cell (the negative
+   margins cancel the cell's padding), so there is no need to aim at the digits. */
+a.figure, a.figure:hover { display: block; color: inherit; text-decoration: none; }
+table.list a.figure { margin: -9px -16px; padding: 9px 16px; }
+table.tables a.figure { margin: -8px -16px; padding: 8px 16px; }
+
 /* A sortable column header. Sorting is descending-only, so the marker is a fixed arrow that is
    either there or not, rather than a direction indicator. */
 th.sortable { cursor: pointer; user-select: none; }
