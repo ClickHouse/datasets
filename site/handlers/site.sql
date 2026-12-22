@@ -155,7 +155,12 @@ FORMAT RawBLOB;
 -- The list page lives at /datasets rather than /, because config-file handlers are matched
 -- before SQL-defined ones and ClickHouse's built-in set claims / for its health check. The
 -- reader's config.d redirects / here; see site/README.md.
-CREATE HANDLER site_index URL '/datasets' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+--
+-- The query is a view because a server that has a name of its own for the site can serve this page
+-- at / too, without a redirect, and that takes a rule in the configuration file, which runs as the
+-- visitor. The view runs as the definer, so the visitor needs a grant on nothing else.
+-- See "The list page at /" in site/README.md.
+CREATE OR REPLACE VIEW site.index_page DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
 WITH
     (SELECT body FROM site.assets FINAL WHERE path = 'index.html') AS tpl,
     -- See the note on __V__ at the top. Sorted, so the hash does not depend on the order
@@ -222,7 +227,10 @@ SELECT replaceOne(replaceAll(replaceAll(replaceAll(replaceAll(replaceAll(
            '__ROWS__',  formatReadableQuantity(all_rows)),
            '__BYTES__', formatReadableSize(all_bytes)),
            '__BYTES_U__', formatReadableSize(all_bytes_uncompressed)),
-           '__DATA__',  data)
+           '__DATA__',  data) AS body;
+
+CREATE HANDLER site_index URL '/datasets' DEFINER = CURRENT_USER SQL SECURITY DEFINER AS
+SELECT body FROM site.index_page
 -- The metadata tables are on R2 with no cache in front of them, so building a page fetches them
 -- (56 GETs, 28 MB for a dataset page, ~0.6 s). The finished page is therefore kept in the query
 -- cache for five minutes (keyed by the query text and the {ds} parameter), and a repeat view
