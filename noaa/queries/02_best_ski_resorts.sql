@@ -15,7 +15,7 @@ FROM
    (
        SELECT sum(snowfall) AS total_snow, station_id, any(location) AS station_location, month_year, substring(station_id, 1, 2) AS code
        FROM noaa
-       WHERE date > '2017-01-01' AND code = 'US' AND elevation > 1800
+       WHERE date > '2017-01-01' AND station_id LIKE 'US%' AND elevation > 1800
        GROUP BY station_id, toYYYYMM(date) AS month_year
        ORDER BY total_snow DESC LIMIT 1000
    ) AS highest_snow
