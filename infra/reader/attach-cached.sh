@@ -14,8 +14,10 @@
 # disk(type = 'cache', cache_name = 'datasets_cache', disk = <the published disk>), and attaches the
 # database from the copy. The disks all name the same cache, so they share one directory and one limit.
 #
-# The server configuration has to define that cache, as a named collection:
+# The server configuration has to define that cache, as a named collection, and to allow a disk over the
+# local copy (METADATA_DIR). ClickHouse applies both without a restart:
 #
+#   custom_local_disks_base_directory: /var/lib/clickhouse/datasets_metadata/
 #   custom_cached_disks_base_directory: /var/lib/clickhouse/filesystem_caches/
 #   named_collections:
 #     datasets_cache:
@@ -101,7 +103,11 @@ deadline=$((SECONDS + WAIT))
 retry() {
     local error
     until error="$(client --query "$1" 2>&1)"; do
-        if [ $SECONDS -ge $deadline ]; then printf '%s\n%s\n' "$error" "$2" >&2; exit 1; fi
+        # Only a running query is worth waiting for: DATABASE_NOT_EMPTY from DETACH, and "still used by
+        # some query" from ATTACH. Anything else, such as a missing setting, will not go away.
+        if ! grep -qE 'DATABASE_NOT_EMPTY|still (in use|used)' <<<"$error" || [ $SECONDS -ge $deadline ]; then
+            printf '%s\n%s\n' "$error" "$2" >&2; exit 1
+        fi
         sleep 1
     done
 }
@@ -110,7 +116,7 @@ chmod -R a+rX "$new"
 # DETACH fails while a query is running on any of the tables, and by then it has detached the others:
 # giving up there would leave most of the collection missing. Queries cannot start on a table that is
 # gone, so it succeeds as soon as the running ones end.
-retry "DETACH DATABASE IF EXISTS $DB" "$DB is PARTLY DETACHED: a query is still using it. Run this again."
+retry "DETACH DATABASE IF EXISTS $DB" "$DB may be PARTLY DETACHED. Run this again."
 old="$METADATA_DIR.old"; rm -rf "$old"
 [ ! -e "$METADATA_DIR" ] || mv "$METADATA_DIR" "$old"
 mv "$new" "$METADATA_DIR"
