@@ -213,6 +213,8 @@ the README rendered as markdown.
   server, attach the table (or the dataset, or the collection), and export it with
   `clickhouse client ... INTO OUTFILE` in the format of your choice — a single browser request
   for that much data runs for a long time and cannot be resumed.
+  On a server that limits the result of a query (`max_result_rows`, `max_result_bytes`), so does
+  a table that would not fit, because its download would break off in the middle of the file.
 - **download** on a query's result works as Play's does: pick a format (JSON lines by default,
   or any format by name) and the query is sent again with `default_format` and a
   `Content-Disposition`. It carries the reader's sort and filters but not the page, so the file is

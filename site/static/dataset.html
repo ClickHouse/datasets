@@ -231,12 +231,54 @@ query editor and result table are the ones from the server's own Play UI.</foote
      instead, because a browser download of it is one HTTP request that runs for a long time,
      cannot be resumed, and starts again from zero when it drops. 1 GiB rather than 1e9 bytes
      because the sizes on the page are printed in binary units: a table shown as "980 MiB" gets
-     the menu, and one shown as "1.02 GiB" gets the instructions. */
+     the menu, and one shown as "1.02 GiB" gets the instructions. A table that does not fit in
+     the server's limits gets them too. */
   const LARGE_TABLE = 1024 * 1024 * 1024;
 
-  function showMenu(btn, table) {
+  /* A server may limit the result of a query, and a table over the limit would break off in the
+     middle of the file. `l` is what this one allows (0 is no limit). It counts the bytes of the
+     columns in memory, which is more than the uncompressed size on disk: up to 8 bytes more for
+     every value (string offsets, and columns that are mostly empty), and up to ten times as much
+     for JSON. Measured over 277 tables, the result was at most 1.5 times this estimate, hence
+     half of the limit. */
+  function tooLarge(t, l) {
+    const over = (value, limit) => limit > 0 && value > limit;
+    const c = columnsOf(t.create);
+    const memory = num(t, 'bytes_uncompressed') * (c.json ? 10 : 1) + 8 * num(t, 'rows') * c.count;
+    return num(t, 'bytes') > LARGE_TABLE || over(num(t, 'rows'), num(l, 'rows') * 0.9) ||
+      over(memory, num(l, 'bytes') / 2);
+  }
+
+  /* The limits are asked for by the page, once, at the first click on `download`: a download runs
+     as the visitor, whereas the handler of this page runs as another user, who has no limits. An
+     answer that does not come in two seconds, or at all, counts as no limits. */
+  let limits;
+  function getLimits() {
+    return limits = limits || fetch(D.CH + '/query?default_format=TSV', {
+      method: 'POST', signal: AbortSignal.timeout(2000),
+      body: "SELECT name, value FROM system.settings WHERE name IN ('max_result_rows', 'max_result_bytes')",
+    }).then(r => r.ok ? r.text() : '').catch(() => '').then(text => {
+      const l = Object.fromEntries(text.trim().split('\n').map(line => line.split('\t')));
+      return { rows: l.max_result_rows, bytes: l.max_result_bytes };
+    });
+  }
+
+  /* The number of columns of an ATTACH statement, by the commas of its column list. */
+  function columnsOf(sql) {
+    const s = String(sql || '').replace(/'(?:[^'\\]|\\.)*'|--.*/g, '');
+    let depth = 0, count = 1, i = s.indexOf('(');
+    const start = i;
+    for (; i >= 0 && i < s.length; ++i) {
+      if (s[i] === '(') ++depth;
+      else if (s[i] === ')') { if (!--depth) break; }
+      else if (s[i] === ',' && depth === 1) ++count;
+    }
+    return { count, json: /\sJSON\b/.test(s.slice(start, i)) };
+  }
+
+  async function showMenu(btn, table) {
     const t = P.tables.find(t => t.name === table);
-    if (t && num(t, 'bytes') > LARGE_TABLE) { showLargeDownload(t); return; }
+    if (t && tooLarge(t, await getLimits())) { showLargeDownload(t); return; }
     D.openMenu(btn, '<div class="lbl">Download ' + D.esc(table) + '</div>' +
       FORMATS.map(f => f[0] === '-' ? '<div class="sep"></div>' :
         '<a href="' + D.CH + '/' + D.DB + '/' + encodeURIComponent(table) + '.' + f[0] + '" download>' +
