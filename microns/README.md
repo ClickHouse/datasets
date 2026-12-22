@@ -49,9 +49,11 @@ with their responses.
 - The electron microscopy images and the voxel segmentation, which are petabyte-scale volumes.
 - The annotation tables released after v1300 (up to v1926, September 2026), which are served only by
   the CAVE API to a signed-in account.
-- The SegCLR embeddings (26 TB zipped), the raw two-photon recordings, the older v1 digital twin export, and the
+- The raw two-photon recordings, the older v1 digital twin export, and the
   node and edge tables of Ding et al., which are Python pickles.
 - The older exports of the same synapses (v117, v661, v1078, v1181).
+
+The SegCLR embeddings are in [`segclr`](../segclr/).
 
 ## Example queries
 
