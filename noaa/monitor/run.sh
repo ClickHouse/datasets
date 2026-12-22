@@ -4,6 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 assert_min_rows noaa 1000000000
 assert_min_rows noaa_stations 100000
+assert_min_rows noaa_ski_resorts 364
 assert_query "data is at most 5 days old" "SELECT max(date) >= today() - 5 FROM \`$DB\`.noaa"
 # 1763, not 1900. csv/by_year/ goes back to 1750, and after that there is nothing until 1763 -
 # the early files are a handful of European stations and a few tens of thousands of rows each.

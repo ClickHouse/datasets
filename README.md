@@ -352,7 +352,7 @@ this project writes to the bucket.
 | [ndbc_buoys](ndbc_buoys/) | NOAA buoys — meteorological observations from moored buoys and coastal stations | `ndbc_observations`, `ndbc_stations` | cron `0 8 * * 2` |
 | [neso](neso/) | NESO — Great Britain's grid, half hour by half hour since 2001 | `neso_demand`, `neso_generation_mix`, `neso_loaded` | cron `50 7 * * *` |
 | [nflverse](nflverse/) | nflverse — every NFL play since 1999, with expected points added | `nflverse_plays` | cron `0 9 * * 3` |
-| [noaa](noaa/) | NOAA GHCN-Daily — daily weather from 120 thousand land stations worldwide | `noaa`, `noaa_stations` | cron `0 5 * * *` |
+| [noaa](noaa/) | NOAA GHCN-Daily — daily weather from 120 thousand land stations worldwide | `noaa`, `noaa_ski_resorts`, `noaa_stations` | cron `0 5 * * *` |
 | [noaa_ghcnh](noaa_ghcnh/) | NOAA GHCNh: global hourly weather observations | `ghcnh`, `ghcnh_years` | cron `0 4 * * *` |
 | [noaa_gml](noaa_gml/) | NOAA GML — the Keeling curve and the global greenhouse-gas record | `noaa_gml_annual`, `noaa_gml_daily`, `noaa_gml_files`, `noaa_gml_monthly`, `noaa_gml_weekly` | cron `25 15 * * *` |
 | [noaa_isd](noaa_isd/) | NOAA ISD: Integrated Surface Database archive (1901-2025) | `isd`, `isd_stations` | static |

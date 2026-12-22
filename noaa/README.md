@@ -16,6 +16,11 @@ with the station coordinates, elevation and name.
 |---|---|---|
 | `noaa` | 1.1 B | One row per station and day; values in tenths of units as in the source |
 | `noaa_stations` | 129 k | Station metadata with coordinates |
+| `noaa_ski_resorts` | 364 | US ski resorts with elevation, size and coordinates, to join with the stations |
+
+`noaa_ski_resorts` doesn't come from NOAA. It is a [list](https://gist.github.com/gingerwizard/dd022f754fd128fdaf270e58fa052e35)
+made for the ClickHouse documentation, and it isn't updated. Resorts that it places outside their own state
+are kept with `lat` and `lon` set to NULL.
 
 ## Example queries
 
