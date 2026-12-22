@@ -205,17 +205,20 @@ document.documentElement.setAttribute('data-theme', t ||
       '<td class="n">' + D.updated(Math.max(0, ...hits.map(r => Number(r.updated || 0)))) +
       '</td>' +
       '<td class="n stars">' + starCell(sum('stars')) + '</td></tr>';
+    /* Every figure of a row leads to its dataset, like the name does. */
+    const go = (r, html) =>
+      '<a class="figure" href="/dataset/' + encodeURIComponent(r.name) + '">' + html + '</a>';
     elRows.innerHTML = hits.map(r =>
       '<tr class="top">' +
         '<td><a class="dsname" href="/dataset/' + encodeURIComponent(r.name) + '">' +
             mark(r.name, term) + '</a></td>' +
         '<td>' + r.tags.map(t => '<span class="tag' + (active.has(t) ? ' on' : '') +
              '" data-t="' + D.esc(t) + '">' + D.esc(t) + '</span>').join(' ') + '</td>' +
-        '<td class="n bar"' + bar(r.rows, maxRows, rowScales) + '>' + (r.rows ? D.rows(r.rows) : '') + '</td>' +
-        '<td class="n bar"' + bar(r.bytes, maxBytes, byteScales) + '>' + (r.bytes ? D.bytes(r.bytes) : '') + '</td>' +
+        '<td class="n bar"' + bar(r.rows, maxRows, rowScales) + '>' + (r.rows ? go(r, D.rows(r.rows)) : '') + '</td>' +
+        '<td class="n bar"' + bar(r.bytes, maxBytes, byteScales) + '>' + (r.bytes ? go(r, D.bytes(r.bytes)) : '') + '</td>' +
         '<td class="n bar"' + bar(r.bytes_uncompressed, maxBytesU, byteUScales) + '>' +
-            (r.bytes_uncompressed ? D.bytes(r.bytes_uncompressed) : '') + '</td>' +
-        '<td class="n">' + r.tables + '</td>' +
+            (r.bytes_uncompressed ? go(r, D.bytes(r.bytes_uncompressed)) : '') + '</td>' +
+        '<td class="n">' + go(r, r.tables) + '</td>' +
         '<td class="n">' + D.updated(r.updated) + '</td>' +
         '<td class="n stars">' + starCell(r.stars) + '</td>' +
       '</tr>' +
