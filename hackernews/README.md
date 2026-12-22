@@ -54,6 +54,12 @@ Items posted in those gaps are all in `hackernews`; what is missing is how they 
 See [`queries/`](queries/): ClickHouse mentions over time, top commenters, how long stories stay on the
 front page, score trajectories, karma over time, the largest threads by `root_id`, and thread depth via the dictionary.
 
+[`12_score_heatmap.sql`](queries/12_score_heatmap.sql) draws how fast the stories on the front page collect points: a row
+per story, a cell per hour of the last two days, from black (none) through red and yellow to white (300 points an hour).
+The server renders all of it, text included. On 2026-12-22:
+
+![Points gained per hour by the stories on the front page](images/score-heatmap.png)
+
 `root_id` is resolved when a row is inserted: the last element of `dictGetHierarchy('datasets.hackernews_parents', parent)`
 (the parent itself if the dictionary does not know it yet); a story is its own root.
 The dictionary refreshes incrementally every minute from `hackernews_parent_links`, so a reply to a reply on a story that is
