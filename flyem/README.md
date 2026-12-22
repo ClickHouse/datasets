@@ -22,7 +22,7 @@ Janelia's FlyEM team and its partners reconstructed the **male CNS** (brain and 
 | `flyem_malecns_tbars` | 46 M | transmitter probabilities of every presynaptic site (v1.0) |
 | `flyem_manc_neurons` | 102 K | neurons of the nerve cord |
 | `flyem_manc_synapses` | 87 M | its synapses, at any confidence |
-| `flyem_hemibrain_neurons` | see the source | traced neurons |
+| `flyem_hemibrain_neurons` | 94 K | traced neurons |
 | `flyem_hemibrain_synapses` | 64 M | its synapses, with the bodies and types of both sides |
 | `flyem_hemibrain_tbars` | 9.5 M | transmitter probabilities |
 | `flyem_hemibrain_mitochondria` | 6 M | mitochondria: size, shape, neuron |

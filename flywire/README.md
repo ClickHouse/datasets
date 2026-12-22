@@ -19,7 +19,7 @@ melanogaster*, segmented automatically and proofread by hundreds of scientists a
 | `flywire_neurons` | 140 K | every neuron and annotated glial cell: class, type, hemilineage, transmitter, side |
 | `flywire_connections` | 16.8 M | synapses between proofread neurons by pair and brain region |
 | `flywire_synapses` | 130 M | every synapse: the two neurons, positions, scores, transmitter probabilities |
-| `flywire_skeleton_nodes` | see the monitor | the neurons' skeletons, a tree of points each |
+| `flywire_skeleton_nodes` | 268 M | the neurons' skeletons, a tree of points each |
 
 ## Notes
 
@@ -27,6 +27,7 @@ melanogaster*, segmented automatically and proofread by hundreds of scientists a
   `flywire_connections` for neuron-to-neuron questions, or filter on `flywire_neurons.proofread`.
 - **Positions** are nanometers in the synapses and skeletons, and voxels of 4 × 4 × 40 nm in `flywire_neurons`.
 - **Empty strings are unknown** annotations.
+- **14 of the 139,255 proofread neurons have no annotation**, so `proofread` marks 139,241 rows.
 - The male brain is in [`flyem`](../flyem/), whose `flywire_type` names the matching types here.
 
 ## What is not here

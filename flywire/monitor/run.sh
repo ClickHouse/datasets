@@ -9,7 +9,7 @@ rows() { assert_query "$1 has exactly $2 rows" "SELECT count() = $2 FROM \`$DB\`
 rows flywire_synapses 130054535
 rows flywire_connections 16847997
 assert_min_rows flywire_neurons 139248
-assert_min_rows flywire_skeleton_nodes 100000000
-assert_query "the 139,255 proofread neurons are annotated" "
-    SELECT countIf(proofread) > 139000 FROM \`$DB\`.flywire_neurons"
+rows flywire_skeleton_nodes 268281651
+assert_query "139,241 of the 139,255 proofread neurons are annotated" "
+    SELECT countIf(proofread) = 139241 FROM \`$DB\`.flywire_neurons"
 monitor_finish

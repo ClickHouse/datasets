@@ -14,6 +14,7 @@ rows flyem_malecns_synapse_points 357489383
 rows flyem_malecns_tbars 45656140
 rows flyem_manc_neurons 102158
 rows flyem_manc_synapses 86952391
+rows flyem_hemibrain_neurons 93629
 rows flyem_hemibrain_synapses 64139744
 rows flyem_hemibrain_tbars 9496607
 rows flyem_hemibrain_mitochondria 6028264
