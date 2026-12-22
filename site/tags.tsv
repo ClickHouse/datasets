@@ -158,7 +158,9 @@ merklemap	network,security,osint
 metrica	benchmark,synthetic
 mgbench	benchmark
 mgnify	science,biology
+mica	finance,timeseries
 microsoft_buildings	geo,network
+mifid	finance,timeseries
 minicrawl	web
 mining_footprint	geo,minerals
 mlab	network
