@@ -35,6 +35,10 @@ with their responses.
   through `nucleus_id`, or a supervoxel id, never through root ids of different versions.
 - **Most segments are fragments.** Only pairs with both `pre_nucleus_id` and `post_nucleus_id` above zero are
   connections between whole cells, and an axon that nobody proofread is usually incomplete.
+- **`microns_connections` has no self-connections**: the source leaves out the 4.8 M synapses whose two sides
+  are the same segment, which `microns_synapses` has.
+- **10 of the 200 matches in `microns_coregistration`** are to units that the digital twin export
+  does not include, so they find no row in `microns_units`.
 - **Positions are voxels** of 4 × 4 × 40 nm in the synapse and nucleus tables, and micrometers in the
   skeleton nodes. y grows with cortical depth.
 - **Synapses are sorted by the presynaptic cell**, with a projection sorted by the postsynaptic one, so
