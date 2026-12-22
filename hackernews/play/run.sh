@@ -40,14 +40,15 @@ create_scratch() {
         ch_query "CREATE TABLE IF NOT EXISTS $SCRATCH.$t (update_time DateTime, id UInt32, deleted UInt8, type $ENUM,
             by LowCardinality(String), time DateTime, text String, dead UInt8, parent UInt32, poll UInt32, kids Array(UInt32),
             url String, score Int32, title String, parts Array(UInt32), descendants Int32)
-            ENGINE = MergeTree ORDER BY (id, update_time)"
+            ENGINE = MergeTree ORDER BY (id, update_time) SETTINGS number_of_free_entries_in_pool_to_execute_mutation = 0"
     done
     ch_query "CREATE TABLE IF NOT EXISTS $SCRATCH.top (update_time DateTime,
         type Enum8('top' = 1, 'new' = 2, 'best' = 3, 'ask' = 4, 'show' = 5, 'job' = 6), ids Array(UInt32))
-        ENGINE = MergeTree ORDER BY (type, update_time)"
+        ENGINE = MergeTree ORDER BY (type, update_time) SETTINGS number_of_free_entries_in_pool_to_execute_mutation = 0"
     ch_query "CREATE TABLE IF NOT EXISTS $SCRATCH.profiles (update_time DateTime, about String, created DateTime, id String,
         karma Int32, submitted Array(UInt32), submitted_count UInt32)
-        ENGINE = MergeTree ORDER BY (id, update_time) SETTINGS max_compress_block_size = 16777216"
+        ENGINE = MergeTree ORDER BY (id, update_time)
+        SETTINGS max_compress_block_size = 16777216, number_of_free_entries_in_pool_to_execute_mutation = 0"
 }
 
 # Play gives the anonymous user 1 GB of result per query and 600 seconds of execution per hour, so a table is copied in key
@@ -88,7 +89,7 @@ copy_slice() {
     cols="$(ch_query "SELECT arrayStringConcat(groupArray(name), ', ') FROM system.columns WHERE database = '$SCRATCH' AND table = '$t'")"
     while :; do
         # A failed insert may have committed some of its blocks.
-        ch_query "DELETE FROM $SCRATCH.$t WHERE $where"
+        [ "$(ch_query "SELECT count() FROM $SCRATCH.$t WHERE $where")" = 0 ] || ch_query "DELETE FROM $SCRATCH.$t WHERE $where"
         if err="$(ch_query "INSERT INTO $SCRATCH.$t ($cols) SELECT $cols
                 FROM remoteSecure('play.clickhouse.com:9440', 'default', '$src', 'play', '') WHERE $where
                 SETTINGS max_threads = 4, max_insert_threads = 2" 2>&1)"; then
@@ -186,14 +187,15 @@ fetch_batch() {
             max_download_threads = 1, max_threads = 64, optimize_trivial_insert_select = 0"
 }
 fetch_holes() {
+    local last; last="$(ch_query "SELECT max(id) FROM \`$DB\`.hackernews")" || return 1
     ch_query "SELECT arrayJoin(arrayMap(a -> arrayStringConcat(a, ','), arraySplit((x, i) -> i % 500 = 1, a, arrayEnumerate(a)))) FROM (
         SELECT groupArray(number) AS a FROM (
-            SELECT number FROM numbers(1, (SELECT max(id) FROM \`$DB\`.hackernews))
+            SELECT number FROM numbers(1, $last)
             WHERE number NOT IN (SELECT id FROM \`$DB\`.hackernews) AND number NOT IN (SELECT id FROM $SCRATCH.api)
               AND number NOT IN (SELECT id FROM $SCRATCH.history) AND number NOT IN (SELECT id FROM $SCRATCH.items)
             ORDER BY number))" > "$WORK_DIR/holes" || return 1
     log "asking the API for $(tr ',' '\n' < "$WORK_DIR/holes" | grep -c .) ids"
-    export -f fetch_batch; export API ITEM ITEM_STRUCT
+    export -f fetch_batch; export SCRATCH API ITEM ITEM_STRUCT LIB_DIR
     xargs -d '\n' -P 4 -I{} bash -c 'source "$LIB_DIR/common.sh"; load_config; fetch_batch "$1"' _ {} < "$WORK_DIR/holes"
 }
 
