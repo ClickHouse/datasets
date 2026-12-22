@@ -24,6 +24,4 @@ FROM (
     LIMIT 1000
 ) AS t
 LEFT JOIN crossref_works AS w FINAL ON w.doi = t.doi
-ORDER BY cited_by_loaded_works DESC
--- Spill rather than fail on a machine smaller than the one this was measured on.
-SETTINGS max_bytes_before_external_group_by = 4000000000;
+ORDER BY cited_by_loaded_works DESC;

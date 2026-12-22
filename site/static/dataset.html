@@ -146,7 +146,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
         '<tr><td class="namecell"><code>' + D.esc(t.name) + '</code>' +
           '<span class="icons">' +
             '<button class="ico view" data-t="' + D.esc(t.name) + '" title="SELECT * FROM ' +
-                D.esc(t.name) + '">view</button>' +
+                D.esc(t.name) + viewLimit(t) + '">view</button>' +
             '<button class="ico dl" data-t="' + D.esc(t.name) + '" title="Download">download</button>' +
           '</span></td>' +
         '<td class="n bar"' + bar(t.rows, maxRows, rowScales) + '>' + (t.rows ? D.rows(t.rows) : '') + '</td>' +
@@ -158,6 +158,13 @@ query editor and result table are the ones from the server's own Play UI.</foote
       ).join('') + '</tbody></table></div>';
   }
   renderTables();
+
+  /* Above ten billion rows `view` does put a LIMIT in the query. A server may cap how much one
+     query reads - play.clickhouse.com does, at 20 billion rows - and it checks the size of the
+     table against the cap before reading any of it, whatever page was asked for: without a LIMIT
+     of its own the query fails with TOO_MANY_ROWS. Sorting such a table whole would not finish
+     anyway. A function declaration, because `renderTables` above has already run by here. */
+  function viewLimit(t) { return t && t.rows > 10e9 ? ' LIMIT 1000' : ''; }
 
   /* `view` opens the table's SELECT * in the same kind of editor an example query gets, so it can
      be edited and re-run. Built once per table, then toggled. `text` is an edited query
@@ -175,11 +182,13 @@ query editor and result table are the ones from the server's own Play UI.</foote
     card.innerHTML = '<div class="head"><span class="t">' + D.esc(name) + '</span>' +
                      '<span class="icons"><button class="ico run">run</button></span></div>';
     host.appendChild(card);
-    /* No LIMIT. The request carries `limit` and `page` instead, so the server returns one page
-       and stops - and because the bound is a construction setting rather than part of the
-       query, sorting and paging apply to the WHOLE table. A `LIMIT 100` here would have meant
-       sorting a hundred arbitrary rows and paging four times through them. */
-    const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '`',
+    /* No LIMIT, except on a huge table: see `viewLimit`. The request carries `limit` and `page`
+       instead, so the server returns one page and stops - and because the bound is a construction
+       setting rather than part of the query, sorting and paging apply to the WHOLE table. A
+       `LIMIT 100` here would have meant sorting a hundred arbitrary rows and paging four times
+       through them. */
+    const table = P.tables.find(t => t.name === name);
+    const box = D.queryBox(card, 'SELECT * FROM ' + D.DB + '.`' + name + '`' + viewLimit(table),
                            card.querySelector('.run'),
                            { anchor: tableAnchor(name), text: text == null ? undefined : text });
     if (!fromLink) box.run();
