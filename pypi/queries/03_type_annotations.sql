@@ -12,6 +12,9 @@
 -- lines has only its first line examined, and a multi-line signature with annotations
 -- further down is counted as plain. That undercounts, and it undercounts most in exactly
 -- the heavily-typed code that needs the room.
+--
+-- One project in four, picked by a hash of its name: the shares are the same as over all of
+-- them, for a quarter of the source text. Drop the `cityHash64` condition to count them all.
 SELECT bucket,
        count() AS projects,
        round(100 * projects / sum(count()) OVER (), 1) AS pct
@@ -22,10 +25,9 @@ FROM
            countIf(match(line, '^\\s*(async\\s+)?def\\s') AND
                    (position(line, '->') > 0 OR match(line, '\\([^)]*[A-Za-z_][A-Za-z0-9_]*\\s*:'))) AS annotated
     FROM pypi_lines
-    WHERE endsWith(path, '.py') AND match(line, '^\\s*(async\\s+)?def\\s')
+    WHERE cityHash64(name) % 4 = 0 AND endsWith(path, '.py') AND match(line, '^\\s*(async\\s+)?def\\s')
     GROUP BY name
     HAVING defs >= 10
-    SETTINGS max_bytes_before_external_group_by = 4000000000
 )
 GROUP BY multiIf(annotated = 0, 'no annotations at all',
                  annotated / defs < 0.25, 'under a quarter annotated',

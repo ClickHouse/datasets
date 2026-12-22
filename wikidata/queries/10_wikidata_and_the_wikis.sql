@@ -12,5 +12,4 @@ SELECT site,
        countIf(notEmpty(badges)) AS assessed
 FROM wikidata_sitelinks
 GROUP BY site
-ORDER BY pages DESC
-SETTINGS max_bytes_before_external_group_by = '8G';
+ORDER BY pages DESC;

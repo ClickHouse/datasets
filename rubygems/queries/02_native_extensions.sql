@@ -21,7 +21,6 @@ LEFT JOIN
            sumIf(lines, language IN ('C', 'C++')) AS native_lines
     FROM rubygems_files
     GROUP BY name
-    SETTINGS max_bytes_before_external_group_by = 2000000000
 ) AS ext ON ext.name = g.name
 GROUP BY multiIf(ext.has_cargo > 0, 'a Rust extension',
                  ext.has_extconf > 0 AND ext.native_lines > 0, 'extconf.rb, and ships C',

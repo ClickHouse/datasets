@@ -35,7 +35,6 @@ FROM
         WHERE endsWith(path, '.rs')
           AND (position(line, 'unsafe') > 0)
         GROUP BY name
-        SETTINGS max_bytes_before_external_group_by = 4000000000
     ) AS u ON u.name = c.name
 )
 GROUP BY kind

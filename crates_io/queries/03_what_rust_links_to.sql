@@ -21,7 +21,6 @@ LEFT JOIN
            sumIf(lines, language IN ('C', 'C++')) AS c_lines
     FROM crates_io_files
     GROUP BY name
-    SETTINGS max_bytes_before_external_group_by = 4000000000
 ) AS native ON native.name = c.name
 GROUP BY multiIf(endsWith(c.name, '-sys'), 'a -sys binding crate',
                  native.has_build_rs > 0 AND native.c_lines > 0, 'build.rs, and ships C',
