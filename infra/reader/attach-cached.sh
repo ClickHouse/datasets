@@ -33,6 +33,8 @@
 # New rows need nothing. A publish that adds a table or changes a definition needs this script again.
 # The re-attach waits for the queries that are running on the database, and until they finish other
 # queries fail with UNKNOWN_TABLE.
+#
+# Afterwards every table is cold again: prewarm.sh loads them all, so that visitors do not wait for it.
 set -euo pipefail
 
 CLICKHOUSE="${CLICKHOUSE:-clickhouse}"
