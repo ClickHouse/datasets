@@ -113,7 +113,7 @@ cx_load microns_skeletons 76980 "
     FROM $(csv "$SK/metadata_json/*.json" 'line String' LineAsString)" "${SKO[@]}"
 cx_load microns_skeleton_nodes 135827393 "
     SELECT $SKN, node, type, x, y, z, radius, parent
-    FROM $(csv "$SK/skeletons/*.swc" 'node UInt32, type UInt8, x Float32, y Float32, z Float32, radius Float32, parent Int32')" "${SKO[@]}" --format_csv_delimiter ' '
+    FROM $(csv "$SK/skeletons/*.swc" 'node UInt32, type UInt8, x Float32, y Float32, z Float32, radius Float32, parent Int32' CustomSeparated)" "${SKO[@]}" --format_custom_field_delimiter ' ' --format_custom_escaping_rule Escaped
 
 # The other three volumes, one table. Ids and sizes are written as floats in the two edge lists.
 L23=https://zenodo.org/api/records/7510511/files/221206_pni_synapses_v185.csv/content
