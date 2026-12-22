@@ -112,6 +112,10 @@ GRANT SELECT ON system.tables TO datasets_site;
 SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
 ```
 
+To attach the database there with a local filesystem cache in front of the bucket, use
+[`infra/reader/attach-cached.sh`](../infra/reader/attach-cached.sh) instead of `ATTACH DATABASE`. It
+runs on the server itself, and again after every publish that adds a table or changes a definition.
+
 The query cache has to accept an entry of 16 MiB, as in
 [`site-cache-and-log.yaml`](../infra/reader/config.d/site-cache-and-log.yaml): with the default of
 1 MiB the list page is never cached.
