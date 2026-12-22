@@ -294,6 +294,37 @@ a cell yields the digits alone.
 Everything the pages run sets `use_query_cache = 1`, so the second visitor to a page gets the
 example answers without touching the data.
 
+## Search engines and link previews
+
+The same pages are served under several names (datasets.select, everything.select, trillionrows.com,
+play.clickhouse.com), so each names one address as its own: `<link rel="canonical">`, `og:url` and
+the sitemap all say `https://datasets.select`, whichever name was requested. `SITE_CANONICAL` in the
+environment of `install-handlers.sh` changes it.
+
+| | |
+|---|---|
+| `<head>` of both pages | description, canonical address, Open Graph and Twitter tags, `theme-color` |
+| JSON-LD, `/datasets` | `WebSite` and `DataCatalog` |
+| JSON-LD, `/dataset/<name>` | `Dataset`, which is what Google Dataset Search indexes, and `BreadcrumbList` |
+| `/og/<name>.png` | the 1200x630 preview card; `/og/index.png` for the list, and for a dataset with no card yet |
+| `/robots.txt` | keeps crawlers from `/datasets/<table>.<format>`, which is a whole table, and from running queries |
+| `/sitemap.xml` | every listed dataset, with the day its data last changed |
+| `/llms.txt` | the list in markdown, and how to attach it, for language models |
+
+- **The text is in the HTML as well as in the data.** The scripts draw the pages, but a crawler may
+  run none. The list has a row per dataset ahead of the data, and a dataset's page has its README in a
+  `<noscript>`. The order matters on the list: Googlebot reads the first 2 MB of a page, and this one
+  was 1.86 MB in December 2026, most of it the search index at the end.
+- **The cards are drawn by the installer** ([`cards.py`](cards.py), which needs Pillow), from
+  `site.listing` and the first suitable figure of the dataset's README. A new dataset has its own card
+  after the next install. They are in a table of their own, `site.cards`, because their figures change
+  with every install and would change the hash in the asset URLs.
+- **The license is not annotated**: it is prose in the READMEs, and a wrong one is worse than none.
+- **A link with a tracking parameter does not open.** Facebook adds `?fbclid=`, ChatGPT
+  `?utm_source=`, and ClickHouse takes a parameter it does not know for a setting and answers with an
+  error. Nothing here can change that: `CREATE HANDLER` has no option for it, and the filters in the
+  configuration file ignore the query string. It needs a change in ClickHouse.
+
 ## The typeface
 
 **Ioskeley Mono**, self-hosted: four faces — regular, italic, bold, bold italic — 408 KB of
