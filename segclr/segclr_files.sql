@@ -5,7 +5,7 @@ ATTACH TABLE datasets.segclr_files UUID 'abf5d547-fb85-5644-aebc-60c575ca15de'
     first_shard UInt32,
     shards UInt32,
     bytes UInt64 COMMENT 'Size of the ZIP files',
-    segments UInt64 COMMENT 'CSV members in the archives, one per segment, counted from their directories',
+    segments UInt64 COMMENT 'CSV members in the archives, one per segment, counted while unpacking',
     rows UInt64,
     loaded_at DateTime('UTC')
 )
