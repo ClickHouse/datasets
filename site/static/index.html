@@ -149,9 +149,25 @@ document.documentElement.setAttribute('data-theme', t ||
   const barFor = (hits) => hits.length > 1 ? D.bar : () => '';
 
   /* The haystack is built once per dataset and includes the whole README, so searching the
-     documentation needs no round trip and matches as you type. */
-  rows.forEach(r => { r._h = (r.name + ' ' + r.title + ' ' + r.tags.join(' ') + ' ' +
-                              r.summary + ' ' + r.doc).toLowerCase(); });
+     documentation matches as you type. The READMEs are fifteen times the rest of the page, so
+     they are fetched after it has loaded; until they arrive the search covers names, titles and
+     tags, and says so. If they do not arrive, typing tries again. */
+  let docs = 'none';    // none, loading, failed or ready
+  const haystack = r => { r._h = (r.name + ' ' + r.title + ' ' + r.tags.join(' ') + ' ' +
+                                  r.doc).toLowerCase(); };
+  rows.forEach(r => { r.doc = ''; haystack(r); });
+  function loadDocs() {
+    if (docs === 'loading' || docs === 'ready') return;
+    docs = 'loading';
+    fetch('/search.json')
+      .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); })
+      .then(byName => {
+        rows.forEach(r => { r.doc = byName[r.name] || ''; haystack(r); });
+        docs = 'ready';
+      })
+      .catch(() => { docs = 'failed'; })
+      .then(() => { if (q.value.trim()) render(); });
+  }
 
   function mark(text, term) {
     if (!term) return D.esc(text);
@@ -202,7 +218,10 @@ document.documentElement.setAttribute('data-theme', t ||
     const bar = barFor(hits);
     /* Unfiltered, "284 of 284" says nothing the plain total doesn't. */
     elCounts.textContent = (term || sel.length ? hits.length + ' of ' : '') + rows.length + ' datasets' +
-      (sel.length ? ', tagged ' + sel.join(' + ') : '');
+      (sel.length ? ', tagged ' + sel.join(' + ') : '') +
+      (!term || docs === 'ready' ? '' : docs === 'failed'
+        ? ' (the documentation could not be loaded, searching names and tags only)'
+        : ' (loading the documentation to search\u2026)');
 
     /* The totals follow the filter rather than the collection: once you have narrowed to a tag
        or a search, what you want to know is how big THAT is. Summed in JS from the same numbers
@@ -242,8 +261,10 @@ document.documentElement.setAttribute('data-theme', t ||
       '<tr class="top"><td colspan="8">Nothing matches.</td></tr>';
   }
 
-  q.addEventListener('input', render);
+  q.addEventListener('input', () => { loadDocs(); render(); });
   applyHash();          // also does the first render
+  if (document.readyState === 'complete') loadDocs();
+  else window.addEventListener('load', loadDocs);
 })();
 </script>
 </body></html>

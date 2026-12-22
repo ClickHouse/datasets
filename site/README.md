@@ -223,9 +223,10 @@ and every GET query on that server would get the website instead of an answer.
 
 **`/datasets`** lists everything with its tags, rows, bytes, table count and last update
 ("5 h ago", the date past two months, the exact UTC time on hover; sortable, newest first). The search box
-filters on name, title, tags *and the full README*, client-side over an index embedded in the
-page — 137 datasets is a few hundred kilobytes, so it needs no round trip and matches as you
-type. Where a term is found only in the body, the matching line is shown underneath. Tags are
+filters on name, title, tags *and the full README*, client-side, so it matches as you type. The
+READMEs come from `/search.json`, which the page fetches once it has loaded: they are 1.6 MB, and
+the page without them is 0.16 MB (42 KB compressed, in December 2026). Until they arrive the search
+covers names, titles and tags. Where a term is found only in the body, the matching line is shown underneath. Tags are
 clickable and combine.
 
 **`/dataset/<name>`** shows when the dataset last changed beside its cadence ("updated every
@@ -313,8 +314,8 @@ environment of `install-handlers.sh` changes it.
 
 - **The text is in the HTML as well as in the data.** The scripts draw the pages, but a crawler may
   run none. The list has a row per dataset ahead of the data, and a dataset's page has its README in a
-  `<noscript>`. The order matters on the list: Googlebot reads the first 2 MB of a page, and this one
-  was 1.86 MB in December 2026, most of it the search index at the end.
+  `<noscript>`. Googlebot reads the first 2 MB of a page, which is one more reason for the list
+  not to carry the READMEs.
 - **The cards are drawn by the installer** ([`cards.py`](cards.py), which needs Pillow), from
   `site.listing` and the first suitable figure of the dataset's README. A new dataset has its own card
   after the next install. They are in a table of their own, `site.cards`, because their figures change
