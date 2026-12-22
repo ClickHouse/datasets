@@ -12,18 +12,18 @@ queries, and the scripts that populate, update and monitor it. The scripts run o
 (they install what they need), either anywhere ("inline") or on a shared EC2 machine that is created on
 demand; some scripts may launch fleets of additional instances.
 
+The datasets can also be browsed and queried without installing anything at
+[datasets.select](https://datasets.select/datasets).
+
 ## Attaching the data
 
 You need ClickHouse 26.11 or newer and nothing else — no credentials, no account, and no
 configuration file. The bucket is served at **https://data.clickhouse.com/public-datasets** as an
 anonymous S3 endpoint, and every statement below carries its storage inline.
 
-26.11 is worth having rather than merely tolerated: it reads each dataset's layout from a compact
-snapshot the writer maintains, instead of listing the metadata directory and reading a marker per
-directory. Attaching `cve` and counting it takes **0.46 s**, against **5.7 s** on a build from
-three days earlier that predates the feature — the same data, the same bucket. The gain is
-largest on datasets with many parts and smallest on those that are a few big ones
-(`elevation` 2.9 s → 1.3 s, `wspr_spots` 2.5 s → 1.1 s).
+Older versions are slower to attach: 26.11 reads each dataset's layout from one compact snapshot that the
+writer maintains ([docs/plain-rewritable-snapshots.md](docs/plain-rewritable-snapshots.md)), instead of
+listing the bucket and reading a marker per directory.
 
 **The whole collection as a database** ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql),
 which `./attach.sh database` prints):
@@ -32,108 +32,66 @@ which `./attach.sh database` prints):
 ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
 SETTINGS disk = disk(type = 's3_plain_rewritable',
                      endpoint = 'https://data.clickhouse.com/public-datasets/db/',
-                     no_sign_request = true, readonly = true),
+                     no_sign_request = true, readonly = true,
+                     use_adaptive_timeouts = false, request_timeout_ms = 10000),
          lazy_load_tables = true;
 
 SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
 
-That disk holds only the database's metadata — the table definitions, a few dozen small objects. Each
-table inside it carries its own disk, pointing at that dataset's own prefix, so `lazy_load_tables` means
-attaching the database opens nothing else: a dataset's storage is read when one of its tables is first
-queried, and never for the datasets you do not touch. Attaching and listing the collection takes about
-half a second no matter how large it grows.
+That disk holds only the database's metadata: one small object per table. Each table inside it carries its
+own disk, pointing at that dataset's own prefix, so `lazy_load_tables` means attaching the database opens
+nothing else: a dataset's storage is read when one of its tables is first queried, and never for the
+datasets you do not touch. Attaching all 1,800 tables takes about three seconds.
 
-**A single table**, without attaching anything else. `./attach.sh table <dataset> [<table>]` prints it:
+**A single table**, without attaching anything else, takes under a second.
+`./attach.sh table <dataset> [<table>]` prints it:
 
 ```sql
 ATTACH TABLE default.menus_menu UUID 'a4865f3b-c6b9-53e6-adbe-a0c4871cff1d' (...) ENGINE = MergeTree ORDER BY id
 SETTINGS disk = disk(type = 's3_plain_rewritable',
                      endpoint = 'https://data.clickhouse.com/public-datasets/data/menus/',
-                     no_sign_request = true, readonly = true),
-         refresh_parts_interval = 60;
+                     no_sign_request = true, readonly = true,
+                     use_adaptive_timeouts = false, request_timeout_ms = 10000),
+         refresh_parts_interval = 43200;
 ```
 
 The raw source files that some datasets mirror are under the same bucket and can be downloaded directly,
 for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
 
-**Why the disks turn off adaptive timeouts.** With `s3_use_adaptive_timeouts` on — the default — the
-first two attempts of every request get a 200 ms budget for the first byte. That number is a
-compile-time constant (`ConnectionTimeouts::getAdaptiveTimeouts`), and the configured timeout can only
-lower it, never raise it. The bucket is in ENAM and these objects are not cached at the Cloudflare edge,
-so every read reaches North America: measured from the bucket's own region, the first byte takes 83 ms
-at the median, 170 ms at the 90th percentile and 345 ms at the 99th, and 6% of requests already miss the
-budget. A reader in Europe or Asia adds a transcontinental round trip to all of that and would miss it
-most of the time, spending 2 x 200 ms of dead time and three requests to R2 on every read. The disk
-definitions therefore carry `use_adaptive_timeouts = false` with `request_timeout_ms = 10000`, which
-keeps a genuinely stuck request bounded — the job the adaptive timeout was doing.
+**Why the disks turn off adaptive timeouts.** With `s3_use_adaptive_timeouts` on, which is the default, the
+first two attempts of every request get 200 ms for the first byte, and that number cannot be raised. The
+bucket is in eastern North America and its objects are not cached at the edge, so a reader on another
+continent would miss that budget most of the time and send every request up to three times. Hence
+`use_adaptive_timeouts = false`, with `request_timeout_ms = 10000` to bound a request that is stuck. The
+measurements are in [docs/adaptive-timeouts-tunable.md](docs/adaptive-timeouts-tunable.md).
 
-**Why the parts used to be Compact, and are not any more.** Every table used to set
-`min_bytes_for_wide_part = '1Gi'` — a gibibyte; ClickHouse reads a bare `G` as a decimal gigabyte and
-only `Gi` as the binary one. A Wide part keeps one object per column stream, a Compact part one for
-the whole part, and at the time everything about this storage was priced in objects rather than
-bytes: a swap copied every file and a drop deleted them one at a time. Reloading `menus` with it took
-its prefix from 369 objects to 99 for the same 1.3 M rows.
+**How the parts are stored.** A part under 1 GiB uncompressed is packed into a single object, and a larger
+one has an object per column stream. Inside, the layout is the ClickHouse default: Compact below 10 MiB, Wide
+above. A reader fetches one column of a packed part as byte ranges, without downloading the rest, and the
+writer makes about three requests per part instead of one per column stream. The measurements behind this
+are in [`infra/writer/config.d/writer.yaml`](infra/writer/config.d/writer.yaml).
 
-Both of those are gone — ClickHouse#123303 stopped the copy, and `lib/bulk-delete.py` plus the
-per-path locks of #118490 handle the drop. The third reason never held: the path map costs about two
-requests per *directory*, a directory is a part, and a Wide part is still one directory, so Wide was
-never slower to attach. What stayed was the bill, and it is charged to the reader. A query naming one
-column of a Compact part downloads the whole part, and any table that settled under a gibibyte was a
-single Compact part — a column scan of `nypd_complaints` moved all 273 MiB of it. That is the
-opposite of what a columnar store is for, so the threshold is back to the ClickHouse default of
-10 MiB and new parts are Wide.
-
-The parts already written stay as they are; converting them would mean rewriting the collection to
-buy back bytes nobody is currently paying for. That makes one setting permanent rather than
-transitional. A vertical merge makes a pass per column, and on a Compact part every column lives in
-the same object, so each pass re-reads the whole part — cheap at a 10 MiB part, ruinous at a
-gibibyte. Reading one column out of a 192 MiB Compact part of `openintel_fdns` (104 columns) pulled
-373 MiB from R2 to deliver 2.68 MiB. With the merge pool full of these the writer took 1,441 MB/s off
-R2 to feed merges consuming 79 MB/s — the machine's whole 12.4 Gbit/s link, 93% of it wasted, while
-the CPU sat 84% idle and each merge advanced 0.007 MB/s. The writer therefore sets
-`allow_vertical_merges_from_compact_to_wide_parts: 0`, which sends those merges down the horizontal
-path: one read of each input part, one buffer per part rather than one per column per part. A single
-horizontal merge outperformed all 56 vertical ones put together, 4.59 MB/s against 0.42. Because the
-old gibibyte-sized Compact parts are kept, this has to stay set for as long as they exist.
-
-**Why parts under a gibibyte are packed.** Since 2026-12-02 the writer stores every part smaller than
-1 GiB uncompressed as a single object (`min_bytes_for_full_part_storage = 1073741824`), with the
-usual layout inside: Compact below 10 MiB, Wide above. Packing is not Compact under another name. A
-reader still fetches a column as byte ranges of the object - one column of 16 M PyPI downloads
-was 792 KiB in 16 requests, packed or not, against 11.9 MiB for the same part Compact - while the
-writer pays about three requests a part instead of one per column stream: 12 S3 writes to insert
-four parts instead of 222. That matters because every request on the writer waits in one shared
-upload pool, and inserts spend their time in that queue rather than in CPU. Parts above a gibibyte,
-which merges produce, stay Full; a packed part is buffered whole until it is finished, so the
-threshold also bounds that memory. ClickHouse 26.10 and 26.11 read packed parts. Existing tables were
-switched by `ALTER ... MODIFY SETTING`, not rewritten.
-
-**Why one disk per dataset.** A `plain_rewritable` disk builds its whole path map when it is created,
-with about two S3 requests per directory — one `ListObjects`, then one `GetObject` for the `prefix.path`
-whose body holds the logical name. A directory is every table and every part under the disk's prefix.
-With the collection on one disk that was 1,514 requests and 2.3 seconds before you could type anything,
-and it grew with every dataset added. Per dataset, attaching the database and querying one table is
-about 30 requests and 1.4 seconds, and it stays that way.
+**Why one disk per dataset.** A reader loads the path map of a whole disk when it first opens it. With a disk
+per dataset, querying one table loads the map of that dataset only, and the cost does not grow with the
+collection.
 
 If a long-running server attaches the same datasets over and over, `./attach.sh reader-config <dataset>...`
-prints a `config.d` file declaring them as *named* disks instead. That is worth doing for a dataset with
-many tables: an inline disk is built per table, so twenty-four tables of one dataset read that dataset's
-path map twenty-four times, while a named disk reads it once.
+prints a `config.d` file declaring them as *named* disks instead. To put a local cache in front of the whole
+collection, as play.clickhouse.com does, use [`infra/reader/attach-cached.sh`](infra/reader/attach-cached.sh).
 
 Attached tables are read-only and follow the writer: `refresh_parts_interval` makes the server pick up
 new parts without re-attaching. A refresh is a listing against the bucket, made by every reader that has
 the table attached, so the interval follows how often the data actually changes — a minute for the
 continuous streams, five for the hourly datasets, an hour for the daily ones, six for the weekly ones, a
-day for the monthly ones, and nothing at all for the static ones, which is the ClickHouse default.
-`lib/refresh-intervals.sh` derives all of that from the `# schedule:` headers and rewrites the table
-definitions; `--check` reports drift without writing.
+day for the monthly ones. Static tables are refreshed every twelve hours, because the writer goes on merging
+their parts even though the rows do not change. `lib/refresh-intervals.sh` derives all of that from the
+`# schedule:` headers and rewrites the table definitions; `--check` reports drift without writing.
 
 A reader is therefore always working from a part list the writer has already moved past, and a reader
 part-way through a long query is reading parts the writer may have just merged away. The writer sets
-`old_parts_lifetime` to 24 hours for that reason (`infra/writer/config.d/writer.yaml`), which covers the
-longest refresh interval; the default of eight minutes covers none of them, and a part vanishing under a
-reader is a query that fails rather than a query that is merely stale.
+`old_parts_lifetime` to 24 hours for that reason (`infra/writer/config.d/writer.yaml`), which covers every
+interval above; with the default of eight minutes, a part could vanish under a running query.
 
 Tables *added* to the collection after your server started are found by dropping the disk's metadata
 cache and re-attaching the database, which is cheap because that disk holds nothing but metadata. Two
@@ -143,7 +101,7 @@ generated, so look it up first.
 
 ```sql
 DETACH DATABASE datasets;
-SELECT name FROM system.disks WHERE type = 'ObjectStorage';  -- __tmp_internal_6740253206599577...
+SELECT name FROM system.disks WHERE path = 'db/';  -- __tmp_internal_6740253206599577...
 SYSTEM DROP DISK METADATA CACHE '__tmp_internal_6740253206599577...';
 ATTACH DATABASE datasets UUID '...' ENGINE = Atomic SETTINGS disk = disk(...), lazy_load_tables = true;
 ```
@@ -152,7 +110,6 @@ Restarting the server does the same thing with less ceremony.
 
 The same data can be attached by any number of readers at the same time; only the writer machine of
 this project writes to the bucket.
-
 
 ## Datasets
 
@@ -198,8 +155,10 @@ this project writes to the bucket.
 | [cia_readingroom](cia_readingroom/) | CIA reading room — a million declassified documents, catalogued and OCR'd | `cia_document_text`, `cia_documents` | cron `0 3 20 * *` |
 | [cifar](cifar/) | cifar — CIFAR-10 and CIFAR-100, 120,000 labelled tiny images, pixels included | `cifar10`, `cifar100` | static |
 | [cisco_umbrella](cisco_umbrella/) | Cisco Umbrella Popularity List — the top million queried domains, daily since 2017 | `cisco_umbrella` | cron `0 * * * *` |
+| [clickgems](clickgems/) | ClickGems — every download from RubyGems.org since 2017 | `clickgems_countries`, `clickgems_daily_downloads`, `clickgems_downloads`, `clickgems_downloads_by_version`, `clickgems_downloads_max_min`, `clickgems_downloads_per_day`, `clickgems_downloads_per_day_by_version`, `clickgems_downloads_per_day_by_version_by_country`, `clickgems_downloads_per_day_by_version_by_platform`, `clickgems_downloads_per_day_by_version_by_platform_by_country`, `clickgems_downloads_per_day_by_version_by_ruby`, `clickgems_downloads_per_day_by_version_by_ruby_by_country`, `clickgems_downloads_per_day_by_version_by_system`, `clickgems_downloads_per_day_by_version_by_system_by_country`, `clickgems_downloads_per_month`, `clickgems_downloads_replays`, `clickgems_downloads_total`, `clickgems_gem_downloads`, `clickgems_rubygems`, `clickgems_versions` | cron `20 5 * * *` |
 | [clickhouse_binary](clickhouse_binary/) | ClickHouse binaries — every byte of every release | `clickhouse_binary_bytes`, `clickhouse_binary_symbols`, `clickhouse_binary_versions` | cron `20 3 * * *` |
-| [clickhouse_git](clickhouse_git/) | ClickHouse git history — every commit, changed file and changed line in the repository | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes` | cron `0 1 * * *` |
+| [clickhouse_git](clickhouse_git/) | ClickHouse git history — every commit, changed file and changed line in the repository | `clickhouse_commits`, `clickhouse_file_changes`, `clickhouse_files`, `clickhouse_line_changes`, `clickhouse_pr_commits`, `clickhouse_pr_file_changes`, `clickhouse_pr_line_changes` | cron `0 1 * * *` |
+| [clickhouse_github](clickhouse_github/) | ClickHouse on GitHub — every issue, pull request, review, comment, edit and reaction, as events | `clickhouse_github_comments`, `clickhouse_github_crawls`, `clickhouse_github_events`, `clickhouse_github_issues`, `clickhouse_github_labels`, `clickhouse_github_milestones`, `clickhouse_github_reactions`, `clickhouse_github_releases`, `clickhouse_github_repos`, `clickhouse_github_review_threads`, `clickhouse_github_threads`, `clickhouse_github_users`, `clickhouse_github_webhooks` | continuous |
 | [clickpy](clickpy/) | ClickPy — every download from PyPI since 2016 | `clickpy_countries`, `clickpy_project_to_repo_name`, `clickpy_projects`, `clickpy_pypi`, `clickpy_pypi_downloads`, `clickpy_pypi_downloads_by_version`, `clickpy_pypi_downloads_max_min`, `clickpy_pypi_downloads_per_day`, `clickpy_pypi_downloads_per_day_by_version`, `clickpy_pypi_downloads_per_day_by_version_by_country`, `clickpy_pypi_downloads_per_day_by_version_by_file_type`, `clickpy_pypi_downloads_per_day_by_version_by_installer_by_type`, `clickpy_pypi_downloads_per_day_by_version_by_installer_by_type_by_country`, `clickpy_pypi_downloads_per_day_by_version_by_python`, `clickpy_pypi_downloads_per_day_by_version_by_python_by_country`, `clickpy_pypi_downloads_per_day_by_version_by_system`, `clickpy_pypi_downloads_per_day_by_version_by_system_by_country`, `clickpy_pypi_downloads_per_month` | cron `0 9 * * *` |
 | [clinvar](clinvar/) | ClinVar — human genetic variants and what clinical laboratories say they do | `clinvar_snapshots`, `clinvar_submissions`, `clinvar_variants` | cron `30 11 * * 2` |
 | [coco](coco/) | coco — Microsoft COCO 2017, every image and every annotation | `coco_annotations`, `coco_captions`, `coco_categories`, `coco_images`, `coco_licenses`, `coco_panoptic_masks`, `coco_panoptic_segments`, `coco_stuff` | static |
@@ -224,7 +183,7 @@ this project writes to the bucket.
 | [db1b](db1b/) | db1b — what Americans paid to fly, every quarter since 1993 | `db1b_coupons`, `db1b_markets`, `db1b_quarters`, `db1b_tickets` | cron `40 6 * * 2` |
 | [dbpedia](dbpedia/) | DBpedia with OpenAI embeddings — a million Wikipedia abstracts as 1536-dimension vectors | `dbpedia` | static |
 | [dbsnp](dbsnp/) | dbSNP — every catalogued human genetic variant and its rs number | `dbsnp_files`, `dbsnp_variants` | cron `0 5 1 * *` |
-| [debian](debian/) | Debian — every line of the source of an operating system | `debian_files`, `debian_lines`, `debian_packages`, `debian_release_files`, `debian_release_lines`, `debian_release_packages` | cron `40 1 * * 2` |
+| [debian](debian/) | Debian — every line of the source of an operating system | `debian_files`, `debian_lines`, `debian_packages`, `debian_release_files`, `debian_release_lines`, `debian_release_packages` | cron `40 1 1 * *` |
 | [debian_binary](debian_binary/) | Debian binaries — every file of every package, bytes included | `debian_binary_archive_members`, `debian_binary_elf`, `debian_binary_elf_dwarf_units`, `debian_binary_elf_dynamic`, `debian_binary_elf_notes`, `debian_binary_elf_sections`, `debian_binary_elf_segments`, `debian_binary_elf_symbols`, `debian_binary_files`, `debian_binary_packages`, `debian_binary_release_files`, `debian_binary_release_packages` | cron `40 1 * * 4` |
 | [dino10b](dino10b/) | DINO10B — ten billion image descriptors, and the right answers | `dino10b_files`, `dino10b_ground_truth`, `dino10b_queries`, `dino10b_train`, `dino10b_vectors` | static |
 | [discogs](discogs/) | Discogs — every pressing of every record, catalogued by the people who own them | `discogs_artists`, `discogs_labels`, `discogs_masters`, `discogs_releases`, `discogs_tracks` | cron `0 7 3 * *` |
@@ -270,7 +229,7 @@ this project writes to the bucket.
 | [geonames](geonames/) | GeoNames — 13.5 million named places on Earth | `geonames`, `geonames_admin_divisions`, `geonames_alternate_names`, `geonames_countries`, `geonames_feature_codes`, `geonames_hierarchy` | cron `50 4 * * 3` |
 | [georoc](georoc/) | georoc — GEOROC: the geochemistry of volcanic rocks, mantle xenoliths, minerals and melt inclusions, from the literature | `georoc_files`, `georoc_references`, `georoc_samples`, `georoc_values` | cron `20 6 12 * *` |
 | [github_api](github_api/) | GitHub repository and user metadata — REST API snapshots of the public graph | `github_repos`, `github_users` | cron `0 2 * * *` |
-| [github_events](github_events/) | GitHub events — an archive for the past, a collector for the present | `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
+| [github_events](github_events/) | GitHub events — an archive for the past, a collector for the present | `deleted_actors`, `deleted_repos`, `github_events`, `github_events_firehose`, `github_events_hours` | continuous |
 | [github_files](github_files/) | GitHub files — 10.9 billion files from repository archives, binary included | `github_files` | static |
 | [github_repositories](github_repositories/) | GitHub repository archives — the source trees themselves | `github_repositories`, `github_repository_files` | cron `0 3 1 * *` |
 | [glam](glam/) | GLAM — aggregated Firefox telemetry | `glam_metrics`, `glam_requests` | cron `40 7 * * *` |
@@ -382,7 +341,7 @@ this project writes to the bucket.
 | [opensanctions](opensanctions/) | opensanctions — sanctions, politically exposed persons and watchlists, merged | `opensanctions_builds`, `opensanctions_datasets`, `opensanctions_entities`, `opensanctions_statements` | cron `0 4 * * *` |
 | [opsd](opsd/) | Open Power System Data — European electricity, hourly | `opsd`, `opsd_columns` | cron `40 4 * * 3` |
 | [oqmd](oqmd/) | OQMD — the Open Quantum Materials Database, loaded from its MySQL dump without MySQL | `oqmd`, `oqmd_atoms`, `oqmd_calculations`, `oqmd_compositions`, `oqmd_elements`, `oqmd_entries`, `oqmd_entries_meta_data`, `oqmd_expt_formation_energies`, `oqmd_formation_energies`, `oqmd_hubbards`, `oqmd_journals`, `oqmd_loads`, `oqmd_meta_data`, `oqmd_prototypes`, `oqmd_publications`, `oqmd_reference_energies`, `oqmd_spacegroups`, `oqmd_structures` | cron `0 6 5 * *` |
-| [osm](osm/) | OpenStreetMap nodes — all 10.7 billion of them, with tags, authors and timestamps | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100`, `osm_replication` | cron `30 3 * * *` |
+| [osm](osm/) | OpenStreetMap — 11 billion nodes, 1.2 billion ways, 16 million relations, and the road graph | `osm_nodes`, `osm_nodes_history`, `osm_nodes_sample10`, `osm_nodes_sample100`, `osm_relations`, `osm_replication`, `osm_road_edges`, `osm_ways` | cron `30 3 * * *` |
 | [overture](overture/) | Overture Maps buildings — the centroid of every building footprint on Earth | `overture_buildings`, `overture_buildings_sample10` | cron `0 9 * * 4` |
 | [pan_ukb](pan_ukb/) | Pan-UK Biobank — GWAS of 7,221 traits across six ancestry groups | `pan_ukb_files`, `pan_ukb_phenotypes`, `pan_ukb_sumstats` | static |
 | [pathogen_detection](pathogen_detection/) | NCBI Pathogen Detection — 3 million sequenced pathogen isolates and their resistance genes | `pathogen_clusters`, `pathogen_isolates`, `pathogen_snapshots` | cron `0 14 * * 1,4` |
@@ -476,102 +435,119 @@ this project writes to the bucket.
 | [zcta](zcta/) | ZIP Code Tabulation Areas — the Census Bureau's map of American ZIP Codes | `zcta`, `zcta_files` | cron `0 6 7 * *` |
 
 The `datasets.monitoring` table records the result of every dataset's quality monitor (`lib/monitor-all.sh --record`),
-so freshness and health can be checked from any attached server.
+so freshness and health can be checked from any attached server. `datasets.table_stats` records, every hour, when
+each table last received rows, and its size.
 
 ## Full-text search
 
-The columns that hold real text carry a ClickHouse **text index**, so finding the rows that
-contain a word does not have to read the column. On `arxiv_text.source` - 149 GiB compressed,
-759 GiB of LaTeX - a word search goes from reading every granule to reading none.
+Most columns that hold real text carry a ClickHouse **text index**, so finding the rows that contain a word
+does not have to read the column. On `arxiv_text.source` - 151 GiB compressed, 766 GiB of LaTeX - only the
+granules that contain the word are read.
 
-Searching is case-insensitive and the column is left exactly as it is. The index declares a
-`preprocessor`, which is applied to each token as it is stored **and** to the search term at
-query time, so the folding happens inside the index:
+The column is left exactly as it is, and searching is case-insensitive: the index declares a `preprocessor`
+that folds the case of each token as it is stored, and of the search string at query time.
 
 ```sql
 SELECT id, title FROM arxiv_text WHERE hasToken(source, 'ClickHouse');
 ```
 
-finds `clickhouse`, `ClickHouse` and `CLICKHOUSE` alike, and reads no granules that cannot
-contain the word.
+finds `clickhouse`, `ClickHouse` and `CLICKHOUSE` alike.
 
 **Which functions use the index**
 
-Three functions read the index, and nothing else does. Measured with `EXPLAIN indexes = 1`
-against ClickHouse 26.11.1, not taken from the documentation:
+Checked with `EXPLAIN indexes = 1` on ClickHouse 26.11 and 27.1:
 
 | Written as | Uses the index | Finds |
 |---|---|---|
 | `hasToken(col, 'word')` | yes | that whole word, in any case |
-| `hasAllTokens(col, ['a', 'b'])` | yes | rows containing every word |
-| `hasAnyTokens(col, ['a', 'b'])` | yes | rows containing any of them |
+| `hasAllTokens(col, 'a b')` | yes | rows containing every word, in any case |
+| `hasAnyTokens(col, 'a b')` | yes | rows containing any of them, in any case |
+| `hasPhrase(col, 'a b')` | yes | the words next to each other, in that order, in any case |
+| `col LIKE '% Word %'`, `startsWith(col, 'Word ')` | yes | the exact string, case-sensitive |
 | `col LIKE '%Fragment%'` | no | reads the column whole |
 | `col ILIKE '%fragment%'` | no | reads the column whole |
-| `position(col, 'Fragment') > 0` | no | reads the column whole |
-| `match(col, 'regex')`, `multiSearchAny(...)` | no | reads the column whole |
+| `position(col, 'Fragment') > 0`, `multiSearchAny(...)` | no | reads the column whole |
 
-So a substring search is still a scan. An index of whole tokens cannot answer a question about
-part of one — `%ouse%` could be inside any token at all, and there is no way to know which
-without looking. Searching for a **phrase** is a question the index can help with, though not
-answer: narrow to the rows holding every word and then recheck that they are adjacent.
+`hasAllTokens` and `hasAnyTokens` also accept an array, but its elements are matched as they are, without
+folding: `hasAllTokens(col, ['clickhouse'])` works, and `['ClickHouse']` finds nothing.
+
+A substring search is still a scan, because an index of whole tokens cannot answer a question about part of
+one: `%ouse%` could be inside any token at all. `LIKE` uses the index only when the pattern contains a complete
+word, with a separator on both sides. For a phrase, use `hasPhrase`:
 
 ```sql
-SELECT count() FROM govinfo_bill_text
-WHERE hasAllTokens(text, ['artificial', 'intelligence'])      -- the index does this
-  AND position(lower(text), 'artificial intelligence') > 0;   -- this only runs on what is left
+SELECT count() FROM govinfo_bill_text WHERE hasPhrase(text, 'artificial intelligence');
 ```
 
 `hasToken` matches a whole word, so it finds `awful` and not `awfully`; that is usually what was
-meant, but it is a different question from the substring search it replaces. The index can never
-change an answer, only the work needed to reach one.
+meant, but it is a different question from the substring search it replaces.
 
-And it only saves work where it can skip granules — which means in a `WHERE`. A query that
-counts several phrases at once, like `govinfo/queries/07`, has no `WHERE` narrowing it to any of
-them and has to read every row whatever is written inside the `countIf`; putting `hasAllTokens`
-there adds work rather than removing it. That query is deliberately left as a scan.
+The index saves work only where it can skip granules, which means in a `WHERE`. A query that
+counts several phrases at once with `countIf`, like `govinfo/queries/07`, has to read every row anyway.
 
 **What the tokenizer does.** It splits on anything that is not a letter or a digit, and it is
 UTF-8 aware, so `Zürich` and `Привет` are single tokens and are folded by `lowerUTF8`. Chinese
 and Japanese are the exception: with no spaces to split on, a run of characters becomes one
 token, and word search in those scripts would need an `ngrams` tokenizer instead.
 
-What the index costs depends on how varied the text is, not just on how much of it there is:
-`cve.record` is repetitive JSON and its index is 2.1% of the column, while `arxiv_papers.abstract`
-is dense prose and takes 15% and `textusenet_articles.body` — thirty years of typos, quoted
-replies and signatures — takes 13.6%, which is 301 GiB on its own.
+The index costs more on varied text: it is 6% of the compressed size of `arxiv_text.source`, 22% of
+`fineweb.text`, and 28% of `textusenet_articles.body`, which is 186 GiB.
 
-One text column has no index: `openintel_rir_whois.descr`. A text index addresses rows with 32
+`openintel_rir_whois.descr` has no index. A text index addresses rows with 32
 bits, so ClickHouse will not build one on a part of more than 4,294,967,295 rows, and that table
 holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `ILIKE`.
 
 **Where they are**
 
+<!-- generated by lib/list-datasets.sh text-indexes -->
 | Dataset | Indexed columns |
 |---|---|
 | [amazon_reviews](amazon_reviews/) | `amazon_reviews`: `review_body`, `product_title`, `review_headline` |
 | [arxiv](arxiv/) | `arxiv_papers`: `abstract`<br>`arxiv_text`: `source` |
+| [bls](bls/) | `bls_series`: `title` |
 | [chronicling_america](chronicling_america/) | `chronicling_america_pages`: `text` |
+| [cia_readingroom](cia_readingroom/) | `cia_document_text`: `text` |
 | [commons](commons/) | `commons_captions`: `caption`<br>`commons_pages`: `title`<br>`commons_usage`: `title` |
+| [companies](companies/) | `companies`: `name` |
 | [courtlistener](courtlistener/) | `courtlistener_clusters`: `headmatter`, `summary`<br>`courtlistener_dockets`: `case_name`<br>`courtlistener_opinions`: `text` |
+| [cpp](cpp/) | `cpp`: `content` |
 | [crossref](crossref/) | `crossref_references`: `article_title`<br>`crossref_works`: `abstract`, `title` |
 | [cve](cve/) | `cve`: `record` |
-| [discogs](discogs/) | `discogs_releases`: `notes`<br>`discogs_tracks`: `title` |
+| [datacomp](datacomp/) | `datacomp`: `text` |
+| [dbpedia](dbpedia/) | `dbpedia`: `text` |
+| [discogs](discogs/) | `discogs_artists`: `name`<br>`discogs_releases`: `notes`<br>`discogs_tracks`: `title` |
+| [enron](enron/) | `enron_emails`: `body` |
+| [epstein_files](epstein_files/) | `epstein_files`: `text`<br>`epstein_files_house_oversight`: `text` |
+| [faostat](faostat/) | `faostat_observations`: `note` |
+| [fineweb](fineweb/) | `fineweb`: `text` |
 | [fourchan_pol](fourchan_pol/) | `fourchan_pol_entities`: `text` |
 | [fourplebs](fourplebs/) | `fourplebs_posts`: `comment` |
+| [geonames](geonames/) | `geonames`: `name` |
 | [github_events](github_events/) | `github_events`: `body`, `title` |
-| [govinfo](govinfo/) | `govinfo_fr_documents`: `text` |
+| [github_files](github_files/) | `github_files`: `content` |
+| [govinfo](govinfo/) | `govinfo_bill_summaries`: `text`<br>`govinfo_bill_text`: `text`<br>`govinfo_fr_documents`: `text`<br>`govinfo_statutes`: `text` |
 | [gutenberg](gutenberg/) | `gutenberg_books`: `text` |
-| [hackernews](hackernews/) | `hackernews`: `text` |
+| [hackernews](hackernews/) | `hackernews`: `text`, `title` |
 | [hansard](hansard/) | `hansard_speeches`: `text` |
+| [ip2asn](ip2asn/) | `ip2asn_ranges`: `description` |
+| [lichess](lichess/) | `lichess_games`: `white`, `black` |
+| [minicrawl](minicrawl/) | `minicrawl`: `text`, `converted_content` |
+| [musicbrainz](musicbrainz/) | `musicbrainz_artist`: `name`<br>`musicbrainz_recording`: `name`<br>`musicbrainz_release`: `name`<br>`musicbrainz_release_group`: `name`<br>`musicbrainz_track`: `name` |
 | [nara](nara/) | `nara_descriptions`: `scope_and_content`, `title` |
-| [omdb](omdb/) | `omdb_tracks`: `title` |
+| [ncbi_genomes](ncbi_genomes/) | `ncbi_taxonomy`: `name` |
+| [omdb](omdb/) | `omdb_albums`: `title`<br>`omdb_tracks`: `title` |
 | [openalex](openalex/) | `openalex_abstracts`: `inverted_index`<br>`openalex_authors`: `display_name`<br>`openalex_works`: `title` |
-| [openintel](openintel/) | `openintel_rir_whois`: `descr` |
-| [pubchem](pubchem/) | `pubchem_compounds`: `title`<br>`pubchem_synonyms`: `synonym` |
-| [pubmed](pubmed/) | `pubmed`: `abstract`, `title` |
+| [overture](overture/) | `overture_buildings`: `name` |
+| [pubchem](pubchem/) | `pubchem_assays`: `name`<br>`pubchem_compounds`: `title`<br>`pubchem_synonyms`: `synonym` |
+| [pubmed](pubmed/) | `pubmed`: `abstract`, `title`, `vernacular_title` |
+| [relaion_5b](relaion_5b/) | `relaion_5b`: `caption` |
+| [repology](repology/) | `repology_packages`: `summary` |
+| [reversedns](reversedns/) | `reversedns`: `domain` |
 | [ripe_atlas](ripe_atlas/) | `atlas_measurements`: `description` |
 | [stackoverflow](stackoverflow/) | `stackoverflow_comments`: `Text`<br>`stackoverflow_posthistory`: `Text`<br>`stackoverflow_posts`: `Body` |
+| [textbench](textbench/) | `textbench`: `Body` |
 | [textusenet](textusenet/) | `textusenet_articles`: `body`, `subject` |
+| [tinystories](tinystories/) | `tinystories`: `story`, `summary`<br>`tinystories_v2`: `story` |
 | [usenet](usenet/) | `usenet_articles`: `body` |
 | [wikidata](wikidata/) | `wikidata_entities`: `label`, `description` |
 | [wikipedia](wikipedia/) | `wikipedia`: `text`, `comment`, `title` |
@@ -605,19 +581,26 @@ lib/                       shared shell library and tooling
   record-stats.sh          records when every table last received rows, and its size, into datasets.table_stats
   record-stars.sh          copies the website's star counts from the private Cloud service into datasets.dataset_stars
   verify.sh                attaches a dataset anonymously in a throwaway clickhouse-local and runs its queries
+  check-queries.sh         checks that every example query still resolves against the live schema
+  list-datasets.sh         prints the generated tables of this README
+  bulk-delete.py           deletes a bucket prefix through the bulk API
   table-uuid.sh            deterministic UUID for a table name
   writer-disks.sh          generates the writer's config.d: one writable disk per dataset
   publish.sh               writes the reader-facing database metadata into the bucket
   refresh-intervals.sh     sets each table's refresh_parts_interval from its dataset's update cadence
-docs/                      notes worth keeping: plain-rewritable-commit-lock.md on why writes to one disk
-                           serialise, adaptive-timeouts-tunable.md on the 200 ms first-attempt budget
-infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database)
-infra/reader/              attach-database.sql: the statement a third-party reader runs
-infra/aws/                 IAM policy and cloud-init for the machine
+docs/                      notes worth keeping: problems found in ClickHouse and their status, measurements, and
+                           surveys of datasets that could be added
+infra/writer/              installation of the single writer ClickHouse server (config.d/users.d YAML, database),
+                           and the monitoring, table_stats and dataset_stars tables
+infra/reader/              attach-database.sql: the statement a third-party reader runs; attach-cached.sh and
+                           prewarm.sh for a shared server; run.sh and watchdog.sh for the server behind the website
+infra/aws/                 IAM policies and cloud-init for the machine
+site/                      the website, served by ClickHouse itself (see site/README.md)
 <dataset>/
   README.md                what the data is, where it comes from, license, update cadence, table sizes
   <table>.sql              one ATTACH TABLE statement per table (with UUID, disk and refresh settings)
   queries/NN_name.sql      commented example queries
+  images/                  pictures the README shows (optional)
   populate/run.sh          initial load (idempotent / resumable)
   update/run.sh            keeps the data current (cron or daemon); absent for static datasets
   monitor/run.sh           quality checks: non-zero exit and a message when the data is stale or wrong
@@ -658,41 +641,28 @@ Exactly one ClickHouse server, the writer, holds the collection in read-write mo
 only one disk, and the writer's is credentialed and writable while a reader's must be anonymous and
 read-only, so the two renderings cannot be the same file. `lib/publish.sh` writes the reader's one — the
 same tables with inline public disks — into the bucket prefix `db/`, from a throwaway `clickhouse-local`
-that has that prefix writable. It rebuilds that metadata from scratch each time, so what readers attach
-always matches this repository, and it never touches any table's data.
+that has that prefix writable. By default it rebuilds that metadata from scratch, so what readers attach
+always matches this repository, and it never touches any table's data. (`--incremental` writes only the
+definitions that changed.) Run it without dataset names: naming some publishes a database of only those.
 
-All populate/update scripts insert through the writer;
-`plain_rewritable` disks support inserts, merges, moving parts between tables and renames but not mutations or
-replication, so tables are updated by appending, or through a staging table: a chunk (a month of files, a day of
-traces) is loaded into a staging table and moved into the target atomically (`append_from_staging` in
-`lib/common.sh`), or the whole table is rebuilt in staging and swapped in (`replace_from_staging`). Tables that
-must be reloaded in place (e.g. the current year of a weather dataset) are ReplacingMergeTree. No table has a
-partition key. Schema changes require recreating the table (its UUID is fixed in this repository, so readers keep
-working) — and because the UUID is fixed, `DROP TABLE` must be `DROP TABLE ... SYNC`: an Atomic database
-holds a dropped table's UUID for `database_atomic_delay_before_drop_table_sec` (eight minutes by
-default), and recreating it before then fails with "Mapping for table with UUID=... already exists".
+All populate/update scripts insert through the writer. Tables are updated by appending, or through a staging
+table: a chunk (a month of files, a day of traces) is loaded into a staging table and moved into the target
+(`append_from_staging` in `lib/common.sh`), or the whole table is rebuilt in staging and swapped in
+(`replace_from_staging`). Tables where rows are superseded (e.g. the current year of a weather dataset) are
+ReplacingMergeTree. Mutations work, but they rewrite whole parts, so they are for corrections and not for
+regular updates. Tables have no partition key.
 
-Moving or replacing a partition is not a rename here: on `plain_rewritable` the object key encodes the
-directory, so both `MOVE PARTITION` and `REPLACE PARTITION` copy every file of every part, one CopyObject
-at a time. The cost is therefore (number of parts x files per part) and hardly depends on how much data
-there is: 22 M rows of a 22-column table in 21 parts took 11 minutes to swap, the same data in a single
-part takes well under one. Raw throughput is not the limit - the same bucket takes 300 MB in under two
-seconds from this machine.
+Schema changes that need the table recreated keep its UUID, which is fixed in this repository, so readers keep
+working. Because of that, `DROP TABLE` must be `DROP TABLE ... SYNC`: an Atomic database holds a dropped table's
+UUID for `database_atomic_delay_before_drop_table_sec` (eight minutes by default), and recreating it before then
+fails with "Mapping for table with UUID=... already exists".
 
-It is worse than slow, it is exclusive: the metadata layer of the disk takes one lock per server, and a
-swap holds it for its whole duration, so while it runs every merge on every other table waits to commit
-(visible as a merge stuck at `progress = 1` in `system.merges`). Keep the number of parts in a swap small.
-`append_from_staging` and `replace_from_staging` therefore call `compact_staging` first, which merges the
-staging table into a single part, and `replace_from_staging` moves rather than copies a partition the
-target does not have yet. A loader that produces many small parts pays for it, and so does everything
-else running at the time.
-
-The same lock bounds deletion. Every file removal is one metadata transaction, so removals are neither
-batched nor parallel: the writer sustains roughly five to ten object deletions per second, while the same
-bucket deletes a hundred objects in 1.3 seconds through one `DeleteObjects` call. Merging away 50 parts of
-a large table therefore leaves an hour of background cleanup behind it, during which everything else on
-the writer is slow. **The currency of this disk is object operations, not bytes**: a load is fast when it
-produces few, large parts, and slow when it produces many small ones, whatever its size.
+Moving or replacing a partition usually copies no data, since the writer's disks have hard links enabled, but it makes a
+request per file of every part, one after another. The cost is therefore (number of parts x files per part), not
+bytes: swapping in the 161 parts of `h01_objects` took 9,582 requests and 55 minutes, and sent 7 MB.
+`append_from_staging` and `replace_from_staging` call `compact_staging` first, which merges the staging table when
+it has more than 32 parts. In general, a load is fast when it produces few, large parts, and slow when it produces
+many small ones, whatever its size.
 
 The shared machine is an EC2 instance managed by `lib/ec2.sh`: created from the Ubuntu AMI with the IAM role,
 security group and cloud-init in `infra/aws/`, resized when a script needs more, reached through AWS Systems
@@ -711,7 +681,9 @@ small parts and adds a 120-second wait timeout.
 
 ## Credentials
 
-Most datasets need none. Two — `crux` and `rum_archive` — read Google BigQuery, and
+Most datasets need none. The keys that some sources require or that raise their limits (GitHub, NASA Earthdata,
+the Senate's lobbying API, USPTO) are described in [`config.env.example`](config.env.example). Two datasets,
+`crux` and `rum_archive`, read Google BigQuery, and
 [docs/bigquery-credentials.md](docs/bigquery-credentials.md) has the gcloud commands that produce
 the credentials and the variables to set in `config.env`:
 
@@ -723,8 +695,8 @@ the credentials and the variables to set in `config.env`:
 | `GCS_HMAC_ACCESS_KEY_ID`, `GCS_HMAC_SECRET` | HMAC for the S3-compatible GCS endpoint |
 
 `lib/bigquery-credentials.sh` installs them; `--check` verifies each step and names the command
-that fixes whatever failed. A service account, not an interactive login: `gcloud auth login`'s
-token expired inside 24 hours here and stalled the CrUX backfill every day.
+that fixes whatever failed. Use a service account, not an interactive login: the token
+of `gcloud auth login` expires within a day.
 
 The one role that is easy to miss is `roles/bigquery.user`. Reading a public table's *data* needs
 no role, but an extract is a **job**, and jobs are created in your project.
@@ -738,26 +710,22 @@ no role, but an extract is a **job**, and jobs are created in your project.
 2. Only MergeTree-family tables (and plain views) belong in the shared database: materialized views,
    dictionaries, queues and refreshable views would run on every reader.
 3. Mirror original files to `raw/<dataset>/` when the source is not durable.
-4. Do not partition. Every partition is a separate set of objects to create, merge and delete, and
-   this disk sustains five to ten object operations a second (see
-   [docs/plain-rewritable-commit-lock.md](docs/plain-rewritable-commit-lock.md)); parts never merge
-   across a partition boundary either, so partitioning a big table multiplies its object count for
-   years. A partition per tour-year for half a million tennis matches took longer to drop than to
-   load, and a partition per measurement-month left openintel_fdns with 30,000 parts for the first
-   1% of its data. The sort key is what makes queries fast; put the column you would have
-   partitioned on at the front of it. If a loader needs to undo a half-finished insert, `drop_parts_of`
-   removes that insert's parts by name. It loses that race when the insert is long: over the half
-   hour a month of CrUX takes, the parts it committed first have already been merged into parts no
-   query id owns, and nine and a half million rows of four months nobody asked for are what that
-   looks like. A unit of work that runs for more than a few minutes belongs in a staging table of
-   its own, where failure is undone by dropping it and only a complete unit is moved into the table
-   readers see (`create_staging` and `append_from_staging`).
-5. Run `lib/run.sh <dataset> populate` and `monitor`, then update the table in this README with `lib/list-datasets.sh`.
+4. Do not partition. Parts never merge across a partition boundary, so partitioning a big table multiplies
+   its parts and objects for years: a partition per month left `openintel_fdns` with 30,000 parts for the
+   first 1% of its data. The sort key is what makes queries fast; put the column you would have partitioned
+   on at the front of it.
+5. If a loader needs to undo a half-finished insert, `drop_parts_of` removes that insert's parts by name. That
+   fails for an insert of more than a few minutes, because the parts it committed first have already been merged
+   with others. Load such a unit into a staging table of its own, where failure is undone by dropping it, and
+   move only a complete unit into the table readers see (`create_staging` and `append_from_staging`).
+6. Run `lib/run.sh <dataset> populate` and `monitor`, then update the tables in this README with
+   `lib/list-datasets.sh`, and publish with `lib/publish.sh`.
+7. Add the dataset to `site/tags.tsv`, which the website needs to list it. If it has an update script, add it to
+   `DATASETS_CRON_DATASETS` in the machine's `config.env` and run `lib/cron.sh install`, but only once it is
+   populated: an update of an empty dataset starts a backfill.
 
-Throwing a dataset away costs more than loading it. ClickHouse deletes objects one at a time while
-holding the disk's metadata lock, so a `DROP TABLE` of any size blocks everything else on that disk
-for hours - [lib/bulk-delete.py](lib/bulk-delete.py) does the same deletion through the bucket's
-bulk API at about 2,200 objects a second instead of two.
+To throw a whole dataset away, [lib/bulk-delete.py](lib/bulk-delete.py) deletes its prefix through the bucket's
+bulk API, at about 2,200 objects a second.
 
 ## License
 
