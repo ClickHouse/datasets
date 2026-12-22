@@ -1,5 +1,5 @@
 -- H01: the synapses detected in a cubic millimeter fragment of human temporal cortex (c3 segmentation).
--- Positions are voxels of 4 x 4 x 33 nm.
+-- Positions are voxels of 8 x 8 x 33 nm.
 ATTACH TABLE datasets.h01_synapses UUID 'ea42fe62-67ba-5f29-9ea9-98face9ed397'
 (
     pre_segment_id UInt64 COMMENT 'c3 segment of the presynaptic side; 0 if none',

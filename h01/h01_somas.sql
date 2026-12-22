@@ -9,7 +9,7 @@ ATTACH TABLE datasets.h01_somas UUID '87dcc1a8-e993-505c-8399-b5546253bae7'
     c2_segment_id UInt64, c2_segment_id_manual UInt64,
     base_segment_id UInt64,
     proofread_segment_id UInt64 COMMENT 'Among the 104 proofread cells; 0 if not one of them',
-    x UInt32, y UInt32, z UInt32 COMMENT 'Voxels of 4 x 4 x 33 nm, as in h01_synapses'
+    x UInt32, y UInt32, z UInt32 COMMENT 'Voxels of 8 x 8 x 33 nm, as in h01_synapses'
 )
 ENGINE = MergeTree
 ORDER BY soma_id
