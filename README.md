@@ -2,31 +2,17 @@
 
 Public example datasets, shared and continuously updated in ClickHouse.
 
-Every dataset is one or a few MergeTree tables stored on Cloudflare R2 as a
-[`plain_rewritable`](https://clickhouse.com/docs/operations/storing-data) disk. Anyone can attach a
-single table, or the whole collection as a database, to their own ClickHouse server and query it in
-place: there is nothing to download or import, and the tables follow the source data as it is updated.
+Every dataset is one or a few MergeTree tables stored on Cloudflare R2. Anyone can attach a single table, or the whole collection as a database, to their own ClickHouse server and query it in place: there is nothing to download or import, and the tables follow the source data as it is updated.
 
-This repository holds, for each dataset, its description, the table definitions to attach, example
-queries, and the scripts that populate, update and monitor it. The scripts run on a fresh Ubuntu machine
-(they install what they need), either anywhere ("inline") or on a shared EC2 machine that is created on
-demand; some scripts may launch fleets of additional instances.
+This repository holds, for each dataset, its description, the table definitions to attach, example queries, and the scripts that populate, update, and monitor it.
 
-The datasets can also be browsed and queried without installing anything at
-[trillionrows.com](https://trillionrows.com/).
+The datasets can also be browsed and queried without installing anything at [trillionrows.com](https://trillionrows.com/).
 
 ## Attaching the data
 
-You need ClickHouse 26.11 or newer and nothing else — no credentials, no account, and no
-configuration file. The bucket is served at **https://data.clickhouse.com/public-datasets** as an
-anonymous S3 endpoint, and every statement below carries its storage inline.
+You need ClickHouse 26.11 or newer. It does not require any additional setup.
 
-Older versions are slower to attach: 26.11 reads each dataset's layout from one compact snapshot that the
-writer maintains ([docs/plain-rewritable-snapshots.md](docs/plain-rewritable-snapshots.md)), instead of
-listing the bucket and reading a marker per directory.
-
-**The whole collection as a database** ([`infra/reader/attach-database.sql`](infra/reader/attach-database.sql),
-which `./attach.sh database` prints):
+**The whole collection as a database** ([attach-database.sql](infra/reader/attach-database.sql):
 
 ```sql
 ATTACH DATABASE datasets UUID 'e053c139-f7b8-4c82-acb7-6b259c5b19e8' ENGINE = Atomic
@@ -39,65 +25,11 @@ SETTINGS disk = disk(type = 's3_plain_rewritable',
 SELECT count() FROM datasets.menus_menu_item_denorm;
 ```
 
-That disk holds only the database's metadata: one small object per table. Each table inside it carries its
-own disk, pointing at that dataset's own prefix, so `lazy_load_tables` means attaching the database opens
-nothing else: a dataset's storage is read when one of its tables is first queried, and never for the
-datasets you do not touch. Attaching all 1,800 tables takes about three seconds.
+That disk holds only the database's metadata: one small object per table. Each table inside it carries its own disk, pointing at that dataset's own prefix, so `lazy_load_tables` means attaching the database opens nothing else: a dataset's storage is read when one of its tables is first queried, and never for the datasets you do not touch. Attaching all 1,800 tables takes about three seconds.
 
-**A single table**, without attaching anything else, takes under a second.
-`./attach.sh table <dataset> [<table>]` prints it:
+To put a local cache in front of the whole collection, as play.clickhouse.com does, use [`infra/reader/attach-cached.sh`](infra/reader/attach-cached.sh).
 
-```sql
-ATTACH TABLE default.menus_menu UUID 'a4865f3b-c6b9-53e6-adbe-a0c4871cff1d' (...) ENGINE = MergeTree ORDER BY id
-SETTINGS disk = disk(type = 's3_plain_rewritable',
-                     endpoint = 'https://data.clickhouse.com/public-datasets/data/menus/',
-                     no_sign_request = true, readonly = true,
-                     use_adaptive_timeouts = false, request_timeout_ms = 10000),
-         refresh_parts_interval = 43200;
-```
-
-The raw source files that some datasets mirror are under the same bucket and can be downloaded directly,
-for example `https://data.clickhouse.com/public-datasets/raw/menus/2021_08_01_07_01_17_data.tgz`.
-
-**Why the disks turn off adaptive timeouts.** With `s3_use_adaptive_timeouts` on, which is the default, the
-first two attempts of every request get 200 ms for the first byte, and that number cannot be raised. The
-bucket is in eastern North America and its objects are not cached at the edge, so a reader on another
-continent would miss that budget most of the time and send every request up to three times. Hence
-`use_adaptive_timeouts = false`, with `request_timeout_ms = 10000` to bound a request that is stuck. The
-measurements are in [docs/adaptive-timeouts-tunable.md](docs/adaptive-timeouts-tunable.md).
-
-**How the parts are stored.** A part under 1 GiB uncompressed is packed into a single object, and a larger
-one has an object per column stream. Inside, the layout is the ClickHouse default: Compact below 10 MiB, Wide
-above. A reader fetches one column of a packed part as byte ranges, without downloading the rest, and the
-writer makes about three requests per part instead of one per column stream. The measurements behind this
-are in [`infra/writer/config.d/writer.yaml`](infra/writer/config.d/writer.yaml).
-
-**Why one disk per dataset.** A reader loads the path map of a whole disk when it first opens it. With a disk
-per dataset, querying one table loads the map of that dataset only, and the cost does not grow with the
-collection.
-
-If a long-running server attaches the same datasets over and over, `./attach.sh reader-config <dataset>...`
-prints a `config.d` file declaring them as *named* disks instead. To put a local cache in front of the whole
-collection, as play.clickhouse.com does, use [`infra/reader/attach-cached.sh`](infra/reader/attach-cached.sh).
-
-Attached tables are read-only and follow the writer: `refresh_parts_interval` makes the server pick up
-new parts without re-attaching. A refresh is a listing against the bucket, made by every reader that has
-the table attached, so the interval follows how often the data actually changes — a minute for the
-continuous streams, five for the hourly datasets, an hour for the daily ones, six for the weekly ones, a
-day for the monthly ones. Static tables are refreshed every twelve hours, because the writer goes on merging
-their parts even though the rows do not change. `lib/refresh-intervals.sh` derives all of that from the
-`# schedule:` headers and rewrites the table definitions; `--check` reports drift without writing.
-
-A reader is therefore always working from a part list the writer has already moved past, and a reader
-part-way through a long query is reading parts the writer may have just merged away. The writer sets
-`old_parts_lifetime` to 24 hours for that reason (`infra/writer/config.d/writer.yaml`), which covers every
-interval above; with the default of eight minutes, a part could vanish under a running query.
-
-Tables *added* to the collection after your server started are found by dropping the disk's metadata
-cache and re-attaching the database, which is cheap because that disk holds nothing but metadata. Two
-things to know: the cache survives `DETACH DATABASE`, so a `DETACH` and `ATTACH` on its own will not
-pick them up; and `SYSTEM DROP DISK METADATA CACHE` needs the disk named, which for an inline disk is
-generated, so look it up first.
+Tables *added* to the collection after your server started are found by dropping the disk's metadata cache and re-attaching the database, which is cheap because that disk holds nothing but metadata:
 
 ```sql
 DETACH DATABASE datasets;
@@ -108,91 +40,11 @@ ATTACH DATABASE datasets UUID '...' ENGINE = Atomic SETTINGS disk = disk(...), l
 
 Restarting the server does the same thing with less ceremony.
 
-The same data can be attached by any number of readers at the same time; only the writer machine of
-this project writes to the bucket.
+The same data can be attached by any number of readers at the same time; only the writer machine of this project writes to the bucket.
 
 ## Datasets
 
-Each dataset is a directory of this repository, with its own `README.md`. The list, with descriptions, sizes and
-the time of the last update, is at [trillionrows.com](https://trillionrows.com/).
-
-The `datasets.monitoring` table records the result of every dataset's quality monitor (`lib/monitor-all.sh --record`),
-so freshness and health can be checked from any attached server. `datasets.table_stats` records, every hour, when
-each table last received rows, and its size.
-
-## Full-text search
-
-Most columns that hold real text carry a ClickHouse **text index**, so finding the rows that contain a word
-does not have to read the column. On `arxiv_text.source` - 151 GiB compressed, 766 GiB of LaTeX - only the
-granules that contain the word are read.
-
-The column is left exactly as it is, and searching is case-insensitive: the index declares a `preprocessor`
-that folds the case of each token as it is stored, and of the search string at query time.
-
-```sql
-SELECT id, title FROM arxiv_text WHERE hasToken(source, 'ClickHouse');
-```
-
-finds `clickhouse`, `ClickHouse` and `CLICKHOUSE` alike.
-
-**Which functions use the index**
-
-Checked with `EXPLAIN indexes = 1` on ClickHouse 26.11 and 27.1:
-
-| Written as | Uses the index | Finds |
-|---|---|---|
-| `hasToken(col, 'word')` | yes | that whole word, in any case |
-| `hasAllTokens(col, 'a b')` | yes | rows containing every word, in any case |
-| `hasAnyTokens(col, 'a b')` | yes | rows containing any of them, in any case |
-| `hasPhrase(col, 'a b')` | yes | the words next to each other, in that order, in any case |
-| `col LIKE '% Word %'`, `startsWith(col, 'Word ')` | yes | the exact string, case-sensitive |
-| `col LIKE '%Fragment%'` | no | reads the column whole |
-| `col ILIKE '%fragment%'` | no | reads the column whole |
-| `position(col, 'Fragment') > 0`, `multiSearchAny(...)` | no | reads the column whole |
-
-`hasAllTokens` and `hasAnyTokens` also accept an array, but its elements are matched as they are, without
-folding: `hasAllTokens(col, ['clickhouse'])` works, and `['ClickHouse']` finds nothing.
-
-A substring search is still a scan, because an index of whole tokens cannot answer a question about part of
-one: `%ouse%` could be inside any token at all. `LIKE` uses the index only when the pattern contains a complete
-word, with a separator on both sides. For a phrase, use `hasPhrase`:
-
-```sql
-SELECT count() FROM govinfo_bill_text WHERE hasPhrase(text, 'artificial intelligence');
-```
-
-`hasToken` matches a whole word, so it finds `awful` and not `awfully`; that is usually what was
-meant, but it is a different question from the substring search it replaces.
-
-The index saves work only where it can skip granules, which means in a `WHERE`. A query that
-counts several phrases at once with `countIf`, like `govinfo/queries/07`, has to read every row anyway.
-
-**What the tokenizer does.** It splits on anything that is not a letter or a digit, and it is
-UTF-8 aware, so `Zürich` and `Привет` are single tokens and are folded by `lowerUTF8`. Chinese
-and Japanese are the exception: with no spaces to split on, a run of characters becomes one
-token, and word search in those scripts would need an `ngrams` tokenizer instead.
-
-The index costs more on varied text: it is 6% of the compressed size of `arxiv_text.source`, 22% of
-`fineweb.text`, and 28% of `textusenet_articles.body`, which is 186 GiB.
-
-`openintel_rir_whois.descr` has no index. A text index addresses rows with 32
-bits, so ClickHouse will not build one on a part of more than 4,294,967,295 rows, and that table
-holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `ILIKE`.
-
-## Layout of the bucket
-
-```
-BUCKET/
-  db/                      one plain_rewritable disk holding the published `datasets` database: the table
-                           definitions readers attach, and nothing else. Written by lib/publish.sh.
-  data/<dataset>/          one plain_rewritable disk per dataset, holding that dataset's tables. Object keys
-                           are opaque; ClickHouse keeps the path mapping under <prefix>/__meta/
-  data/monitoring/         the datasets.monitoring health table, and datasets.table_stats: when every table
-                           last received rows, and its size, snapshotted hourly; datasets.dataset_stars: the
-                           website's star counts, snapshotted daily
-  raw/<dataset>/...        original source files where they are worth keeping (gharchive hours, pageview dumps,
-                           TLC parquet, repository archives, ...), as plain files readable with s3()
-```
+Each dataset is a directory of this repository, with its own `README.md`. The list, with descriptions, sizes, and the time of the last update, is at [trillionrows.com](https://trillionrows.com/).
 
 ## Layout of the repository
 
