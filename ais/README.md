@@ -4,9 +4,9 @@ Every AIS position report two feeds have collected: 18,639,274,544 of them, one 
 received, plus 3.46 billion vessel-name broadcasts. Ships transmit their position, speed and
 heading continuously over VHF, and shore stations and satellites listen; this is what they heard.
 
-- **AISHub** (`data_source = 'aishub'`) — the global community feed, 2024-03 onwards. Terrestrial
+- **AISHub** — the global community feed, 15.5 billion reports from 2024-03-08 to 2026-11-15. Terrestrial
   receivers, so coverage is coastal, inland and near-shore rather than mid-ocean.
-- **NOAA MarineCadastre** (`data_source = 'marinecadastre'`) — the US coastal archive, 2024 only.
+- **NOAA MarineCadastre** — the US coastal archive, 3.1 billion reports, 2024 only.
 
 2024 is seen by both, which makes it the year where the same waters appear twice through
 different receivers.
@@ -34,9 +34,8 @@ ship rebroadcasts its name constantly and can rename, so there are billions of r
 
 ## Things that will catch you out
 
-`mmsi` is `Int64` in `ais_positions` and `UInt32` in `ais_vessel_names`. An MMSI is nine digits
-and should fit either, but the live feed carries malformed and out-of-range identifiers, and the
-positions table was widened upstream rather than dropping them. Joining the two needs a cast.
+The table doesn't say which feed a report came from, nor its AIS message type. The upstream table has both,
+and the import lost them.
 
 `heading = 511` means *not available*, not north-north-west: it is the AIS sentinel. `nav_status`
 is set by the crew rather than derived, so 15 (undefined) is common and "moored" is only as
