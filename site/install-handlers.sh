@@ -13,7 +13,7 @@
 # definer has them CHANGEABLE_IN_READONLY. See "Serving it from a shared server" in site/README.md.
 #
 # SITE_CANONICAL is the address the pages give as their own to search engines and in previews,
-# whichever name they were requested by; the default is https://datasets.select.
+# whichever name they were requested by; the default is https://trillionrows.com.
 #
 # The preview cards are drawn here (site/cards.py), which takes Pillow: apt install python3-pil.
 #
@@ -41,7 +41,7 @@ if os.environ.get('SITE_USER'):
     if os.environ.get('SITE_PASSWORD'):
         headers['X-ClickHouse-Key'] = os.environ['SITE_PASSWORD']
 
-site = os.environ.get('SITE_CANONICAL', 'https://datasets.select').rstrip('/')
+site = os.environ.get('SITE_CANONICAL', 'https://trillionrows.com').rstrip('/')
 if not re.fullmatch(r'https?://[A-Za-z0-9.:-]+', site):
     sys.exit('SITE_CANONICAL is not an address: ' + site)
 sql = sql.replace('__SITE__', site)

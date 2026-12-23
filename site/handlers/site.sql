@@ -41,7 +41,7 @@
 -- __STARS__ is the same again for datasets.dataset_stars (infra/writer/dataset_stars.sql): the
 -- latest daily snapshot of each dataset's star count, or an empty relation of the same shape.
 --
--- __SITE__ is the address the site calls its own, https://datasets.select unless SITE_CANONICAL
+-- __SITE__ is the address the site calls its own, https://trillionrows.com unless SITE_CANONICAL
 -- says otherwise. The same pages are served under several names, so every page names this one as
 -- canonical, whichever it was requested from, and search engines count them as one site.
 -- In the templates it is __URL__, which the queries replace with it.

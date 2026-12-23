@@ -134,7 +134,7 @@ file are checked before the handlers created with SQL, and only they can tell on
 ```yaml
 http_handlers:
     rule_datasets_main_page:
-        host: datasets.select, www.datasets.select
+        host: trillionrows.com, www.trillionrows.com
         url: '/'
         methods: GET, HEAD
         empty_query_string:
@@ -298,9 +298,9 @@ example answers without touching the data.
 
 ## Search engines and link previews
 
-The same pages are served under several names (datasets.select, everything.select, trillionrows.com,
+The same pages are served under several names (trillionrows.com, datasets.select, everything.select,
 play.clickhouse.com), so each names one address as its own: `<link rel="canonical">`, `og:url` and
-the sitemap all say `https://datasets.select`, whichever name was requested. `SITE_CANONICAL` in the
+the sitemap all say `https://trillionrows.com`, whichever name was requested. `SITE_CANONICAL` in the
 environment of `install-handlers.sh` changes it.
 
 | | |
