@@ -227,6 +227,9 @@ dataset_init() {
             # clickhouse_git/prs diffs pull requests every minute into tables of their own, from a
             # clone of its own, and must not wait out the daily git-import behind `write`.
             prs)         acquire_lock prs ;;
+            # oeis/bfiles crawls b-files at one request per ten seconds, for hours when there is a
+            # backlog, into tables the daily reload of the entries does not touch.
+            bfiles)      acquire_lock bfiles ;;
             *)           acquire_lock write ;;
         esac
     else

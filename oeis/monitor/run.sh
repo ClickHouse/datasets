@@ -97,9 +97,8 @@ assert_query "every sequence has a name" "
 assert_query "the A-numbers are dense and start at one" "
     SELECT min(a_number) = 1 AND max(a_number) > 390000 FROM \`$DB\`.oeis_sequences"
 # ----------------------------------------------------------------------------------------
-# The b-files. Crawled slowly rather than downloaded in bulk, so a partial crawl is a normal
-# state and these checks are written to hold at any point in it - except the last one, which
-# only fires once it has finished.
+# The b-files. Crawled one at a time from oeis.org until 2026-12-10 and kept in step since by
+# oeis/bfiles/run.sh, which runs between the daily reload of the entries and this.
 # ----------------------------------------------------------------------------------------
 if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/null || echo 0)" != 0 ]; then
     assert_query "the b-file ledger and table agree on how many terms there are" "
@@ -156,14 +155,21 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
         SELECT countIf(length(replaceAll(value_str, '-', '')) < 77) = 0
         FROM \`$DB\`.oeis_bfiles WHERE value IS NULL"
 
-    # Only once the crawl is complete: all 401 slices in, and the ten-thousandth prime where it
-    # should be. 104729 is a fact about arithmetic and cannot drift.
-    if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/null)" -ge 400 ]; then
-        assert_query "the crawl covers every slice the export lists" "
-            SELECT count() >= 400 FROM \`$DB\`.oeis_bfiles_loaded FINAL WHERE files > 0"
-        assert_query "the ten-thousandth prime is 104729" "
-            SELECT value_str = '104729' FROM \`$DB\`.oeis_bfiles WHERE a_number = 40 AND n = 10000"
-    fi
+    # The file ledger says which version of which b-file is in the table. Every file it claims has
+    # to be there and nothing else may be.
+    assert_query "the b-file ledger and table hold the same sequences and terms" "
+        SELECT count() = 0
+        FROM (SELECT a_number, terms FROM \`$DB\`.oeis_bfiles_files FINAL WHERE oid != '') AS l
+        FULL JOIN (SELECT a_number, count() AS terms FROM \`$DB\`.oeis_bfiles GROUP BY a_number) AS t
+            ON t.a_number = l.a_number
+        WHERE l.terms != t.terms"
+    assert_query "nearly every b-file OEIS has is loaded" "
+        SELECT count() >= 221000 FROM \`$DB\`.oeis_bfiles_files FINAL WHERE oid != ''"
+    # OEIS gains or changes about sixty b-files a day, so a quiet week is a refresh that stopped.
+    assert_fresh oeis_bfiles_files loaded_at "7 DAY"
+    # 104729 is a fact about arithmetic and cannot drift.
+    assert_query "the ten-thousandth prime is 104729" "
+        SELECT value_str = '104729' FROM \`$DB\`.oeis_bfiles WHERE a_number = 40 AND n = 10000"
 fi
 
 monitor_finish
