@@ -18,13 +18,15 @@
 # out of a 763 GB partition, $0.0008 at the Storage Read API's $1.10/TB. With
 # `bigquery_storage_read_api_filter_push_down = 0` the same query takes 53.87 s instead of 2.62.
 #
-# THE SESSION IS CREATED IN THE SERVICE ACCOUNT'S OWN PROJECT, because the key names it as
-# `project_id` and no `billing_project` is set. That account needs `roles/bigquery.readSessionUser`
-# there: reading a public table needs no role, but opening a read session does, and it is billed
-# to whoever opens it. Setting `billing_project` looks like the answer and is not - it is also
-# sent as `userProject` on the REST call that fetches the schema, which needs
-# `serviceusage.services.use`, so it trades one permission error for another.
-# See docs/task-bigquery-storage-read-api.md.
+# THE READ SESSION IS CREATED IN BQ_BILLING_PROJECT, which the named collection carries as
+# `billing_project`. Opening a session needs `roles/bigquery.readSessionUser` in whichever project
+# opens it - reading a public table needs no role, but a session is billed to its opener - and
+# with no `billing_project` ClickHouse opens it in the project the service-account key names,
+# clickhouse-public-datasets, which refuses setIamPolicy even to an owner, so the role cannot be
+# granted where it would be needed. Naming the billing project also sends it as `userProject` on
+# the REST call that fetches the schema, which is why `roles/serviceusage.serviceUsageConsumer`
+# was granted beside it on 2026-12-21. The collection key and the two roles only work as a set;
+# see lib/bigquery-credentials.sh and docs/task-bigquery-storage-read-api.md.
 
 DEPS_DEV_COLLECTION="${DEPS_DEV_COLLECTION:-deps_dev_bq}"
 DEPS_DEV_DATASET="${DEPS_DEV_DATASET:-deps_dev_v1}"
@@ -35,23 +37,50 @@ DEPS_DEV_THREADS="${DEPS_DEV_THREADS:-16}"
 # The ecosystems, which are also the shard key wherever the source is clustered by System.
 DEPS_DEV_SYSTEMS="${DEPS_DEV_SYSTEMS:-CARGO GO MAVEN NPM NUGET PYPI RUBYGEMS}"
 
+# Our six tables, smallest first - the order a load runs them in, and the list the snapshot pin
+# and the monitor both iterate.
+DEPS_DEV_TABLES="deps_dev_projects deps_dev_package_version_to_project deps_dev_package_version_hashes deps_dev_dependencies deps_dev_dependents deps_dev_dependency_graph_edges"
+
 deps_dev_table() { printf "bigquery(%s, dataset='%s', table='%s')" "$DEPS_DEV_COLLECTION" "$DEPS_DEV_DATASET" "$1"; }
 deps_dev_settings() { printf 'SETTINGS bigquery_use_storage_read_api = 1, max_threads = %s' "$DEPS_DEV_THREADS"; }
 
-# deps_dev_snapshot - the newest snapshot date.
+# deps_dev_snapshot - the snapshot this run loads, resolved once and then held.
 #
 # The stored value is a microsecond timestamp - 2026-11-30 21:00:59.457086 - which DISPLAYS as
 # 21:00:59 in the `bq` CLI. An equality built from the displayed value matches nothing, and the
 # Storage Read API reports that as an empty stream rather than an error, so every restriction
 # below is a half-open range over the day and the precision cannot bite.
+#
+# Pinned while a load is in flight, for the reason pin_snapshot gives, and with one extra of our
+# own: the six tables have to agree. A run that took the newest snapshot each time it asked would
+# load Projects at one week and the dependency graph at the next if a Monday fell in between, and
+# nothing downstream would be able to tell. So the pin is held while ANY of the six staging
+# tables is still standing, not per table.
+#
+# The first version of this cached the date in a file that nothing ever cleared, which is fine
+# for a one-shot populate and wrong for an update: every later run would have re-read the same
+# file and concluded there was nothing new, for ever.
 deps_dev_snapshot() {
-    local f="$WORK_DIR/snapshot" t
-    [ ! -s "$f" ] || { cat "$f"; return 0; }
-    t="$(ch_query "SELECT toDate(max(Time)) FROM $(deps_dev_table Snapshots)")" \
+    [ -z "${DEPS_DEV_SNAPSHOT:-}" ] || { printf '%s' "$DEPS_DEV_SNAPSHOT"; return 0; }
+    local latest staging=__none__ t
+    latest="$(ch_query "SELECT toDate(max(Time)) FROM $(deps_dev_table Snapshots)")" \
         || die "could not read the deps.dev snapshot list from BigQuery"
-    [ -n "$t" ] || die "the deps.dev snapshot list came back empty"
-    mkdir -p "$WORK_DIR"; printf '%s' "$t" > "$f"
-    cat "$f"
+    [ -n "$latest" ] || die "the deps.dev snapshot list came back empty"
+    for t in $DEPS_DEV_TABLES; do
+        if table_exists "${t}_staging"; then staging="${t}_staging"; break; fi
+    done
+    DEPS_DEV_SNAPSHOT="$(pin_snapshot "$WORK_DIR/snapshot" "$staging" "$latest")"
+    printf '%s' "$DEPS_DEV_SNAPSHOT"
+}
+
+# deps_dev_loaded_snapshot - the snapshot our tables hold, or empty if nothing is loaded.
+#
+# Read from the smallest table. Every table carries the same date in every row, so max() over the
+# 5.5 million rows of Projects answers for all six and costs nothing.
+deps_dev_loaded_snapshot() {
+    table_exists deps_dev_projects || return 0
+    [ "$(table_rows deps_dev_projects)" != 0 ] || return 0
+    ch_query "SELECT max(snapshot) FROM \`$DB\`.deps_dev_projects" || return 0
 }
 
 # deps_dev_day_restriction <date> [extra]   - the WHERE, in ClickHouse SQL; it is pushed down.
@@ -122,4 +151,52 @@ deps_dev_staging() {
     local t="$1" s="${1}_staging"
     table_exists "$s" || create_staging "$t" "$s" >/dev/null
     echo "$s"
+}
+
+# deps_dev_load_all - the six tables, smallest first.
+#
+# Shared by populate and update because they do the same thing: every table holds exactly one
+# snapshot and every load is a full replace, so "catch up with this week" and "load it the first
+# time" are the same six statements. Smallest first, so a schema or credential problem shows up
+# in seconds rather than after an hour of the dependency graph.
+deps_dev_load_all() {
+    deps_dev_load deps_dev_projects Projects "
+        toDate(SnapshotAt) AS snapshot, Type AS type, Name AS name,
+        ifNull(OpenIssuesCount, 0)::UInt32 AS open_issues_count,
+        ifNull(StarsCount, 0)::UInt32 AS stars_count,
+        ifNull(ForksCount, 0)::UInt32 AS forks_count,
+        Licenses AS licenses,
+        ifNull(Description, '') AS description,
+        ifNull(Homepage, '') AS homepage,
+        ifNull(OSSFuzz.LineCount, 0)::UInt64 AS ossfuzz_line_count,
+        ifNull(OSSFuzz.LineCoverCount, 0)::UInt64 AS ossfuzz_line_cover_count,
+        ifNull(toDate(OSSFuzz.Date), toDate('1970-01-01')) AS ossfuzz_date,
+        ifNull(OSSFuzz.ConfigURL, '') AS ossfuzz_config_url" none
+
+    deps_dev_load deps_dev_package_version_to_project PackageVersionToProject "
+        toDate(SnapshotAt) AS snapshot, System AS system, Name AS name, Version AS version,
+        ProjectType AS project_type, ProjectName AS project_name,
+        RelationProvenance AS relation_provenance, RelationType AS relation_type" system
+
+    deps_dev_load deps_dev_package_version_hashes PackageVersionHashes "
+        toDate(SnapshotAt) AS snapshot, hex(Hash) AS hash, HashType AS hash_type,
+        System AS system, Name AS name, Version AS version" none
+
+    deps_dev_load deps_dev_dependencies Dependencies "
+        toDate(SnapshotAt) AS snapshot, System AS system, Name AS name, Version AS version,
+        Dependency.System AS dep_system, Dependency.Name AS dep_name, Dependency.Version AS dep_version,
+        ifNull(MinimumDepth, 0)::UInt16 AS minimum_depth" system
+
+    deps_dev_load deps_dev_dependents Dependents "
+        toDate(SnapshotAt) AS snapshot, System AS system, Name AS name, Version AS version,
+        Dependent.System AS dependent_system, Dependent.Name AS dependent_name,
+        Dependent.Version AS dependent_version,
+        ifNull(MinimumDepth, 0)::UInt16 AS minimum_depth,
+        ifNull(DependentIsHighestReleaseWithResolution, false) AS dependent_is_highest_release_with_resolution" system
+
+    deps_dev_load deps_dev_dependency_graph_edges DependencyGraphEdges "
+        toDate(SnapshotAt) AS snapshot, System AS system, Name AS name, Version AS version,
+        Requirement AS requirement,
+        From.System AS from_system, From.Name AS from_name, From.Version AS from_version,
+        To.System AS to_system, To.Name AS to_name, To.Version AS to_version" system
 }

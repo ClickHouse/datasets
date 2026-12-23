@@ -64,6 +64,7 @@ dbpedia	science,vector
 dbsnp	science,biology
 debian	software,code
 debian_binary	software,code,security
+deps_dev	software,code
 dino10b	benchmark,images,science,vector
 discogs	music
 dvf	government,finance,geo
