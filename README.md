@@ -1,4 +1,4 @@
-# ClickHouse public datasets
+# Datasets for research and testing in ClickHouse
 
 Public example datasets, shared and continuously updated in ClickHouse.
 
