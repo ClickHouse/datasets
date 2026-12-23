@@ -1,5 +1,5 @@
 /* ClickHouse Play UI styling, extracted from vendor/play.html by site/extract-play.py.
- * DO NOT EDIT - re-run the extractor. Source: ClickHouse unknown (Apache-2.0).
+ * DO NOT EDIT - re-run the extractor. Source: ClickHouse 27.1.1.1760 (Apache-2.0).
  *
  * The components carry their own shadow DOM and take every colour from a custom property, so
  * reproducing Play's appearance is a matter of putting Play's variables in scope. They are

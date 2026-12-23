@@ -822,7 +822,9 @@ class Runner {
                      || Play.imageMimeFromBytes(bytes.subarray(0, 16));
         const ext = mime ? null : binaryExtension(format, bytes);
         if (mime) {
-          el.renderImage(new Blob([bytes], { type: mime }));
+          /* The bytes, not a Blob: the element builds the SVG of `FORMAT Chart` out of elements of
+             the page, which is what gives it the balloons and the legend that toggles series. */
+          el.renderImage(bytes, mime);
         } else if (ext) {
           const name = 'result.' + ext;
           downloadBody(bytes, name);
@@ -1542,6 +1544,8 @@ function initTheme() {
   if (btn) btn.addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
+    /* A chart has the dark colors in a style sheet of its own, which does not follow the page. */
+    for (const el of $$('query-result')) el.applyThemeToImage();
     try { localStorage.setItem('theme', next); } catch (e) {}
     sync();
   });
