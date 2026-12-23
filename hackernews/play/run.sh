@@ -145,10 +145,25 @@ import_item_changes() {
         SETTINGS max_threads = 16, max_insert_threads = 2" && append_from_staging hackernews_changes "$s"
 }
 
+# One INSERT per 1 GB of profiles, which is one part, so that a failed one can be repeated and none needs much memory. A single
+# INSERT made 1,397 parts, and merging them all at once took the server to its memory limit. `ranges` cut every 350 MB.
+profile_chunk() {
+    local try
+    for try in $(seq 30); do
+        ch_query "INSERT INTO \`$DB\`.hackernews_user_changes_play ($PROFILE) SELECT $PROFILE FROM $SCRATCH.profiles WHERE $1
+            SETTINGS max_threads = 2, max_insert_threads = 1, min_insert_block_size_rows = 0,
+                min_insert_block_size_bytes = 3000000000, max_memory_usage = 10000000000" && return 0
+        sleep 20
+    done
+    return 1
+}
+
 import_user_changes() {
     local s; s="$(create_staging hackernews_user_changes hackernews_user_changes_play)"
-    ch_query "INSERT INTO \`$DB\`.$s ($PROFILE) SELECT $PROFILE FROM $SCRATCH.profiles
-        SETTINGS max_threads = 8, max_insert_threads = 4" || return 1
+    awk 'NR % 3 == 0' "$WORK_DIR/profiles.b" > "$WORK_DIR/chunks.b"
+    export -f profile_chunk; export SCRATCH PROFILE LIB_DIR
+    ranges "(id, update_time)" "$WORK_DIR/chunks.b" \
+        | xargs -d '\n' -P 3 -I{} bash -c 'source "$LIB_DIR/common.sh"; load_config; profile_chunk "$1"' _ {} || return 1
     # What our own daemon saw before it began to write this table is whatever hackernews_users has not merged away.
     ch_query "INSERT INTO \`$DB\`.$s ($PROFILE) SELECT $PROFILE FROM \`$DB\`.hackernews_users
         WHERE (id, update_time) NOT IN (SELECT id, update_time FROM $SCRATCH.profiles)
