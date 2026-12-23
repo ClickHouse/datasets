@@ -13,7 +13,7 @@ queries, and the scripts that populate, update and monitor it. The scripts run o
 demand; some scripts may launch fleets of additional instances.
 
 The datasets can also be browsed and queried without installing anything at
-[datasets.select](https://datasets.select/datasets).
+[trillionrows.com](https://trillionrows.com/).
 
 ## Attaching the data
 
@@ -114,7 +114,7 @@ this project writes to the bucket.
 ## Datasets
 
 Each dataset is a directory of this repository, with its own `README.md`. The list, with descriptions, sizes and
-the time of the last update, is at [datasets.select](https://datasets.select/datasets).
+the time of the last update, is at [trillionrows.com](https://trillionrows.com/).
 
 The `datasets.monitoring` table records the result of every dataset's quality monitor (`lib/monitor-all.sh --record`),
 so freshness and health can be checked from any attached server. `datasets.table_stats` records, every hour, when
