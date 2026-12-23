@@ -44,9 +44,21 @@ assert_query "event ids are not duplicated within an hour beyond the known histo
         WHERE id > 0 GROUP BY file_time, id HAVING c > 1
         SETTINGS max_bytes_before_external_group_by = 3000000000,
                  optimize_aggregation_in_order = 1)"
-assert_query "source is only ever one of the three values the loaders write" "
+# Across hours too. An archive files an event by when it was collected and the collector by when
+# it was created, and until 2026-12-23 the archive's anti-join only looked at its own hour, so a
+# delayed event both had went in twice (removed by github_events/dedup). Read from the recent-ids
+# table, which holds every insert's ids for ten days and is ordered by id, rather than by grouping
+# days of github_events on R2. One id under two different hours is a cross-hour copy; the same
+# hour twice is the check above. Not zero: a collector restart can re-insert what is in the
+# 300-event window at that moment if those events are older than the three hours it seeds from.
+assert_query "event ids are not duplicated across hours in the last three days" "
+    SELECT count() <= 10000 FROM (
+        SELECT id FROM \`${GHE_WORK_DB:-github_events_work}\`.ids
+        WHERE file_time >= now() - INTERVAL 3 DAY
+        GROUP BY id HAVING uniqExact(file_time) > 1)"
+assert_query "source is only ever one of the four values the loaders write" "
     SELECT count() = 0 FROM \`$DB\`.github_events
-    WHERE file_time >= now() - INTERVAL 30 DAY AND source NOT IN ('gharchive', 'firehose', 'none')"
+    WHERE file_time >= now() - INTERVAL 30 DAY AND source NOT IN ('gharchive', 'opendigger', 'firehose', 'none')"
 
 # Deletion requests (see "Deletion requests" in lib.sh). Three checks, because each catches a
 # different way of failing: an entry merged but never synced into the table means the inserts are

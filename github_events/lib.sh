@@ -362,6 +362,54 @@ ghe_count() {
     clickhouse local --query "SELECT count() FROM file('$1', JSONEachRow, 'id Nullable(String)')" 2>/dev/null || echo 0
 }
 
+# The recent-ids table behind the archive's anti-join (see ghe_archive_insert).
+#
+# Writer-local, in its own database on the local disk: it is bookkeeping, not data, so it must
+# not be published, and a lookup in it must not be an R2 read. A materialized view fills it from
+# every insert into github_events - the collector's and the archive's alike - and a TTL keeps
+# GHE_IDS_DAYS (10) of it, about 150 million ids. The history load does not pass through it: it
+# moves partitions, which a view does not see, and its months are years old anyway.
+#
+# The view only sees inserts made after it exists, so an empty table is filled once from
+# github_events itself - the one slow scan, about eight minutes. "Empty" is judged by its oldest
+# day: the collector refills the newest hours within seconds of the view being created.
+GHE_WORK_DB="${GHE_WORK_DB:-github_events_work}"
+GHE_IDS_DAYS="${GHE_IDS_DAYS:-10}"
+ghe_ensure_ids() {
+    ch_query "CREATE DATABASE IF NOT EXISTS \`$GHE_WORK_DB\`"
+    # number_of_free_entries_in_pool_to_execute_mutation = 0: ghe_ids_forget is a mutation, and
+    # at the default a mutation on this writer waits for ever for a free merge slot.
+    ch_query "CREATE TABLE IF NOT EXISTS \`$GHE_WORK_DB\`.ids (id UInt64, file_time DateTime)
+              ENGINE = MergeTree ORDER BY id
+              TTL file_time + INTERVAL $GHE_IDS_DAYS DAY
+              SETTINGS storage_policy = 'default', number_of_free_entries_in_pool_to_execute_mutation = 0"
+    ch_query "CREATE MATERIALIZED VIEW IF NOT EXISTS \`$GHE_WORK_DB\`.ids_mv TO \`$GHE_WORK_DB\`.ids
+              AS SELECT id, file_time FROM \`$DB\`.github_events
+              WHERE id > 0 AND file_time >= now() - INTERVAL $GHE_IDS_DAYS DAY"
+    if [ "$(ch_query "SELECT count() FROM \`$GHE_WORK_DB\`.ids
+                      WHERE file_time < now() - INTERVAL 5 DAY")" = 0 ]; then
+        log "filling $GHE_WORK_DB.ids with the last $GHE_IDS_DAYS days of event ids"
+        ch_query "INSERT INTO \`$GHE_WORK_DB\`.ids
+                  SELECT id, file_time FROM \`$DB\`.github_events
+                  WHERE id > 0 AND file_time >= now() - INTERVAL $GHE_IDS_DAYS DAY
+                  SETTINGS max_execution_time = 7200"
+    fi
+}
+
+# ghe_ids_forget <hour> - after an archive insert for <hour> is undone.
+#
+# The view wrote the ids of whatever blocks went in before the failure, and drop_parts_of removes
+# those rows from github_events but not from here; left behind, they would make the retry skip
+# the very events it is retrying. So the hour's ids that github_events no longer holds are
+# removed. Only those: the same hour may hold firehose rows and an earlier archive load.
+ghe_ids_forget() {
+    ch_query "ALTER TABLE \`$GHE_WORK_DB\`.ids DELETE
+              WHERE file_time = toDateTime('$1')
+                AND id NOT IN (SELECT id FROM \`$DB\`.github_events WHERE file_time = toDateTime('$1') AND id > 0)
+              SETTINGS mutations_sync = 2" \
+        || warn "could not clear the ids of $1 from $GHE_WORK_DB.ids; a retry of that hour may skip events"
+}
+
 # ghe_archive_insert <hour> <query id>
 #
 # The dedup has to run on the server, which is why this reads the file over the network rather
@@ -372,10 +420,20 @@ ghe_count() {
 #
 # The archive never overwrites the firehose. An hour the collector already captured will be
 # published by GH Archive later, usually with fewer events; inserting it wholesale would double
-# every event the two have in common. So archive rows whose id is already in the table for that
-# hour are dropped, and `source` stays 'firehose' for them - which makes
-# countIf(source = 'gharchive') per hour exactly the events the archive had and the collector
-# missed.
+# every event the two have in common. So archive rows whose id is already in the table are
+# dropped, and `source` stays 'firehose' for them - which makes countIf(source = 'gharchive') per
+# hour exactly the events the archive had and the collector missed.
+#
+# NOT ONLY THE SAME HOUR. An archive files an event under the hour it was collected, the
+# collector under the hour it was created, and GitHub's feed carries many delayed events: in
+# Open Digger's 2026-12-21 12:00 file the median created_at was 30 hours earlier. The anti-join
+# used to look at the file's own hour only, so every delayed event both sources had went in
+# twice - 75% of that hour's opendigger rows were copies of firehose rows filed under other
+# hours. Looking a week around the hour in github_events itself is no answer: file_time is not
+# in the sort key, and the lookup read 5 GB from R2 in 7.5 minutes for one hour. So the ids of
+# the last GHE_IDS_DAYS are kept in a small table ordered by id (ghe_ensure_ids), and the file's
+# ids are looked up there - a primary-key read of a local table. The same-hour check against
+# github_events stays as well: it is cheap and it does not depend on that table being complete.
 #
 # `id = 0 OR id NOT IN (...)` rather than the bare NOT IN, because an event with no id
 # (2012-2014) must never be matched against another event with no id; a 1-to-many collision on
@@ -390,9 +448,13 @@ ghe_archive_insert() {
     [ "$(sql_scalar "toYear(toDateTime('$t')) >= 2015")" = 1 ] && dedup="LIMIT 1 BY id"
     ch_query "INSERT INTO \`$DB\`.github_events ($(ghe_columns))
         SELECT * FROM ($(gha_select "url('$base/$f', JSONEachRow, '$GHA_STRUCT')" "toDateTime('$t')" "$src"))
-        WHERE id = 0 OR id NOT IN (
-            SELECT id FROM \`$DB\`.github_events
-            WHERE file_time = toDateTime('$t') AND id > 0
+        WHERE id = 0 OR (
+            id NOT IN (
+                SELECT id FROM \`$DB\`.github_events
+                WHERE file_time = toDateTime('$t') AND id > 0)
+            AND id NOT IN (
+                SELECT id FROM \`$GHE_WORK_DB\`.ids
+                WHERE id IN (SELECT toUInt64OrZero(id) FROM url('$base/$f', JSONEachRow, 'id Nullable(String)')))
         )
         $dedup
         SETTINGS $GHA_SETTINGS" --query_id "$qid"
@@ -431,6 +493,7 @@ ghe_load_hour() {
     if ! ghe_archive_insert "$t" "$qid" "$src" "$base"; then
         warn "$f: the insert failed"
         drop_parts_of github_events "$qid"
+        ghe_ids_forget "$t"
         return 2
     fi
     rows="$(inserted_rows "$qid")"
@@ -438,6 +501,7 @@ ghe_load_hour() {
     if [ "${rows:-0}" -gt "$gcount" ]; then
         warn "$f: $rows rows inserted from a file of $gcount events; undoing"
         drop_parts_of github_events "$qid"
+        ghe_ids_forget "$t"
         return 2
     fi
 
@@ -511,6 +575,9 @@ ghe_archive_catchup() {
     # archive both filter against the tables, so adding the entry there is all it takes. In a
     # subshell so that a malformed entry is a warning here rather than the end of the daemon.
     ( ghe_sync_deletions ) || warn "the deletion lists could not be synced; filtering with what the tables already hold"
+    # Here and not before the collector starts: the first fill of the table is an eight-minute
+    # scan, and the collector must never wait for the archive.
+    ghe_ensure_ids || { warn "$GHE_WORK_DB.ids could not be set up; skipping this archive pass"; return 1; }
     until_t="${GHE_UNTIL:-}"
     # The cursor is the ledger, and it looks for holes rather than the high-water mark.
     #
