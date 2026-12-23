@@ -18,7 +18,7 @@ ATTACH TABLE datasets.tinystories_v2 UUID '4d0f3240-8886-5905-b0ed-0ec90ba38c6c'
     story String,
 
     -- Full-text search over `story`, case-insensitively. See the note in tinystories.sql and
-    -- "Full-text search" in the top-level README: only hasToken, hasAllTokens and hasAnyTokens
+    -- "Full-text search" in docs.md: only hasToken, hasAllTokens and hasAnyTokens
     -- read this index; LIKE, ILIKE and position() scan the column whole.
     INDEX story_text(story) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(story)) GRANULARITY 1
 )

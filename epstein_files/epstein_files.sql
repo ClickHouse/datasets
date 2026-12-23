@@ -65,7 +65,7 @@ ATTACH TABLE datasets.epstein_files UUID 'abff68d6-b95b-5028-800a-fd7d303a5a4a'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree

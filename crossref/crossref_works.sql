@@ -47,7 +47,7 @@ ATTACH TABLE datasets.crossref_works UUID '589bf3c2-2128-5361-8655-f47ecfd80c7f'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1,
     INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1
 )

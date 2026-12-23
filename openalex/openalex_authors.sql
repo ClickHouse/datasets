@@ -26,7 +26,7 @@ ATTACH TABLE datasets.openalex_authors UUID 'fd764b6b-619b-5d5b-b482-b9c9fb69e7a
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX display_name_text(display_name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(display_name)) GRANULARITY 1
 )
 ENGINE = MergeTree

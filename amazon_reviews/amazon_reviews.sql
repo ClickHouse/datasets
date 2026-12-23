@@ -29,7 +29,7 @@ ATTACH TABLE datasets.amazon_reviews UUID '4f925527-8fff-53e4-acfc-943cf0f63c57'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX review_body_text(review_body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(review_body)) GRANULARITY 1,
     INDEX product_title_text(product_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(product_title)) GRANULARITY 1,
     INDEX review_headline_text(review_headline) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(review_headline)) GRANULARITY 1

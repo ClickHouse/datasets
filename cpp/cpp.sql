@@ -39,6 +39,6 @@ ATTACH TABLE datasets.cpp UUID '6b39a38f-c15c-50eb-a2df-862b69efced7'
         preprocessor = if(isValidUTF8(content) AND length(content) <= 1048576, lowerUTF8(content), '')) GRANULARITY 1
 )
 ENGINE = MergeTree
--- No PARTITION BY (see the top-level README). The source's own order: a repository is one range.
+-- No PARTITION BY (see docs.md). The source's own order: a repository is one range.
 ORDER BY (org, repo, file_path, file_name)
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

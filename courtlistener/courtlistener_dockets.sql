@@ -40,7 +40,7 @@ ATTACH TABLE datasets.courtlistener_dockets UUID '72d2cc02-e59b-5731-bca1-8916a0
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX case_name_text(case_name) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(case_name)) GRANULARITY 1
 )
 ENGINE = MergeTree

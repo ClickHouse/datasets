@@ -65,7 +65,7 @@ ATTACH TABLE datasets.fourplebs_posts UUID 'db47232e-ba02-513b-8a82-0d25c82cb00c
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX comment_text(comment) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(comment)) GRANULARITY 1
 )
 ENGINE = MergeTree
