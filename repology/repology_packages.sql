@@ -78,7 +78,7 @@ ATTACH TABLE datasets.repology_packages UUID '18551258-0b46-5195-ac4a-7e5e826771
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX summary_text(summary) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(summary)) GRANULARITY 1
 )
 ENGINE = MergeTree

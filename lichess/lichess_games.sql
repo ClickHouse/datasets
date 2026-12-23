@@ -45,7 +45,7 @@ ATTACH TABLE datasets.lichess_games UUID 'f9f7bd79-b097-50fc-b088-991a149dd74b'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX white_text(white) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(white)) GRANULARITY 1,
     INDEX black_text(black) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(black)) GRANULARITY 1
 )

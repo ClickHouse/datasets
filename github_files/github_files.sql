@@ -34,6 +34,6 @@ ATTACH TABLE datasets.github_files UUID '3ff4754b-86ed-57dc-9648-7dd1aade02f2'
         preprocessor = if(isValidUTF8(content) AND length(content) <= 1048576, lowerUTF8(content), '')) GRANULARITY 1
 )
 ENGINE = MergeTree
--- No PARTITION BY (see the top-level README). The source's own order.
+-- No PARTITION BY (see docs.md). The source's own order.
 ORDER BY path
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -34,6 +34,6 @@ ATTACH TABLE datasets.datacomp UUID '96ac9e20-e30d-58ca-b99e-0325905d4939'
     INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
--- No PARTITION BY (see the top-level README). By host, then image: one site's images are one range.
+-- No PARTITION BY (see docs.md). By host, then image: one site's images are one range.
 ORDER BY (domain, url)
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

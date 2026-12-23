@@ -49,7 +49,7 @@ ATTACH TABLE datasets.gutenberg_books UUID '42d3f7be-7628-51fe-8c92-e2dab0f17a37
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 -- Replacing on book_id: the catalogue rows land first so the table is complete and queryable

@@ -36,10 +36,10 @@ ATTACH TABLE datasets.fineweb UUID '6216f095-8021-5e2e-906f-2962e4359d1c'
 
     -- Full-text search over `text`, case-insensitively: `hasToken(text, 'Word')`,
     -- `hasAllTokens(text, 'two words')`, `hasAnyTokens`. LIKE and position() do not use it and
-    -- read the column whole. See "Full-text search" in the top-level README.
+    -- read the column whole. See "Full-text search" in docs.md.
     INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(text)) GRANULARITY 1
 )
 ENGINE = MergeTree
--- No PARTITION BY (see the top-level README). By site, then page: a website's pages are one range.
+-- No PARTITION BY (see docs.md). By site, then page: a website's pages are one range.
 ORDER BY (domain, url)
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

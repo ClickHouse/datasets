@@ -111,7 +111,7 @@ OpenINTEL's terms ask us not to cause, so the current month is loaded a day at a
 begun that way is finished that way. Nothing is ever read twice.
 
 An insert that dies halfway has still committed the blocks it got through. There are no partitions
-here to wipe — they cost more than they were worth, see the top-level README — so the parts that
+here to wipe — they cost more than they were worth, see docs.md — so the parts that
 insert created are dropped by name instead, and the next pass starts the unit cleanly.
 
 `OPENINTEL_JOBS` defaults to **3**. This is a university's server, not a CDN, and their terms ask

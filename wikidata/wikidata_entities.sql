@@ -40,7 +40,7 @@ ATTACH TABLE datasets.wikidata_entities UUID 'ad172643-9845-507b-94d6-dc7595a6db
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX label_text(label) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(label)) GRANULARITY 1,
     INDEX description_text(description) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(description)) GRANULARITY 1
 )

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the markdown table of every column that has a text index, to keep README.md in sync.
+# Prints the markdown table of every column that has a text index, to keep docs.md in sync.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 python3 - "$REPO_ROOT" <<'PY'
 import collections, glob, os, re, sys

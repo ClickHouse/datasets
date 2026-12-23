@@ -86,7 +86,7 @@ ATTACH TABLE datasets.textusenet_articles UUID '0eaf71a2-49f7-5061-b257-c84d34b0
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX body_text(body) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(body)) GRANULARITY 1,
     INDEX subject_text(subject) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(subject)) GRANULARITY 1
 )

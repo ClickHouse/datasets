@@ -22,7 +22,7 @@ ATTACH TABLE datasets.crossref_references UUID '2dc036e1-5907-5e21-816f-ec0998c9
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX article_title_text(article_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(article_title)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree

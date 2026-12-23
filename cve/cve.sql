@@ -92,7 +92,7 @@ ATTACH TABLE datasets.cve UUID '7fe6e4e9-c903-5d96-b298-1a7c582250e8'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX record_text(record) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(record)) GRANULARITY 1
 )
 ENGINE = ReplacingMergeTree(date_updated)

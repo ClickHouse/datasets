@@ -43,6 +43,6 @@ ATTACH TABLE datasets.relaion_5b UUID '0795f2bc-0c1a-5b0c-ad3b-8dc2d9b77053'
     INDEX caption_text(caption) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(caption)) GRANULARITY 1
 )
 ENGINE = MergeTree
--- No PARTITION BY (see the top-level README). By site, then image: one website's images are one range.
+-- No PARTITION BY (see docs.md). By site, then image: one website's images are one range.
 ORDER BY (domain, url)
 SETTINGS disk = 'datasets', refresh_parts_interval = 43200;

@@ -34,7 +34,7 @@ ATTACH TABLE datasets.tinystories UUID '2e6f187c-b1ee-5484-8be3-4336ce8d627c'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX story_text(story) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(story)) GRANULARITY 1,
     INDEX summary_text(summary) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(summary)) GRANULARITY 1
 )

@@ -22,7 +22,7 @@ ATTACH TABLE datasets.pubchem_synonyms UUID '65caf796-c40c-5f87-9ea2-fd755eda271
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX synonym_text(synonym) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(synonym)) GRANULARITY 1
 )
 ENGINE = MergeTree

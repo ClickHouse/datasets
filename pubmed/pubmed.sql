@@ -88,7 +88,7 @@ ATTACH TABLE datasets.pubmed UUID '5bb42722-d291-5a6b-9f3d-64cc415ad8ac'
     -- Only `hasToken`, `hasAllTokens` and `hasAnyTokens` read this index. `LIKE`, `ILIKE`,
     -- `position()`, `match()` and `multiSearchAny()` all scan the column whole - measured, not
     -- assumed. For a phrase, narrow with `hasAllTokens` and recheck adjacency with `position`.
-    -- See "Full-text search" in the top-level README.
+    -- See "Full-text search" in docs.md.
     INDEX abstract_text(abstract) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(abstract)) GRANULARITY 1,
     INDEX title_text(title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(title)) GRANULARITY 1,
     INDEX vernacular_title_text(vernacular_title) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = lowerUTF8(vernacular_title)) GRANULARITY 1
