@@ -142,11 +142,20 @@ def fetch_deb(unit, out_dir):
 
 def fetch_docker(unit, out_dir):
     repo, tag = unit['url'][len('docker://'):].rsplit(':', 1)
-    with request(f'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull') as r:
-        token = json.load(r)['token']
-    auth = {'Authorization': f'Bearer {token}', 'Accept': MANIFESTS}
-    with request(f'https://registry-1.docker.io/v2/{repo}/manifests/{tag}', auth) as r:
-        m = json.load(r)
+    # Docker Hub, or Google's pull-through cache of it when Hub refuses this host (a Cloudflare
+    # challenge from 2026-12-15): the same images under the same digests, so the layer digest
+    # checks below hold either way.
+    try:
+        with request(f'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull') as r:
+            token = json.load(r)['token']
+        base, auth = 'https://registry-1.docker.io', {'Authorization': f'Bearer {token}', 'Accept': MANIFESTS}
+        with request(f'{base}/v2/{repo}/manifests/{tag}', auth) as r:
+            m = json.load(r)
+    except (urllib.error.URLError, ValueError, KeyError) as e:
+        print(f'fetch: Docker Hub refused {repo}:{tag} ({e}); using mirror.gcr.io', file=sys.stderr)
+        base, auth = 'https://mirror.gcr.io', {'Accept': MANIFESTS}
+        with request(f'{base}/v2/{repo}/manifests/{tag}', auth) as r:
+            m = json.load(r)
     if 'manifests' in m:
         digests = [x['digest'] for x in m['manifests']
                    if x.get('platform', {}).get('architecture') == unit['arch']
@@ -154,14 +163,14 @@ def fetch_docker(unit, out_dir):
         if not digests:
             sys.exit(f'fetch: {repo}:{tag} has no linux/{unit["arch"]} image')
         digest = digests[0]
-        with request(f'https://registry-1.docker.io/v2/{repo}/manifests/{digest}', auth) as r:
+        with request(f'{base}/v2/{repo}/manifests/{digest}', auth) as r:
             m = json.load(r)
     else:
         digest = m.get('config', {}).get('digest', '')
     # From the top layer down: the first layer that has the binary has the one the image runs.
     for layer in reversed(m['layers']):
         blob = os.path.join(out_dir, 'layer')
-        download(f'https://registry-1.docker.io/v2/{repo}/blobs/{layer["digest"]}', blob,
+        download(f'{base}/v2/{repo}/blobs/{layer["digest"]}', blob,
                  layer['digest'].split(':', 1)[1], auth)
         with tarfile.open(blob, mode='r:*') as tar:
             got = extract(tar, out_dir)

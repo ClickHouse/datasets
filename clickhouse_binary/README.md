@@ -79,7 +79,10 @@ only this table.
   prestable and testing — provide 2,415 binaries; Docker Hub provides the 111 that apt does not
   have: the 1.1.540xx releases of 2016–2017 that predate the archive (`yandex/clickhouse-server`),
   and image-only rebuilds such as 24.3.6.21 to 24.3.6.42 (`clickhouse/clickhouse-server`), both
-  architectures where the image has them.
+  architectures where the image has them. When Docker Hub refuses the loader, as it has since
+  2026-12-15, the images come from `mirror.gcr.io`, Google's cache of Hub: the same images by the
+  same digests, but only the tags someone has pulled through it, so an image-only rebuild may
+  arrive late.
 - **The server binary only:** `clickhouse` from `clickhouse-common-static` (or
   `clickhouse-server-base` before it existed), the multi-call executable that is also the client,
   keeper, local and the rest. Not the separate `clickhouse-keeper`, ODBC and library bridges, and

@@ -13,8 +13,8 @@ assert_min_rows clickhouse_binary_versions 2400
 assert_unique clickhouse_binary_versions "$KEY"
 assert_unique clickhouse_binary_versions "version, arch"
 # ClickHouse releases every week, and the update runs daily.
-assert_query "the newest binary was built in the last 30 days" "
-    SELECT max(mtime) >= now() - INTERVAL 30 DAY FROM $V"
+assert_query "the newest binary was built in the last 10 days (releases come every few days; a stale table is a broken update)" "
+    SELECT max(mtime) >= now() - INTERVAL 10 DAY FROM $V"
 
 # The versions row is written last, after its bytes and symbols were counted, so the three tables
 # must agree. The bytes are reconciled through system.parts - per partition, and a partition is a
