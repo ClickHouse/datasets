@@ -17,4 +17,5 @@ rows, one of the largest public time series. Each row is (hour, project, subproj
 
 ## Example queries
 
-See [`queries/`](queries/): top pages, page history, trending pages, per-language daily patterns, and a monthly trend chart drawn as a PNG.
+See [`queries/`](queries/): top pages, page history, trending pages, per-language daily patterns, a monthly trend chart drawn as a PNG,
+and a heatmap of the top 100 topics of the last year by day.
