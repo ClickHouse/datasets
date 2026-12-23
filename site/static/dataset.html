@@ -361,14 +361,14 @@ query editor and result table are the ones from the server's own Play UI.</foote
     });
   }
 
-  /* A query that ran into a limit or a quota of this server (see LIMIT_ERRORS in app.js): how to
-     run it on the reader's own machine, which has neither. The examples name their tables without
-     the database, hence the USE. */
+  /* A query that ran into a limit or a quota of this server, or lost the connection to it (see
+     offerOnLimit in app.js): how to run it on the reader's own machine. The examples name their
+     tables without the database, hence the USE. */
   D.onLimit = (reason, query) => showOnYourMachine({
     title: 'Run this query on your own machine',
     intro: '<p>The query was stopped: ' + D.esc(reason) + '. The data is public, so you can run ' +
-      'the query with ClickHouse on your own machine, without these limits. It reads only the ' +
-      'columns and rows the query needs, straight from object storage.</p>',
+      'the query with ClickHouse on your own machine, without the limits of this server. It reads ' +
+      'only the columns and rows the query needs, straight from object storage.</p>',
     heading: 'Run the query',
     blockTitle: 'In the client from step 2',
     text: 'USE datasets;\n\n' + query.trim().replace(/;?$/, ';'),

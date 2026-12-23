@@ -279,9 +279,21 @@ function limitReason(message) {
   return null;
 }
 
-/* The page may set `DS.onLimit(reason, sql)` to offer something better than the error. */
-function offerOnLimit(message, sql) {
-  const reason = limitReason(message);
+/* Marks an error of the request itself: no connection, or one that broke while the answer was
+   arriving. It is a TypeError like any mistake in this code, and its text is up to the browser
+   ("network error", "Failed to fetch", "Load failed"), so it is told apart by where it came from. */
+async function fromServer(promise) {
+  try { return await promise; }
+  catch (e) {
+    if (e.name !== 'AbortError') e.connectionLost = true;
+    throw e;
+  }
+}
+
+/* The page may set `DS.onLimit(reason, sql)` to offer something better than the error, which is
+   the server's message or a lost connection from `fromServer`. */
+function offerOnLimit(error, sql) {
+  const reason = error.connectionLost ? 'the connection to the server was lost' : limitReason(error);
   if (reason === null || !window.DS.onLimit) return false;
   window.DS.onLimit(reason, sql);
   return true;
@@ -291,15 +303,15 @@ async function reportDownloadFailure(action, query) {
   const ctl = new AbortController();
   const body = new FormData();
   body.append('query', query);
-  let text;
+  let error;
   try {
-    const r = await fetch(action, { method: 'POST', body, signal: ctl.signal });
-    if (r.ok) { ctl.abort(); text = 'The server did not send the file. Try the download again.'; }
-    else text = (await r.text()).trim();
+    const r = await fromServer(fetch(action, { method: 'POST', body, signal: ctl.signal }));
+    if (r.ok) { ctl.abort(); error = 'The server did not send the file. Try the download again.'; }
+    else error = (await fromServer(r.text())).trim();
   } catch (e) {
-    text = String(e);
+    error = e;
   }
-  if (!offerOnLimit(text, query)) alert('The download failed:\n\n' + text);
+  if (!offerOnLimit(error, query)) alert('The download failed:\n\n' + error);
 }
 
 async function downloadResult(runner, format) {
@@ -529,11 +541,11 @@ class Runner {
     }
   }
 
-  /* The error goes under the query whatever it is; one about a limit also brings up the page's
-     instructions for running the query elsewhere. */
-  showError(el, message) {
-    el.renderError(message);
-    offerOnLimit(message, this.sql);
+  /* The error goes under the query whatever it is; one about a limit, or a lost connection, also
+     brings up the page's instructions for running the query elsewhere. */
+  showError(el, error) {
+    el.renderError(String(error));
+    offerOnLimit(error, this.sql);
   }
 
   /* Every path out of a run goes through here. The gradient means "this much of the query is
@@ -686,7 +698,7 @@ class Runner {
     for (;;) {
       let done, value;
       /* The server may cut the connection after an exception. The exception is the better answer. */
-      try { ({ done, value } = await reader.read()); }
+      try { ({ done, value } = await fromServer(reader.read())); }
       catch (e) { if (failure === null) throw e; break; }
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
@@ -774,8 +786,8 @@ class Runner {
     this.progress.start();
 
     try {
-      const response = await fetch(this.url(plain, own),
-                                   { method: 'POST', body: this.sql, signal: ctl.signal });
+      const response = await fromServer(fetch(this.url(plain, own),
+                                              { method: 'POST', body: this.sql, signal: ctl.signal }));
 
       /* A query that fails before producing output has a non-200 status. Its body is plain text,
          except for a query read through framing: the server keeps to the framing for the error
@@ -789,7 +801,7 @@ class Runner {
           if (bytes === null) return;                     // rendered and ended there
           this.showError(el, new TextDecoder().decode(bytes).trim() || 'HTTP ' + response.status);
         } else {
-          this.showError(el, await response.text());
+          this.showError(el, await fromServer(response.text()));
         }
         this.ended(false);
         return;
@@ -829,6 +841,12 @@ class Runner {
          the rows that did arrive and render the error underneath them, as Play does. */
       let exception = null;
       let full = false;
+      /* The failure of a query that has been running for a while comes in another form: the server
+         writes the message as text between two `__exception__` lines, with a tag (it is in the
+         header) after the first and before the second, and then breaks the connection. These are
+         the lines from the first one on. A row is never such a line, because it is JSON. */
+      let trailer = null;
+      const tag = response.headers.get('X-ClickHouse-Exception-Tag');
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -846,7 +864,10 @@ class Runner {
       };
 
       for (;;) {
-        const { done, value } = await reader.read();
+        let done, value;
+        /* The exception is a better answer than the connection that was broken after it. */
+        try { ({ done, value } = await fromServer(reader.read())); }
+        catch (e) { if (trailer === null) throw e; done = true; }
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
@@ -855,6 +876,10 @@ class Runner {
           const line = buffer.slice(0, nl);
           buffer = buffer.slice(nl + 1);
           if (!line.trim()) continue;
+          if (trailer !== null || line.trim() === '__exception__') {
+            (trailer = trailer || []).push(line.trim());
+            continue;
+          }
           let packet;
           try { packet = JSON.parse(line); } catch (e) { continue; }
           if (packet.exception) { exception = packet.exception; break; }
@@ -870,6 +895,9 @@ class Runner {
         if (exception !== null || full) break;
       }
       flush();
+      if (trailer !== null)
+        exception = trailer.filter(l => l !== '__exception__' && !(tag && l.endsWith(tag))).join('\n')
+                    || 'The query failed, and the reason did not arrive.';
       /* Nothing more will be read, so let the server stop producing it. */
       if (full) { try { await reader.cancel(); } catch (e) {} }
 
@@ -901,7 +929,7 @@ class Runner {
       this.ended(true);
     } catch (e) {
       if (e.name === 'AbortError') return;
-      el.renderError(String(e));
+      this.showError(el, e);
       this.ended(false);
     } finally {
       /* Only if this run is still the current one. A superseded run returns here after the run
