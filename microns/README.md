@@ -44,6 +44,17 @@ with their responses.
 - **Synapses are sorted by the presynaptic cell**, with a projection sorted by the postsynaptic one, so
   both `WHERE pre_root_id =` and `WHERE post_root_id =` are fast.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file microns/queries/05_sixty_neurons.sql > neurons.png
+```
+
+![sixty neurons of the mouse visual cortex](images/neurons.png)
+
+Sixty neurons picked at random from those with over 5 mm of branches, 1.3 mm across, the surface of the brain at the top.
+Query 04 draws a frame of the video the mouse was watching.
+
 ## What is not here
 
 - The electron microscopy images and the voxel segmentation, which are petabyte-scale volumes.

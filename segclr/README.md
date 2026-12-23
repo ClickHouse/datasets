@@ -35,6 +35,18 @@ look alike have similar vectors, whether they are axon, dendrite, spine or glia.
   comes from the files themselves.
 - Vectors are stored as the full `Float32` of the source.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file segclr/queries/04_a_neuron_colored_by_its_looks.sql > neuron.png
+```
+
+![a human neuron colored by its embeddings](images/neuron.png)
+
+A pyramidal cell of the human cortex, colored by three of its 64 embedding values and nothing else. The network was never told what
+an axon is, and the axon comes out cyan and the dendrites red. The synapses agree: the cell is cyan at 99% of those its axon makes, and at
+7% of those its dendrites receive.
+
 ## What is not here
 
 - The embeddings averaged over 10 and 25 µm of skeleton, which are derived from these.
