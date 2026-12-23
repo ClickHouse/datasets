@@ -159,8 +159,7 @@ profile_chunk() {
 }
 
 import_user_changes() {
-    local s i; s="$(create_staging hackernews_user_changes hackernews_user_changes_play)"
-    ch_query "ALTER TABLE \`$DB\`.$s MODIFY SETTING max_parts_to_merge_at_once = 12" || return 1
+    local s; s="$(create_staging hackernews_user_changes hackernews_user_changes_play)"
     awk 'NR % 3 == 0' "$WORK_DIR/profiles.b" > "$WORK_DIR/chunks.b"
     export -f profile_chunk; export SCRATCH PROFILE LIB_DIR
     ranges "(id, update_time)" "$WORK_DIR/chunks.b" \
@@ -169,11 +168,6 @@ import_user_changes() {
     ch_query "INSERT INTO \`$DB\`.$s ($PROFILE) SELECT $PROFILE FROM \`$DB\`.hackernews_users
         WHERE (id, update_time) NOT IN (SELECT id, update_time FROM $SCRATCH.profiles)
           AND (id, update_time) NOT IN (SELECT id, update_time FROM \`$DB\`.hackernews_user_changes)" || return 1
-    # Give the tiered merges half an hour before compact_staging merges whatever is left in one go.
-    for i in $(seq 90); do
-        [ "$(ch_query "SELECT count() FROM system.parts WHERE active AND database = '$DB' AND table = '$s'")" -gt 24 ] || break
-        sleep 20
-    done
     append_from_staging hackernews_user_changes "$s"
 }
 
