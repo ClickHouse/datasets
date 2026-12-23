@@ -36,7 +36,10 @@ an area. So:
 - it lags the Postal Service, which moves ZIP Code boundaries continuously;
 - a ZIP Code with no residential addresses — PO-box-only codes, and the ones assigned to a
   single large recipient — has no ZCTA at all;
-- ZCTAs tile the country with no gaps and no overlaps, which real ZIP Codes do not.
+- ZCTAs do not overlap, but they do not cover the country either: since 2010, large water bodies
+  and big unpopulated tracts belong to none. The 2026 vintage has 7.32 million km² of land, about
+  four fifths of the United States and Puerto Rico, so a point in a desert or a national forest
+  may match nothing.
 
 For joining data to geography, this is what nearly everyone uses, and it is the right tool.
 For deciding what a parcel costs, or which carrier walks a street, it is the wrong one.
@@ -69,6 +72,22 @@ loader groups them on that basis.
 a C-shaped or ring-shaped area, where the centroid falls outside: an internal point is
 guaranteed to be inside. The monitor checks exactly that, which is also the end-to-end test
 that the rings were assembled the right way round.
+
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file zcta/queries/06_heatmap.sql > heatmap.png
+```
+
+![the lower 48 states, every ZCTA coloured by its land area, the smallest brightest](images/heatmap.png)
+
+Every ZCTA of the lower 48 states in the latest vintage, filled with a colour for its land area:
+white at 3 km² and below, darkest red at 3,000 km² and above, on a logarithmic scale. There is no
+population in this table, but ZIP Codes are small where addresses are dense, so the cities light
+up. Black inside the country is land with no ZCTA, most of it in the West.
+
+The query fills the polygons itself, by intersecting every boundary segment with the pixel rows,
+and reads one vintage: 0.8 GB, in a few seconds.
 
 ## Loading it yourself
 

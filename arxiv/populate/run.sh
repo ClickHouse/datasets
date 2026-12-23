@@ -11,8 +11,8 @@
 #
 # The two halves have very different terms. Metadata is free over OAI-PMH. Full contents come
 # from a requester-pays S3 bucket - about 11 TB, billed to whoever downloads it - so that half
-# does not start unless AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are set, and says so rather
-# than failing obscurely. See the README for what to set and what it costs.
+# does not start unless the instance role or the configured AWS credentials can read it, and says
+# so rather than failing obscurely. See the README for what to set and what it costs.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
@@ -31,12 +31,12 @@ if [ "${ARXIV_SKIP_TEXT:-0}" = 1 ]; then
     log "ARXIV_SKIP_TEXT=1; stopping after metadata"
     exit 0
 fi
+ensure_prereqs aws
 if ! arxiv_s3_ready; then
     log "no AWS credentials, so the full contents are skipped - metadata and abstracts are loaded"
-    log "set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in config.env; see arxiv/README.md"
+    log "attach an instance role that can read s3://arxiv, or set AWS_* in config.env; see arxiv/README.md"
     exit 0
 fi
-ensure_prereqs aws
 
 mapfile -t done_keys < <(ch_query "SELECT key FROM \`$DB\`.arxiv_tarballs FINAL" 2>/dev/null | sort -u)
 # A set lookup, not `printf ... | grep -qx`. Under `set -o pipefail` that pipeline is a trap:
@@ -47,6 +47,10 @@ mapfile -t done_keys < <(ch_query "SELECT key FROM \`$DB\`.arxiv_tarballs FINAL"
 # 2026-10-12, twelve times over, 22.5 billion rows where 2.1 billion was the answer.
 declare -A have_key=()
 for k in ${done_keys[@]+"${done_keys[@]}"}; do have_key["$k"]=1; done
+# Not < <(arxiv_manifest src): a process substitution's failure is invisible, and an empty list
+# would be reported as "every source tarball is already loaded".
+manifest="$(arxiv_manifest src)" || die "no manifest, so no way to tell what is new"
+[ -n "$manifest" ] || die "the src manifest lists no tarballs"
 units=()
 while IFS=$'\t' read -r name size; do
     [ -n "$name" ] || continue
@@ -55,7 +59,7 @@ while IFS=$'\t' read -r name size; do
     key="$name"
     [ -z "${have_key["$key"]:-}" ] || continue
     units+=("$key")
-done < <(arxiv_manifest src)
+done <<< "$manifest"
 [ ${#units[@]} -gt 0 ] || { log "every source tarball is already loaded"; exit 0; }
 [ -z "${ARXIV_TARBALLS:-}" ] || units=("${units[@]:0:$ARXIV_TARBALLS}")
 

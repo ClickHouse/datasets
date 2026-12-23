@@ -136,7 +136,7 @@ PREFIX_JS = """/* ClickHouse Play UI components, extracted from vendor/play.html
  *
  * DO NOT EDIT. Re-vendor play.html and re-run the extractor instead:
  *
- *     curl -s http://localhost:8223/play > site/vendor/play.html
+ *     curl -s https://play.clickhouse.com/play > site/vendor/play.html
  *     site/extract-play.py
  *
  * Source: ClickHouse %(version)s, programs/server/play.html (Apache-2.0).

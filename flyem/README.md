@@ -38,6 +38,23 @@ Janelia's FlyEM team and its partners reconstructed the **male CNS** (brain and 
 - **Cell types connect the datasets**: `flywire_type`, `hemibrain_type`, `manc_type` and `manc_body`.
 - The hemibrain synapses are published as pairs of packed positions; the bodies were joined in here.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file flyem/queries/04_transmitters_of_the_nervous_system.sql > transmitters.png
+clickhouse client --database datasets --queries-file flyem/queries/05_where_the_sexes_differ.sql             > sexes.png
+```
+
+![the male fly nervous system by transmitter](images/transmitters.png)
+
+The brain on the left, the nerve cord on the right. Acetylcholine is red, glutamate green, GABA blue, histamine cyan, and dopamine,
+serotonin and octopamine magenta. The magenta mushroom bodies are a mistake of the prediction: the cells there are predicted as dopamine
+and use acetylcholine, as `consensus_nt` says.
+
+![synapses of male-specific and dimorphic neurons](images/sexes.png)
+
+Red are the synapses of neurons that only males have, blue those of neurons that differ between the sexes.
+
 ## What is not here
 
 Images, segmentations, meshes and skeletons; the NBLAST matrices; and the files that are subsets of the ones

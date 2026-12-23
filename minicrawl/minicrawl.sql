@@ -204,8 +204,22 @@ ATTACH TABLE datasets.minicrawl UUID '86d10f50-6c7f-5fea-a3f8-60610670df40'
     -- swapping the definition while detached: for every value under 100 MB the two expressions
     -- build the same index, so the parts already written did not need rebuilding.
     INDEX text_text(text) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(text) < 100000000, lowerUTF8(if(length(text) < 100000000, text, '')), lower(substring(text, 1, 100000000)))) GRANULARITY 1,
-    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(converted_content) < 100000000, lowerUTF8(if(length(converted_content) < 100000000, converted_content, '')), lower(substring(converted_content, 1, 100000000)))) GRANULARITY 1
+    INDEX converted_content_text(converted_content) TYPE text(tokenizer = 'splitByNonAlpha', preprocessor = if(length(converted_content) < 100000000, lowerUTF8(if(length(converted_content) < 100000000, converted_content, '')), lower(substring(converted_content, 1, 100000000)))) GRANULARITY 1,
+
+    -- The same rows by day, for the questions asked of one crawl: the key above starts with domain, so
+    -- a query for one date selected 419 M of the 644 M rows (2026-12-23). Without the page itself and
+    -- without tags_attributes, which alone would take 5.5 TiB here against 2.7 TiB for all the
+    -- rest: a site's consecutive days compress together in the main order, and not in this one. A query
+    -- naming any of the three reads the main order. Built by build-projection.sh.
+    PROJECTION by_date
+    (
+        SELECT * EXCEPT (text, converted_content, tags_attributes)
+        ORDER BY date, domain
+    )
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (domain, date)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600, max_bytes_to_merge_at_max_space_in_pool = 53687091200;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600, max_bytes_to_merge_at_max_space_in_pool = 53687091200,
+    -- A ReplacingMergeTree refuses a projection, and a lightweight DELETE refuses a table with one,
+    -- unless told what to do with it.
+    deduplicate_merge_projection_mode = 'rebuild', lightweight_mutation_projection_mode = 'rebuild';

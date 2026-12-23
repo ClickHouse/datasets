@@ -106,7 +106,8 @@ GRANT SELECT ON system.tables TO datasets_site;
 ```
 
 `HOST NONE` means nobody can log in as it. The visitors' own user needs
-`GRANT SELECT ON datasets.*` as well, to run the example queries.
+`GRANT SELECT ON datasets.*` as well, to run the example queries,
+and `GRANT dictGet ON datasets.*` for those that use a dictionary.
 
 ```
 SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
@@ -123,6 +124,33 @@ server: it reads a few rows of every table.
 The query cache has to accept an entry of 16 MiB, as in
 [`site-cache-and-log.yaml`](../infra/reader/config.d/site-cache-and-log.yaml): with the default of
 1 MiB the list page is never cached.
+
+### The list page at /
+
+On a server with a name of its own for the site, `/` can serve the list itself. Rules in the configuration
+file are checked before the handlers created with SQL, and only they can tell one host name from another
+(`host`, since ClickHouse 27.1.1.1627), so it takes a rule there:
+
+```yaml
+http_handlers:
+    rule_datasets_main_page:
+        host: datasets.select, www.datasets.select
+        url: '/'
+        methods: GET, HEAD
+        empty_query_string:
+        handler:
+            type: predefined_query_handler
+            query: |
+                SELECT body FROM site.index_page
+                SETTINGS http_response_headers = {'Content-Type': 'text/html; charset=UTF-8'},
+                         use_query_cache = 1, query_cache_ttl = 300
+                FORMAT RawBLOB
+    defaults:
+```
+
+It runs as the visitor, who needs `GRANT SELECT ON site.index_page` and nothing more: the view, created by
+`install-handlers.sh`, runs as `SITE_DEFINER`. The settings have to be `CHANGEABLE_IN_READONLY` for the
+visitor.
 
 ### "File ... does not exist" from the reader means restart it
 
@@ -196,14 +224,16 @@ and every GET query on that server would get the website instead of an answer.
 
 **`/datasets`** lists everything with its tags, rows, bytes, table count and last update
 ("5 h ago", the date past two months, the exact UTC time on hover; sortable, newest first). The search box
-filters on name, title, tags *and the full README*, client-side over an index embedded in the
-page — 137 datasets is a few hundred kilobytes, so it needs no round trip and matches as you
-type. Where a term is found only in the body, the matching line is shown underneath. Tags are
+filters on name, title, tags *and the full README*, client-side, so it matches as you type. The
+READMEs come from `/search.json`, which the page fetches once it has loaded: they are 1.6 MB, and
+the page without them is 0.16 MB (42 KB compressed, in December 2026). Until they arrive the search
+covers names, titles and tags. Where a term is found only in the body, the matching line is shown underneath. Tags are
 clickable and combine.
 
 **`/dataset/<name>`** shows when the dataset last changed beside its cadence ("updated every
 hour · last 42 min ago", "static · loaded 56 days ago"), the tables with live sizes and their
-own last updates, the `curl | sh` install line, a
+own last updates, the `curl | sh` install line (`curl.exe | cmd` for a
+browser on Windows), a
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 
@@ -265,6 +295,37 @@ a cell yields the digits alone.
 
 Everything the pages run sets `use_query_cache = 1`, so the second visitor to a page gets the
 example answers without touching the data.
+
+## Search engines and link previews
+
+The same pages are served under several names (datasets.select, everything.select, trillionrows.com,
+play.clickhouse.com), so each names one address as its own: `<link rel="canonical">`, `og:url` and
+the sitemap all say `https://datasets.select`, whichever name was requested. `SITE_CANONICAL` in the
+environment of `install-handlers.sh` changes it.
+
+| | |
+|---|---|
+| `<head>` of both pages | description, canonical address, Open Graph and Twitter tags, `theme-color` |
+| JSON-LD, `/datasets` | `WebSite` and `DataCatalog` |
+| JSON-LD, `/dataset/<name>` | `Dataset`, which is what Google Dataset Search indexes, and `BreadcrumbList` |
+| `/og/<name>.png` | the 1200x630 preview card; `/og/index.png` for the list, and for a dataset with no card yet |
+| `/robots.txt` | keeps crawlers from `/datasets/<table>.<format>`, which is a whole table, and from running queries |
+| `/sitemap.xml` | every listed dataset, with the day its data last changed |
+| `/llms.txt` | the list in markdown, and how to attach it, for language models |
+
+- **The text is in the HTML as well as in the data.** The scripts draw the pages, but a crawler may
+  run none. The list has a row per dataset ahead of the data, and a dataset's page has its README in a
+  `<noscript>`. Googlebot reads the first 2 MB of a page, which is one more reason for the list
+  not to carry the READMEs.
+- **The cards are drawn by the installer** ([`cards.py`](cards.py), which needs Pillow), from
+  `site.listing` and the first suitable figure of the dataset's README. A new dataset has its own card
+  after the next install. They are in a table of their own, `site.cards`, because their figures change
+  with every install and would change the hash in the asset URLs.
+- **The license is not annotated**: it is prose in the READMEs, and a wrong one is worse than none.
+- **A link with a tracking parameter does not open.** Facebook adds `?fbclid=`, ChatGPT
+  `?utm_source=`, and ClickHouse takes a parameter it does not know for a setting and answers with an
+  error. Nothing here can change that: `CREATE HANDLER` has no option for it, and the filters in the
+  configuration file ignore the query string. It needs a change in ClickHouse.
 
 ## The typeface
 
@@ -339,10 +400,16 @@ pipes inside code spans and keywords inside strings, which a replace-based versi
 `vendor/play.html` is a verbatim copy of the server's `/play`. To move to a newer one:
 
 ```
-curl -s http://localhost:8223/play > site/vendor/play.html
-PLAY_VERSION=$(curl -s 'http://localhost:8223/?query=SELECT+version()') site/extract-play.py
+curl -s https://play.clickhouse.com/play > site/vendor/play.html
+PLAY_VERSION=$(curl -s 'https://play.clickhouse.com/?user=play&query=SELECT+version()') site/extract-play.py
 site/install-handlers.sh
 ```
+
+Take it from play.clickhouse.com and not from the reader, whose binary may be older. The picture of
+`FORMAT Chart` is interactive - a balloon with the values under the pointer, and a legend that hides
+and shows a series on a click - only when the server that draws it is as new as this `play.html`:
+the page builds the SVG out of its own elements if it knows everything in it. From an older server
+(26.12.1.2585, for one) the chart is shown as a plain image, without the interactions.
 
 The extractor works by marker and by transitive closure, not by line number: it takes the span
 from `freshResourceState` to the `customElements.define` of `query-result`, adds the lexer and

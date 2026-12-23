@@ -1,10 +1,11 @@
--- Every trading halt IEX published, by year and symbol. March 2020 is visible from orbit.
+-- Every trading halt IEX published, by month. March 2020 is visible from orbit.
 --
--- The payload is kept as published; byte 18 of a trading status message is the status itself -
--- 'H' halted, 'O' order acceptance period, 'P' pre-cross, 'T' trading.
+-- The payload is kept as published, hex encoded. The byte after the message type is the status -
+-- 'H' halted, 'O' order acceptance period, 'P' paused, 'T' trading - and the last four bytes are
+-- the reason.
 SELECT toYYYYMM(date) AS month,
-       countIf(substring(unhex(payload), 19, 1) = 'H') AS halts,
-       uniqExactIf(symbol, substring(unhex(payload), 19, 1) = 'H') AS symbols_halted
+       countIf(substring(unhex(payload), 2, 1) = 'H') AS halts,
+       uniqExactIf(symbol, substring(unhex(payload), 2, 1) = 'H') AS symbols_halted
 FROM iex_events
 WHERE kind = 'trading_status'
 GROUP BY month

@@ -13,7 +13,7 @@ SELECT p.mmsi AS mmsi,
        count() AS fast_reports,
        round(max(p.sog), 1) AS max_knots
 FROM ais_positions AS p
-LEFT JOIN names AS n ON n.mmsi = toUInt32(p.mmsi)
+LEFT JOIN names AS n ON n.mmsi = p.mmsi
 WHERE p.sog > 30 AND p.sog < 60
 GROUP BY mmsi, name
 HAVING fast_reports > 100

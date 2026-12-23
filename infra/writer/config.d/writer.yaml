@@ -45,9 +45,9 @@ merge_tree:
   # a day, which costs storage for that day and nothing else.
   old_parts_lifetime: 86400
   # Tables here used to set min_bytes_for_wide_part = '1Gi' to keep their parts Compact, and the
-  # gibibyte-sized Compact parts that produced are kept rather than rewritten - see README, "Why the
-  # parts used to be Compact, and are not any more". This setting is what makes keeping them safe, so
-  # it stays for as long as they exist.
+  # gibibyte-sized Compact parts that produced are kept rather than rewritten. A query naming one column
+  # of a Compact part downloads the whole part, so the threshold went back to the default 10 MiB. This
+  # setting is what makes keeping the old parts safe, so it stays for as long as they exist.
   #
   # A vertical merge reads one column at a time; on a Wide part that is one object per column, but on
   # a Compact part every column lives in the same object, so each of the merge's column passes
@@ -77,7 +77,7 @@ merge_tree:
   #   Packed, Wide inside     12              6         792 KiB, 16 GETs    10.5 MiB, 200 GETs
   #
   # So packing keeps what made Wide right for readers - a column is read as byte ranges of the one
-  # object, not by downloading the part, which is the README's case against Compact - and costs a
+  # object, not by downloading the part, which is the case against Compact - and costs a
   # part three requests however many columns it has. Above 1 GiB parts are Full as before: a packed
   # part is buffered until it is finished, so the threshold bounds that memory, and the big merged
   # parts are where per-column objects cost least. 26.10 and 26.11 read packed parts written by

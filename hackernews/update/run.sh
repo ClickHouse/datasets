@@ -3,7 +3,8 @@
 # mode: daemon
 # Live updater: polls https://hacker-news.firebaseio.com/v0/updates.json every second; whenever it changes,
 # fetches the changed items and profiles and the six front-page lists, appending to hackernews_changes,
-# hackernews_parent_links, hackernews (latest versions, root_id resolved through the dictionary), hackernews_users and hackernews_top.
+# hackernews_parent_links, hackernews (latest versions, root_id resolved through the parent), hackernews_user_changes, hackernews_users
+# and hackernews_top.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 ensure_prereqs clickhouse curl jq
@@ -62,9 +63,13 @@ while :; do
             || warn "item batch failed"
         fi
         if [ -n "$profiles" ]; then
-            ch_query "INSERT INTO \`$DB\`.hackernews_users (update_time, id, created, karma, about, submitted)
+            ch_query "INSERT INTO \`$DB\`.hackernews_user_changes (update_time, id, created, karma, about, submitted)
                 SELECT toDateTime('$ts'), id, created, karma, about, submitted
                 FROM url('$API/user/{$profiles}.json', JSONEachRow, 'id String, created DateTime, karma Int32, about String, submitted Array(UInt32)') WHERE id != '' SETTINGS $API_SETTINGS" \
+            && ch_query "INSERT INTO \`$DB\`.hackernews_users (update_time, id, created, karma, about, submitted)
+                SELECT update_time, id, created, karma, about, submitted
+                FROM \`$DB\`.hackernews_user_changes
+                WHERE id IN ('${profiles//,/\',\'}') AND update_time = toDateTime('$ts')" \
             || warn "profile batch failed"
         fi
         for type in top new best ask show job; do

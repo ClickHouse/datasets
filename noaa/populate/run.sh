@@ -2,13 +2,14 @@
 # runner: inline
 # mode: once
 # timeout: 48h
-# Loads the station list and every year since 1900 (skipping years already present).
+# Loads the station list, the ski resorts and every year since 1900 (skipping years already present).
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse
 create_tables
 load_stations
+load_ski_resorts
 this_year="$(date -u +%Y)"
 # NOAA_RELOAD=1 empties the table first. Needed after a change to how a year is read - the
 # table is a ReplacingMergeTree keyed on (station_id, date), so a re-read supersedes rows that

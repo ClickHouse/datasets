@@ -35,6 +35,29 @@ load_stations() {
         SETTINGS format_regexp = '^(.{11}) ?(.{8}) ?(.{9}) ?(.{6}) (.{2}) (.{30}) (.{3}) (.{3}) ?(.{0,5}).*\$', format_regexp_skip_unmatched = 1"
 }
 
+# load_ski_resorts: the list of US resorts that queries/02 joins with the stations. It never changes: the
+# address names a revision. The source has a few resorts in the wrong place (Hogadon, Wyoming is put at
+# Reno, Nevada, and would get the snow of another resort), so the coordinates are kept only if there is a
+# station of the same state within 50 km. The state code is the end of the name, except for Plattekill
+# Mountain, New York. Needs noaa_stations.
+SKI_RESORTS_URL="https://gist.githubusercontent.com/gingerwizard/dd022f754fd128fdaf270e58fa052e35/raw/622e03c37460f17ef72907afe554cb1c07f91f23/ski_resort_stats.csv"
+load_ski_resorts() {
+    full_load noaa_ski_resorts "
+        WITH located AS
+        (
+            SELECT r.resort_name AS resort_name
+            FROM url('$SKI_RESORTS_URL', CSVWithNames) AS r
+            INNER JOIN \`$DB\`.noaa_stations AS s ON s.state = if(r.state = 'New York', 'NY', right(trim(r.resort_name), 2))
+            WHERE startsWith(s.id, 'US') AND r.lat IS NOT NULL AND r.lon IS NOT NULL
+              AND geoDistance(s.lon, s.lat, assumeNotNull(r.lon), assumeNotNull(r.lat)) < 50000
+        )
+        SELECT trim(resort_name) AS resort_name, state, summit, base, vertical, lifts, runs, acres,
+               green_percent, green_acres, blue_percent, blue_acres, black_percent, black_acres,
+               if(r.resort_name IN (SELECT resort_name FROM located), r.lat, NULL) AS lat,
+               if(r.resort_name IN (SELECT resort_name FROM located), r.lon, NULL) AS lon
+        FROM url('$SKI_RESORTS_URL', CSVWithNames) AS r"
+}
+
 # load_year <year>: builds the year in a staging table and appends it atomically.
 load_year() {
     local y="$1" s

@@ -30,8 +30,7 @@ traffic was actually seen leaving from, which is what services use to recognise 
 | `tor_exit_lists` | ~250-350 M | One per exit address per hourly TorDNSEL list |
 | `tor_archives` | ~700 per load | The load ledger: which CollecTor archive, its Last-Modified, files, rows |
 
-Row counts are estimates from the archive sizes and two fully parsed months of each type; the
-table will be updated with `lib/list-datasets.sh` after the first load.
+Row counts are estimates from the archive sizes and two fully parsed months of each type.
 
 ## Reading it
 

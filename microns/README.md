@@ -44,14 +44,27 @@ with their responses.
 - **Synapses are sorted by the presynaptic cell**, with a projection sorted by the postsynaptic one, so
   both `WHERE pre_root_id =` and `WHERE post_root_id =` are fast.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file microns/queries/05_sixty_neurons.sql > neurons.png
+```
+
+![sixty neurons of the mouse visual cortex](images/neurons.png)
+
+Sixty neurons picked at random from those with over 5 mm of branches, 1.3 mm across, the surface of the brain at the top.
+Query 04 draws a frame of the video the mouse was watching.
+
 ## What is not here
 
 - The electron microscopy images and the voxel segmentation, which are petabyte-scale volumes.
 - The annotation tables released after v1300 (up to v1926, September 2026), which are served only by
   the CAVE API to a signed-in account.
-- The SegCLR embeddings (26 TB zipped), the raw two-photon recordings, the older v1 digital twin export, and the
+- The raw two-photon recordings, the older v1 digital twin export, and the
   node and edge tables of Ding et al., which are Python pickles.
 - The older exports of the same synapses (v117, v661, v1078, v1181).
+
+The SegCLR embeddings are in [`segclr`](../segclr/).
 
 ## Example queries
 

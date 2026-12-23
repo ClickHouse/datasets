@@ -2,10 +2,10 @@
  *
  * DO NOT EDIT. Re-vendor play.html and re-run the extractor instead:
  *
- *     curl -s http://localhost:8223/play > site/vendor/play.html
+ *     curl -s https://play.clickhouse.com/play > site/vendor/play.html
  *     site/extract-play.py
  *
- * Source: ClickHouse unknown, programs/server/play.html (Apache-2.0).
+ * Source: ClickHouse 27.1.1.1760, programs/server/play.html (Apache-2.0).
  * Extracted: the <query-progress> and <query-result> custom elements, the embedded WASM SQL
  * lexer, and the highlighter that turns its tokens into Play's own q-* spans.
  */
@@ -69,15 +69,17 @@ function persistPinnedColumns(cell) {}
 /// scripts that ship with the server (see `_loadJS`), and the sinks that turn a string into code
 /// (`eval`, `new Function`, `setTimeout` with a string) are blocked. The policy does not sanitize:
 /// every caller of `trustedHTML` builds its HTML from static markup and escaped text (`escapeHTML`,
-/// `escapeAttr`). What it gives is that all the places writing HTML are calls of `trustedHTML` that
-/// can be found and reviewed, while any other write - a new one, or one in a third-party library -
-/// throws instead of injecting markup.
+/// `escapeAttr`), or, as `buildSVGPicture` does with the text of a response, only reads what a
+/// `DOMParser` has made of the text and inserts nothing of it into the page. What it gives is that
+/// all the places writing HTML are calls of `trustedHTML` that can be found and reviewed, while
+/// any other write - a new one, or one in a third-party library - throws instead of injecting
+/// markup.
 /// A browser without Trusted Types gets a pass-through stand-in with the same interface.
 const play_policy = (window.trustedTypes ?? { createPolicy: (name, rules) => rules }).createPolicy('play', {
     createHTML: html => html,
     createScriptURL: url =>
     {
-        if (['uplot.js', 'viz-standalone.js'].some(name => url === QueryResultElement._assetURL(name)))
+        if (url === QueryResultElement._assetURL('viz-standalone.js'))
         {
             return url;
         }
@@ -1012,7 +1014,6 @@ class QueryResultElement extends HTMLElement
 {
     static _loadVizPromise = null;
     static _vizInstance = null;
-    static _loadUplotPromise = null;
 
     /// The glyph used to render SQL NULL values (superscript "NULL").
     static _NULL_TEXT = 'ᴺᵁᴸᴸ';
@@ -1166,6 +1167,17 @@ class QueryResultElement extends HTMLElement
                 {
                     width: 100%;
                     height: auto;
+                }
+
+                /* The picture of the Chart format that is built out of elements of the page
+                   instead of being shown as an image (see renderImage). Its elements and its
+                   style rules are in a shadow tree of this element. */
+                #vector-image
+                {
+                    display: none;
+                    position: relative; /* For the balloon of the picture, see makeSVGPictureInteractive. */
+                    margin-top: 1rem;
+                    background-color: var(--element-background-color);
                 }
 
                 td
@@ -2212,38 +2224,6 @@ class QueryResultElement extends HTMLElement
                    to black. */
                 #graph svg text:not([fill]) { fill: var(--text-color); }
 
-                #chart
-                {
-                    border: 1px solid var(--border-color);
-                    background-color: var(--element-background-color);
-                    filter: drop-shadow(.2rem .2rem .2rem var(--shadow-color));
-                    display: none;
-                    height: 70vh;
-                }
-
-                .u-wrap {position: relative;user-select: none;}
-                .u-over, .u-under, .u-axis {position: absolute;}
-                .u-under {overflow: hidden;}
-                .uplot canvas {display: block;position: relative;width: 100%;height: 100%;}
-                .u-legend {font-family: Liberation Mono, DejaVu Sans Mono, MonoLisa, Consolas, monospace; border-spacing: 0; border-collapse: collapse;}
-                .u-inline {display: block;}
-                .u-inline * {display: inline-block;}
-                .u-legend th {font-weight: 600;}
-                .u-legend th > * {vertical-align: middle;display: inline-block;}
-                .u-legend td { min-width: 13em; }
-                .u-legend .u-marker {width: 1em;height: 1em;margin-right: 4px;background-clip: padding-box !important;}
-                .u-inline.u-live th::after {content: ":";vertical-align: middle;}
-                .u-inline:not(.u-live) .u-value {display: none;}
-                .u-series > * {padding: 4px;}
-                .u-series th {cursor: pointer;}
-                .u-legend .u-off > * {opacity: 0.3;}
-                .u-select {background: rgba(0,0,0,0.07);position: absolute;pointer-events: none;}
-                .u-cursor-x, .u-cursor-y {position: absolute;left: 0;top: 0;pointer-events: none;will-change: transform;z-index: 100;}
-                .u-hz .u-cursor-x, .u-vt .u-cursor-y {height: 100%;border-right: 1px dashed #607D8B;}
-                .u-hz .u-cursor-y, .u-vt .u-cursor-x {width: 100%;border-bottom: 1px dashed #607D8B;}
-                .u-cursor-pt {position: absolute;top: 0;left: 0;border-radius: 50%;border: 0 solid;pointer-events: none;will-change: transform;z-index: 100;background-clip: padding-box !important;}
-                .u-axis.u-off, .u-select.u-off, .u-cursor-x.u-off, .u-cursor-y.u-off, .u-cursor-pt.u-off {display: none;}
-
                 /* Tab bar to switch between the result and the server logs streamed via the
                    framing format. Hidden until a framing query starts. */
                 #view-toggle
@@ -2405,7 +2385,7 @@ class QueryResultElement extends HTMLElement
                     <div class="monospace" id="pagination"></div>
                 </div>
                 <img id="image" class="shadow" alt="Query result image">
-                <div id="chart"></div>
+                <div id="vector-image" class="shadow"></div>
                 <div id="graph"></div>
                 <p id="error" class="monospace shadow"></p>
             </div>
@@ -2500,7 +2480,10 @@ class QueryResultElement extends HTMLElement
         this._pager = this.shadowRoot.getElementById('pagination');
         this._dataUnparsed = this.shadowRoot.getElementById('data-unparsed');
         this._image = this.shadowRoot.getElementById('image');
-        this._chart = this.shadowRoot.getElementById('chart');
+        /// A shadow tree of its own keeps the style rules of a picture to the picture: its sheet has
+        /// rules like `text` and `.title`, which would otherwise apply to the whole result.
+        this._vectorImage = this.shadowRoot.getElementById('vector-image');
+        this._vectorImageRoot = this._vectorImage.attachShadow({ mode: 'open' });
         this._graph = this.shadowRoot.getElementById('graph');
         this._error = this.shadowRoot.getElementById('error');
 
@@ -2552,7 +2535,6 @@ class QueryResultElement extends HTMLElement
         this._emphasized_active_cell = null;
         /// Debounce timer for the categorical emphasis, so rapid selection changes recompute once.
         this._emphasis_timer = null;
-        this._uplot = null;
         /// Per-column color coding modes for THIS result, keyed by column name. Each tab's
         /// result element holds its own object (shared by all statements of a multi-query run
         /// within the same tab), so toggling a color in one tab never repaints another tab's
@@ -2592,6 +2574,8 @@ class QueryResultElement extends HTMLElement
         this._queryText = '';
         /// Object URL backing the displayed image, kept so it can be revoked when the result is cleared.
         this._imageObjectURL = null;
+        /// The two style sheets of the displayed picture (see `applyThemeToImage`), or null.
+        this._vectorImageStyleSheets = null;
 
         this._max_rows = 1_000;
         this._max_cells = 100_000;
@@ -2610,8 +2594,6 @@ class QueryResultElement extends HTMLElement
         /// compose out of the shadow root, so the global `document` scroll handler never sees
         /// it; catch it here in the capture phase (scroll events do not bubble).
         this.shadowRoot.addEventListener('scroll', () => hideImagePreview(), true);
-
-        new ResizeObserver(() => this._resizeChart()).observe(this._chart);
     }
 
     connectedCallback()
@@ -2665,7 +2647,6 @@ class QueryResultElement extends HTMLElement
 
         this._clearElement(this._dataTable);
         this._clearElement(this._graph);
-        this._clearElement(this._chart);
         this._clearElement(this._dataUnparsed);
         this._clearElement(this._error);
         this._clearImage();
@@ -5477,16 +5458,43 @@ class QueryResultElement extends HTMLElement
     }
 
     /// Display an image result (e.g. `FORMAT PNG`, or the SVG of `FORMAT Chart`) instead of a table.
-    /// `blob` is the raw response body; we wrap it in an object URL for the `<img>` element.
-    /// An SVG is shown in the `<img>` as well, not inserted into the page: an image never runs
-    /// scripts and never loads anything, whatever the response contains.
-    renderImage(blob)
+    /// `bytes` is the raw response body and `mime` is its type.
+    ///
+    /// The SVG of the `Chart` format is built out of elements of the page (see `buildSVGPicture`),
+    /// so that the page can reach its bars, points and lines: the tooltips and the hover styles of
+    /// the picture work, and scripts of the page can add more. Any other image, and an SVG that is
+    /// not entirely of what that format writes, is shown by the `<img>` through an object URL: an
+    /// image never runs scripts and never loads anything, whatever the response contains.
+    renderImage(bytes, mime)
     {
         this._clearImage();
-        this._imageObjectURL = URL.createObjectURL(blob);
-        this._image.classList.toggle('vector', blob.type.startsWith('image/svg+xml'));
+        const is_vector = mime.startsWith('image/svg+xml');
+        const picture = is_vector ? buildSVGPicture(new TextDecoder().decode(bytes)) : null;
+        if (picture)
+        {
+            this._vectorImageStyleSheets = [picture.style_sheet, picture.dark_style_sheet];
+            this.applyThemeToImage();
+            this._vectorImageRoot.replaceChildren(picture.svg, makeSVGPictureInteractive(picture.svg, this._vectorImage));
+            this._vectorImage.style.display = 'block';
+            return;
+        }
+        this._imageObjectURL = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        this._image.classList.toggle('vector', is_vector);
         this._image.src = this._imageObjectURL;
         this._image.style.display = 'block';
+    }
+
+    /// The picture built by `buildSVGPicture` has the colors of the dark theme in a style sheet of
+    /// its own, which is used while the page has the dark theme. (In an `<img>` the same rules
+    /// follow the `color-scheme` of the page by themselves.)
+    applyThemeToImage()
+    {
+        if (!this._vectorImageStyleSheets) return;
+        const is_dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const [style_sheet, dark_style_sheet] = this._vectorImageStyleSheets;
+        this._vectorImageRoot.adoptedStyleSheets = is_dark
+            ? [style_sheet, dark_style_sheet, svgPictureInteractionStyleSheet()]
+            : [style_sheet, svgPictureInteractionStyleSheet()];
     }
 
     _clearImage()
@@ -5498,6 +5506,10 @@ class QueryResultElement extends HTMLElement
         }
         this._image.removeAttribute('src');
         this._image.style.display = 'none';
+        this._vectorImageRoot.replaceChildren();
+        this._vectorImageRoot.adoptedStyleSheets = [];
+        this._vectorImageStyleSheets = null;
+        this._vectorImage.style.display = 'none';
     }
 
     update(json, fragment)
@@ -5618,7 +5630,7 @@ class QueryResultElement extends HTMLElement
             script.src = play_policy.createScriptURL(src);
             script.addEventListener('load', function() { resolve(true); });
             /// Reject on a failed load (missing asset or network error)
-            /// so awaiting callers (the chart/graph renderers in the query lifecycle) fall into
+            /// so awaiting callers (the graph renderer in the query lifecycle) fall into
             /// their `catch` and report the error instead of hanging forever - the script `error`
             /// event otherwise leaves this promise pending and the run stuck in flight.
             script.addEventListener('error', function() { reject(new Error('Failed to load script: ' + src)); });
@@ -5659,16 +5671,6 @@ class QueryResultElement extends HTMLElement
         return QueryResultElement._vizInstance;
     }
 
-    _loadUplot()
-    {
-        if (QueryResultElement._loadUplotPromise) { return QueryResultElement._loadUplotPromise; }
-        QueryResultElement._loadUplotPromise = this._loadJS(QueryResultElement._assetURL('uplot.js'))
-            /// Drop the cached promise on failure so a later attempt can retry the load
-            /// instead of re-awaiting a permanently rejected promise.
-            .catch((e) => { QueryResultElement._loadUplotPromise = null; throw e; });
-        return QueryResultElement._loadUplotPromise;
-    }
-
     /// `isValid` (optional) is checked right after the async Viz load and before any DOM
     /// mutation, so a tab switch during the first (slow) load cannot let this stale render
     /// paint into the now-active tab's shared result element.
@@ -5695,416 +5697,6 @@ class QueryResultElement extends HTMLElement
         const svg = new DOMParser().parseFromString(trustedHTML(svg_text), 'image/svg+xml').documentElement;
         this._graph.replaceChildren(svg);
         this._graph.style.display = 'block';
-    }
-
-    _legendAsTooltipPlugin({ className, style = {} } = {})
-    {
-        let legendEl;
-        let multiline;
-
-        function init(u, opts)
-        {
-            legendEl = u.root.querySelector(".u-legend");
-            legendEl.classList.remove("u-inline");
-            className && legendEl.classList.add(className);
-
-            uPlot.assign(legendEl.style, {
-                textAlign: "right",
-                pointerEvents: "none",
-                display: "none",
-                position: "absolute",
-                left: 0,
-                top: 0,
-                zIndex: 100,
-                boxShadow: "2px 2px 10px rgba(0, 0, 0, 0.1)",
-                ...style
-            });
-
-            const nodes = legendEl.querySelectorAll("th");
-            for (let i = 0; i < nodes.length; i++)
-                nodes[i]._order = i;
-
-            if (opts.series.length == 2)
-            {
-                multiline = false;
-                for (let i = 0; i < nodes.length; i++)
-                    nodes[i].style.display = "none";
-            }
-            else
-            {
-                multiline = true;
-                legendEl.querySelector("th").remove();
-                legendEl.querySelector("td").setAttribute('colspan', '2');
-                legendEl.querySelector("td").style.textAlign = 'center';
-                let footer = legendEl.insertRow().insertCell();
-                footer.setAttribute('colspan', '2');
-                footer.style.textAlign = 'center';
-                footer.classList.add('u-value');
-                footer.parentNode.classList.add('u-series','footer');
-                footer.textContent = ". . .";
-            }
-
-            const overEl = u.over;
-            overEl.style.overflow = "visible";
-
-            overEl.appendChild(legendEl);
-
-            overEl.addEventListener("mouseenter", () => {legendEl.style.display = null;});
-            overEl.addEventListener("mouseleave", () => {legendEl.style.display = "none";});
-        }
-
-        function nodeListToArray(nodeList)
-        {
-            return Array.prototype.slice.call(nodeList);
-        }
-
-        function update(u)
-        {
-            let { left, top } = u.cursor;
-            left -= legendEl.clientWidth * (left / u.width);
-            if (top >= legendEl.clientHeight)
-            {
-                top -= legendEl.clientHeight;
-            }
-            legendEl.style.transform = "translate(" + left + "px, " + top + "px)";
-
-            if (multiline)
-            {
-                let nodes = nodeListToArray(legendEl.querySelectorAll("tr"));
-                let header = nodes.shift();
-                let footer = nodes.pop();
-                let showLimit = Math.floor(u.height / 30);
-                nodes.forEach(function (node) { node._sort_key = nodes.length > showLimit ? +node.querySelector("td").textContent.replace(/,/g,'') : node._order; });
-                nodes.sort((a, b) => b._sort_key - a._sort_key);
-                nodes.forEach(function (node) { node.parentNode.appendChild(node); });
-                for (let i = 0; i < nodes.length; i++)
-                {
-                    nodes[i].style.display = i < showLimit ? null : "none";
-                }
-                footer.parentNode.appendChild(footer);
-                footer.style.display = nodes.length > showLimit ? null : "none";
-            }
-        }
-
-        return {
-            hooks: {
-                init: init,
-                setCursor: update,
-            }
-        };
-    }
-
-    /// How much of an ISO 8601 timestamp, `2026-08-11T12:34:56.789123`, a chart shows: the date
-    /// alone, the time of day up to minutes, up to seconds, milliseconds or microseconds. The
-    /// values are the lengths of the corresponding prefixes, which is how `_formatChartTime` cuts
-    /// them. Microseconds are the end of the line: a `DateTime64` travels through uPlot as a
-    /// double, whose resolution at the present epoch is a fraction of a microsecond, so the digits
-    /// of a finer scale would be noise.
-    static _CHART_TIME_DATE = 10;
-    static _CHART_TIME_MINUTE = 16;
-    static _CHART_TIME_SECOND = 19;
-    static _CHART_TIME_SUBSECOND = 23;
-    static _CHART_TIME_MICROSECOND = 26;
-
-    /// The `JSONCompactColumns` spelling of `Date`, `Date32`, `DateTime` and `DateTime64`:
-    /// `2026-08-11`, `2026-08-11 12:34:56` and `2026-08-11 12:34:56.789`, as well as the
-    /// `date_time_output_format = 'iso'` variants, which use `T` and add a `Z` or a `+03:00` offset.
-    static _CHART_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/;
-
-    /// The `JSONCompactColumns` spelling of an `Int64`, a `UInt64` and their wider cousins, which
-    /// arrive quoted because JSON numbers cannot carry them: `_compareChartX` compares such strings
-    /// exactly, where a double would collapse the neighbouring values above 2^53.
-    static _CHART_INTEGER_RE = /^-?\d+$/;
-
-    /// Convert one such string to a Unix timestamp in seconds (fractional for `DateTime64`), which
-    /// is what uPlot's time scale plots. Returns null for anything that is not a date or a time.
-    ///
-    /// A value carrying no offset is taken as is, and, because charts are drawn in UTC, it is shown
-    /// back on the axis and in the balloon exactly as the server returned it - the timezone of a
-    /// `DateTime` is a property of the column that the JSON does not spell out. An explicit offset
-    /// (`date_time_output_format = 'iso'`) denotes an instant, and is converted to UTC.
-    static _parseChartDateTime(value)
-    {
-        if (typeof value != 'string') { return null; }
-
-        const match = QueryResultElement._CHART_DATE_TIME_RE.exec(value);
-        if (!match) { return null; }
-        const [, year, month, day, hour, minute, second, fraction, zone] = match;
-
-        const offset = zone === undefined || zone == 'Z'
-            ? 0
-            : (zone[0] == '-' ? -1 : 1) * (+zone.slice(1, 3) * 60 + +zone.slice(-2));
-
-        /// Set the fields instead of passing them to `Date.UTC`, which maps the years 0 to 99 into
-        /// the 20th century - wrong for a `Date32` such as `0001-01-01`. Subtracting the offset from
-        /// the minutes lets `Date` carry the overflow over to the hour, the day and the year.
-        const date = new Date(0);
-        date.setUTCFullYear(+year, +month - 1, +day);
-        date.setUTCHours(+(hour ?? 0), +(minute ?? 0) - offset, +(second ?? 0), 0);
-
-        return date.getTime() / 1000 + (fraction === undefined ? 0 : +fraction);
-    }
-
-    /// Convert a column of `Date`/`DateTime` strings to Unix timestamps in seconds, along with the
-    /// format to show them in. Returns null when this is not such a column: when it has no values
-    /// at all, or at least one non-null value that is not a date or a time, so that a `String`
-    /// column which merely happens to start with a date is left alone. Nulls are kept as is -
-    /// uPlot draws them as gaps.
-    static _convertChartDateTimeColumn(column)
-    {
-        const values = [];
-        let seen_value = false;
-        let has_time = false;
-        let subsecond_digits = 0;
-
-        for (const value of column)
-        {
-            if (value === null)
-            {
-                values.push(null);
-                continue;
-            }
-            const seconds = QueryResultElement._parseChartDateTime(value);
-            if (seconds === null) { return null; }
-            values.push(seconds);
-            seen_value = true;
-            /// The value has matched the pattern already, so a `:` means it carries a time of day,
-            /// and a `.` means it carries subseconds - as many digits as the scale of the
-            /// `DateTime64` writes.
-            has_time = has_time || value.includes(':');
-            const fraction = /\.(\d+)/.exec(value);
-            if (fraction) { subsecond_digits = Math.max(subsecond_digits, fraction[1].length); }
-        }
-
-        if (!seen_value) { return null; }
-
-        /// uPlot's own balloon format stops at whole minutes, which cannot tell apart the
-        /// neighbouring points of a per-second or a `DateTime64` chart, so show as much as the data
-        /// carries and no more: a `Date` needs no time of day, and a `DateTime64` gets its own
-        /// scale, up to the microseconds a double can carry.
-        const precision = !has_time
-            ? QueryResultElement._CHART_TIME_DATE
-            : subsecond_digits > 0
-                ? Math.min(QueryResultElement._CHART_TIME_SECOND + 1 + subsecond_digits,
-                    QueryResultElement._CHART_TIME_MICROSECOND)
-                : QueryResultElement._CHART_TIME_SECOND;
-
-        return { values, precision };
-    }
-
-    /// Render a Unix timestamp in ISO 8601, in UTC, as the rest of the interface does. `separator`
-    /// replaces the `T` between the date and the time of day: a space reads better, and a newline
-    /// makes uPlot put the time of day on a second line under the date.
-    static _formatChartTime(seconds, precision, separator = ' ')
-    {
-        /// `toISOString` stops at milliseconds; the extra digits of a finer `DateTime64` are
-        /// spelled out by hand. `toFixed` may round the fraction up to a whole `1.000...`,
-        /// in which case the second it carried over is put back.
-        if (precision > QueryResultElement._CHART_TIME_SUBSECOND)
-        {
-            let whole = Math.floor(seconds);
-            const fraction = (seconds - whole).toFixed(precision - QueryResultElement._CHART_TIME_SECOND - 1);
-            if (fraction[0] == '1') { ++whole; }
-            return new Date(whole * 1000).toISOString().slice(0, QueryResultElement._CHART_TIME_SECOND)
-                .replace('T', separator) + '.' + fraction.slice(2);
-        }
-        return new Date(seconds * 1000).toISOString().slice(0, precision).replace('T', separator);
-    }
-
-    /// Tick labels for a time axis: the date, and under it the time of day, as precise as the
-    /// spacing of the ticks (`found_incr`, in seconds) requires. The date is repeated only where it
-    /// changes, so that a chart of a single day is not a wall of identical dates.
-    static _chartTimeAxisValues(u, ticks, axis_idx, found_space, found_incr)
-    {
-        const precision = found_incr >= 86400
-            ? QueryResultElement._CHART_TIME_DATE
-            : found_incr >= 60
-                ? QueryResultElement._CHART_TIME_MINUTE
-                : found_incr >= 1
-                    ? QueryResultElement._CHART_TIME_SECOND
-                    : found_incr >= 0.001
-                        ? QueryResultElement._CHART_TIME_SUBSECOND
-                        : QueryResultElement._CHART_TIME_MICROSECOND;
-
-        return ticks.map((tick, i) =>
-        {
-            const label = QueryResultElement._formatChartTime(tick, precision, '\n');
-            const same_date = i > 0 && label.slice(0, QueryResultElement._CHART_TIME_DATE) ==
-                QueryResultElement._formatChartTime(ticks[i - 1], QueryResultElement._CHART_TIME_DATE);
-            /// `+ 1` skips the newline; a date-only label has nothing to cut in the first place.
-            return same_date && precision > QueryResultElement._CHART_TIME_DATE
-                ? label.slice(QueryResultElement._CHART_TIME_DATE + 1)
-                : label;
-        });
-    }
-
-    /// Tick labels for a quantity axis: a metric suffix instead of the long chain of zeroes, the
-    /// same way `dashboard.html` renders them.
-    static _formatChartQuantity(value)
-    {
-        const magnitude = Math.abs(value);
-        if (magnitude >= 1e15) { return (value / 1e15) + 'P'; }
-        if (magnitude >= 1e12) { return (value / 1e12) + 'T'; }
-        if (magnitude >= 1e9) { return (value / 1e9) + 'G'; }
-        if (magnitude >= 1e6) { return (value / 1e6) + 'M'; }
-        if (magnitude >= 1e3) { return (value / 1e3) + 'K'; }
-        if (magnitude > 0 && magnitude < 1e-3) { return (value * 1e6) + 'μ'; }
-        return value;
-    }
-
-    /// Compare two x values of a chart. They are numbers most of the time, but 64-bit integers and
-    /// decimals arrive as strings in `JSONCompactColumns`, hence the numeric comparison of anything
-    /// that looks like a number, with a lexicographic comparison as the last resort. Integers are
-    /// compared exactly: above 2^53 the neighbouring values of an `Int64` or a `UInt64` collapse
-    /// into the same double, which would pass a descending pair off as an ordered one.
-    static _compareChartX(a, b)
-    {
-        if (typeof a == 'string' && typeof b == 'string'
-            && QueryResultElement._CHART_INTEGER_RE.test(a) && QueryResultElement._CHART_INTEGER_RE.test(b))
-        {
-            const x = BigInt(a);
-            const y = BigInt(b);
-            return x < y ? -1 : x > y ? 1 : 0;
-        }
-        const x = Number(a);
-        const y = Number(b);
-        if (Number.isFinite(x) && Number.isFinite(y)) { return x < y ? -1 : x > y ? 1 : 0; }
-        return a < b ? -1 : a > b ? 1 : 0;
-    }
-
-    /// Order the data by the x column and drop the rows whose x is null.
-    ///
-    /// uPlot requires the x values to be sorted in ascending order: it derives the x scale range
-    /// from the first and the last value and locates the point under the cursor with a binary
-    /// search over them. A descending result (`ORDER BY ... DESC`, a common way to write a query)
-    /// still draws a plausible-looking line, but every hover balloon then shows a mirrored point.
-    /// The order of the result is the user's business, so reorder the data here instead.
-    ///
-    /// A null x leaves the scale range null and the whole chart unusable, and a point without an x
-    /// has nowhere to go on the axis anyway; a null y, in contrast, is kept and drawn as a gap.
-    ///
-    /// Returns the argument as is in the common case of an already ordered result.
-    static _orderChartDataByX(json)
-    {
-        const x = json[0];
-        let ordered = true;
-        for (let i = 0; i < x.length; ++i)
-        {
-            if (x[i] === null || (i > 0 && QueryResultElement._compareChartX(x[i - 1], x[i]) > 0))
-            {
-                ordered = false;
-                break;
-            }
-        }
-        if (ordered) { return json; }
-
-        /// The index is the tie-breaker, so that equal x values keep their relative order.
-        const order = Array.from(x.keys())
-            .filter((i) => x[i] !== null)
-            .sort((a, b) => QueryResultElement._compareChartX(x[a], x[b]) || a - b);
-        return json.map((column) => order.map((i) => column[i]));
-    }
-
-    /// Turn a `JSONCompactColumns` result into what `_drawChart` plots: the columns uPlot can chew
-    /// on, plus how to format the x axis. Kept apart from the drawing so that a redraw (a theme
-    /// switch) does not have to derive the format a second time - by then the dates are already
-    /// timestamps, and nothing would be left to tell them apart from plain numbers.
-    static _prepareChartData(json)
-    {
-        /// Date and time columns arrive as strings, which uPlot can neither scale nor plot, so
-        /// convert them to Unix timestamps and give the x axis a time scale when x is one of them.
-        /// Plain integer timestamps have no type information to go by, hence the range heuristic,
-        /// and no precision of their own to show, hence the seconds.
-        const time_columns = json.map((column) => QueryResultElement._convertChartDateTimeColumn(column));
-        const data = QueryResultElement._orderChartDataByX(json.map((column, i) => time_columns[i]?.values ?? column));
-
-        return {
-            data,
-            x_is_time: time_columns[0] !== null || (data[0][0] > 1000000000 && data[0][0] < 2000000000),
-            x_precision: time_columns[0]?.precision ?? QueryResultElement._CHART_TIME_SECOND,
-        };
-    }
-
-    /// `isValid` (optional) is checked right after the async uPlot load and before any DOM
-    /// mutation, so a tab switch during the first (slow) load cannot let this stale render
-    /// paint into the now-active tab's shared result element.
-    async renderChart(json, isValid)
-    {
-        await this._loadUplot();
-        if (isValid && !isValid()) return;
-
-        this._chart_data = QueryResultElement._prepareChartData(json);
-        this._drawChart();
-    }
-
-    /// Draw the chart prepared by the last `renderChart`, in the colours of the current theme.
-    _drawChart()
-    {
-        const { data, x_is_time, x_precision } = this._chart_data;
-
-        if (this._uplot)
-        {
-            this._uplot.destroy();
-            this._uplot = null;
-        }
-
-        let chart = this._chart;
-        chart.style.display = 'block';
-
-        let paths = data[0].length < chart.clientWidth / 5 ? uPlot.paths.bars() : uPlot.paths.linear();
-
-        const [line_color, fill_color, grid_color, axes_color] = theme == 'light'
-            ? ["rgba(255, 0, 200, 100%)", "rgba(255, 128, 200, 50%)", "#CCC", "#444"]
-            : ["rgba(255, 255, 0, 100%)", "rgba(255, 255, 100, 50%)", "#444", "#CCC"];
-
-        /// A quantity axis gets metric suffixes, a time axis gets ISO 8601 dates. Both keep the tick
-        /// labels short, so the left padding only has to cover the leftmost label of the x axis.
-        const quantity_values = (self, ticks) => ticks.map(QueryResultElement._formatChartQuantity);
-        const x_axis_values = x_is_time ? QueryResultElement._chartTimeAxisValues : quantity_values;
-        const x_series_value = x_is_time
-            ? (self, value) => QueryResultElement._formatChartTime(value, x_precision)
-            : undefined;
-
-        const opts = {
-            width: chart.clientWidth,
-            height: chart.clientHeight,
-            scales: { x: { time: x_is_time } },
-            /// Align the ticks of a time axis with UTC days and months, matching their ISO labels.
-            tzDate: (timestamp) => uPlot.tzDate(new Date(timestamp * 1000), 'Etc/UTC'),
-            axes: [ { stroke: axes_color,
-                        grid: { width: 1 / devicePixelRatio, stroke: grid_color },
-                        ticks: { width: 1 / devicePixelRatio, stroke: grid_color },
-                        values: x_axis_values,
-                        /// A date over a time of day needs more room than a bare number.
-                        space: x_is_time ? 80 : 50 },
-                    { stroke: axes_color,
-                        grid: { width: 1 / devicePixelRatio, stroke: grid_color },
-                        ticks: { width: 1 / devicePixelRatio, stroke: grid_color },
-                        values: quantity_values } ],
-            series: [ { label: "x", value: x_series_value },
-                        { label: "y", stroke: line_color, fill: fill_color, paths, points: { show: false } } ],
-            padding: [ null, null, null, 3 ],
-            plugins: [ this._legendAsTooltipPlugin() ],
-        };
-
-        this._uplot = new uPlot(opts, data, chart);
-    }
-
-    _resizeChart()
-    {
-        if (this._uplot)
-        {
-            let chart = this._chart;
-            this._uplot.setSize({ width: chart.clientWidth, height: chart.clientHeight });
-        }
-    }
-
-    redrawChart()
-    {
-        if (this._uplot && this._chart.style.display == 'block')
-        {
-            this._drawChart();
-        }
     }
 }
 customElements.define('query-result', QueryResultElement);
@@ -6266,14 +5858,14 @@ let elapsed_ns = 0;
 
 
 /// Output format names are case-insensitive in ClickHouse: `FormatFactory` looks them up by their
-/// lowercased name (see `getCreators`), so `FORMAT jsoncompactcolumns` is the same format as
-/// `FORMAT JSONCompactColumns`. The `X-ClickHouse-Format` response header, on the other hand, echoes
-/// the identifier verbatim as the query spelled it (`result_details.format = format_name` in
-/// `executeQuery.cpp`, taken from the `FORMAT` clause's identifier). Therefore EVERY dispatch on the
-/// response format - the table and chart renderers, the image MIME, the in-band exception probes -
-/// must compare a lowercased copy, or a valid non-canonical spelling silently takes another path:
-/// a chart would render as raw text, and a late in-band exception would be missed entirely, letting
-/// "Run all" continue past a failed statement.
+/// lowercased name (see `getCreators`), so `FORMAT png` is the same format as `FORMAT PNG`. The
+/// `X-ClickHouse-Format` response header, on the other hand, echoes the identifier verbatim as the
+/// query spelled it (`result_details.format = format_name` in `executeQuery.cpp`, taken from the
+/// `FORMAT` clause's identifier). Therefore EVERY dispatch on the response format - the table
+/// renderer, the image MIME, the in-band exception probes - must compare a lowercased copy, or a
+/// valid non-canonical spelling silently takes another path: an image would render as raw text,
+/// and a late in-band exception would be missed entirely, letting "Run all" continue past a failed
+/// statement.
 function formatKey(format)
 {
     return typeof format === 'string' ? format.toLowerCase() : '';
@@ -6378,6 +5970,325 @@ function chartImageWidth(targetResultEl)
     let width = targetResultEl.getBoundingClientRect().width;
     if (!(width > 0)) width = document.documentElement.clientWidth;
     return Math.min(8192, Math.max(300, Math.round(width)));
+}
+
+
+/// The picture of the `Chart` format is an SVG, and the page builds it out of its own elements, so
+/// that its scripts can reach the bars, the points and the lines. An SVG shown by an `<img>` is
+/// opaque to the page: its elements get no events, and even its `<title>` tooltips and its
+/// `:hover` rules do nothing.
+///
+/// The response is not trusted: a link with `run=1` runs a query, and a query can return any bytes
+/// under the `image/svg+xml` content type. So nothing of the response is inserted into the page.
+/// The text is parsed into a separate document, which runs and loads nothing, and the picture is
+/// created again from it, node by node, out of the vocabulary below: what the `Chart` format
+/// writes and nothing else. None of these elements runs a script or loads anything, none of the
+/// attributes is an event handler or a reference, and their values have no parentheses, so there
+/// is no `url(...)` in them. The style sheet is created again as well, see
+/// `buildSVGPictureStyleSheets`.
+///
+/// If the text has anything outside of the vocabulary, it is not the picture of the format as this
+/// page knows it, and nothing is built of it: `renderImage` shows it in an `<img>`, as any other
+/// image. So a picture is never altered, and what is not known is never inserted. A change of what
+/// the format writes (`src/Formats/ChartSVG.cpp`) needs a change here.
+const SVG_PICTURE_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+
+/// The elements, and the attributes of each of them.
+const SVG_PICTURE_ELEMENTS = new Map(Object.entries({
+    svg: ['width', 'height', 'viewBox', 'role', 'aria-label'],
+    style: [],
+    g: ['class'],
+    rect: ['class', 'x', 'y', 'width', 'height'],
+    path: ['class', 'd', 'fill', 'fill-opacity'],
+    polyline: ['class', 'points'],
+    circle: ['class', 'cx', 'cy', 'r'],
+    text: ['class', 'x', 'y', 'text-anchor'],
+    title: [],
+}));
+
+
+/// A value of an attribute: numbers, names, a color like `#257de0`, the data of a path, a list of
+/// points. Only the label of the whole picture (`aria-label`) is any text.
+const SVG_PICTURE_VALUE = /^[\w\s.,#%+-]*$/;
+
+
+/// The deepest element of the format is `svg > g > path > title`. The limit bounds the recursion.
+const SVG_PICTURE_MAX_DEPTH = 8;
+
+
+/// The properties that a style rule of the picture can set: how its elements are painted, and the
+/// font of its texts. Nothing that places an element, so a picture cannot cover the page.
+const SVG_PICTURE_CSS_PROPERTY = /^(fill|stroke|stroke-width|opacity|shape-rendering|line-height|font-[a-z-]+)$/;
+
+
+/// The style sheet of the picture is created again as well. Its text is parsed into a sheet that
+/// no document uses, and the rules are checked as the browser has understood them, so what is
+/// checked is what is applied: there are only style rules (no `@import`, no `@font-face`), every
+/// property is of the list above, and no value has a function other than a color, so nothing is
+/// loaded. The rules for `prefers-color-scheme: dark` go to a second sheet without that condition:
+/// the page has a theme of its own, see `applyThemeToImage`. Returns null if there is anything else.
+function buildSVGPictureStyleSheets(css)
+{
+    const source = new CSSStyleSheet();
+    source.replaceSync(css);
+
+    const checkedText = rule =>
+    {
+        if (!(rule instanceof CSSStyleRule) || rule.cssRules?.length) return null;
+        for (let i = 0; i < rule.style.length; ++i)
+        {
+            const property = rule.style[i];
+            const value = rule.style.getPropertyValue(property);
+            if (!SVG_PICTURE_CSS_PROPERTY.test(property) || value.includes('\\')
+                || [...value.matchAll(/([\w-]*)\(/g)].some(match => match[1] !== 'rgb' && match[1] !== 'rgba'))
+            {
+                return null;
+            }
+        }
+        return rule.cssText;
+    };
+
+    let text = '';
+    let dark_text = '';
+    let seen_dark = false;
+    for (const rule of source.cssRules)
+    {
+        const is_dark = rule instanceof CSSMediaRule
+            && rule.media.mediaText.replace(/\s/g, '').toLowerCase() === '(prefers-color-scheme:dark)';
+        /// The rules of the dark theme are the last ones, as they are in the second sheet.
+        if (seen_dark && !is_dark) return null;
+        seen_dark = is_dark;
+        for (const style_rule of is_dark ? rule.cssRules : [rule])
+        {
+            const rule_text = checkedText(style_rule);
+            if (rule_text === null) return null;
+            if (is_dark) dark_text += rule_text; else text += rule_text;
+        }
+    }
+
+    const style_sheet = new CSSStyleSheet();
+    style_sheet.replaceSync(text);
+    const dark_style_sheet = new CSSStyleSheet();
+    dark_style_sheet.replaceSync(dark_text);
+    return { style_sheet, dark_style_sheet };
+}
+
+
+/// Returns `{ svg, style_sheet, dark_style_sheet }`: the picture as an element that is not in the
+/// page yet and its two style sheets; or null if the text is not entirely of the vocabulary.
+function buildSVGPicture(text)
+{
+    /// The format writes the `<svg>` tag first: there is no XML declaration, which could name
+    /// another encoding, and no document type declaration, which could define entities.
+    if (!text.startsWith('<svg')) return null;
+
+    /// It is a sink of the Trusted Types, although the document that it makes runs and loads nothing.
+    const source = new DOMParser().parseFromString(trustedHTML(text), 'image/svg+xml');
+
+    let css = '';
+    const build = (from, depth) =>
+    {
+        const name = from.localName;
+        const attributes = SVG_PICTURE_ELEMENTS.get(name);
+        if (!attributes || from.namespaceURI !== SVG_PICTURE_NAMESPACE || (name === 'svg') !== (depth === 0))
+            return null;
+
+        const to = document.createElementNS(SVG_PICTURE_NAMESPACE, name);
+        for (const attribute of from.attributes)
+        {
+            /// A declaration of a namespace is not an attribute of the picture.
+            if (attribute.namespaceURI === 'http://www.w3.org/2000/xmlns/') continue;
+            if (attribute.namespaceURI !== null || !attributes.includes(attribute.name)
+                || (attribute.name !== 'aria-label' && !SVG_PICTURE_VALUE.test(attribute.value)))
+            {
+                return null;
+            }
+            to.setAttribute(attribute.name, attribute.value);
+        }
+
+        const has_text = name === 'text' || name === 'title' || name === 'style';
+        for (const child of from.childNodes)
+        {
+            if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE)
+            {
+                /// Between the elements there are only line feeds.
+                if (has_text) to.append(child.data);
+                else if (child.data.trim() !== '') return null;
+            }
+            else if (child.nodeType === Node.ELEMENT_NODE && !has_text && depth < SVG_PICTURE_MAX_DEPTH)
+            {
+                const built = build(child, depth + 1);
+                if (!built) return null;
+                /// The style sheet is a child of the picture itself. It is not inserted as it is.
+                if (built.localName !== 'style') to.append(built);
+                else if (depth === 0) css += built.textContent;
+                else return null;
+            }
+            else
+            {
+                return null;
+            }
+        }
+        return to;
+    };
+
+    const svg = build(source.documentElement, 0);
+    const style_sheets = svg ? buildSVGPictureStyleSheets(css) : null;
+    if (!style_sheets) return null;
+
+    /// The picture takes the whole width of the result and keeps its proportions, so it is resized
+    /// along with the window, as the image is (see `#image.vector`).
+    svg.style.display = 'block';
+    svg.style.width = '100%';
+    svg.style.height = 'auto';
+    return { svg, ...style_sheets };
+}
+
+
+/// The style sheet of the interactions of the picture (see `makeSVGPictureInteractive`). It is of the
+/// page, not of the response, and it goes after the style sheets of the picture. The custom properties
+/// of the theme of the page are inherited into the shadow tree of the picture.
+let svg_picture_interaction_style_sheet = null;
+
+
+function svgPictureInteractionStyleSheet()
+{
+    if (!svg_picture_interaction_style_sheet)
+    {
+        svg_picture_interaction_style_sheet = new CSSStyleSheet();
+        svg_picture_interaction_style_sheet.replaceSync(`
+            .legend-item { cursor: pointer; user-select: none; }
+            .legend-off { opacity: 0.35; }
+            .series-hidden { display: none; }
+            .marker { pointer-events: none; }
+            .balloon
+            {
+                position: absolute;
+                display: none;
+                z-index: 1;
+                pointer-events: none;
+                white-space: pre;
+                padding: 0.25rem 0.5rem;
+                font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+                font-variant-numeric: tabular-nums;
+                color: var(--text-color-active);
+                background-color: var(--element-background-color);
+                border: 1px solid var(--border-color);
+                border-radius: 0.25rem;
+                box-shadow: 0 0.125rem 0.5rem var(--shadow-color);
+            }`);
+    }
+    return svg_picture_interaction_style_sheet;
+}
+
+
+/// The interactions of the picture of the `Chart` format, which the picture cannot have by itself, as
+/// it has no scripts. `svg` is the picture built by `buildSVGPicture`, and `host` is the element
+/// whose shadow tree it will be in. Returns the balloon, which goes into the same shadow tree.
+///
+/// - The values of the mark under the mouse pointer are shown at once in a balloon, rather than in the
+///   tooltip of the browser, which appears after a delay and disappears by itself. The texts of the
+///   tooltips (the `<title>` elements) are moved into the balloon. A point of a line, which is an
+///   invisible circle around it (`hit`), is shown as well.
+/// - A click on a legend item hides the marks of its series, and the next click shows them again.
+///   The format gives every mark of a series the class `m<series>`, and the key and the name of its
+///   legend item the class `k<series>` (see `src/Formats/ChartSVG.cpp`). The axes stay as they are.
+///   A legend item without marks (of a heatmap, where the series are mixed in the tiles) is not clickable.
+function makeSVGPictureInteractive(svg, host)
+{
+    const tooltips = new Map();
+    for (const title of [...svg.querySelectorAll('title')])
+    {
+        tooltips.set(title.parentNode, title.textContent);
+        title.remove();
+    }
+
+    const balloon = document.createElement('div');
+    balloon.className = 'balloon';
+    const marker = document.createElementNS(SVG_PICTURE_NAMESPACE, 'circle');
+    marker.setAttribute('r', '4.5');
+    marker.style.display = 'none';
+    svg.append(marker);
+
+    /// The number of the series of a mark (`m`) or of a legend item (`k`), or null.
+    const seriesOf = (element, prefix) =>
+    {
+        for (const name of element.classList)
+            if (name.length > 1 && name[0] === prefix && /^\d+$/.test(name.slice(1)))
+                return name.slice(1);
+        return null;
+    };
+
+    const hide = () =>
+    {
+        balloon.style.display = 'none';
+        marker.style.display = 'none';
+    };
+
+    svg.addEventListener('pointermove', event =>
+    {
+        const text = tooltips.get(event.target);
+        if (text === undefined)
+        {
+            hide();
+            return;
+        }
+
+        if (event.target.classList.contains('hit'))
+        {
+            /// The marker is of the color of the line, which is in its class `l<color>`; the class `s<color>`
+            /// of the same color fills it, and `dot` gives it the ring of the color of the surface.
+            const series = seriesOf(event.target, 'm');
+            const line = series === null ? null : svg.querySelector('.line.m' + series);
+            const color = line ? [...line.classList].find(name => /^l\d+$/.test(name)) : null;
+            marker.setAttribute('class', color ? 'marker dot s' + color.slice(1) : 'marker dot');
+            marker.setAttribute('cx', event.target.getAttribute('cx'));
+            marker.setAttribute('cy', event.target.getAttribute('cy'));
+            marker.style.display = '';
+        }
+        else
+        {
+            marker.style.display = 'none';
+        }
+
+        balloon.textContent = text;
+        balloon.style.display = 'block';
+
+        /// Next to the pointer, below and to the right of it, unless it does not fit there.
+        const area = host.getBoundingClientRect();
+        const offset = 12;
+        let left = event.clientX - area.left + offset;
+        let top = event.clientY - area.top + offset;
+        if (left + balloon.offsetWidth > area.width)
+            left = event.clientX - area.left - offset - balloon.offsetWidth;
+        if (top + balloon.offsetHeight > area.height)
+            top = event.clientY - area.top - offset - balloon.offsetHeight;
+        balloon.style.left = Math.max(0, left) + 'px';
+        balloon.style.top = Math.max(0, top) + 'px';
+    });
+    svg.addEventListener('pointerleave', hide);
+
+    for (const element of svg.querySelectorAll('rect, text'))
+    {
+        const series = seriesOf(element, 'k');
+        if (series !== null && svg.querySelector('.m' + series))
+            element.classList.add('legend-item');
+    }
+
+    svg.addEventListener('click', event =>
+    {
+        if (!event.target.classList.contains('legend-item')) return;
+        const series = seriesOf(event.target, 'k');
+        const hidden = !event.target.classList.contains('legend-off');
+        for (const element of svg.querySelectorAll('.m' + series))
+            element.classList.toggle('series-hidden', hidden);
+        for (const element of svg.querySelectorAll('.k' + series))
+            element.classList.toggle('legend-off', hidden);
+        hide();
+    });
+
+    return balloon;
 }
 
 
@@ -6860,8 +6771,8 @@ function fallbackTokenize(text)
 }
 
 
-/// `tokenizeOrNull` for the two detectors whose answer changes the request shape
-/// (`detectFramingSetting`, `detectExplicitFormatClause`): when the lexer cannot produce a token
+/// `tokenizeOrNull` for the detectors whose answer changes the request shape
+/// (`detectFramingSetting`, `detectExplicitFormatClause`, `detectIntoOutfile`): when the lexer cannot produce a token
 /// list, the same walk runs over `fallbackTokenize`'s tokens instead of a divergent text-match
 /// heuristic.
 async function tokenizeWithFallback(text)
@@ -7228,8 +7139,8 @@ async function detectFramingSetting(query)
 /// inside a string literal or a comment and, crucially, a column named `format` in the query body:
 /// a plain regex is fooled by e.g. `SELECT 'FORMAT JSONCompactColumns'` or
 /// `SELECT format JSONCompactColumns FROM values('format UInt8', (1))` (a column aliased as
-/// `JSONCompactColumns`), either of which would make `use_framing` false and silently drop the page's
-/// own `EventStream` request, or (for the download) rewrite the query into a different statement.
+/// `JSONCompactColumns`), either of which would silently drop the extremes of the table, or (for the
+/// download) rewrite the query into a different statement.
 /// The clause span is derived by summing token lengths, which are JS-string offsets into `query`
 /// (the same contiguous token stream `getQueryUnderCursor` relies on). When the lexer cannot produce
 /// a token list - WebAssembly is unavailable, or tokenization failed - the same walk runs over
@@ -7865,12 +7776,12 @@ const CLOSING_BRACKETS = new Set([TT.ClosingRoundBracket, TT.ClosingSquareBracke
 
 /// The words that make up the `EXPLAIN` kinds of `ParserExplainQuery`: `AST`, `SYNTAX`,
 /// `QUERY TREE`, `PIPELINE`, `PLAN`, `ESTIMATE`, `TABLE OVERRIDE`, `CURRENT TRANSACTION`,
-/// `ANALYZE`, `WHATIF`. Used by `tokensBeforeInlineInsertPayload` to walk an `EXPLAIN` prefix up to
+/// `ANALYZE`, `WHATIF`, `SUBSTRAIT`. Used by `tokensBeforeInlineInsertPayload` to walk an `EXPLAIN` prefix up to
 /// the statement it wraps; an unlisted word only means the walk stops earlier, treating the query
 /// as one that has no inline `INSERT` payload.
 const EXPLAIN_KIND_WORDS = new Set([
     'ast', 'syntax', 'query', 'tree', 'pipeline', 'plan', 'estimate', 'table', 'override',
-    'current', 'transaction', 'analyze', 'whatif']);
+    'current', 'transaction', 'analyze', 'whatif', 'substrait']);
 /// The keywords a query-level settings list may run into: the output clauses of
 /// `ParserQueryWithOutput` (`FORMAT`, `INTO OUTFILE`) and the data of an `INSERT ... SETTINGS ...
 /// VALUES ...`, or the `SELECT` source of `INSERT ... SETTINGS ...`. Used by `detectFramingSetting` to tell a real settings list that begins with a
@@ -8092,10 +8003,6 @@ function renderNumberContent(token) {
     }
     return html;
 }
-
-
-/// The theme was already applied by the script in the head, see `theme_explicit`.
-let theme = document.documentElement.getAttribute('data-theme');
 
 
 let last_query_for_download = '';

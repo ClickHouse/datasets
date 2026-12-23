@@ -23,6 +23,7 @@ import lzma
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 UA = os.environ.get('CHB_UA', 'ClickHouse public datasets (datasets@clickhouse.com)')
@@ -76,9 +77,24 @@ def parse_version(v):
     return [int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0)]
 
 
-def docker_token(repo):
-    return json.loads(get('https://auth.docker.io/token?service=registry.docker.io'
-                          f'&scope=repository:{repo}:pull'))['token']
+HUB = 'https://registry-1.docker.io'
+# Google's pull-through cache of Docker Hub: anonymous, unrationed, and the same images by the same
+# digests, but only the tags someone has pulled through it (938 of clickhouse-server's 3,725 in
+# December 2026). From 2026-12-15 Hub put this host behind a Cloudflare challenge - auth.docker.io
+# answered 403 "Just a moment..." - and the index died before it reached the new releases.
+MIRROR = 'https://mirror.gcr.io'
+
+
+def registry(repo):
+    """(base URL, headers) to read `repo` from: Docker Hub, or its mirror when Hub refuses."""
+    try:
+        token = json.loads(get('https://auth.docker.io/token?service=registry.docker.io'
+                               f'&scope=repository:{repo}:pull'))['token']
+        get(f'{HUB}/v2/', {'Authorization': f'Bearer {token}'})
+        return HUB, {'Authorization': f'Bearer {token}'}
+    except (urllib.error.URLError, ValueError, KeyError) as e:
+        print(f'index: Docker Hub refused {repo} ({e}); listing it from {MIRROR}', file=sys.stderr)
+        return MIRROR, {}
 
 
 MANIFESTS = ', '.join(['application/vnd.docker.distribution.manifest.v2+json',
@@ -87,14 +103,14 @@ MANIFESTS = ', '.join(['application/vnd.docker.distribution.manifest.v2+json',
                        'application/vnd.oci.image.index.v1+json'])
 
 
-def image_arches(repo, tag, token):
+def image_arches(base, auth, repo, tag):
     """The architectures of an image, from its manifest (and, for a single image, its config)."""
-    auth = {'Authorization': f'Bearer {token}', 'Accept': MANIFESTS}
-    m = json.loads(get(f'https://registry-1.docker.io/v2/{repo}/manifests/{tag}', auth))
+    auth = {**auth, 'Accept': MANIFESTS}
+    m = json.loads(get(f'{base}/v2/{repo}/manifests/{tag}', auth))
     if 'manifests' in m:
         return sorted({p['platform']['architecture'] for p in m['manifests']
                        if p.get('platform', {}).get('os') == 'linux'})
-    cfg = json.loads(get(f'https://registry-1.docker.io/v2/{repo}/blobs/{m["config"]["digest"]}', auth))
+    cfg = json.loads(get(f'{base}/v2/{repo}/blobs/{m["config"]["digest"]}', auth))
     return [cfg.get('architecture', 'amd64')]
 
 
@@ -143,11 +159,14 @@ def main():
     # manifest requests are rationed at 100 an hour, so each tag is looked up once, ever.
     cache_path = os.path.join(work_dir, 'docker_arches.json')
     cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
+    # Every four-part tag ever listed, not only today's: the mirror lists a subset of the tags, and
+    # without this a three-part alias whose four-part tag it lacks (24.3.6 without 24.3.6.42)
+    # would load as a version of its own.
+    four |= {ref.split(':', 1)[1] for ref in cache if ref.split(':', 1)[1].count('.') == 3}
     for repo in DOCKER_REPOS:
-        token = docker_token(repo)
-        tags = json.loads(get(f'https://registry-1.docker.io/v2/{repo}/tags/list?n=100000',
-                              {'Authorization': f'Bearer {token}'}))['tags']
-        if len(tags) < 500:
+        base, auth = registry(repo)
+        tags = json.loads(get(f'{base}/v2/{repo}/tags/list?n=100000', auth))['tags']
+        if base == HUB and len(tags) < 500:
             sys.exit(f'index: only {len(tags)} tags for {repo}; the listing looks truncated')
         four |= {t for t in tags if VERSION.match(t) and t.count('.') == 3}
         n = 0
@@ -159,7 +178,7 @@ def main():
                 continue      # an alias tag
             ref = f'{repo}:{t}'
             if ref not in cache:
-                cache[ref] = image_arches(repo, t, token)
+                cache[ref] = image_arches(base, auth, repo, t)
                 with open(cache_path + '.tmp', 'w') as f:
                     json.dump(cache, f)
                 os.replace(cache_path + '.tmp', cache_path)
@@ -171,7 +190,8 @@ def main():
                 units[key] = dict(version=t, v=v, arch=arch, source='docker', package=repo,
                                   url=f'docker://{ref}', size=0, sha256='',
                                   channels=['docker'], live=True)
-        print(f'index: {len(tags)} tags in {repo}, {n} binaries apt does not have', file=sys.stderr)
+        print(f'index: {len(tags)} tags in {repo} on {base}, {n} binaries apt does not have',
+              file=sys.stderr)
 
     for u in sorted(units.values(), key=lambda u: (u['v'], u['arch'])):
         u.pop('live')

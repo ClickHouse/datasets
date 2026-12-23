@@ -23,7 +23,8 @@ reconstructed by Google Research: some 50,000 cells and 166 million synapses, ac
 
 - **Two segmentations.** Segment ids of `h01_synapses` and `h01_segments` are c3 (cautious, more fragments); those
   of `h01_objects` are c2 (more merges). `h01_somas` has both for every cell and is the bridge.
-- **Positions are voxels** of 4 × 4 × 33 nm.
+- **Positions are voxels** of 8 × 8 × 33 nm: half the resolution of the images in x and y. The files do not say so; at 8 nm
+  the synapses fall on the skeletons of their segments, at 4 nm none do.
 - **Little of it is proofread**: 104 cells were, and `proofread_segment_id` marks them. An axon that leaves a
   cell body is usually cut off early, so most outgoing synapses belong to fragments without a cell.
 - **`type` is 1 for inhibitory and 2 for excitatory.** The files do not say so; it was worked out here: type 2
@@ -32,9 +33,27 @@ reconstructed by Google Research: some 50,000 cells and 166 million synapses, ac
   excitatory and 41 M inhibitory, `h01_synapses` has 98 M and 68 M. Do not mix the two in one ratio.
 - **`neighbors` and `contacts`** in `h01_objects` are parallel arrays; neighbor 0 is the background.
 
+## Drawing it
+
+```bash
+clickhouse client --database datasets --queries-file h01/queries/03_the_layers_of_the_cortex.sql > layers.png
+clickhouse client --database datasets --queries-file h01/queries/04_every_synapse.sql            > synapses.png
+```
+
+![the cell bodies of the human cortex, by type](images/layers.png)
+
+The 49,379 cell bodies: pyramidal cells orange, other spiny cells yellow, interneurons blue, and the glia in small dots,
+oligodendrocytes violet, astrocytes green. The surface of the brain is at the upper right and the white matter at the lower
+left. The layers are not drawn, they are where the cells are.
+
+![all synapses, excitatory and inhibitory](images/synapses.png)
+
+All 166 million synapses, excitatory orange and inhibitory blue. Cell bodies and blood vessels are the dark gaps. The straight
+vertical edges on the right are a seam of the processing, where 15 to 25% fewer synapses were found, and not anatomy.
+
 ## What is not here
 
-The images and voxel segmentations (petabytes), the meshes and skeletons, and the SegCLR embeddings (2.5 TB zipped).
+The images and voxel segmentations (petabytes), and the meshes and skeletons. The SegCLR embeddings are in [`segclr`](../segclr/).
 
 ## Example queries
 

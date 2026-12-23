@@ -2,6 +2,22 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>datasets / __TITLE__</title>
+<meta name="description" content="__DESCRIPTION__">
+<link rel="canonical" href="__URL__/dataset/__NAME__">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ClickHouse datasets">
+<meta property="og:title" content="__HEADLINE__">
+<meta property="og:description" content="__DESCRIPTION__">
+<meta property="og:url" content="__URL__/dataset/__NAME__">
+<meta property="og:image" content="__URL__/og/__NAME__.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="__HEADLINE__">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script type="application/ld+json">__JSON_LD__</script>
 <!-- Before anything paints, so there is no flash of the wrong theme. -->
 <script>(function(){var t;try{t=localStorage.getItem('theme');}catch(e){}
 document.documentElement.setAttribute('data-theme', t ||
@@ -22,7 +38,7 @@ document.documentElement.setAttribute('data-theme', t ||
     <h1><a href="/datasets">datasets</a><span class="sep">/</span><span class="cur">__NAME__</span></h1>
     <span class="meta" id="meta"></span>
   </div>
-  <div class="sub" id="sub"></div>
+  <div class="sub" id="sub">__HEADLINE__</div>
 </header>
 
 <div id="tables"></div>
@@ -32,7 +48,9 @@ document.documentElement.setAttribute('data-theme', t ||
 </div>
 <div id="queries"></div>
 <h2>Documentation</h2>
-<div class="md" id="readme"></div>
+<!-- For whoever runs no scripts, most crawlers of language models among them; the script
+     replaces it with the rendered text. -->
+<div class="md" id="readme"><noscript><pre>__README__</pre></noscript></div>
 <footer>Served by ClickHouse itself &mdash; every page is a SQL-defined HTTP handler, and the
 query editor and result table are the ones from the server's own Play UI.</footer>
 </div>
@@ -343,14 +361,14 @@ query editor and result table are the ones from the server's own Play UI.</foote
     });
   }
 
-  /* A query that ran into a limit or a quota of this server (see LIMIT_ERRORS in app.js): how to
-     run it on the reader's own machine, which has neither. The examples name their tables without
-     the database, hence the USE. */
+  /* A query that ran into a limit or a quota of this server, or lost the connection to it (see
+     offerOnLimit in app.js): how to run it on the reader's own machine. The examples name their
+     tables without the database, hence the USE. */
   D.onLimit = (reason, query) => showOnYourMachine({
     title: 'Run this query on your own machine',
     intro: '<p>The query was stopped: ' + D.esc(reason) + '. The data is public, so you can run ' +
-      'the query with ClickHouse on your own machine, without these limits. It reads only the ' +
-      'columns and rows the query needs, straight from object storage.</p>',
+      'the query with ClickHouse on your own machine, without the limits of this server. It reads ' +
+      'only the columns and rows the query needs, straight from object storage.</p>',
     heading: 'Run the query',
     blockTitle: 'In the client from step 2',
     text: 'USE datasets;\n\n' + query.trim().replace(/;?$/, ';'),
@@ -363,7 +381,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
   function showOnYourMachine(o) {
     if (D.$('dialog.bigdl')) return;
     const texts = {
-      install: 'curl https://clickhouse.com/ | sh',
+      install,
       server: './clickhouse server',
       client: './clickhouse client',
       one: attachOne, all: attachAll, last: o.text,
@@ -413,6 +431,12 @@ query editor and result table are the ones from the server's own Play UI.</foote
   }
 
   /* ---------- how to get it ---------- */
+  /* The same URL serves a script for both `sh` and `cmd`. On Windows it is `curl.exe`, because
+     plain `curl` is an alias of Invoke-WebRequest in Windows PowerShell. The second line is a
+     comment for `cmd`: a browser in Windows does not tell whether the reader works in WSL. */
+  const install = /windows/i.test(navigator.userAgent)
+    ? 'curl.exe https://clickhouse.com/ | cmd\n:: on Linux/WSL: curl https://clickhouse.com/ | sh'
+    : 'curl https://clickhouse.com/ | sh';
   /* The tables are attached into a database called `datasets`, which a fresh server does not
      have: without the CREATE the first ATTACH fails with UNKNOWN_DATABASE. */
   const attachOne = 'CREATE DATABASE IF NOT EXISTS datasets;\n\n' +
@@ -435,7 +459,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
     '<div class="card"><div class="head"><span class="t">Or the whole collection</span>' +
       '<button class="ico copy" data-c="all">copy</button></div>' +
     '<div class="sql play play-dark q-syntax" id="attach-all"></div></div>';
-  D.$('#install').textContent = 'curl https://clickhouse.com/ | sh';
+  D.$('#install').textContent = install;
   sql(D.$('#attach-one'), attachOne);
   sql(D.$('#attach-all'), attachAll);
 
