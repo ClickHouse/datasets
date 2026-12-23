@@ -400,10 +400,16 @@ pipes inside code spans and keywords inside strings, which a replace-based versi
 `vendor/play.html` is a verbatim copy of the server's `/play`. To move to a newer one:
 
 ```
-curl -s http://localhost:8223/play > site/vendor/play.html
-PLAY_VERSION=$(curl -s 'http://localhost:8223/?query=SELECT+version()') site/extract-play.py
+curl -s https://play.clickhouse.com/play > site/vendor/play.html
+PLAY_VERSION=$(curl -s 'https://play.clickhouse.com/?user=play&query=SELECT+version()') site/extract-play.py
 site/install-handlers.sh
 ```
+
+Take it from play.clickhouse.com and not from the reader, whose binary may be older. The picture of
+`FORMAT Chart` is interactive - a balloon with the values under the pointer, and a legend that hides
+and shows a series on a click - only when the server that draws it is as new as this `play.html`:
+the page builds the SVG out of its own elements if it knows everything in it. From an older server
+(26.12.1.2585, for one) the chart is shown as a plain image, without the interactions.
 
 The extractor works by marker and by transitive closure, not by line number: it takes the span
 from `freshResourceState` to the `customElements.define` of `query-result`, adds the lexer and
