@@ -115,12 +115,15 @@ def list_cboe():
     # pre-trade files; the trade files of every venue sit beside them under the same component.
     page = get_retry(CBOE_PAGE).decode("utf-8", "replace")
     found = sorted(set(re.findall(r"delayed_data/\w+/([0-9a-f]+)/minute/\w+_(\d{8})_\d{4}\.csv", page)))
+    now = datetime.now(timezone.utc)
     if not found:
+        # Between midnight and the opening, and at the weekend, the page is empty.
+        if now.weekday() >= 5 or now.hour < 9:
+            return
         raise ValueError("no minute files on the page")
     # Minutes without trades have no file and answer 403, and nothing lists the ones that exist. So
     # every minute of the session is asked for once; the answer is remembered as "empty" only when
     # the minute is old enough that its file would have been there.
-    now = datetime.now(timezone.utc)
     for key, day in found:
         t = datetime.strptime(day, "%Y%m%d").replace(tzinfo=timezone.utc) + timedelta(hours=6)
         while t < min(now - timedelta(minutes=20), t.replace(hour=20, minute=0)):
