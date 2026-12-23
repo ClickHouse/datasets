@@ -68,6 +68,28 @@ phenocam_fetch_list() {
         phenocam_curl --rate "$PHENOCAM_WORKER_RPS/s" -K "$cfg"
 }
 
+# phenocam_api_page <url> <output> - one heavy page of the API, alone, waiting out a 429.
+#
+# The dailycounts pages used to be fetched four at a time, outside the agreed rate, with curl
+# retrying every 10 seconds. From 2026-12-19 the server answered that with 429 and every daily
+# run died here, before loading an image. So: one page at a time, PHENOCAM_PAGE_PAUSE seconds
+# apart, and after a refusal a wait of minutes, or of what Retry-After asks if that is longer.
+# A 403 is a block, not a rate limit, and is never retried.
+PHENOCAM_PAGE_PAUSE="${PHENOCAM_PAGE_PAUSE:-5}"
+PHENOCAM_API_WAITS="${PHENOCAM_API_WAITS:-60 120 300 600 1200}"
+phenocam_api_page() {
+    local url="$1" out="$2" wait reply code after
+    for wait in $PHENOCAM_API_WAITS last; do
+        reply="$(phenocam_curl --retry 0 -o "$out" -w '%{http_code} %header{retry-after}' "$url")" && return 0
+        read -r code after <<<"$reply" || true
+        [ "$code" != 403 ] || { warn "$url: 403, the archive refuses us"; return 1; }
+        [ "$wait" != last ] || return 1
+        [[ "$after" =~ ^[0-9]{1,4}$ ]] && [ "$after" -gt "$wait" ] && wait="$after"
+        warn "$url: HTTP ${code:-none}; trying again in $wait s"
+        sleep "$wait"
+    done
+}
+
 # phenocam_refresh_inventory - reloads phenocam_cameras and phenocam_daily_counts whole
 phenocam_refresh_inventory() {
     local dir="$WORK_DIR/inventory" expected got s o
@@ -127,17 +149,16 @@ phenocam_refresh_inventory() {
     [ "${expected:-0}" -gt 2000000 ] || die "dailycounts: the API says it has $expected rows"
     # The pages are offsets into a live, newest-first list, so a day the API adds while they
     # download shifts every later page by one: the first attempt of this got 2,641,370 rows
-    # against a stated 2,641,369, the extra one a row seen twice across a page boundary. Pages
-    # are fetched four at a time to keep that window short, the rows are deduplicated by
-    # (site, date), and what has to hold is that no day went missing - the distinct count
-    # reaching the stated one.
+    # against a stated 2,641,369, the extra one a row seen twice across a page boundary. So the
+    # rows are deduplicated by (site, date), and what has to hold is that no day went missing -
+    # the distinct count reaching the stated one.
     local struct="results Array(Tuple(local_date String, site String, rgb_count UInt32,
                   rgb_meta_count UInt32, ir_count UInt32, ir_meta_count UInt32))"
-    for ((o = 0; o < expected; o += 100000)); do echo "$o"; done \
-        | xargs -P 4 -I{} curl -sS --fail --retry 4 --retry-delay 10 --max-time 600 \
-              --user-agent "$PHENOCAM_UA" -o "$dir/dc_{}.json" \
-              "$PHENOCAM_URL/api/dailycounts/?format=json&limit=100000&offset={}" \
-        || die "dailycounts: a page did not download"
+    for ((o = 0; o < expected; o += 100000)); do
+        [ "$o" = 0 ] || sleep "$PHENOCAM_PAGE_PAUSE"
+        phenocam_api_page "$PHENOCAM_URL/api/dailycounts/?format=json&limit=100000&offset=$o" "$dir/dc_$o.json" \
+            || die "dailycounts: the page at offset $o did not download"
+    done
     got="$(ch_local --query "SELECT uniqExact(r.site, r.local_date) FROM (SELECT arrayJoin(results) AS r
                              FROM file('$dir/dc_*.json', JSONEachRow, '$struct'))")"
     [ "$got" -ge "$expected" ] || die "dailycounts: the API says $expected rows and the pages hold $got distinct days"
