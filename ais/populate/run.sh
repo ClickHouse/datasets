@@ -9,8 +9,8 @@
 # credentials are the same ADSB_CH_* ones - one service, two datasets.
 #
 # The source merges two feeds under one schema: AISHub's global terrestrial feed from 2024-03, and
-# NOAA MarineCadastre's US coastal archive for 2024. `data_source` keeps them apart. Everything
-# here may be redistributed, so unlike adsb nothing is filtered out.
+# NOAA MarineCadastre's US coastal archive for 2024. `data_source` keeps them apart there, but not
+# here: see lib.sh. Everything here may be redistributed, so unlike adsb nothing is filtered out.
 #
 # Earlier versions of this dataset fetched MarineCadastre's yearly CSVs directly and never ran;
 # the Cloud copy is both wider (global, not US) and already parsed, so the loader now copies it.

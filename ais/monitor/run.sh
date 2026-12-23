@@ -4,8 +4,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 assert_min_rows ais_positions 18000000000
 assert_min_rows ais_vessel_names 3400000000
-# Both feeds must be present: a copy that lost one would still look large.
-assert_query "both feeds are present" "SELECT groupUniqArray(data_source) IN (['aishub','marinecadastre'], ['marinecadastre','aishub']) FROM (SELECT DISTINCT data_source FROM \`$DB\`.ais_positions)"
 # Coordinates in range. A Mercator sort key on a bad latitude puts the row in the wrong hemisphere
 # rather than failing, so this is the check that would catch a parsing change upstream.
 assert_query "coordinates are on Earth" "SELECT max(abs(lat)) <= 90 AND max(abs(lon)) <= 180 FROM \`$DB\`.ais_positions"
