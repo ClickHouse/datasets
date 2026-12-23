@@ -4,10 +4,10 @@
 -- in total, because the format was designed for 80-column terminals in the 1970s. For A000040,
 -- the primes, that is 58 terms. The b-file b000040.txt has 10,000.
 --
--- 218,086 of the 400,379 sequences have one, 29 GB between them, and this is where they go. The
--- entry terms stay in `oeis`, which is reloaded whole every day from a 207 MB export; these are
--- crawled slowly from a 29 GB one, so they live in their own table rather than being merged into
--- a cheap daily reload.
+-- About 221,000 of the 403,000 sequences have one, 29 GB between them, and this is where they go.
+-- The entry terms stay in `oeis`, which is reloaded whole every day from a 207 MB export; these are
+-- fetched one by one from oeis.org, so they live in their own table and only the ones that changed
+-- are fetched again.
 --
 --     -- The ten-thousandth prime.
 --     SELECT value_str FROM datasets.oeis_bfiles WHERE a_number = 40 AND n = 10000

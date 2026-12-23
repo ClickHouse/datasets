@@ -15,8 +15,9 @@ one row per term.
 | `oeis` | 17,807,561 | one term: sequence, index, value |
 | `oeis_sequences` | 400,379 | one sequence: name, offset, term count, author |
 | `oeis_keywords` | 683,649 | one keyword of one sequence |
-| `oeis_bfiles` | ~1 billion | the b-files: every term OEIS publishes, not just the ~60 on screen |
-| `oeis_bfiles_loaded` | 401 | the b-file crawl ledger: one row per slice |
+| `oeis_bfiles` | ~1.2 billion | the b-files: every term OEIS publishes, not just the ~60 on screen |
+| `oeis_bfiles_files` | ~221,000 | the b-file ledger: which version of each file is loaded |
+| `oeis_bfiles_loaded` | ~400 | the same summed up per thousand sequences |
 
 ## Why this one
 
@@ -95,7 +96,7 @@ An entry stores its terms in three lines (`%S`, `%T`, `%U`) capped at about 260 
 because the format was designed for 80-column terminals in the 1970s. For A000040, the primes,
 that is **58 terms**. The b-file `b000040.txt` has **10,000**.
 
-**218,086 of the 400,379 sequences have one, 29 GB between them** — about a hundred times the
+**About 221,000 of the 403,000 sequences have one, 29 GB between them** — about a hundred times the
 terms in the entries themselves. They live in `oeis_bfiles`.
 
 ### Which table should I use?
@@ -115,11 +116,11 @@ The monitor asserts the two **agree exactly everywhere they overlap**, and that 
 genuinely extend the entries rather than repeating them. Without those two checks there would be
 no reason to trust a query that picks between the tables.
 
-### Why it is a crawl, and why it takes five weeks
+### Why it is a crawl, and why it took weeks
 
 There is **no bulk download** for the b-files. The git export carries only Git LFS pointers, and
 `git lfs fetch` against `oeis.org` enumerated for ten minutes without transferring a single
-object. So every one of the 218,086 files is an HTTP request to a server run by a volunteer
+object. So every file is an HTTP request to a server run by a volunteer
 foundation — and that server states its terms:
 
 ```
@@ -127,9 +128,8 @@ User-Agent: *
 Crawl-Delay: 10
 ```
 
-**Ten seconds between requests**, in total rather than per connection. 218,086 × 10 s is
-**twenty-five days** of crawling; on the six-hourly schedule with a five-hour budget per run, the
-first full pass takes about **five weeks**.
+**Ten seconds between requests**, in total rather than per connection. For 218,086 files that is
+**twenty-five days** of crawling. The first full pass finished on 2026-12-10.
 
 That is not a problem engineered around. It is the price of the data, set by the people who pay
 for the server. The concurrency is **fixed at one in the library** and cannot be configured up,
@@ -138,25 +138,32 @@ than this loader's assumptions. `OEIS_BFILE_PAUSE` can only raise it.
 
 > **This was learned the hard way.** The first version ran two workers a third of a second apart
 > — sixty times faster than permitted — and `oeis.org` answered with HTTP 429. Worse, it treated
-> the 429 as "file unavailable", skipped it and carried on, which would have written slices to
-> the ledger with sequences silently missing. A rate limit is now a reason to wait and retry, and
-> a persistent one **abandons the slice** rather than recording a hole as data.
+> the 429 as "file unavailable" and skipped it. A rate limit is now a reason to wait and retry,
+> and a file is recorded only once its terms are in the table.
 
-### The manifest comes from the pointers, not from guessing
+### Keeping them current
 
-Every b-file in the git export has an LFS pointer recording its **exact size**, so the loader
-knows which sequences have one and how big it is before asking for anything. No 404s — and a
-download shorter than its pointer says is treated as a truncated transfer rather than a short
-sequence, which is the failure that would otherwise silently lose terms off the end.
+Every b-file in the git export has an LFS pointer with the file's **SHA-256**. `oeis_bfiles_files`
+records the hash of the version that is loaded, so comparing the two says which b-files are new,
+changed or withdrawn without asking `oeis.org` anything. `oeis/bfiles/run.sh` does that every day
+after the entries are reloaded: about sixty files, about ten minutes. It writes only the terms
+that differ.
+
+The hash also decides whether a download is complete. The pointer states a size too, but some of
+those are wrong: A369233 is listed at 280,670 bytes and is 3,939, with the right hash.
+
+For a sequence without a b-file `oeis.org` generates one from the entry and says so in its first
+line. Those are not loaded, because `oeis` already has the same terms.
 
 ## Loading
 
 ```
-oeis/populate/run.sh       # one 207 MB tarball, a few minutes
+oeis/populate/run.sh       # the entries: one 207 MB tarball, a few minutes
+oeis/bfiles/run.sh         # the b-files: whatever is new or changed; weeks on an empty table
 ```
 
-The export is a complete snapshot regenerated daily, so there is nothing incremental to do: all
-three tables are replaced whole on every run. The loader refuses to replace them if the
+The export is a complete snapshot regenerated daily, so for the entries there is nothing
+incremental to do: all three tables are replaced whole on every run. The loader refuses to replace them if the
 conversion yields fewer than 300,000 sequences or 10 million terms — the encyclopedia does not
 shrink, so a short parse is a parse that has stopped understanding the format.
 

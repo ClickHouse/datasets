@@ -11,11 +11,8 @@
 # A000004 starts at 0, and a few sequences start negative. The git export has the %O line, so it
 # is what this reads - one 207 MB tarball against two smaller ones, for a column that is right.
 #
-# B-files are not loaded. Many entries have a b-file extending them to thousands of terms, and
-# the export references them but keeps their contents in Git LFS, excluded from a clone by
-# default and running to many gigabytes on the OEIS Foundation's own server. Fetching 400,000 of
-# them individually is not something to do to a volunteer-funded project. What is here is the
-# terms the entry itself publishes: 44.5 per sequence on average.
+# B-files are the second half of this file. The export carries only Git LFS pointers to them, so
+# they are fetched one at a time from oeis.org into tables of their own.
 
 OEIS_TARBALL="${OEIS_TARBALL:-https://codeload.github.com/oeis/oeisdata/tar.gz/refs/heads/main}"
 
@@ -79,8 +76,8 @@ oeis_load() {
 #
 # That makes a full crawl 218,086 x 10s = TWENTY-FIVE DAYS. That is not a problem to be
 # engineered around; it is the price of the data, set by the people who pay for the server. The
-# crawl runs in slices with a time budget per run, the ledger remembers what is done, and it
-# finishes when it finishes.
+# crawl has a time budget per run, the ledger remembers what is done, and it finishes when it
+# finishes. (It did, on 2026-12-10. What runs now is the daily difference.)
 #
 # The delay is READ FROM robots.txt at run time rather than hard-coded, so that if the OEIS
 # Foundation changes its mind in either direction we follow. OEIS_BFILE_PAUSE overrides it only
@@ -88,14 +85,11 @@ oeis_load() {
 #
 # This was learned the hard way. The first version of this loader ran two workers a third of a
 # second apart - sixty times faster than permitted - and oeis.org answered with HTTP 429. Worse,
-# that version treated a 429 as "file unavailable", skipped it, and would have recorded the slice
-# as complete with sequences silently missing. A rate limit is now a reason to wait and retry,
-# and a persistent one aborts the slice rather than recording a hole as data.
+# that version treated a 429 as "file unavailable" and skipped it. A rate limit is now a reason to
+# wait and retry, and a persistent one ends the run's crawl. A file is recorded only once its
+# terms are in the table, so whatever was not fetched is asked for again next time.
 
 OEIS_BFILE_BASE="${OEIS_BFILE_BASE:-https://oeis.org}"
-# Fixed at one. A crawl-delay bounds the server's total request rate, so parallel workers would
-# violate it however long each one sleeps.
-OEIS_BFILE_JOBS=1
 OEIS_BFILE_PAUSE="${OEIS_BFILE_PAUSE:-0}"       # 0 means "whatever robots.txt asks for"
 OEIS_BFILE_SECONDS="${OEIS_BFILE_SECONDS:-18000}"   # time budget for one run, default five hours
 OEIS_USER_AGENT="${OEIS_USER_AGENT:-ClickHouse datasets collection (+https://github.com/ClickHouse/datasets)}"
@@ -123,9 +117,9 @@ oeis_crawl_delay() {
 # oeis_fetch_bfile <a_number padded> <dest> -> 0 fetched, 1 genuinely absent, 2 rate limited
 #
 # A 429 is NOT a missing file. The first version of this loader conflated the two and would have
-# written slices to the ledger with sequences quietly missing from them, which is precisely the
+# recorded sequences as loaded that were quietly missing, which is precisely the
 # failure this collection's ledgers exist to catch. Here a 429 backs off and retries, and if the
-# server is still saying no after several attempts it returns 2, which aborts the whole slice.
+# server is still saying no after several attempts it returns 2, which ends the crawl.
 OEIS_LAST_CODE=""
 oeis_fetch_bfile() {
     local padded="$1" dest="$2" attempt code
@@ -157,34 +151,31 @@ oeis_fetch_bfile() {
     return 2
 }
 
-# oeis_bfile_manifest <tarball> <dest> - 'a_number<TAB>bytes' for every b-file, from the pointers.
+# oeis_bfile_manifest <tarball> <dest> - 'a_number<TAB>bytes<TAB>sha256' for every b-file, from
+# the LFS pointers.
 oeis_bfile_manifest() {
     local tar="$1" dest="$2"
-    [ -s "$dest" ] || python3 - "$tar" "$dest" <<'PY'
+    python3 - "$tar" "$dest" <<'PY' || die "could not read the b-file pointers"
 import re, sys, tarfile
 size_re = re.compile(rb'^size (\d+)$', re.M)
+oid_re = re.compile(rb'^oid sha256:([0-9a-f]{64})$', re.M)
 name_re = re.compile(r'/files/A\d{3}/b(\d{6})\.txt$')
-n = 0
 with tarfile.open(sys.argv[1], 'r|gz') as tar, open(sys.argv[2], 'w') as out:
     for m in tar:
-        if not m.isfile():
-            continue
-        g = name_re.search(m.name)
+        g = name_re.search(m.name) if m.isfile() else None
         if not g:
             continue
-        fh = tar.extractfile(m)
-        if fh is None:
-            continue
-        mm = size_re.search(fh.read(400))
-        out.write('%d\t%d\n' % (int(g.group(1)), int(mm.group(1)) if mm else 0))
-        n += 1
-sys.stderr.write('b-files in the export: %d\n' % n)
+        text = tar.extractfile(m).read(400)
+        size, oid = size_re.search(text), oid_re.search(text)
+        if not size or not oid:
+            sys.exit('%s is not an LFS pointer' % m.name)
+        out.write('%d\t%d\t%s\n' % (int(g[1]), int(size[1]), oid[1].decode()))
 PY
-    [ -s "$dest" ] || die "the manifest is empty; the export's file tree is not what it was"
-    echo "$dest"
+    # An export that lost its file tree would otherwise read as every b-file being withdrawn.
+    [ "$(wc -l < "$dest")" -gt 200000 ] || die "only $(wc -l < "$dest") b-files in the export; its file tree is not what it was"
 }
 
-# oeis_bfile_parse - stdin is a b-file, stdout is TSV. Pure text, so it goes through awk.
+# oeis_bfile_parse <a_number> <file> - the file as TSV. Pure text, so it goes through awk.
 #
 # A b-file is two columns, `n a(n)`, one pair per line, with `#` comments and occasional blank
 # lines. Nothing else is legal and anything else is skipped.
@@ -196,7 +187,7 @@ PY
 # wrapped negatives before this was caught, because the insert was a plain FORMAT TSV and the
 # refinement this comment used to promise did not exist.
 #
-# The exact test is the round trip in oeis_insert_bfiles below. It has to be a round trip:
+# The exact test is the round trip in oeis_bfile_select below. It has to be a round trip:
 # toInt256OrNull does NOT return NULL on overflow, it silently wraps, so comparing the formatted
 # result against the original digits is the only thing that can tell a fit from a wrap.
 
@@ -215,109 +206,162 @@ FROM file('$1', TSV, 'a_number UInt32, n Int32, awk_guess String, value_str Stri
 SQL
 }
 
-# oeis_load_bfile_slice <prefix>
-# One directory of the export - a thousand A-numbers, about six hundred b-files - fetched,
-# parsed, inserted and recorded.
-oeis_load_bfile_slice() {
-    local prefix="$1"
-    local lo=$(( 10#${prefix#A} * 1000 ))
-    local hi=$(( lo + 999 ))
-    local man="$WORK_DIR/bfile-manifest.tsv"
-    [ -s "$man" ] || die "no b-file manifest; run the populate script rather than this directly"
-
-    local dir="$WORK_DIR/bf-$prefix"
-    rm -rf "$dir"; mkdir -p "$dir"
-    local tsv="$dir/terms.tsv"
-    : > "$tsv"
-
-    # The slice's own share of the manifest, cut out once with awk. Re-reading all 218,086 lines
-    # in a bash while-loop for each of 396 slices is eighty-six million iterations of shell.
-    local slice_man="$dir/manifest.tsv"
-    awk -F'\t' -v lo="$lo" -v hi="$hi" '$1 >= lo && $1 <= hi' "$man" > "$slice_man"
-
-    local delay; delay="$(oeis_crawl_delay)"
-    local deadline=$(( $(date +%s) + ${OEIS_BFILE_SECONDS:-18000} ))
-
-    local files=0 bytes=0 missing=0 a sz got rc
-    while IFS=$'\t' read -r a sz; do
-        # A run has a time budget so that a cron invocation stops politely rather than
-        # overlapping the next one. An unfinished slice is simply not recorded, and the next run
-        # starts it again from the beginning.
-        if [ "$(date +%s)" -ge "$deadline" ]; then
-            log "$prefix: out of time for this run; the slice will be redone"
-            rm -rf "$dir"; return 0
-        fi
-        local padded; padded="$(printf '%06d' "$a")"
-        local out="$dir/b$padded.txt"
-        sleep "$delay"
-        rc=0; oeis_fetch_bfile "$padded" "$out" || rc=$?
-        if [ "$rc" = 2 ]; then
-            # Say which it was. "Rate limiting" was the only explanation this ever offered, and
-            # the run it actually aborted was a string of HTTP 000 - no response at all.
-            warn "$prefix: oeis.org would not serve A$padded (last: HTTP ${OEIS_LAST_CODE:-?}); abandoning the slice rather than recording a hole"
-            rm -rf "$dir"; return 1
-        fi
-        if [ "$rc" = 1 ]; then
-            # The export's pointer said there was a b-file and the server says there is not.
-            # Rare, and worth counting rather than ignoring.
-            missing=$((missing + 1)); continue
-        fi
-        got="$(stat -c %s "$out")"
-        # The pointer said how big it should be. A short file is a truncated transfer, not a
-        # short sequence, and loading it would silently lose terms off the end.
-        if [ "$sz" -gt 0 ] && [ "$got" -lt "$(( sz * 9 / 10 ))" ]; then
-            warn "A$padded: got $got bytes, the export's pointer says $sz; skipping"
-            rm -f "$out"; continue
-        fi
-        files=$((files + 1)); bytes=$((bytes + got))
-        awk -v a="$a" '
-            /^[[:space:]]*#/ { next }
-            NF >= 2 && $1 ~ /^-?[0-9]+$/ && $2 ~ /^-?[0-9]+$/ {
-                v = $2
-                d = v; sub(/^-/, "", d)
-                print a "\t" $1 "\t" (length(d) > 77 ? "\\N" : v) "\t" v
-            }' "$out" >> "$tsv"
-        rm -f "$out"
-    done < "$slice_man"
-
-    if [ "$files" = 0 ]; then
-        ch_query "INSERT INTO \`$DB\`.oeis_bfiles_loaded
-                  (prefix, files, terms, terms_loaded, too_big_for_int256, bytes)
-                  VALUES ('$prefix', 0, 0, 0, 0, 0)" >/dev/null
-        rm -rf "$dir"; return 0
-    fi
-
-    local terms big
-    terms="$(wc -l < "$tsv")"
-    big="$(awk -F'\t' '$3 == "\\N"' "$tsv" | wc -l)"
-
-    local qid loaded
-    qid="oeis-bf-$prefix-$(date -u +%s)"
-    # Read the TSV client-side. This used to be a server-side `file()` on a path under
-    # $WORK_DIR, which means /home/ubuntu - and the server runs as `clickhouse`, which cannot
-    # traverse a 0750 home directory. It failed with a filesystem Permission denied that reads
-    # like a corrupt file rather than a privilege boundary. clickhouse local runs as the user
-    # that wrote the file and pipes Native to the server, so the loader no longer depends on the
-    # server being able to see the user's home at all.
-    if ! INSERT_QUERY_ID="$qid" ch_insert_local oeis_bfiles "$(oeis_bfile_select "$tsv")" \
-            --input_format_null_as_default 0; then
-        warn "$prefix: the insert failed"
-        drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
-    fi
-    loaded="$(inserted_rows "$qid")"
-    if [ "${loaded:-0}" != "$terms" ]; then
-        warn "$prefix: $loaded of $terms terms reached the table; undoing"
-        drop_parts_of oeis_bfiles "$qid"; rm -rf "$dir"; return 1
-    fi
-    rm -rf "$dir"
-
-    ch_query "INSERT INTO \`$DB\`.oeis_bfiles_loaded
-              (prefix, files, terms, terms_loaded, too_big_for_int256, bytes)
-              VALUES ('$prefix', $files, $terms, $loaded, $big, $bytes)" >/dev/null
-    log "$prefix: $(printf "%'d" "$files") b-files, $(printf "%'d" "$terms") terms, $(numfmt --to=iec "$bytes")"
+oeis_bfile_parse() {
+    awk -v a="$1" '
+        /^[[:space:]]*#/ { next }
+        NF >= 2 && $1 ~ /^-?[0-9]+$/ && $2 ~ /^-?[0-9]+$/ {
+            v = $2
+            d = v; sub(/^-/, "", d)
+            print a "\t" $1 "\t" (length(d) > 77 ? "\\N" : v) "\t" v
+        }' "$2"
 }
 
-# No partition swap. oeis_bfiles is unpartitioned, so a slice is appended rather than swapped and
-# a failed insert undoes its own parts by name. The ledger is what stops a slice being counted
-# twice: a prefix in oeis_bfiles_loaded is never crawled again, and OEIS_BFILE_REDO=1 is only safe
-# after dropping the table.
+# The export the first crawl worked from. That crawl kept no hashes, so its files are recorded as
+# this version. It ran until 2026-12-10, so some were fetched newer than that; those are fetched
+# once more than necessary, which is the safe direction to be wrong in.
+OEIS_BASELINE="${OEIS_BASELINE:-https://codeload.github.com/oeis/oeisdata/tar.gz/e7d0073e1821c22d958e90d1f90e08005a00efd6}"
+
+# oeis_bfiles_seed - fills an empty file ledger from the table the first crawl left.
+oeis_bfiles_seed() {
+    [ "$(table_rows oeis_bfiles_files)" = 0 ] || return 0
+    [ "$(table_rows oeis_bfiles)" != 0 ] || return 0
+    log "seeding the b-file ledger from the export of 2026-10-17"
+    local tar="$WORK_DIR/baseline.tar.gz" man="$WORK_DIR/baseline.tsv" have="$WORK_DIR/have.tsv"
+    FETCH_FORCE=1 fetch "$OEIS_BASELINE" "$tar" || die "the baseline export could not be downloaded"
+    oeis_bfile_manifest "$tar" "$man"
+    ch_query "SELECT a_number, count() FROM \`$DB\`.oeis_bfiles GROUP BY a_number" > "$have"
+    awk -F'\t' -v OFS='\t' 'NR == FNR { t[$1] = $2; next } $1 in t { print $1, $3, $2, t[$1] }' \
+        "$have" "$man" > "$WORK_DIR/seed.tsv"
+    ch --query "INSERT INTO \`$DB\`.oeis_bfiles_files (a_number, oid, bytes, terms) FORMAT TSV" < "$WORK_DIR/seed.tsv"
+    log "$(wc -l < "$WORK_DIR/seed.tsv") b-files recorded"
+    rm -f "$tar" "$man" "$have" "$WORK_DIR/seed.tsv"
+}
+
+# oeis_bfiles_refresh - fetch what changed, then apply it.
+oeis_bfiles_refresh() {
+    oeis_bfiles_seed
+
+    local tar="$WORK_DIR/oeisdata.tar.gz" man="$WORK_DIR/manifest.tsv"
+    local ledger="$WORK_DIR/ledger.tsv" todo="$WORK_DIR/todo.tsv" gone="$WORK_DIR/gone.tsv"
+    FETCH_FORCE=1 fetch "$OEIS_TARBALL" "$tar" || die "the OEIS export could not be downloaded"
+    oeis_bfile_manifest "$tar" "$man"
+    rm -f "$tar"
+    ch_query "SELECT a_number, oid FROM \`$DB\`.oeis_bfiles_files FINAL WHERE oid != ''" > "$ledger"
+    awk -F'\t' 'FILENAME == ARGV[1] { have[$1] = $2; next } have[$1] != $3' "$ledger" "$man" > "$todo"
+    awk -F'\t' 'FILENAME == ARGV[1] { listed[$1]; next } !($1 in listed) { print $1 }' "$man" "$ledger" > "$gone"
+    # Withdrawals are a few a month. Hundreds at once is an export to look at, not to follow.
+    [ "$(wc -l < "$gone")" -le 500 ] || die "$(wc -l < "$gone") b-files left the export at once; not deleting them"
+
+    # Fetched files wait here until they are applied, named by version, so an interrupted run
+    # does not ask oeis.org for them again.
+    local dir="$WORK_DIR/files"; mkdir -p "$dir"
+    rm -f "$WORK_DIR/robots.txt"
+    local delay deadline refused=0 absent=0 short=0 n=0 a sz oid out got rc
+    delay="$(oeis_crawl_delay)"
+    deadline=$(( $(date +%s) + OEIS_BFILE_SECONDS ))
+    log "$(wc -l < "$todo") b-file(s) to fetch, $(wc -l < "$gone") withdrawn; ${delay}s between requests (from robots.txt)"
+
+    local terms="$WORK_DIR/terms.tsv" files="$WORK_DIR/files.tsv"
+    : > "$terms"; : > "$files"
+    while IFS=$'\t' read -r a sz oid; do
+        out="$dir/$a.$oid"
+        if [ ! -s "$out" ]; then
+            [ "$(date +%s)" -lt "$deadline" ] || { log "out of time for this run; the rest is for the next one"; break; }
+            [ "$n" -lt "${OEIS_BFILE_LIMIT:-1000000}" ] || break
+            n=$((n + 1))
+            sleep "$delay"
+            rc=0; oeis_fetch_bfile "$(printf '%06d' "$a")" "$out.part" || rc=$?
+            if [ "$rc" = 2 ]; then
+                warn "oeis.org would not serve A$a (last: HTTP ${OEIS_LAST_CODE:-?}); stopping here"
+                refused=1; break
+            fi
+            # Neither of these is recorded, so both are asked for again next time.
+            #
+            # For a sequence without a b-file oeis.org makes one up from the entry and says so in
+            # the first line. Those are the entry's own terms, which `oeis` already has.
+            if [ "$rc" = 1 ] || head -n 1 "$out.part" | grep -q 'synthesized from sequence entry'; then
+                absent=$((absent + 1)); rm -f "$out.part"; continue
+            fi
+            # The hash settles it, not the size: some pointers state a size that is wrong by a
+            # factor of ten beside a hash that is right (A369233), and the first crawl skipped
+            # those files as truncated. Without a match, the site may simply be newer than the
+            # export; but then a file much shorter than its pointer says is a truncated transfer.
+            got="$(stat -c %s "$out.part")"
+            if [ "$(sha256sum < "$out.part" | cut -d' ' -f1)" != "$oid" ] && [ "$got" -lt $(( sz * 9 / 10 )) ]; then
+                warn "A$a: got $got bytes, the export's pointer says $sz; skipping"
+                short=$((short + 1)); rm -f "$out.part"; continue
+            fi
+            mv "$out.part" "$out"
+        fi
+        oeis_bfile_parse "$a" "$out" > "$terms.one"
+        [ -s "$terms.one" ] || { warn "A$a: no terms in $(stat -c %s "$out") bytes; skipping"; continue; }
+        cat "$terms.one" >> "$terms"
+        printf '%s\t%s\t%s\n' "$a" "$oid" "$(stat -c %s "$out")" >> "$files"
+    done < "$todo"
+    awk -v OFS='\t' '{ print $1, "", 0 }' "$gone" >> "$files"
+    [ "$absent" = 0 ] || log "$absent b-file(s) the export lists and oeis.org does not have"
+
+    if [ -s "$files" ]; then
+        oeis_bfiles_apply "$terms" "$files"
+        log "done: $(wc -l < "$files") b-file(s) applied, $(table_rows oeis_bfiles) terms in the table"
+    else
+        log "nothing to apply"
+    fi
+    rm -rf "$dir" "$terms" "$terms.one" "$files" "$ledger" "$todo" "$gone" "$man"
+    [ "$refused" = 0 ] || return 1
+}
+
+# oeis_bfiles_apply <terms tsv> <files tsv>
+# Makes the table hold exactly these versions of these files, by writing only the rows that
+# differ: most changes extend a file, and then nothing is deleted. Every step compares with the
+# table as it is, and the ledger is written last, so a run that dies half way is simply repeated.
+oeis_bfiles_apply() {
+    local terms="$1" files="$2" s f t="\`$DB\`.oeis_bfiles" n stale
+    s="$(create_staging oeis_bfiles)"
+    f="$(create_staging oeis_bfiles_files)"
+    if [ -s "$terms" ]; then
+        # An index given twice keeps its first value; the table has one row per term.
+        ch_insert_local "$s" "$(oeis_bfile_select "$terms") LIMIT 1 BY a_number, n" --input_format_null_as_default 0
+    fi
+    ch_insert_local "$f" "
+        WITH counts AS (SELECT c1 AS a, uniqExact(c2) AS terms
+                        FROM file('$terms', TSV, 'c1 UInt32, c2 Int32, c3 String, c4 String') GROUP BY a)
+        SELECT f.a_number AS a_number, f.oid AS oid, f.bytes AS bytes, c.terms AS terms, now() AS loaded_at
+        FROM file('$files', TSV, 'a_number UInt32, oid String, bytes UInt64') f
+        LEFT JOIN counts c ON c.a = f.a_number"
+    n="$(ch_query "SELECT (SELECT count() FROM \`$DB\`.\`$s\`) = (SELECT sum(terms) FROM \`$DB\`.\`$f\`)
+                      AND (SELECT count() FROM \`$DB\`.\`$f\`) = $(wc -l < "$files")
+                      AND (SELECT countIf(oid != '' AND terms = 0) FROM \`$DB\`.\`$f\`) = 0")"
+    [ "$n" = 1 ] || die "the staged b-files are not what was parsed; nothing was changed"
+
+    local differs="a_number IN (SELECT a_number FROM \`$DB\`.\`$f\`)
+        AND (a_number, n, value_str) NOT IN (
+            SELECT a_number, n, value_str FROM \`$DB\`.\`$s\`
+            WHERE a_number IN (SELECT a_number FROM \`$DB\`.oeis_bfiles_files))"
+    stale="$(ch_query "SELECT count() FROM $t WHERE $differs")"
+    if [ "$stale" != 0 ]; then
+        log "deleting $stale term(s) that OEIS changed or withdrew"
+        ch_query "DELETE FROM $t WHERE $differs SETTINGS lightweight_deletes_sync = 2" --max_execution_time 0
+    fi
+    ch_query "INSERT INTO $t SELECT * FROM \`$DB\`.\`$s\`
+              WHERE (a_number, n) NOT IN (
+                  SELECT a_number, n FROM $t WHERE a_number IN (SELECT a_number FROM \`$DB\`.\`$f\`))"
+    n="$(ch_query "SELECT (SELECT count() FROM $t WHERE a_number IN (SELECT a_number FROM \`$DB\`.\`$f\`))
+                        = (SELECT sum(terms) FROM \`$DB\`.\`$f\`)")"
+    [ "$n" = 1 ] || die "the table does not hold the terms that were staged; the ledger is unchanged and the next run repeats this"
+
+    ch_query "INSERT INTO \`$DB\`.oeis_bfiles_files SELECT * FROM \`$DB\`.\`$f\`"
+    # The per-thousand summary, for the thousands that changed: `terms` from the parser's
+    # counts, `terms_loaded` from the table.
+    ch_query "INSERT INTO \`$DB\`.oeis_bfiles_loaded
+              (prefix, files, terms, terms_loaded, too_big_for_int256, bytes)
+              WITH touched AS (SELECT DISTINCT intDiv(a_number, 1000) FROM \`$DB\`.\`$f\`)
+              SELECT concat('A', leftPad(toString(l.k), 3, '0')), l.files, l.terms, r.loaded, r.big, l.bytes
+              FROM (SELECT intDiv(a_number, 1000) AS k, countIf(oid != '') AS files,
+                           sum(e.terms) AS terms, sum(e.bytes) AS bytes
+                    FROM \`$DB\`.oeis_bfiles_files AS e FINAL WHERE k IN (touched) GROUP BY k) AS l
+              LEFT JOIN (SELECT intDiv(a_number, 1000) AS k, count() AS loaded, countIf(value IS NULL) AS big
+                    FROM $t WHERE k IN (touched) GROUP BY k) AS r ON r.k = l.k"
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    ch_query "DROP TABLE \`$DB\`.\`$f\`"
+}
