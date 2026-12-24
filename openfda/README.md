@@ -83,8 +83,8 @@ use a device, so reports cannot be turned into rates.
 openFDA has no incremental files: it rewrites complete exports in place. So `populate/run.sh` and
 `update/run.sh` do the same thing for each dataset with a new export:
 
-1. [`fetch.py`](fetch.py) downloads its files, one every six seconds. The server blocks a faster client for ten
-   minutes at a time.
+1. [`fetch.py`](fetch.py) downloads its files, slowly: the server blocks a client that asks too often for ten
+   minutes at a time, so the download of everything takes most of a day.
 2. [`extract.sh`](extract.sh) converts each file to Native files, in parallel. A finished file is not converted again
    after an interruption. **An unknown field anywhere in the JSON stops the load**, and so does a file with
    another number of records than the manifest says: a new field of the source has to be added to the table.
