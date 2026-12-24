@@ -86,20 +86,26 @@ assert_query "projects are hosted where deps.dev says they are" "
     SELECT countIf(type NOT IN ('GITHUB', 'GITLAB', 'BITBUCKET')) / count() < 0.01
     FROM \`$DB\`.deps_dev_projects"
 
-# hex() of a fixed-width digest. If this stops holding, the hex() in the loader has been dropped
-# and the column is raw bytes, which no query written against it would survive.
+# A digest of the width its type says, in hex. The first version of this check asked only that
+# the column was hex of an even length, and that is exactly what the bug it was meant to catch
+# looked like: BigQuery's BYTES arrives base64-encoded, so hex(Hash) stored the hex of
+# 'ZxfU...=' - 88 characters where SHA-256 has 64. Check the width against the type, or the
+# check cannot tell a digest from a spelling of one.
 #
 # Read from the two ends of the sort key rather than sampled across it. `WHERE rand() % 1000 = 0`
 # was the first attempt and it is not a sample at all - rand() prunes nothing, so it reads the
 # whole 848-million-row hash column and took over three minutes. `hash` is the first column of
 # the ORDER BY, so a LIMIT at either end touches a handful of granules, and raw bytes where hex
 # is expected would show up at both ends at once.
-assert_query "hashes are hex digests" "
+assert_query "hashes are hex digests of the width their type says" "
     WITH ends AS (
-        SELECT hash FROM \`$DB\`.deps_dev_package_version_hashes ORDER BY hash ASC LIMIT 100000
+        SELECT hash, hash_type FROM \`$DB\`.deps_dev_package_version_hashes ORDER BY hash ASC LIMIT 100000
         UNION ALL
-        SELECT hash FROM \`$DB\`.deps_dev_package_version_hashes ORDER BY hash DESC LIMIT 100000)
-    SELECT countIf(NOT match(hash, '^[0-9A-F]+$')) = 0 AND countIf(length(hash) % 2 != 0) = 0
+        SELECT hash, hash_type FROM \`$DB\`.deps_dev_package_version_hashes ORDER BY hash DESC LIMIT 100000)
+    SELECT countIf(NOT match(hash, '^[0-9A-F]+\$')) = 0
+       AND countIf(length(hash) != multiIf(hash_type = 'MD5', 32, hash_type = 'SHA1', 40,
+                                           hash_type = 'SHA256', 64, hash_type = 'SHA512', 128, 0)) = 0
+       AND uniqExact(hash_type) = 4
     FROM ends"
 
 monitor_finish
