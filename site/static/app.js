@@ -1109,6 +1109,14 @@ function makeEditor(host, sql) {
   }
   input.addEventListener('input', fit);
   fit();
+  /* A turned phone or a resized window wraps the query differently. Only a change of width
+     counts: a phone also reports a resize each time its address bar slides away. */
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    fit();
+  });
 
   /* ---------- the drag handle ----------
 

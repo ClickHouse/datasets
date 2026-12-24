@@ -554,3 +554,107 @@ dialog.bigdl p { margin: 12px 0; line-height: 1.5; }
 dialog.bigdl h3 { font-size: 15px; margin: 18px 0 6px; color: var(--header); }
 dialog.bigdl .card { border: 1px solid var(--line); margin: 6px 0; }
 footer { padding: 24px 16px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); margin-top: 30px; }
+
+/* ---------- narrow screens ----------
+   Everything below only narrows what is above; it comes last so that it wins at equal
+   specificity. The rule it keeps: the page itself never scrolls sideways. A phone that finds
+   anything wider than its screen lays the whole page out at that width and zooms out to fit. */
+
+/* Phones otherwise enlarge some blocks of text and not others. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* The list's eight columns need 1160 pixels. Between that and the stacked layout below, tighter
+   cells and one column less are enough. */
+@media (max-width: 1180px) {
+  table.list th, table.list td { padding-left: 8px; padding-right: 8px; }
+  table.list tr.desc td { padding-left: 8px; padding-right: 8px; }
+  table.list a.figure { margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px; }
+  table.list tr > :nth-child(5) { display: none; }
+}
+
+/* Both tables stacked: the name on a line of its own, the figures in a row under it. The header
+   row is laid out on the same grid, so it still names the columns and still sorts them, and
+   the bars still start at one edge and have one full length. */
+@media (max-width: 900px) {
+  /* A name that does not fit beside the buttons goes to the next line whole. */
+  h1 .cur { display: inline-block; max-width: 100%; }
+  h1, .sub, .md, .qnote, .card > .head .t { overflow-wrap: anywhere; }
+  .cadence { white-space: normal; }
+
+  /* One line that scrolls sideways: wrapped, the tags fill the first screen. */
+  .tagbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tagbar::-webkit-scrollbar { display: none; }
+  .tagbar .tag { flex: none; }
+
+  table.list, table.list thead, table.list tbody, table.list tfoot,
+  table.tables, table.tables thead, table.tables tbody { display: block; }
+  table.tables colgroup { display: none; }
+
+  table.list thead tr, table.list tr.top, table.list tfoot tr,
+  table.tables thead tr, table.tables tbody tr:not(.viewrow) { display: grid; }
+  table.list tr { grid-template-columns: 9fr 6fr 7fr 4fr; }
+  table.tables tr { grid-template-columns: 9fr 6fr 6fr 7fr; }
+  table.list tr.desc, table.list tr.desc td,
+  table.tables tr.viewrow, table.tables tr.viewrow td { display: block; }
+
+  /* The list: name, tags, then rows, size, updated and stars. */
+  table.list tr > :nth-child(6) { display: none; }
+  table.list th:nth-child(-n+2) { display: none; }
+  table.list tr.top > td:nth-child(-n+2), table.list tfoot td:first-child { grid-column: 1 / -1; }
+  table.list tfoot td:nth-child(2) { display: none; }
+  table.list th, table.list td { padding: 6px 8px; min-width: 0; }
+  table.list tr.top td { border-top: 0; }
+  table.list tr.top { border-top: 1px solid var(--line); }
+  table.list tr.top > td:first-child { padding: 10px 16px 2px; }
+  table.list tr.top > td:nth-child(2) { padding: 2px 16px 8px; line-height: 1.75; }
+  table.list tr.desc td { padding: 6px 16px 12px; overflow-wrap: anywhere; }
+  table.list tfoot td { border-top: 0; }
+  table.list tfoot .star { display: none; }
+  table.list tfoot tr { border-top: 2px solid var(--fg); }
+  table.list a.figure { margin: -6px -8px; padding: 6px 8px; }
+
+  /* A dataset's tables: name and buttons, then rows, size, uncompressed and updated. */
+  table.tables th:first-child { display: none; }
+  table.tables td.namecell { grid-column: 1 / -1; padding: 8px 16px; }
+  table.tables th, table.tables td { padding: 6px 8px; min-width: 0; }
+  table.tables td.namecell { border-bottom: 0; }
+  table.tables a.figure { margin: -6px -8px; padding: 6px 8px; }
+
+  /* The first column starts where the rest of the page does. */
+  table.list th:nth-child(3), table.list td:nth-child(3),
+  table.tables th:nth-child(2), table.tables td:nth-child(2) { padding-left: 16px; }
+  table.list td:nth-child(3) a.figure, table.tables td:nth-child(2) a.figure {
+    margin-left: -16px; padding-left: 16px;
+  }
+  table.list th.n, table.list td.n { text-align: left; }
+  table.list th, table.tables th { letter-spacing: 0; }
+  table.list td.n, table.tables td.n { font-size: 13px; }
+
+  /* A README's table scrolls inside itself. */
+  .md table { display: block; max-width: 100%; overflow-x: auto; }
+  .md th, .md td { overflow-wrap: normal; }
+
+  .menu { max-width: calc(100vw - 16px); overflow-wrap: anywhere; }
+}
+
+@media (max-width: 600px) {
+  h1 { font-size: 22px; }
+  #q { font-size: 16px; text-overflow: ellipsis; }
+  #q::placeholder { text-overflow: ellipsis; }
+  .card > .head:has(.issues) { flex-wrap: wrap; }
+  /* No room for the uncompressed size; the line above the table has the total. */
+  table.tables tr > :nth-child(4) { display: none; }
+  table.tables tr { grid-template-columns: 9fr 6fr 7fr; }
+  .md ul, .md ol { padding-left: 24px; }
+}
+
+/* Under a finger: larger targets, and 16px in every field, because iOS zooms the page in on a
+   smaller one when it takes the focus. The backdrop has to match the editor's text exactly. */
+@media (hover: none) and (pointer: coarse) {
+  button, .ico, #theme, #stars { padding-top: 7px; padding-bottom: 7px; }
+  .editor .editor-run { padding: 6px 14px; }
+  .tagbar .tag { padding: 5px 10px; }
+  .menu a { padding: 9px 14px; }
+  .editor .play-input, .editor .play-backdrop,
+  .menu .dlform select, .menu .dlform input { font-size: 16px; }
+}

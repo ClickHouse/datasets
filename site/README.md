@@ -331,6 +331,19 @@ environment of `install-handlers.sh` changes it.
   error. Nothing here can change that: `CREATE HANDLER` has no option for it, and the filters in the
   configuration file ignore the query string. It needs a change in ClickHouse.
 
+## Narrow screens
+
+The end of `style.css` narrows the pages in three steps: tighter cells and no "uncompressed" column
+in the list below 1180 pixels, both tables stacked below 900 (the name on its own line, the figures
+in a row under it, on the same grid as the header, which still sorts), and smaller details below 600.
+Fields are 16 pixels on a touch screen, because iOS zooms in on anything smaller.
+
+The page itself must never scroll sideways: a phone lays the whole page out at the width of its
+widest element and zooms out. Anything wide - a result, a README's table, a code block - scrolls
+inside itself. To check a change, compare `document.documentElement.scrollWidth` with `clientWidth`
+at a width of 360. Both stacked tables address their columns by position (`:nth-child`), so a new
+column needs a look at those rules.
+
 ## The typeface
 
 **Ioskeley Mono**, self-hosted: four faces — regular, italic, bold, bold italic — 408 KB of

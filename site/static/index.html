@@ -123,6 +123,9 @@ document.documentElement.setAttribute('data-theme', t ||
     active.clear();
     for (const t of fromHash()) { if (counts[t]) { active.add(t); break; } }
     render();
+    /* On a narrow screen the bar is one line that scrolls, and the tag may be out of sight. */
+    const on = D.$('.tag.on', elTags);
+    if (on) elTags.scrollLeft = on.offsetLeft - elTags.offsetLeft - 16;
   };
   window.addEventListener('hashchange', applyHash);
   elTags.addEventListener('click', e => {
