@@ -90,13 +90,8 @@ openfda_load() {
     log "$*: loaded, $expected records"
 }
 
-# openfda_run   every group with a newer export. One that fails is reported and does not hold up the others.
-# OPENFDA_ONLY="food/event drug/ndc" is for tests.
-openfda_run() {
-    local group e pending failed=0
-    local -a groups=() endpoints=()
-    mkdir -p "$OPENFDA_FILES" "$OPENFDA_OUT"
-    fetch https://api.fda.gov/download.json "$STATE_DIR/manifest.new"
+openfda_get_manifest() {
+    FETCH_FORCE=1 fetch https://api.fda.gov/download.json "$STATE_DIR/manifest.new"
     python3 -I -c 'import json, sys
 have = {f"{c}/{n}" for c, v in json.load(open(sys.argv[1]))["results"].items() for n in v}
 known = set(sys.argv[2:])
@@ -104,6 +99,15 @@ for e in have - known: print("WARNING: new endpoint, not loaded:", e, file=sys.s
 sys.exit(f"gone from the manifest: {known - have}" if known - have else 0)' \
         "$STATE_DIR/manifest.new" "${!OPENFDA_TABLES[@]}" || die "the manifest is not as expected"
     mv "$STATE_DIR/manifest.new" "$STATE_DIR/manifest.json"
+}
+
+# openfda_run   every group with a newer export. One that fails is reported and does not hold up the others.
+# OPENFDA_ONLY="food/event drug/ndc" is for tests.
+openfda_run() {
+    local group e pending attempt failed=0
+    local -a groups=() endpoints=()
+    mkdir -p "$OPENFDA_FILES" "$OPENFDA_OUT"
+    openfda_get_manifest
     while read -r group; do
         pending=0
         for e in $group; do
@@ -116,14 +120,22 @@ sys.exit(f"gone from the manifest: {known - have}" if known - have else 0)' \
     # Small groups first, each as soon as it is there.
     for group in "${groups[@]}"; do
         log "$group: downloading"
-        # In the background, because `set -e` is off in anything that `||` or `if` looks at the status of.
-        (
-            # shellcheck disable=SC2086
-            python3 -I "$DATASET_DIR/fetch.py" "$STATE_DIR/manifest.json" "$OPENFDA_FILES" 2 $group
-            # shellcheck disable=SC2086
-            openfda_load $group
-        ) &
-        wait $! || { warn "$group: not loaded"; failed=1; }
+        # A run can take a day, and FDA makes some of the exports anew every morning. So each group has a manifest
+        # of its own, and another one if the export was replaced in the middle of the download.
+        for attempt in 1 2 3; do
+            # In the background, because `set -e` is off in anything that `||` or `if` looks at the status of.
+            (
+                openfda_get_manifest
+                # shellcheck disable=SC2086
+                python3 -I "$DATASET_DIR/fetch.py" "$STATE_DIR/manifest.json" "$OPENFDA_FILES" 2 $group
+                # shellcheck disable=SC2086
+                openfda_load $group
+            ) &
+            ! wait $! || continue 2
+            warn "$group: attempt $attempt failed"
+        done
+        warn "$group: not loaded"
+        failed=1
     done
     [ "$failed" = 0 ] || die "some endpoints were not loaded"
 }
