@@ -265,8 +265,16 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   margin-right: auto; font: 400 13px/1 var(--mono);
   color: var(--chip-fg); text-decoration: none; opacity: 0;
 }
-.card:hover > .head .qanchor, .card > .head .qanchor:focus-visible { opacity: 0.5; }
-.card > .head .qanchor:hover, .card > .head .qanchor:focus-visible { opacity: 1; }
+.card > .head .qanchor:focus-visible { opacity: 1; }
+/* Only for a pointer that can hover. iOS Safari hovers with the first tap, and when that makes
+   something appear it takes the tap for a look and drops the click: every Run button needed
+   two. So nothing in a card may appear on `:hover` outside this query; without a pointer the
+   link is always there. */
+@media (hover: hover) {
+  .card:hover > .head .qanchor { opacity: 0.5; }
+  .card > .head .qanchor:hover { opacity: 1; }
+}
+@media (hover: none) { .card > .head .qanchor { opacity: 0.5; } }
 /* Having followed one, the card says so. The scroll margin keeps the heading clear of the
    top edge rather than flush against it. */
 .card { scroll-margin-top: 12px; }
@@ -363,8 +371,13 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   margin-left: -15px; border-radius: 1px; background: var(--misc-text-color);
   opacity: 0; transition: opacity 0.12s;
 }
-.play-editor:hover .editor-grip::after { opacity: 0.45; }
-.editor-grip:hover::after, .play-editor.resizing .editor-grip::after { opacity: 0.9; }
+/* As with the link above: revealed by hovering only where there is hovering. */
+@media (hover: hover) {
+  .play-editor:hover .editor-grip::after { opacity: 0.45; }
+  .editor-grip:hover::after { opacity: 0.9; }
+}
+@media (hover: none) { .editor-grip::after { opacity: 0.45; } }
+.play-editor.resizing .editor-grip::after { opacity: 0.9; }
 /* While dragging, the pointer is captured by the strip but the cursor should stay the resize
    one wherever it goes, and nothing on the page should select. */
 .play-editor.resizing, .play-editor.resizing * { cursor: ns-resize; user-select: none; }
@@ -376,7 +389,7 @@ pre { background: var(--code-bg); color: var(--code-fg); padding: 12px 16px; ove
   position: absolute; right: 12px; bottom: 10px; z-index: 2;
   font-size: 13px; padding: 2px 10px; opacity: 0.85;
 }
-.editor .editor-run:hover { opacity: 1; }
+@media (hover: hover) { .editor .editor-run:hover { opacity: 1; } }
 /* A code span inside a card's title. The global `:not(pre) > code` rule gives it the chip
    background, which is right in prose and too heavy at title weight and size - a query called
    "Why `segments = ''` is not optional" should read as a sentence with one word set in code,
@@ -490,7 +503,7 @@ button, .ico {
   font-family: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);
   background: var(--bg); color: var(--fg); cursor: pointer;
 }
-button:hover, .ico:hover { border-color: var(--accent); color: var(--accent); }
+@media (hover: hover) { button:hover, .ico:hover { border-color: var(--accent); color: var(--accent); } }
 button:disabled { opacity: .5; cursor: default; }
 
 /* Fixed layout: a `view` result lives in a cell of this table, and an auto layout would let that
