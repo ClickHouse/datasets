@@ -414,7 +414,9 @@ pipes inside code spans and keywords inside strings, which a replace-based versi
 
 ### Re-vendoring Play
 
-`vendor/play.html` is a verbatim copy of the server's `/play`. To move to a newer one:
+`vendor/play.html` is a verbatim copy of the server's `/play`. For now it is ahead of it
+by one change, the progress line on narrow screens, sent to ClickHouse at the same time: before
+taking a newer copy, check that it has `flex-wrap` in the `#progress` rule. To move to a newer one:
 
 ```
 curl -s https://play.clickhouse.com/play > site/vendor/play.html
