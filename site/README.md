@@ -56,7 +56,8 @@ The **stars** - the ★ column on the list, sortable, and the count beside a dat
 collected on a private ClickHouse Cloud service (`LOGS_CH_*` in `config.env`, table
 `default.stars`, one `uniqCombined` state per dataset). `lib/record-stars.sh` merges the states
 there and appends the counts, daily from cron, to `datasets.dataset_stars`, published on the
-same disk as `table_stats`; the pages read its latest snapshot. Only counts are copied, and only
+same disk as `table_stats`; the pages read its latest snapshot, and every count links to the GitHub
+repository. Only counts are copied, and only
 for names that are datasets of the repository - see
 [`infra/writer/dataset_stars.sql`](../infra/writer/dataset_stars.sql).
 

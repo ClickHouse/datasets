@@ -87,10 +87,10 @@ query editor and result table are the ones from the server's own Play UI.</foote
       (lastUpdate ? ' &middot; ' + (P.update_mode === 'static' ? 'loaded ' : 'last ') +
                     D.updated(lastUpdate) : '') + '</span>' +
     /* The star count, from the published daily copy (datasets.dataset_stars). Left out at zero,
-       which is also what a reader without that table attached sees. */
-    (Number(P.stars) ? '<span class="dsstars" title="' + P.stars + ' star' +
+       which is also what a reader without that table attached sees. It leads to the repository. */
+    (Number(P.stars) ? '<a class="dsstars" href="' + D.REPO_URL + '" title="' + P.stars + ' star' +
                        (Number(P.stars) === 1 ? '' : 's') + ', counted daily">' +
-                       '<span class="star">&#11088;</span> ' + P.stars + '</span>' : '');
+                       '<span class="star">&#11088;</span> ' + P.stars + '</a>' : '');
   D.$('#sub').textContent = P.title;
 
   /* Highlight a block of SQL in place. Play's lexer is WebAssembly and loads on first use, so
