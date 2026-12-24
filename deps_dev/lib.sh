@@ -73,14 +73,28 @@ deps_dev_snapshot() {
     printf '%s' "$DEPS_DEV_SNAPSHOT"
 }
 
-# deps_dev_loaded_snapshot - the snapshot our tables hold, or empty if nothing is loaded.
+# deps_dev_loaded_snapshot - the OLDEST snapshot any of the six tables holds, or empty if the
+# dataset is not loaded.
 #
-# Read from the smallest table. Every table carries the same date in every row, so max() over the
-# 5.5 million rows of Projects answers for all six and costs nothing.
+# The oldest, not Projects'. The first version of this read Projects alone, on the reasoning that
+# every table carries the same date - which is true of a finished load and false of an
+# interrupted one. Tables are swapped in smallest first, so Projects is the first to move and the
+# worst possible witness: on 2026-12-24 a run was killed while compacting the edge table's
+# staging, having already swapped the other five, and the next run asked Projects, was told
+# 2026-12-21, and reported "nothing to do" with 18.5 billion edges still at 2026-11-30 and a
+# verified 19.08-billion-row staging table sitting beside them. It exited 0.
+#
+# min() over the six makes a half-finished update look unfinished, which is what it is.
 deps_dev_loaded_snapshot() {
-    table_exists deps_dev_projects || return 0
-    [ "$(table_rows deps_dev_projects)" != 0 ] || return 0
-    ch_query "SELECT max(snapshot) FROM \`$DB\`.deps_dev_projects" || return 0
+    local t oldest="" d
+    for t in $DEPS_DEV_TABLES; do
+        table_exists "$t" || return 0
+        [ "$(table_rows "$t")" != 0 ] || return 0
+        d="$(ch_query "SELECT max(snapshot) FROM \`$DB\`.\`$t\`")" || return 0
+        [ -n "$d" ] || return 0
+        if [ -z "$oldest" ] || [ "$d" \< "$oldest" ]; then oldest="$d"; fi
+    done
+    printf '%s' "$oldest"
 }
 
 # deps_dev_day_restriction <date> [extra]   - the WHERE, in ClickHouse SQL; it is pushed down.
@@ -112,6 +126,17 @@ deps_dev_expected() {
 deps_dev_load() {
     local dst="$1" src="$2" select="$3" mode="$4"
     local day; day="$(deps_dev_snapshot)"
+
+    # Already there. A table only carries `day` if its own load finished, because the swap
+    # happens after the count has matched BigQuery - so this is safe to trust, and it is what
+    # makes a resumed update cheap: the run that died on the edge table in December 2026 had
+    # five tables and six hours of reading behind it, none of which needed doing again.
+    if table_exists "$dst" && [ "$(table_rows "$dst")" != 0 ] \
+       && [ "$(ch_query "SELECT min(snapshot) = max(snapshot) AND max(snapshot) = toDate('$day') FROM \`$DB\`.\`$dst\`")" = 1 ]; then
+        log "$dst: already at $day"
+        return 0
+    fi
+
     local marks="$WORK_DIR/$dst.done.d"; mkdir -p "$marks"
     local staging; staging="$(deps_dev_staging "$dst")"
 
