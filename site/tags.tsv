@@ -203,6 +203,7 @@ open_prices	finance
 open_targets	science,biology
 openalex	network,science
 openaq	climate,science,timeseries,geo
+openfda	government,science,text
 openfoodfacts	science,text
 openfoodfacts_images	science,images,text
 openintel	network,osint

@@ -56,7 +56,7 @@ ATTACH TABLE datasets.openfda_device_udi UUID 'b9d17b8b-d0c4-52ff-b120-317cca263
         name LowCardinality(String),
         definition LowCardinality(String),
         implantable Nullable(Bool),
-        code_status LowCardinality(String))),
+        code_status LowCardinality(String))) COMMENT 'GMDN content, copyright of The GMDN Agency: commercial use and AI training need its license. See LICENSE-openfda.txt',
     publish_date Nullable(Date32) COMMENT 'Indicates the date the DI Record gets published and is available via Public Search',
     storage Array(Tuple(
         `type` LowCardinality(String),
