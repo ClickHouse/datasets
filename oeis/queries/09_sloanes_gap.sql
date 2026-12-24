@@ -16,39 +16,14 @@
 -- against the local median leaves a single-peaked distribution with a long upper tail and only
 -- a slight dip around four times the neighbourhood median, not two separated populations. The
 -- upper cloud is plainly there; the empty band is not, any more.
-WITH 1400 AS w, 800 AS h, 10000 AS top,
-     pts AS
-     (
-         SELECT toUInt32(value) AS n, uniqExact(a_number) AS seqs
-         FROM oeis WHERE value BETWEEN 1 AND top GROUP BY n
-     ),
-     -- The vertical scale starts at one sequence, where the logarithm is zero, and its top is
-     -- taken from the data, so the plot still fills the canvas if `top` is changed. A window
-     -- function rather than a scalar subquery: a WITH subquery is inlined, so reading `pts`
-     -- twice would scan the table twice.
-     dots AS
-     (
-         SELECT toInt32(least(w - 1, floor((n - 1) / top * w))) AS x0,
-                toInt32((h - 1) - floor(log(seqs) / max(log(seqs)) OVER () * (h - 4)) - 2) AS y0
-         FROM pts
-     ),
-     -- A single pixel per integer is too faint to see against 1.1 million black ones, so each
-     -- dot is a 2x2 block. Where blocks overlap the pixel is brighter, which is what draws the
-     -- dense band apart from the scatter above it.
-     px AS
-     (
-         SELECT toUInt16(least(w - 1, greatest(0, x0 + d.1))) AS x,
-                toUInt16(least(h - 1, greatest(0, y0 + d.2))) AS y,
-                count() AS c
-         FROM dots
-         ARRAY JOIN [(0, 0), (1, 0), (0, 1), (1, 1)] AS d
-         GROUP BY x, y
-     )
-SELECT x, y,
-       toUInt8(least(255., 90 + 55 * toFloat64(c))) AS r,
-       toUInt8(least(255., 90 + 55 * toFloat64(c))) AS g,
-       toUInt8(least(255., 110 + 50 * toFloat64(c))) AS b
-FROM px
-ORDER BY y, x
+--
+-- FORMAT PNG places each row at its `x` and `y`, in any order, and leaves the rest black.
+WITH uniqExact(a_number) AS seqs
+SELECT toUInt16((value - 1) / 10) AS x,
+       toUInt16(499 * (1 - log(seqs) / max(log(seqs)) OVER ())) AS y,
+       255 AS v
+FROM oeis
+WHERE value BETWEEN 1 AND 10000
+GROUP BY value
 FORMAT PNG
-SETTINGS output_format_image_width = 1400, output_format_image_height = 800;
+SETTINGS output_format_image_width = 1000, output_format_image_height = 500;
