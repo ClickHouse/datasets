@@ -38,10 +38,15 @@ assert_query "the ledger never claims more new events than the file had" "
 # mutation across seventy-six million rows on object storage, which is out of all proportion to
 # the harm. So the bound is absolute rather than zero: a regression in the deduplication would
 # be thousands of rows an hour, not a hundred in two months.
-assert_query "event ids are not duplicated within an hour beyond the known historical 149" "
+#
+# The last seven days only. Over the whole table this grouped every row, and once the history
+# load had put 4.7 billion rows there the check ran for fifteen hours (2026-12-24), holding the
+# monitor lock and 3 GiB of a writer that was out of memory. Seven days is what the daemon is
+# still writing to; the history months are deduplicated as they load (LIMIT 1 BY file_time, id).
+assert_query "event ids are not duplicated within an hour in the last seven days" "
     SELECT sum(c - 1) <= 149 FROM (
         SELECT count() AS c FROM \`$DB\`.github_events
-        WHERE id > 0 GROUP BY file_time, id HAVING c > 1
+        WHERE id > 0 AND file_time >= now() - INTERVAL 7 DAY GROUP BY file_time, id HAVING c > 1
         SETTINGS max_bytes_before_external_group_by = 3000000000,
                  optimize_aggregation_in_order = 1)"
 # Across hours too. An archive files an event by when it was collected and the collector by when
