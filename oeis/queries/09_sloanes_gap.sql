@@ -22,14 +22,14 @@ WITH 1400 AS w, 800 AS h, 10000 AS top,
          SELECT toUInt32(value) AS n, uniqExact(a_number) AS seqs
          FROM oeis WHERE value BETWEEN 1 AND top GROUP BY n
      ),
-     -- The vertical range is taken from the data rather than assumed, so the plot still fills
-     -- the canvas if `top` is changed. Window functions over the whole set, rather than a scalar
-     -- subquery: a WITH subquery is inlined, so reading `pts` twice would scan the table twice.
+     -- The vertical scale starts at one sequence, where the logarithm is zero, and its top is
+     -- taken from the data, so the plot still fills the canvas if `top` is changed. A window
+     -- function rather than a scalar subquery: a WITH subquery is inlined, so reading `pts`
+     -- twice would scan the table twice.
      dots AS
      (
          SELECT toInt32(least(w - 1, floor((n - 1) / top * w))) AS x0,
-                toInt32((h - 1) - floor((log(seqs) - min(log(seqs)) OVER ())
-                    / (max(log(seqs)) OVER () - min(log(seqs)) OVER ()) * (h - 4)) - 2) AS y0
+                toInt32((h - 1) - floor(log(seqs) / max(log(seqs)) OVER () * (h - 4)) - 2) AS y0
          FROM pts
      ),
      -- A single pixel per integer is too faint to see against 1.1 million black ones, so each
