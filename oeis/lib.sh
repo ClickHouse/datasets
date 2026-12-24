@@ -207,7 +207,10 @@ SQL
 }
 
 oeis_bfile_parse() {
+    # Some have Windows line endings, and a term followed by \r is not a number: A291195 was
+    # loaded as nothing.
     awk -v a="$1" '
+        { sub(/\r$/, "") }
         /^[[:space:]]*#/ { next }
         NF >= 2 && $1 ~ /^-?[0-9]+$/ && $2 ~ /^-?[0-9]+$/ {
             v = $2

@@ -123,20 +123,18 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.oeis_bfiles_loaded FINAL" 2>/dev/n
     # of them. Where they overlap they must agree exactly - if they ever disagree, one of the
     # two is stale or the index arithmetic is wrong, and every query that picks between them is
     # quietly wrong too.
-    # Held at zero deliberately. It has been broken exactly once, by A273770 term 41: the table
-    # had 16 where the entry said 18, and OEIS's own b-file says 18 today - the crawl caught a
-    # copy that has since been corrected. One term in 4,603,454 overlapping ones, patched to
-    # match the source rather than tolerated, because the value of this check is that it is
-    # absolute.
-    assert_query "the b-files agree with the entries everywhere they overlap" "
-        SELECT countIf(b.value_str != e.value_str) = 0
+    #
+    # A few do disagree, in OEIS itself: on 2026-12-24, with every b-file at its current version,
+    # six sequences did (55397, 108339, 195471, 308494, 376844, 399941), mostly an entry whose
+    # offset was edited and its b-file not. So sequences are counted, and the bound is a few
+    # times that. A loader with its indices wrong would break thousands.
+    assert_query "the b-files agree with the entries, but for a few sequences OEIS has wrong" "
+        SELECT uniqExactIf(b.a_number, b.value_str != e.value_str) <= 25
         FROM \`$DB\`.oeis_bfiles b
         INNER JOIN \`$DB\`.oeis e ON e.a_number = b.a_number AND e.n = b.n"
-    # And they really do go further out, which is the entire point of loading them. Held at
-    # zero: the two sequences that broke it - A000112 and A327281 - had b-files that OEIS has
-    # extended since the crawl, and the missing terms were fetched and inserted rather than
-    # tolerated. A b-file shorter than its own entry means one of the two is stale, which is
-    # worth knowing about every time rather than once a threshold is crossed.
+    # And they really do go further out, which is the entire point of loading them. Held at zero:
+    # a b-file shorter than its own entry means one of the two is stale, and the daily refresh
+    # exists so that it is not ours.
     assert_query "the b-files extend the entries rather than repeating them" "
         WITH per AS (
             SELECT b.a_number AS a,
