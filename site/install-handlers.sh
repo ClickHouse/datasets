@@ -3,7 +3,7 @@
 #
 #   site/install-handlers.sh                 the reader on $SITE_URL (default localhost:8223)
 #   SITE_URL=http://host:8123 site/install-handlers.sh
-#   SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=... site/install-handlers.sh
+#   SITE_USER=default SITE_DEFINER=datasets_site SITE_QUERY_USER=datasets SITE_URL=... site/install-handlers.sh
 #                                            a server where an anonymous request is not an
 #                                            administrator, such as play.clickhouse.com
 #
@@ -11,6 +11,9 @@
 # SITE_DEFINER is who the handlers run as; unset, whoever installs. It matters where visitors have
 # readonly = 1: that carries over into the handler, whose SETTINGS are then allowed only if the
 # definer has them CHANGEABLE_IN_READONLY. See "Serving it from a shared server" in site/README.md.
+#
+# SITE_QUERY_USER is who the visitors' queries run as; unset, the server's default for an anonymous
+# request. A user of its own gives the website its own share of the server's CPU.
 #
 # SITE_CANONICAL is the address the pages give as their own to search engines and in previews,
 # whichever name they were requested by; the default is https://trillionrows.com.
@@ -51,6 +54,11 @@ if definer:
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', definer):
         sys.exit('SITE_DEFINER is not a plain user name: ' + definer)
     sql = sql.replace('DEFINER = CURRENT_USER', 'DEFINER = ' + definer)
+
+query_user = os.environ.get('SITE_QUERY_USER', '')
+if not re.fullmatch(r'([A-Za-z_][A-Za-z0-9_]*)?', query_user):
+    sys.exit('SITE_QUERY_USER is not a plain user name: ' + query_user)
+sql = sql.replace('__USER_ARG__', '?user=' + query_user if query_user else '')
 
 
 # To /query and never to a bare /: a server may redirect / to a page of its own (play.clickhouse.com
@@ -131,6 +139,8 @@ for name, path in files:
     ctype = CONTENT_TYPES.get(os.path.splitext(name)[1], 'application/octet-stream')
     with open(path, 'rb') as fh:
         body = fh.read()
+    if name == 'app.js':
+        body = body.replace(b'__QUERY_USER__', query_user.encode())
     post('INSERT INTO site.assets (path, content_type, body) FORMAT RowBinary',
          row_binary(name.encode(), ctype.encode(), body))
     loaded += 1

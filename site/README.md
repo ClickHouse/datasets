@@ -105,12 +105,16 @@ GRANT SELECT ON datasets.* TO datasets_site;
 GRANT SELECT ON system.tables TO datasets_site;
 ```
 
-`HOST NONE` means nobody can log in as it. The visitors' own user needs
+`HOST NONE` means nobody can log in as it.
+
+`SITE_QUERY_USER` names the user the visitors' queries run as. On play.clickhouse.com it is `datasets`,
+which is like `play` but reads only this database. It has a workload of its own, so the website and the
+playground get equal shares of the CPU when the server is busy. The visitors' user needs
 `GRANT SELECT ON datasets.*` as well, to run the example queries,
 and `GRANT dictGet ON datasets.*` for those that use a dictionary.
 
 ```
-SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
+SITE_USER=default SITE_DEFINER=datasets_site SITE_QUERY_USER=datasets SITE_URL=http://localhost:18123 site/install-handlers.sh
 ```
 
 To attach the database there with a local filesystem cache in front of the bucket, use

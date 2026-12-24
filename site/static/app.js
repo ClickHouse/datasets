@@ -10,6 +10,11 @@
 const CH = location.origin;          // the server that served this page
 const DB = 'datasets';
 
+/* The user the visitor's queries run as, filled in by site/install-handlers.sh (SITE_QUERY_USER).
+   Empty means none is named, and the server's own default for an anonymous request applies. */
+const USER = '__QUERY_USER__';
+const AS_USER = USER ? { user: USER } : {};
+
 /* `/static/<content-hash>` - read off this script's own URL rather than templated in, so there
    is one place the version is decided (the page handler) and nothing to keep in step. README
    images are served from under it. */
@@ -336,6 +341,7 @@ async function downloadResult(runner, format) {
 
   const ext = resultExtension(format);
   const params = new URLSearchParams({
+    ...AS_USER,
     database: DB,
     enable_http_compression: '1',
     /* Read from the query cache - the run that put the result on screen usually left it there -
@@ -535,7 +541,7 @@ class Runner {
     this.ended(false);
     this.setRunning(false);
     if (id) {
-      fetch(CH + '/?' + new URLSearchParams({ param_id: id }),
+      fetch(CH + '/?' + new URLSearchParams({ ...AS_USER, param_id: id }),
             { method: 'POST', body: 'KILL QUERY WHERE query_id = {id:String} ASYNC' })
         .catch(() => {});
     }
@@ -628,6 +634,7 @@ class Runner {
        recognise it. The query cache makes the second visitor's page load free; it cannot be
        combined with a result-row cap, so there is none - pagination keeps responses small. */
     const params = new URLSearchParams({
+      ...AS_USER,
       /* The example queries in each dataset's README name their tables unqualified, the way
          someone would write them after attaching the collection, so the request carries the
          default database rather than the page rewriting the SQL. */
@@ -1580,5 +1587,5 @@ window.DS = {
   esc, $, $$, rows, bytes, updated, bar,barScales, md, mdInline, resolveLink, resolveImage, REPO_URL, cadence, initTheme, initStars,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
-  CH, DB,
+  CH, DB, USER, AS_USER,
 };

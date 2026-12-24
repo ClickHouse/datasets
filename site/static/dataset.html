@@ -272,7 +272,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
      answer that does not come in two seconds, or at all, counts as no limits. */
   let limits;
   function getLimits() {
-    return limits = limits || fetch(D.CH + '/query?default_format=TSV', {
+    return limits = limits || fetch(D.CH + '/query?' + new URLSearchParams({ ...D.AS_USER, default_format: 'TSV' }), {
       method: 'POST', signal: AbortSignal.timeout(2000),
       body: "SELECT name, value FROM system.settings WHERE name IN ('max_result_rows', 'max_result_bytes')",
     }).then(r => r.ok ? r.text() : '').catch(() => '').then(text => {
@@ -299,7 +299,8 @@ query editor and result table are the ones from the server's own Play UI.</foote
     if (t && tooLarge(t, await getLimits())) { showLargeDownload(t); return; }
     D.openMenu(btn, '<div class="lbl">Download ' + D.esc(table) + '</div>' +
       FORMATS.map(f => f[0] === '-' ? '<div class="sep"></div>' :
-        '<a href="' + D.CH + '/' + D.DB + '/' + encodeURIComponent(table) + '.' + f[0] + '" download>' +
+        '<a href="' + D.CH + '/' + D.DB + '/' + encodeURIComponent(table) + '.' + f[0] +
+          (D.USER ? '?user=' + encodeURIComponent(D.USER) : '') + '" download>' +
         D.esc(f[1]) + ' <span class="unit">.' + D.esc(f[0]) + '</span></a>').join(''));
   }
 
