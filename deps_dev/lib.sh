@@ -203,8 +203,14 @@ deps_dev_load_all() {
         ProjectType AS project_type, ProjectName AS project_name,
         RelationProvenance AS relation_provenance, RelationType AS relation_type" system
 
+    # base64Decode, not hex() alone. BigQuery's BYTES does not reach ClickHouse as bytes: it
+    # arrives as the base64 TEXT of the digest, so hex() produced the hex of that text -
+    # 5A78...3D, which is 'ZxfU...=' spelled out. It is valid hex of an even length, so it
+    # passed every check the monitor had, and the one query the table exists for - here is a
+    # SHA-256, which package is it - silently matched nothing for anyone who pasted a real
+    # digest. Caught 2026-12-24 by reading a row.
     deps_dev_load deps_dev_package_version_hashes PackageVersionHashes "
-        toDate(SnapshotAt) AS snapshot, hex(Hash) AS hash, HashType AS hash_type,
+        toDate(SnapshotAt) AS snapshot, hex(base64Decode(Hash)) AS hash, HashType AS hash_type,
         System AS system, Name AS name, Version AS version" none
 
     deps_dev_load deps_dev_dependencies Dependencies "
