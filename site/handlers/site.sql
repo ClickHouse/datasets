@@ -386,7 +386,7 @@ WITH
            if(downloads = [], '', concat(',"distribution":[', arrayStringConcat(arrayMap(t ->
                 concat('{"@type":"DataDownload","name":', toJSONString(t.name),
                        ',"encodingFormat":"application/vnd.apache.parquet","contentUrl":',
-                       toJSONString(concat('__SITE__/datasets/', t.name, '.parquet')), '}'),
+                       toJSONString(concat('__SITE__/datasets/', t.name, '.parquet__USER_ARG__')), '}'),
                 downloads), ','), ']')),
            '},{"@type":"BreadcrumbList","itemListElement":[',
            '{"@type":"ListItem","position":1,"name":"datasets","item":"__SITE__/"},',
