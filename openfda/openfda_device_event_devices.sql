@@ -1,0 +1,51 @@
+-- openFDA device/event: the devices of each MAUDE report.
+ATTACH TABLE datasets.openfda_device_event_devices UUID 'a4757edb-d2bb-5ed4-bb98-59efe22d4ce6'
+(
+    device_report_product_code LowCardinality(String) COMMENT 'Three-letter FDA Product Classification Code',
+    mdr_report_key UInt32,
+    device_event_key LowCardinality(String),
+    implant_flag LowCardinality(String) COMMENT 'Whether a device was implanted or not',
+    date_removed_flag LowCardinality(String) COMMENT 'Whether an implanted device was removed from the patient, and if so, what kind of date was provided',
+    device_sequence_number String COMMENT 'Number identifying this particular device',
+    implant_date_year Nullable(UInt32),
+    date_removed_year Nullable(UInt32),
+    serviced_by_3rd_party_flag LowCardinality(String),
+    date_received Nullable(Date32),
+    brand_name String COMMENT 'The trade or proprietary name of the suspect medical device as used in product labeling or in the catalog (e.g. Flo-Easy Catheter, Reliable Heart Pacemaker, etc.)',
+    generic_name String COMMENT 'The generic or common name of the suspect medical device or a generally descriptive name (e.g. urological catheter, heart pacemaker, patient restraint, etc.)',
+    manufacturer_d_name LowCardinality(String) COMMENT 'Device manufacturer name',
+    manufacturer_d_address_1 LowCardinality(String) COMMENT 'Device manufacturer address line 1',
+    manufacturer_d_address_2 LowCardinality(String) COMMENT 'Device manufacturer address line 2',
+    manufacturer_d_city LowCardinality(String) COMMENT 'Device manufacturer city',
+    manufacturer_d_state LowCardinality(String) COMMENT 'Device manufacturer state code',
+    manufacturer_d_zip_code LowCardinality(String) COMMENT 'Device manufacturer zip code',
+    manufacturer_d_zip_code_ext LowCardinality(String) COMMENT 'Device manufacturer zip code extension',
+    manufacturer_d_country LowCardinality(String) COMMENT 'Device manufacturer country',
+    manufacturer_d_postal_code LowCardinality(String) COMMENT 'Device manufacturer postal code',
+    device_operator LowCardinality(String) COMMENT 'The person using the medical device at the time of the adverse event',
+    model_number String COMMENT 'The exact model number found on the device label or accompanying packaging',
+    catalog_number String COMMENT 'The exact number as it appears in the manufacturer’s catalog, device labeling, or accompanying packaging',
+    lot_number String COMMENT 'If available, the lot number found on the label or packaging material',
+    other_id_number String COMMENT 'Any other identifier that might be used to identify the device',
+    device_availability LowCardinality(String) COMMENT 'Whether the device is available for evaluation by the manufacturer, or whether the device was returned to the manufacturer',
+    device_age_text LowCardinality(String) COMMENT 'Age of the device or a best estimate, often including the unit of time used',
+    device_evaluated_by_manufacturer LowCardinality(String) COMMENT 'Whether the suspect device was evaluated by the manufacturer',
+    combination_product_flag LowCardinality(String),
+    udi_di String,
+    udi_public String,
+    openfda Tuple(
+        device_name LowCardinality(String),
+        medical_specialty_description LowCardinality(String),
+        regulation_number LowCardinality(String),
+        device_class LowCardinality(String),
+        registration_number Array(LowCardinality(String)),
+        fei_number Array(LowCardinality(String))),
+    baseline_510_k__flag LowCardinality(String),
+    baseline_510_k__number LowCardinality(String),
+    baseline_510_k__exempt_flag LowCardinality(String),
+    expiration_date_of_device Nullable(Date32) COMMENT 'If available; this date is often be found on the device itself or printed on the accompanying packaging',
+    date_returned_to_manufacturer Nullable(Date32) COMMENT 'Date the device was returned to the manufacturer, if applicable'
+)
+ENGINE = MergeTree
+ORDER BY (device_report_product_code, mdr_report_key)
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;

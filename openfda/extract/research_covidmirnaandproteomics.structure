@@ -1,0 +1,5 @@
+sample_id String, severity String, sex String, age String, qc_control String, positive_control String,
+mirnas Array(Tuple(name String, raw_value String, processed_value String)),
+housekeeping_gene_controls Array(Tuple(name String, raw_value String, processed_value String)),
+plant_gene_controls Array(Tuple(name String, raw_value String)),
+proteins Array(Tuple(protein_symbol String, uni_prot_id String, olink_id String, value String))
