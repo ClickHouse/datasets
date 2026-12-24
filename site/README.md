@@ -241,9 +241,9 @@ browser on Windows), a
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 
-- **view** on a table opens its `SELECT * ... LIMIT 100` in an editor and runs it — the same
-  thing an example query is, so it can be edited and re-run rather than being a result with no
-  query behind it.
+- **view** on a table opens its `SELECT *` in an editor and runs it, with `LIMIT 1000` if the table
+  has over 10 billion rows or a JSON column — the same thing an example query is, so it can be
+  edited and re-run rather than being a result with no query behind it.
 - **download** opens a format menu — Parquet, JSON lines + zstd and CSV + zstd first, then the
   rest. Each is a plain link to `/<db>/<table>.<format>`; ClickHouse answers with a
   `Content-Disposition`, so the browser saves it. Compression comes from the extension.
