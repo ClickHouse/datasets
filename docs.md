@@ -368,7 +368,8 @@ no role, but an extract is a **job**, and jobs are created in your project.
    move only a complete unit into the table readers see (`create_staging` and `append_from_staging`).
 6. Run `lib/run.sh <dataset> populate` and `monitor`, then publish with `lib/publish.sh`. If a table has a text
    index, update the list in this file with `lib/list-text-indexes.sh`.
-7. Add the dataset to `site/tags.tsv`, which the website needs to list it. If it has an update script, add it to
+7. Add the dataset to `site/tags.tsv`, which the website needs to list it. Pseudoscience is tagged `quack`, and not
+   `science` or the subject it borrows from. If it has an update script, add it to
    `DATASETS_CRON_DATASETS` in the machine's `config.env` and run `lib/cron.sh install`, but only once it is
    populated: an update of an empty dataset starts a backfill.
 
