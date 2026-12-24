@@ -180,7 +180,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
   }
   renderTables();
 
-  /* Above ten billion rows `view` does put a LIMIT in the query. A server may cap how much one
+  /* Above one billion rows `view` does put a LIMIT in the query. A server may cap how much one
      query reads - play.clickhouse.com does, at 20 billion rows - and it checks the size of the
      table against the cap before reading any of it, whatever page was asked for: without a LIMIT
      of its own the query fails with TOO_MANY_ROWS. Sorting such a table whole would not finish
@@ -188,7 +188,7 @@ query editor and result table are the ones from the server's own Play UI.</foote
      takes a lot of memory. These are function declarations, `columnsOf` too, because
      `renderTables` above has already run by here. */
   function viewLimit(t) {
-    return t && (t.rows > 10e9 || columnsOf(t.create).json) ? ' LIMIT 1000' : '';
+    return t && (t.rows > 1e9 || columnsOf(t.create).json) ? ' LIMIT 1000' : '';
   }
 
   /* `view` opens the table's SELECT * in the same kind of editor an example query gets, so it can
