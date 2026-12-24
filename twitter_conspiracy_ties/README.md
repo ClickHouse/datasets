@@ -25,6 +25,9 @@ and do not stick: in a spike the strong ties do not move.
   precision of 0.79 by the authors: about one in five is a false alarm. A reply that argues against a
   conspiracy theory counts as much as one that spreads it. The numbers are for groups of accounts;
   they say nothing reliable about a single one.
+- **Account ids are hashed**, with a random key that was not kept: the same account has the same number
+  throughout the table, and it is not its Twitter id. The source publishes the ids; they are left out here
+  because these counts should not be looked up by person.
 - **Pairs have no direction.** The source sorts the two ids of a pair, so who retweeted whom is gone.
 - **`pair_week_contacts` repeats.** It is the pair's total for the week over all types and stands on each
   of its rows, so summing it counts twice. Use `conspiracy_count + other_count`.
@@ -48,7 +51,7 @@ paper's.
 > Paweł Matuszewski, Michał Rams-Ługowski. Virality Without Adhesion: How Tie Strength Shapes The Spread
 > Of Conspiracy Theories On X. Zenodo, 2026. https://zenodo.org/records/19016530
 
-Changes made here: converted to a ClickHouse table, the pair split into two ids, a date added to the week
+Changes made here: converted to a ClickHouse table, the pair split into two accounts and their ids hashed, a date added to the week
 number, and columns renamed.
 
 ## See also

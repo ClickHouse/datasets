@@ -34,10 +34,16 @@ if ! md5_ok; then
     md5_ok || die "$FILE does not match the size and MD5 Zenodo publishes"
 fi
 
+# The accounts are of real people, next to a count that is easy to misread, so their ids are replaced by
+# a keyed hash. The key is random and kept nowhere: without one, hashing every known id would undo it.
+# A reload therefore gives other numbers.
+key="$(od -An -N16 -tu8 /dev/urandom | awk '{print "toUInt64(" $1 "), toUInt64(" $2 ")"}')"
+[[ "$key" =~ ^toUInt64\([0-9]+\),\ toUInt64\([0-9]+\)$ ]] || die "could not make a random key"
+
 log "loading $TABLE"
 staged="$(create_staging "$TABLE")"
 CH_INSERT_ARGS=(--min_insert_block_size_rows 0 --min_insert_block_size_bytes 1073741824)
-if ! ch_insert_local "$staged" "$(sed "s#__FILE__#$f#" "$DATASET_DIR/extract/select.sql")" --max_threads 8 \
+if ! ch_insert_local "$staged" "$(sed -e "s#__FILE__#$f#" -e "/^ *--/d" -e "s#__KEY__#$key#" "$DATASET_DIR/extract/select.sql")" --max_threads 8 \
     || [ "$(table_rows "$staged")" != "$ROWS" ]; then
     ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$staged\` $DROP_LIMITS"
     die "$TABLE did not load to exactly $ROWS rows"
