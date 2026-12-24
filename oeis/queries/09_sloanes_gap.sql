@@ -15,15 +15,30 @@
 -- here against about 200,000 then - and the space between the clouds has filled in. Detrending
 -- against the local median leaves a single-peaked distribution with a long upper tail and only
 -- a slight dip around four times the neighbourhood median, not two separated populations. The
--- upper cloud is plainly there; the empty band is not, any more.
+-- upper cloud is plainly there; the empty band is not, any more. It comes back when the b-files
+-- are counted: see [`10`](10_sloanes_gap_with_the_bfiles.sql).
 --
--- FORMAT PNG places each row at its `x` and `y`, in any order, and leaves the rest black.
-WITH uniqExact(a_number) AS seqs
-SELECT toUInt16((value - 1) / 10) AS x,
-       toUInt16(499 * (1 - log(seqs) / max(log(seqs)) OVER ())) AS y,
-       255 AS v
-FROM oeis
-WHERE value BETWEEN 1 AND 10000
-GROUP BY value
+-- The color is the number of integers in the pixel, on a log scale.
+WITH getSetting('output_format_image_width') AS w, getSetting('output_format_image_height') AS h, 10000 AS topn,
+     pts AS
+     (
+         SELECT toUInt32(value) AS n, uniqExact(a_number) AS seqs,
+                log(1 + seqs) / max(log(1 + seqs)) OVER () AS height
+         FROM oeis WHERE value BETWEEN 1 AND topn GROUP BY n
+     ),
+     dots AS
+     (
+         SELECT toUInt16(least(w - 1, floor((n - 1) / topn * w))) AS x,
+                toUInt16((h - 1) - floor(height * (h - 4)) - 2) AS y,
+                log(count()) AS c
+         FROM pts
+         GROUP BY x, y
+     ),
+     c / max(c) OVER () AS cn
+SELECT x, y,
+       toUInt8(least(255, 192 + 255 * cn)) AS r,
+       toUInt8(least(255, 96  + 255 * cn)) AS g,
+       toUInt8(least(255, 64  + 255 * cn)) AS b
+FROM dots
 FORMAT PNG
 SETTINGS output_format_image_width = 1000, output_format_image_height = 500;

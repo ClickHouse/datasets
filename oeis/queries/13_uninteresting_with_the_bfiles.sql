@@ -1,4 +1,4 @@
--- The same question as [`10`](10_uninteresting_numbers.sql), asked of the whole encyclopedia
+-- The same question as [`11`](11_uninteresting_numbers.sql), asked of the whole encyclopedia
 -- rather than the front of it, and the answer moves by a factor of twenty-four.
 --
 -- `oeis` holds what OEIS ships in its main data file, which is the first few dozen terms of
