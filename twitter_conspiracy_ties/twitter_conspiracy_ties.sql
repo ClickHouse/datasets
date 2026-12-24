@@ -4,8 +4,8 @@
 -- Zenodo 19016530, CC BY 4.0.
 ATTACH TABLE datasets.twitter_conspiracy_ties UUID 'e112de6e-fba6-5019-9ddb-46281ff9c01e'
 (
-    account_a UInt64 COMMENT 'Twitter account id. The pair is unordered: who contacted whom is not in the source',
-    account_b UInt64 COMMENT 'Twitter account id',
+    account_a UInt64 COMMENT 'Keyed hash of the Twitter account id. The pair is unordered: who contacted whom is not in the source',
+    account_b UInt64 COMMENT 'Keyed hash of the Twitter account id',
     week UInt16 COMMENT 'As in the source, 120 to 199',
     week_start Date COMMENT 'Monday of the week, reading week 1 as that of 2018-12-31. Inferred, see the README',
     contact_type LowCardinality(String) COMMENT 'retweet, reply or quote',

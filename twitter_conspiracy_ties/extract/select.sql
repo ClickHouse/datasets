@@ -1,6 +1,9 @@
+WITH
+    -- __KEY__ is random and thrown away after the load, see populate/run.sh.
+    arraySort(arrayMap(id -> sipHash64Keyed((__KEY__), id), splitByChar('_', assumeNotNull(pair)))) AS accounts
 SELECT
-    toUInt64(splitByChar('_', assumeNotNull(pair))[1]) AS account_a,
-    toUInt64(splitByChar('_', assumeNotNull(pair))[2]) AS account_b,
+    accounts[1] AS account_a,
+    accounts[2] AS account_b,
     accurateCast(assumeNotNull(week), 'UInt16') AS week,
     toDate('2018-12-31') + 7 * (week - 1) AS week_start,
     assumeNotNull(contact_type) AS contact_type,
