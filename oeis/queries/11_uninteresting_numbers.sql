@@ -16,7 +16,7 @@
 -- `oeis` holds the terms OEIS publishes in its main data file, which is the first few dozen of
 -- each sequence, and that is what "uninteresting" means here: 20,990 never appears near the
 -- *start* of any sequence. It appears several hundred times further along, in `oeis_bfiles`.
--- [`12`](12_uninteresting_with_the_bfiles.sql) asks the same question of those too, and the
+-- [`13`](13_uninteresting_with_the_bfiles.sql) asks the same question of those too, and the
 -- answer moves to 500,753.
 SELECT side, number
 FROM (
