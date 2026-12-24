@@ -1,0 +1,14 @@
+Open Gauquelin Database - licence
+=================================
+
+Source: https://opengauquelin.org, by Thierry Graff.
+
+https://opengauquelin.org/about states that the content of the site and related software are
+released under the GPL (General Public Licence), the FDL (Free Documentation Licence) and
+CC-BY-SA-4 (Creative Commons Attribution - Share Alike). The data is redistributed here under
+Creative Commons Attribution-ShareAlike 4.0 International,
+https://creativecommons.org/licenses/by-sa/4.0/ - attribution is required, and anything built from
+the data must be shared under the same terms.
+
+Changes made here: the PostgreSQL dump is converted to ClickHouse tables and its JSON flattened
+into columns; 0, 0 coordinates and unreadable dates became NULL; a Julian day was computed.
