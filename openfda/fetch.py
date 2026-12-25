@@ -3,9 +3,11 @@
 
 One file per partition of the manifest, at <directory>/<endpoint>/<name>.zip, and next to it <name>.zip.etag with
 the date of the export, from inside the file, and the ETag. FDA rewrites all files every morning, mostly with the
-same content, so what says that a file is still good is the date of the export and not the ETag: a download that
-is interrupted goes on the next day where it stopped. Files of two exports are never mixed. If FDA makes a new
-one meanwhile, this fails, and the next run, with a new manifest, keeps the files that are of the new one.
+same content, and every few days gives them a new export date, also with the same content: 15 of 15 files of the
+exports of 2026-12-18 and 2026-12-25 differed in nothing but the date. So a file is good if it is of the export of
+the manifest, or if it has the number of records and the size that the manifest says. A download that is interrupted
+goes on where it stopped. If FDA publishes other data meanwhile, this fails, and the next run, with a new manifest,
+keeps the files that did not change.
 
 The server answers 429 with a Retry-After of ten minutes to a client that asks too quickly, and does not say
 what is too quickly. It was about 60 files an hour in December 2026. So requests start at least some seconds apart over all workers, and a 429 stops all of them
@@ -43,16 +45,22 @@ def hold_all(seconds):
                 f.write(str(interval))
         next_request = max(next_request, time.monotonic() + seconds)
 
-def export_date(path):
+def header(path):
+    """The date of the export and the number of records, which the file has before the records themselves."""
     with zipfile.ZipFile(path) as z, z.open(z.namelist()[0]) as f:
-        return re.search(rb'"last_updated": "([0-9-]{10})"', f.read(4096))[1].decode()
+        head = f.read(4096)
+    return re.search(rb'"last_updated": "([0-9-]{10})"', head)[1].decode(), int(re.search(rb'"limit": ([0-9]+)', head)[1])
 
-def fetch(url, path, wanted):
-    try:
-        if os.path.exists(path) and open(path + ".etag").read().split()[0] == wanted:
-            return None
-    except (FileNotFoundError, IndexError):
-        pass
+def is_good(path, partition, wanted):
+    date, records = header(path)
+    # size_mb is the size of the zip rounded to 0.01, and another date changes the size by a few bytes.
+    size = abs(os.path.getsize(path) / 2 ** 20 - float(partition["size_mb"])) < 0.006
+    return date == wanted or (records == int(partition["records"]) and size)
+
+def fetch(partition, path, wanted):
+    url = partition["file"]
+    if os.path.exists(path) and os.path.exists(path + ".etag") and is_good(path, partition, wanted):
+        return None
     error = None
     for attempt in range(8):
         if attempt:
@@ -66,11 +74,11 @@ def fetch(url, path, wanted):
                         f.write(chunk)
             if os.path.getsize(path + ".part") != size:
                 raise IOError("short read")
-            date = export_date(path + ".part")
+            date = header(path + ".part")[0]
             os.replace(path + ".part", path)
             with open(path + ".etag", "w") as f:
                 f.write(f"{date} {etag}")
-            return None if date == wanted else f"{url}: is of the export of {date}, the manifest of {wanted}"
+            return None if is_good(path, partition, wanted) else f"{url}: is of the export of {date}, the manifest of {wanted}"
         except urllib.error.HTTPError as e:
             error = f"{url}: {e!r}"
             if e.code == 429:
@@ -96,7 +104,7 @@ def main():
                 sys.exit(f"unexpected URL in the manifest: {p['file']}")
             file = p["file"][len(base):].replace("/", "-")
             wanted.add(file)
-            jobs.append((p["file"], f"{directory}/{endpoint}/{file}", results[group][name]["export_date"]))
+            jobs.append((p, f"{directory}/{endpoint}/{file}", results[group][name]["export_date"]))
         # A quarter that is split differently from last time leaves files that would be loaded twice.
         for file in os.listdir(f"{directory}/{endpoint}"):
             if file.removesuffix(".etag") not in wanted:
