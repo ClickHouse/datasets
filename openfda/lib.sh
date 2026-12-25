@@ -115,9 +115,12 @@ openfda_run() {
             ! openfda_pending "$e" || pending=1
         done
         [ "$pending" = 0 ] || { groups+=("$group"); endpoints+=($group); }
-    done < <(openfda_groups | awk '{ print ($1 ~ /^(drug|device)\/event$/), $0 }' | sort -s -n -k1,1 | cut -d' ' -f2-)
+    done < <(openfda_groups | while read -r group; do
+        for e in $group; do openfda_manifest "$e" files; done | wc -l | tr '\n' ' '
+        echo "$group"
+    done | sort -s -n -k1,1 | cut -d' ' -f2-)
     [ ${#groups[@]} -gt 0 ] || { log "nothing newer than what is loaded"; return 0; }
-    # Small groups first, each as soon as it is there.
+    # The ones with the fewest files first, each as soon as it is there.
     for group in "${groups[@]}"; do
         log "$group: downloading"
         # A run can take a day, and FDA makes some of the exports anew every morning. So each group has a manifest

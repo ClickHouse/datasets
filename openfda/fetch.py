@@ -8,7 +8,7 @@ is interrupted goes on the next day where it stopped. Files of two exports are n
 one meanwhile, this fails, and the next run, with a new manifest, keeps the files that are of the new one.
 
 The server answers 429 with a Retry-After of ten minutes to a client that asks too quickly, and does not say
-what is too quickly. So requests start at least some seconds apart over all workers, and a 429 stops all of them
+what is too quickly. It was about 60 files an hour in December 2026. So requests start at least some seconds apart over all workers, and a 429 stops all of them
 for as long as the server asked and makes the interval half as long again. <directory>/interval keeps it for the
 next run. Prints nothing on success and exits non-zero if any file could not be had."""
 import concurrent.futures, json, os, re, sys, threading, time, urllib.error, urllib.request, zipfile
@@ -19,7 +19,7 @@ interval_file = sys.argv[2] + "/interval"
 try:
     interval = float(open(interval_file).read())
 except (FileNotFoundError, ValueError):
-    interval = 12.0
+    interval = 60.0
 # The first request waits too, or a loop that runs this once per endpoint would have no pace at all.
 lock, next_request = threading.Lock(), time.monotonic() + interval
 
