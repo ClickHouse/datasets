@@ -1213,6 +1213,19 @@ function getAnchor() {
   return { anchor: h.slice(0, i), sql };
 }
 
+/* The address of a query on Play. The examples name their tables without the database, so the link
+   carries it. No `run`: as with the links of this site, opening one shows the query, and running
+   it is the reader's call. */
+const PLAY_URL = 'https://play.clickhouse.com/play';
+
+function playUrl(sql) {
+  return PLAY_URL + '?' + new URLSearchParams({ user: 'play', database: DB }) + '#' + toBase64(sql);
+}
+
+const EXTERNAL_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" ' +
+  'stroke="currentColor" stroke-width="1.5" d="M6.5 3H2.75v10.25H13V9.5M9.5 2.75h3.75V6.5M13 3L7 9"/></svg>';
+
 /* A runnable query: Play's editor over Play's result, with a run button and Ctrl/Cmd+Enter.
 
    Both a dataset's example queries and the `view` of a table go through this, so the two are the
@@ -1257,6 +1270,20 @@ function queryBox(host, sql, button, opts) {
        put an empty result element into every card before anything has been run. */
     out._downloadButton = dl;
     dl.addEventListener('click', () => showResultDownload(dl, runnerFor(out)));
+
+    /* A real link, so that it can be copied or opened with the middle button; it follows the text
+       of the editor. Between the two, so that it stays in place when `download` appears. */
+    const play = document.createElement('a');
+    play.className = 'ico open-play';
+    play.target = '_blank';
+    play.rel = 'noopener';
+    play.title = 'Open in ClickHouse Play';
+    play.setAttribute('aria-label', play.title);
+    play.innerHTML = EXTERNAL_ICON;
+    const link = () => { play.href = playUrl(input.value); };
+    link();
+    input.addEventListener('input', link);
+    button.parentNode.insertBefore(play, button);
   }
 
   const run = () => {

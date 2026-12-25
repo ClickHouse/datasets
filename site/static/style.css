@@ -506,6 +506,9 @@ button, .ico {
 }
 @media (hover: hover) { button:hover, .ico:hover { border-color: var(--accent); color: var(--accent); } }
 button:disabled { opacity: .5; cursor: default; }
+/* An icon alone, as tall as the buttons beside it. */
+.ico.open-play { display: inline-flex; align-items: center; align-self: stretch; padding: 0 8px; }
+.ico.open-play svg { display: block; }
 
 /* Fixed layout: a `view` result lives in a cell of this table, and an auto layout would let that
    cell stretch the table - and the page - to the width of the widest result. */
