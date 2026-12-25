@@ -20,6 +20,9 @@ IGNORED = {
     "openfda_animal_events": {"": ["receiver"]},
 }
 
+# Columns where a few reports have the same date twice, in a list.
+FIRST = {"openfda_animal_events": {"original_receive_date", "onset_date"}}
+
 def tokens(sql):
     body = sql[sql.index("\n(\n") + 3:sql.index("\n)\nENGINE")]
     return re.findall(r"'(?:[^'\\]|''|\\.)*'|`[^`]+`|\w+|[(),]", body)
@@ -103,6 +106,9 @@ def main():
     fields = Parser(tokens(open(path).read())).fields()
     source = lambda n: f"{element}.`{n}`" if element and n not in keys else f"`{n}`"
     if mode == "select":
+        first = FIRST.get(table, ())
+        plain = source
+        source = lambda n: f"if(startsWith({plain(n)}, '['), JSONExtractString({plain(n)}, 1), {plain(n)})" if n in first else plain(n)
         print(",\n".join(f"{convert(t, source(n))} AS `{n}`" for n, t in fields))
         return
     ignored = IGNORED.get(table, {})

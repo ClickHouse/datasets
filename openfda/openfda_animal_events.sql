@@ -31,7 +31,7 @@ ATTACH TABLE datasets.openfda_animal_events UUID '7d436eaa-8565-5aef-84b0-5f8303
                 denominator LowCardinality(String),
                 denominator_unit LowCardinality(String)))),
         first_exposure_date LowCardinality(String),
-        last_exposure_date Nullable(Date32),
+        last_exposure_date LowCardinality(String),
         administered_by LowCardinality(String),
         dose Tuple(
             numerator LowCardinality(String),
@@ -45,13 +45,15 @@ ATTACH TABLE datasets.openfda_animal_events UUID '7d436eaa-8565-5aef-84b0-5f8303
         previous_exposure_to_drug Nullable(Bool),
         product_ndc LowCardinality(String),
         previous_ae_to_drug Nullable(Bool),
-        number_of_defective_items Nullable(UInt32),
+        number_of_defective_items Nullable(Float64),
+        number_of_items_returned Nullable(Float64),
+        manufacturing_date Nullable(Date32),
         ae_abated_after_stopping_drug Nullable(Bool),
         ae_reappeared_after_resuming_drug Nullable(Bool))),
     health_assessment_prior_to_exposure Tuple(
         assessed_by LowCardinality(String),
         condition LowCardinality(String)) COMMENT 'Veterinarian’s assessment of the health status of the animal(s) involved in the adverse event prior to exposure',
-    onset_date Nullable(Date32) COMMENT 'The date (day, month or year) of the onset of the adverse event',
+    onset_date LowCardinality(String) COMMENT 'The date (day, month or year) of the onset of the adverse event, as YYYYMMDD, YYYYMM or YYYY',
     foreign_or_domestic LowCardinality(String) COMMENT 'A flag indicating whether the product is foreign or domestic',
     report_id LowCardinality(String) COMMENT 'This field is used for the sender to identify additional information that may be used to process the information into their IT systems',
     animal Tuple(
@@ -70,7 +72,7 @@ ATTACH TABLE datasets.openfda_animal_events UUID '7d436eaa-8565-5aef-84b0-5f8303
             qualifier LowCardinality(String),
             max LowCardinality(String)),
         breed Tuple(
-            is_crossbred Nullable(Bool),
+            is_crossbred LowCardinality(String),
             breed_component String)) COMMENT 'Animal(s) involved in the adverse drug event',
     type_of_information LowCardinality(String) COMMENT 'A list of values regarding the type of information in the report',
     outcome Array(Tuple(

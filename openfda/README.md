@@ -57,8 +57,9 @@ use a device, so reports cannot be turned into rates.
 - `openfda_drug_label_sections` has one row per section, and `section` is the name of the field in openFDA. The
   sections that end with `_table` hold the tables of the label as HTML.
 - `openfda_substances` has the definitions of proteins, polymers and mixtures as JSON strings.
-- `off_label_use`, `animal.breed.breed_component` and `sterilization.sterilization_methods` are a text, or a JSON
-  array if there are several.
+- In `openfda_animal_events`, `off_label_use`, `is_crossbred`, `breed_component` and `primary_reporter` are a text, or a
+  JSON array if there are several, and so is `sterilization.sterilization_methods` in `openfda_device_udi`. The dates
+  of onset and of exposure to a drug are strings, since many have only a year or a month.
 - `openfda_food_events` has cosmetics too, from before they had their own reports.
 
 ## Queries
