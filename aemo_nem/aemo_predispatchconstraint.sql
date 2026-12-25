@@ -24,7 +24,7 @@ ATTACH TABLE datasets.aemo_predispatchconstraint UUID 'f74220b7-623e-55ee-9241-e
     `genconid_effectivedate` Nullable(DateTime64(0, 'Australia/Brisbane')) CODEC(Delta, ZSTD(3)) COMMENT 'Effective date of the Generic Constraint (ConstraintID). This field is used to track the version of this generic constraint applied in this dispatch interval',
     `genconid_versionno`     Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Version number of the Generic Constraint (ConstraintID). This field is used to track the version of this generic constraint applied in this dispatch interval',
     `lhs`                    Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Aggregation of the constraints LHS term solution values',
-    `confidential_to`        Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
+    `confidential_to`        LowCardinality(String)                        CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
     `archive_month`          Date                                          CODEC(ZSTD(3)) COMMENT 'Month of the archive the row was read from; 1970-01-01 for the live files'
 )
 ENGINE = ReplacingMergeTree(archive_month)

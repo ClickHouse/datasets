@@ -124,9 +124,12 @@ def conversion(src, typ):
         # 2999/12/31 is AEMO's "for ever". DateTime64 ends in 2299, so it is stored as 2299-12-31.
         s = f"if({src} >= '2299', '2299/12/31 00:00:00', {src})"
         x = f"parseDateTime64BestEffortOrNull({s}, {3 if t.startswith('DateTime64(3') else 0}, 'Australia/Brisbane')"
-        lost = f"{src} != '' AND ({x} IS NULL)"
-        if not t.startswith('DateTime64'):
-            lost = f"{src} != '' AND ({x} IS NULL OR toYear({x}) NOT BETWEEN 1971 AND 2105)"
+        bad = [f'{x} IS NULL']
+        # Some dates carry milliseconds the data model does not mention, and they can be all that tells two
+        # keys apart.
+        if not t.startswith('DateTime64(3'): bad.append(f"match({src}, '\\\\.0*[1-9]')")
+        if not t.startswith('DateTime64'): bad.append(f'toYear({x}) NOT BETWEEN 1971 AND 2105')
+        lost = f"{src} != '' AND ({' OR '.join(bad)})"
     elif t.startswith('Float'):
         x = f'toFloat64OrNull({src})'
         lost = f"{src} != '' AND {x} IS NULL"
@@ -172,13 +175,15 @@ def convert(path, row, columns, keys, work, out):
         exprs.append(f'{x} AS {ident(c)}')
         if l and c.upper() in where: lost.append((c, l))
     # throwIf inside the scan: a value that does not fit its column stops the file, it is not nulled.
-    checks = ' OR '.join(f'({l})' for _, l in lost) or '0'
+    # ifNull, because a check that is NULL would neither stop the file nor let the row through.
+    checks = ' OR '.join(f'ifNull({l}, 1)' for _, l in lost) or '0'
     structure = ', '.join(f'c{i} String' for i in range(n))
     q = (f"SELECT {', '.join(exprs)} FROM table WHERE c0 = 'D' "
          f"AND NOT throwIf({checks}, 'a value does not fit its column') FORMAT Native")
     tmp = tempfile.mkdtemp(prefix='chl-', dir=work)
     base = ['clickhouse', 'local', '--path', tmp, '--input-format', 'CSV', '--structure', structure,
             '--input_format_csv_allow_variable_number_of_columns', '1',
+            '--input_format_csv_trim_whitespaces', '0',  # two EMSMASTER keys differ by a space
             '--max_threads', os.environ.get('AEMO_THREADS', '4')]
     # A second reader of the same stream counts the lines and keeps the trailer.
     unz = subprocess.Popen(['unzip', '-p', path], stdout=subprocess.PIPE)

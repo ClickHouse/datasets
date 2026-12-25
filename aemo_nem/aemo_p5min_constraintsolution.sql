@@ -22,7 +22,7 @@ ATTACH TABLE datasets.aemo_p5min_constraintsolution UUID '372ed177-33c9-519c-8f7
     `genconid_versionno`     Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Version number of the Generic Constraint (ConstraintID). This field is used to track the version of this generic constraint applied in this dispatch interval',
     `lhs`                    Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Aggregation of the constraints LHS term solution values',
     `intervention`           Nullable(Int16)                               CODEC(T64, ZSTD(3)) COMMENT 'Flag to indicate if this result set was sourced from the pricing run (INTERVENTION=0) or the physical run(INTERVENTION=1). In the event there is not intervention in the market, both pricing and physical runs correspond to INTERVENTION=0)',
-    `confidential_to`        Nullable(Float64)                             CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
+    `confidential_to`        LowCardinality(String)                        CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
     `archive_month`          Date                                          CODEC(ZSTD(3)) COMMENT 'Month of the archive the row was read from; 1970-01-01 for the live files'
 )
 ENGINE = ReplacingMergeTree(archive_month)

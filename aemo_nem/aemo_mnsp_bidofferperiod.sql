@@ -30,5 +30,5 @@ ATTACH TABLE datasets.aemo_mnsp_bidofferperiod UUID '5f76fb01-906f-57f6-9618-a2c
     `archive_month`    Date                                CODEC(ZSTD(3)) COMMENT 'Month of the archive the row was read from; 1970-01-01 for the live files'
 )
 ENGINE = ReplacingMergeTree(archive_month)
-ORDER BY (linkid, tradingdate, offerdatetime, periodid)
+ORDER BY (linkid, tradingdate, offerdatetime, periodid, cityHash64(ifNull(maxavail, -1), ifNull(fixedload, -1), ifNull(bandavail1, -1), ifNull(bandavail2, -1), ifNull(bandavail3, -1), ifNull(bandavail4, -1), ifNull(bandavail5, -1), ifNull(bandavail6, -1), ifNull(bandavail7, -1), ifNull(bandavail8, -1), ifNull(bandavail9, -1), ifNull(bandavail10, -1)))
 SETTINGS disk = 'datasets', refresh_parts_interval = 21600;
