@@ -42,6 +42,9 @@ use a device, so reports cannot be turned into rates.
 
 - `openfda_device_event_devices`, `_patients` and `_texts` join to `openfda_device_events` on `mdr_report_key`.
 - `*`, `NA` and an empty string all mean that something is not known. FDA documents few of the codes.
+- FDA leaves 20 columns of `openfda_device_events` empty in every report: the name and address of the manufacturer
+  (`manufacturer_name`) and the distributor, `event_key`, and the numbers of devices and patients. The manufacturer
+  is in `openfda_device_event_devices.manufacturer_d_name`.
 - The narratives have a text index: `hasAllTokens(text, ['battery', 'fire'])`. So have the sections of drug labels.
 - `openfda_device_classification` explains the three-letter product code that all the device tables have. The lists
   of establishments, 510(k) and PMA numbers registered under a code are only there; the source repeats
@@ -72,7 +75,7 @@ use a device, so reports cannot be turned into rates.
 | 04 | [Adverse drug events by year](queries/04_reports_by_year.sql) |
 | 05 | [Boxed warnings that mention suicide](queries/05_boxed_warnings.sql) |
 | 06 | [Devices with the most reported deaths](queries/06_devices_and_deaths.sql) |
-| 07 | [Search in the narratives of device reports](queries/07_search_device_narratives.sql) |
+| 07 | [Devices with batteries that caught fire, by a search in the narratives](queries/07_search_device_narratives.sql) |
 | 08 | [Recalls by year](queries/08_recalls_by_year.sql) |
 | 09 | [Patents that expire next](queries/09_patents_that_expire_next.sql) |
 | 10 | [Reactions of animals to drugs](queries/10_animal_reactions.sql) |
