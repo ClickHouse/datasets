@@ -259,6 +259,8 @@ the README rendered as markdown.
   `Content-Disposition`. It carries the reader's sort and filters but not the page, so the file is
   the whole result. The form goes into a hidden frame, so a query that fails is reported in an
   alert instead of replacing the page with the error text.
+- The **external-link icon** beside `run`, on an example and on a table's `view`, opens the query as
+  it is in the editor, edits included, on play.clickhouse.com in a new tab. It does not run it.
 - Every example query is syntax-highlighted, editable in place, and runs against the same server.
 
 Results are requested as `JSONStringsEachRowWithProgress`, the format Play's own result element
