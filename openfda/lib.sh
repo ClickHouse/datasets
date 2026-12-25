@@ -10,7 +10,7 @@ openfda_manifest() {
     python3 -I -c 'import json, sys
 c, n = sys.argv[2].split("/")
 x = json.load(open(sys.argv[1]))["results"][c][n]
-if sys.argv[3] == "signature": print(x["export_date"], x["total_records"])
+if sys.argv[3] == "signature": print("%.2f" % sum(float(p["size_mb"]) for p in x["partitions"]), x["total_records"])
 elif sys.argv[3] == "date": print(x["export_date"])
 elif sys.argv[3] == "records": print(sum(int(p["records"]) for p in x["partitions"]))
 else:
@@ -26,15 +26,15 @@ openfda_groups() {
         | sort | awk -F'\t' '$1 != t { if (t) print g; g = ""; t = $1 } { g = g (g ? " " : "") $2 } END { print g }'
 }
 
-# Whether an endpoint has a newer export than the one in the tables. The two big ones are re-exported every
-# few days with the same reports and refreshed "openfda" blocks, so for them a new export counts only with
-# another number of records, or after a month.
+# Whether an endpoint has other data than the tables: another size or another number of records. The date of the
+# export says nothing, FDA renews it every few days for the same data. The size of an export of many files also
+# changes a little with the date, so for these it is another number of records, or a month since the last load.
 openfda_pending() {
     local e="$1" now loaded age
     now="$(openfda_manifest "$e" signature)" loaded="$(state_get "loaded.${e/\//_}")"
     [ "${OPENFDA_FORCE:-0}" != 1 ] && [ -n "$loaded" ] || return 0
     [ "$now" != "$loaded" ] || return 1
-    case "$e" in drug/event | device/event)
+    case "$e" in drug/event | device/event | device/udi | animalandveterinary/event)
         [ "${now#* }" = "${loaded#* }" ] || return 0
         age=$(( ($(date +%s) - $(stat -c %Y "$STATE_DIR/loaded.${e/\//_}")) / 86400 ))
         [ "$age" -ge 31 ] ;;
@@ -101,7 +101,7 @@ sys.exit(f"gone from the manifest: {known - have}" if known - have else 0)' \
     mv "$STATE_DIR/manifest.new" "$STATE_DIR/manifest.json"
 }
 
-# openfda_run   every group with a newer export. One that fails is reported and does not hold up the others.
+# openfda_run   every group with other data than the tables. One that fails is reported and does not hold up the others.
 # OPENFDA_ONLY="food/event drug/ndc" is for tests.
 openfda_run() {
     local group e pending attempt failed=0
@@ -119,7 +119,7 @@ openfda_run() {
         for e in $group; do openfda_manifest "$e" files; done | wc -l | tr '\n' ' '
         echo "$group"
     done | sort -s -n -k1,1 | cut -d' ' -f2-)
-    [ ${#groups[@]} -gt 0 ] || { log "nothing newer than what is loaded"; return 0; }
+    [ ${#groups[@]} -gt 0 ] || { log "nothing other than what is loaded"; return 0; }
     # The ones with the fewest files first, each as soon as it is there.
     for group in "${groups[@]}"; do
         log "$group: downloading"
