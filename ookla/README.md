@@ -76,6 +76,18 @@ latency and runs the whole way back.
 Because the file schema differs by quarter, a unit of work is one file with its structure declared
 explicitly. A glob across all of them would infer from whichever file the listing returned first.
 
+## Seven years on a map
+
+![the world's fixed download speed, year by year](images/speed.png)
+
+The download speed of fixed broadband, one frame a year from 2019 to the year ending in 2026 Q3. Slow is red
+and fast is green, on a logarithmic scale. Russia goes dark at the end, because it blocked Speedtest in July
+2025. [Query 08](queries/08_speed_over_time_on_a_map.sql) draws the animation, with a frame for every quarter.
+
+Based on analysis by Ookla® of Speedtest Intelligence® data for 2019 Q1 to 2026 Q3. Provided by Ookla and
+accessed 2026-12-24. Ookla trademarks used under license and reprinted with permission. The picture is
+CC BY-NC-SA 4.0, as the data is.
+
 ## Example queries
 
 See [`queries/`](queries/).
