@@ -4,6 +4,7 @@ abuse_ch	security,osint
 abc_radio	music,radio,timeseries
 acs_pums	government
 adsb	transport,geo,osint
+aemo_nem	energy
 aflow	science,materials
 ais	transport,geo,osint
 alexandria	science,materials
