@@ -38,6 +38,66 @@ routing. `oneway = '-1'` means the way is one-way against the order of its nodes
 default even when untagged. Ways have no coordinates of their own; `osm_road_edges` is the joined form for roads,
 and for anything else (buildings, rivers) join `arrayJoin(nodes)` to `osm_nodes.id`.
 
+## Drawing it
+
+Every picture here is the result of one query with `FORMAT PNG`, and each takes a few seconds. There is no map
+underneath: the nodes and the road segments are the map. The idea is from
+[adsb.exposed](https://adsb.exposed/?dataset=OSM), where the same data is an interactive map.
+
+```bash
+clickhouse client --database datasets --queries-file osm/queries/14_every_node.sql                > world.png
+clickhouse client --database datasets --queries-file osm/queries/15_freshness.sql                 > freshness.png
+clickhouse client --database datasets --queries-file osm/queries/16_growth_of_the_map.sql         > growth.png
+clickhouse client --database datasets --queries-file osm/queries/17_mappers.sql                   > mappers.png
+clickhouse client --database datasets --queries-file osm/queries/18_power_grid_map.sql            > power.png
+clickhouse client --database datasets --queries-file osm/queries/19_religions.sql                 > religions.png
+clickhouse client --database datasets --queries-file osm/queries/20_street_directions.sql         > streets.png
+clickhouse client --database datasets --queries-file osm/queries/21_roads_of_paris.sql            > roads.png
+clickhouse client --database datasets --queries-file osm/queries/22_trees_and_lamps_of_paris.sql  > trees.png
+```
+
+![every OpenStreetMap node on Earth](images/world.png)
+
+Every node of the table, 11 billion of them. The rectangles in Canada are the sheets of an import that is not
+complete, and the circles in the oceans are the territorial waters around the islands.
+
+![the age of the map](images/freshness.png)
+
+The average time of the last edit: blue is around 2010, orange is around 2020, and yellow is the last few years. The
+blue in the United States is the import of roads of 2007 and 2008, where nobody has touched it since.
+
+![twenty years of OpenStreetMap](images/growth.png)
+
+One frame per year, from 2007 to 2026. The nodes added in the year are orange, and the earlier ones are blue.
+
+![Europe coloured by mapper](images/mappers.png)
+
+Every mapper has a colour. A clear colour is the work of one person or one import, and grey is the work of many.
+
+![the power grid of Europe](images/power.png)
+
+Transmission towers are cyan, poles are dark blue, and generators are orange, such as the wind farms in the North Sea and
+the solar panels on the roofs of Britain.
+
+![places of worship by religion](images/religions.png)
+
+Places of worship: Christian is blue, Muslim is green, Buddhist is yellow, Hindu is orange, Shinto is red, Taoist is
+magenta, Jewish is white, and Sikh is cyan.
+
+![the direction of the streets in six cities](images/streets.png)
+
+The direction of the streets in Chicago, New York and Barcelona (above), Paris, Tokyo and London (below). The streets of
+one grid have one colour.
+
+![the roads of Paris by class](images/roads.png)
+
+The roads of Paris from `osm_road_edges`: motorways and trunk roads are red, primary and secondary roads are orange,
+streets are light grey, cycleways are green, and footpaths are blue.
+
+![the trees and the street lamps of Paris](images/trees.png)
+
+The trees of Paris are green, the street lamps are orange, and the streets with both are yellow.
+
 ## Example queries
 
 See [`queries/`](queries/).
