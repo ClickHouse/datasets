@@ -142,7 +142,24 @@ def conversion(src, typ):
     return (x if nullable else f"ifNull({x}, CAST(0, '{q}'))"), lost
 
 
+def repair_header(path):
+    """A file over 4 GiB unpacked has a broken local header: AEMO's tool wrote both sizes as 8 bytes into fields
+    of 4, over the lengths of the name and of the extra field and the first four bytes of the name. The central
+    directory is right, and the data starts where it says. Their checksum is still compared by unzip."""
+    with zipfile.ZipFile(path) as z:
+        if len(z.infolist()) != 1: return
+        i, end = z.infolist()[0], z.start_dir
+    name = i.orig_filename.encode('cp437')
+    if i.file_size < 1 << 32 or i.header_offset != 0 or 30 + len(name) + i.compress_size != end: return
+    with open(path, 'r+b') as f:
+        f.seek(18)
+        if f.read(16) != struct.pack('<QQ', i.file_size, i.compress_size): return
+        f.seek(18)
+        f.write(struct.pack('<IIHH', min(i.compress_size, 0xffffffff), 0xffffffff, len(name), 0) + name)
+
+
 def convert(path, row, columns, keys, work, out):
+    repair_header(path)
     z = zipfile.ZipFile(path)
     names = [n for n in z.namelist() if n.upper().endswith('.CSV')]
     if len(names) != 1: raise IOError(f'{row[3]}: expected one CSV, found {z.namelist()}')
@@ -188,8 +205,8 @@ def convert(path, row, columns, keys, work, out):
     # A second reader of the same stream counts the lines and keeps the trailer.
     unz = subprocess.Popen(['unzip', '-p', path], stdout=subprocess.PIPE)
     count = subprocess.Popen(
-        ['awk', '-v', f'out={path}.count', '''{ print; if (/^D,/) d++; else if (/^I,/) i++; last = $0; n++ }
-           END { print n "\\t" d + 0 "\\t" i + 0 "\\t" last > out }'''],
+        ['awk', '-v', f'out={path}.count', '''{ print; if (/^D,/) d++; else if (/^I,/) i++; else if (!/^C,/) more++; last = $0; n++ }
+           END { print n "\\t" more + 0 "\\t" d + 0 "\\t" i + 0 "\\t" last > out }'''],
         stdin=unz.stdout, stdout=subprocess.PIPE, env={**os.environ, 'LC_ALL': 'C'})
     unz.stdout.close()
     ch = subprocess.run(base + ['--query', q], stdin=count.stdout, stdout=out)
@@ -208,11 +225,12 @@ def convert(path, row, columns, keys, work, out):
         try: bad = {k: v for k, v in json.loads(r.stdout).items() if v}
         except Exception: bad = r.stderr[:300]
         raise IOError(f'{row[3]}: conversion failed; values that do not fit: {bad}')
-    lines, rows, headers, last = open(path + '.count', encoding='latin1').read().rstrip('\r\n').split('\t', 3)
+    lines, more, rows, headers, last = open(path + '.count', encoding='latin1').read().rstrip('\r\n').split('\t', 4)
     os.remove(path + '.count')
     m = re.match(r'C,"?END OF REPORT"?,(\d+)', last)
     if not m: raise IOError(f'{row[3]}: truncated, the last line is {last[:80]!r}')
-    if int(m.group(1)) != int(lines): raise IOError(f'{row[3]}: {lines} lines, its trailer says {m.group(1)}')
+    # Some notices have line breaks in them. The trailer counts such a row once, and so does the reader above.
+    if int(m.group(1)) not in (int(lines), int(lines) - int(more)): raise IOError(f'{row[3]}: {lines} lines, its trailer says {m.group(1)}')
     if headers != '1': raise IOError(f'{row[3]}: {headers} header lines')
     return int(rows)
 
