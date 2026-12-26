@@ -1,9 +1,9 @@
 -- Do larger pull requests take longer to merge? Every pull request ever merged into ClickHouse/ClickHouse
--- is a point: lines added and deleted across, hours from opening to merge upwards.
+-- is counted in a tile: lines added and deleted across, hours from opening to merge upwards.
 --
 -- Both axes are decimal logarithms: 0 is 1 line or 1 hour, 1 is 10, 2 is 100, 3 is 1000. The second
 -- series is the running median, over the pull requests from half to twice the size. Bots' pull
--- requests, backports and cherry-picks are left out, and points that coincide are drawn once.
+-- requests, backports and cherry-picks are left out.
 WITH merged AS
 (
     SELECT
@@ -16,7 +16,7 @@ WITH merged AS
         AND NOT startsWith(author, 'robot-')
         AND NOT match(title, '(?i)^(cherry.?pick|backport)')
 )
-SELECT DISTINCT log10_lines, log10_hours, 'pull request' AS series
+SELECT log10_lines, log10_hours, 'pull request' AS series
 FROM merged
 UNION ALL
 SELECT DISTINCT
@@ -26,4 +26,5 @@ SELECT DISTINCT
 FROM merged
 ORDER BY series DESC, log10_lines
 FORMAT Chart
-SETTINGS chart_type = 'scatter', chart_x = 'log10_lines', chart_y = 'log10_hours', chart_series = 'series';
+SETTINGS chart_type = 'heatmap', chart_x = 'log10_lines', chart_y = 'log10_hours', chart_series = 'series',
+    chart_image_height = 1000, chart_grid_size = 1000;
