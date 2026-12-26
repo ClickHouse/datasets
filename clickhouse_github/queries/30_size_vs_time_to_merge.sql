@@ -1,9 +1,9 @@
--- Do larger pull requests take longer to merge? Every pull request merged into ClickHouse/ClickHouse in
--- the last 30 days is a point: lines added and deleted across, hours from opening to merge upwards.
+-- Do larger pull requests take longer to merge? Every pull request ever merged into ClickHouse/ClickHouse
+-- is a point: lines added and deleted across, hours from opening to merge upwards.
 --
 -- Both axes are decimal logarithms: 0 is 1 line or 1 hour, 1 is 10, 2 is 100, 3 is 1000. The second
 -- series is the running median, over the pull requests from half to twice the size. Bots' pull
--- requests, backports and cherry-picks are left out.
+-- requests, backports and cherry-picks are left out, and points that coincide are drawn once.
 WITH merged AS
 (
     SELECT
@@ -11,13 +11,12 @@ WITH merged AS
         round(log10(dateDiff('second', created_at, merged_at) / 3600), 2) AS log10_hours
     FROM clickhouse_github_issues FINAL
     WHERE repo = 'ClickHouse/ClickHouse' AND type = 'PullRequest' AND state = 'MERGED'
-        AND merged_at >= now() - INTERVAL 30 DAY
         AND additions + deletions > 0 AND dateDiff('second', created_at, merged_at) > 0
         AND author NOT IN (SELECT login FROM clickhouse_github_users WHERE type = 'Bot')
         AND NOT startsWith(author, 'robot-')
         AND NOT match(title, '(?i)^(cherry.?pick|backport)')
 )
-SELECT log10_lines, log10_hours, 'pull request' AS series
+SELECT DISTINCT log10_lines, log10_hours, 'pull request' AS series
 FROM merged
 UNION ALL
 SELECT DISTINCT
