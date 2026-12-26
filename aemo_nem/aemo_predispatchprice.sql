@@ -42,6 +42,8 @@ ATTACH TABLE datasets.aemo_predispatchprice UUID '6ad126eb-a301-5bb8-901f-99cf40
     `lowerregrrp`      Nullable(Float64)                        CODEC(ZSTD(3)) COMMENT 'Regional reference price for this dispatch period',
     `raise1secrrp`     Nullable(Float64)                        CODEC(ZSTD(3)) COMMENT 'Regional Raise 1Sec Price - R1Price attribute after capping /flooring',
     `lower1secrrp`     Nullable(Float64)                        CODEC(ZSTD(3)) COMMENT 'Regional Lower 1Sec Price - RegionSolution element L1Price attribute',
+    `raise1secrop`     Nullable(Float64)                        CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
+    `lower1secrop`     Nullable(Float64)                        CODEC(ZSTD(3)) COMMENT 'Only in older files; not in the current data model',
     `archive_month`    Date                                     CODEC(ZSTD(3)) COMMENT 'Month of the archive the row was read from; 1970-01-01 for the live files'
 )
 ENGINE = ReplacingMergeTree(archive_month)
