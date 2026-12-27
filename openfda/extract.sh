@@ -9,7 +9,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/tables.sh"
 base="$out/$(basename "$zip" .json.zip)"
 read -ra tables <<<"${OPENFDA_TABLES[$endpoint]}"
-version="$(cat "$zip.etag" "$here"/{extract.sh,convert.py,functions.sql,flatten.py} "$here"/extract/* $(printf "$here/%s.sql " "${tables[@]}") | sha256sum | cut -c1-32) $records"
+version="$(cat "$zip.etag" "$here"/{extract.sh,convert.py,flatten.py} "$here"/extract/* $(printf "$here/%s.sql " "${tables[@]}") | sha256sum | cut -c1-32) $records"
 [ "$(cat "$base.ok" 2>/dev/null)" != "$version" ] || exit 0
 rm -f "$base".*
 
@@ -21,7 +21,7 @@ convert() { python3 -I "$here/convert.py" "$@"; }
 records_of() { echo '['; unzip -p "$zip" | sed -e '1,/^  "results": \[$/d' -e '$d'; }
 
 {
-    cat "$here/functions.sql"
+    cat "$here/extract/functions.sql"
     # The tables to fill, exactly as they are defined, but in memory.
     for t in "${tables[@]}"; do
         sed -E -e "s/^ATTACH TABLE datasets\.openfda_([a-z0-9_]+) UUID '[^']+'/CREATE TABLE out_\1/" \
