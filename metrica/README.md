@@ -23,5 +23,4 @@ ClickBench. To run the ClickBench queries, replace `hits` with `metrica_hits_com
 
 ## Example queries
 
-See [`queries/`](queries/). More queries: the ClickHouse [stateful tests](https://github.com/ClickHouse/ClickHouse/tree/master/tests/queries/1_stateful)
-and [ClickBench](https://github.com/ClickHouse/ClickBench).
+See [`queries/`](queries/). More queries: [ClickBench](https://github.com/ClickHouse/ClickBench).
