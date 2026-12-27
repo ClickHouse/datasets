@@ -22,6 +22,8 @@ def table_of(folder, name, month):
     if month >= '2021_03' and name == 'MNSP_PEROFFER': return 'MNSP_BIDOFFERPERIOD'
     m = re.fullmatch(r'(P5MIN_CONSTRAINTSOLUTION|PREDISPATCHCONSTRAINT|PREDISPATCHLOAD|PREDISPATCH_FCAS_REQ|BIDPEROFFER)[1-4]', name)
     if m: return m.group(1)  # cut in pieces for size
+    # In these months the file for the newest run has all of them, and there is no other file with them.
+    if name == 'PREDISPATCH_FCAS_REQ_D' and '2022_04' <= month <= '2024_07': return 'PREDISPATCH_FCAS_REQ'
     if folder == 'DATA' and name in NEWEST_RUN and month >= '2024_08': return name + '_D'
     return name
 

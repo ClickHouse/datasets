@@ -12,7 +12,8 @@ output of every generating unit, every price, every bid, every constraint and ev
 
 ## Where to start
 
-There are 280 tables, and most questions need only these:
+There are 280 tables with 160 billion rows, 516 GiB compressed. More than half of the rows are bids
+(`aemo_bidofferperiod`, 88 billion). Most questions need only these:
 
 | Table | One row is |
 |---|---|
@@ -40,7 +41,8 @@ says more about each table.
 for 00:05 is about the five minutes from midnight.
 
 **Add `intervention = 0`** when reading prices or regional sums. When AEMO overrides the market it runs the
-dispatch twice, and the second run has `intervention = 1`.
+dispatch twice, and the second run has `intervention = 1`. The forecasts (`aemo_predispatch*`, `aemo_p5min_*`) have
+both runs too.
 
 **MW are not MWh.** Every value is power. Divide a sum over five-minute intervals by 12.
 
@@ -55,6 +57,10 @@ half-hourly run forecast it; `aemo_predispatchprice_d` has the last forecast bef
 
 **"For ever" is 2199-12-31 or 2299-12-31.** AEMO wrote 2199 in older files and writes 2999 in newer ones,
 which `DateTime64` cannot hold, so it is stored as 2299.
+
+**`archive_month` is not the month of the data.** The files overlap: some months repeat days of the month before, and
+until July 2026 many tables were published with their whole history every month. A row is kept once, under the
+last month that had it, so filter by the time of the interval.
 
 **Rows can briefly appear twice.** Registration tables are published whole every month, and the tables are
 `ReplacingMergeTree`, so a repeated row goes away when parts merge. Add `FINAL` when it matters. A row
@@ -77,4 +83,7 @@ column stops the file instead of becoming a zero.
 
 The table definitions are generated, by [`tools/generate.py`](tools/generate.py), from AEMO's data model. Two
 things in it are not to be trusted, and the generator corrects them: capacities documented as whole numbers
-that are not (13.55 MW in 2009), and the primary keys of the full pre-dispatch tables, which lack the run.
+that are not (13.55 MW in 2009), and some primary keys. Those of the pre-dispatch tables lack the run, and
+`intervention`, which tells apart the two forecasts AEMO makes when it overrides the market. A key that is too
+short loses rows without an error, so [`tools/key_check.py`](tools/key_check.py) reads files again and compares
+the number of different rows with the number of different keys.

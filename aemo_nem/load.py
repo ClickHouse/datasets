@@ -22,7 +22,7 @@ import fcntl, json, os, re, struct, subprocess, sys, tempfile, time, urllib.erro
 UA = 'ClickHouse-datasets/1.0 (+https://github.com/ClickHouse/ClickHouse)'
 CHUNK = 64 << 20
 REFUSED = 75
-LATE_KEYS = {'DIRECTION', 'STUDYREGIONID'}
+LATE_KEYS = {'DIRECTION', 'STUDYREGIONID', 'INTERVENTION', 'PASAAVAILABILITY'}
 
 
 def log(*a):

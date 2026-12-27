@@ -5,7 +5,8 @@
 # Two are expected: aemo_rooftop_pv_forecast, as AEMO repeated whole rows in its older files, and
 # aemo_network_equipmentdetail, by seven blank rows valid from the year 2999 and again from 9999.
 #   aemo_nem/tools/audit.sh [<month, like 2018-03-01>]
-# With a month, registration tables appear too, because a later snapshot replaced their rows.
+# With a month, registration tables appear too, because a later snapshot replaced their rows. The newest month alone
+# is not enough: see key_check.py.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 load_config
 ch_query "SELECT table, archive_month, sum(rows) AS n FROM \`$DB\`.aemo_files FINAL ${1:+WHERE archive_month = '$1'}
