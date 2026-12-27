@@ -45,6 +45,50 @@ SETTINGS disk = 'datasets', lazy_load_tables = true;
 
 or a single table with `./attach.sh table birds birds_sample10`.
 
+## Drawing it
+
+Every picture here is the result of one query with `FORMAT PNG`, and each takes a few seconds. There is no
+map underneath: the coasts, the roads and the ship routes are only the places where people saw birds. The
+colours follow [adsb.exposed](https://adsb.exposed/?dataset=Birds), where the same data is an interactive map.
+
+```bash
+clickhouse client --database datasets --queries-file birds/queries/07_every_sighting.sql    > world.png
+clickhouse client --database datasets --queries-file birds/queries/08_which_birds_where.sql > kinds.png
+clickhouse client --database datasets --queries-file birds/queries/09_two_crows.sql         > crows.png
+clickhouse client --database datasets --queries-file birds/queries/10_open_sea.sql          > sea.png
+clickhouse client --database datasets --queries-file birds/queries/11_migration.sql         > migration.png
+```
+
+![every bird sighting on Earth](images/world.png)
+
+Every sighting in the table. In Alaska, the Amazon and the Australian outback the birds are reported along
+the roads and the rivers, because that is where the people are.
+
+![the world by the kind of bird reported more than elsewhere](images/kinds.png)
+
+The kind of bird that is reported more often than in the rest of the world. Ducks and geese are blue, and
+they fill the lakes of the North American prairie. Birds of prey are red, from Texas to Spain. Herons,
+pelicans and cormorants are magenta in Florida and India. Parrots, hummingbirds and pigeons are yellow in
+South America and Australia. Gulls and waders are cyan in the north, songbirds are green, and the birds of
+the open sea are white.
+
+![a year of migration in the Americas](images/migration.png)
+
+A year of migration, one frame per week, with all the years put together. The Sandhill Crane is blue, the
+Barn Swallow is orange, the Ruby-throated Hummingbird is green, and swallows with hummingbirds are yellow.
+The brightness is the share of the sightings and not their number, so it shows the birds and not the people.
+
+![the border between the Carrion Crow and the Hooded Crow](images/crows.png)
+
+Two crows divide Europe: the Carrion Crow is blue, the Hooded Crow is orange, and the places with both are
+white. The line between them runs through Scotland, Denmark, Germany, Czechia, Austria and the Alps.
+
+![albatrosses, petrels, storm petrels and penguins](images/sea.png)
+
+The birds of the open sea: albatrosses are yellow, petrels and shearwaters are magenta, storm petrels are
+cyan, and penguins are green. People see them from ships, so the ship routes are visible, such as the fan
+from Tierra del Fuego to Antarctica.
+
 ## Example queries
 
 See [`queries/`](queries/).

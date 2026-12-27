@@ -84,9 +84,14 @@ assert_query "no events of deleted actors or repositories remain (run github_eve
 assert_query "every event since 2015 has an id" "
     SELECT countIf(id = 0 AND event_type != 'Event') = 0 FROM \`$DB\`.github_events
     WHERE file_time >= now() - INTERVAL 7 DAY"
+# An id may be missing only where GitHub sent no entity at all. About 0.25% of ForkEvents arrive
+# with "repo":{} - every source alike, steady since at least 2026-12-15, the fork's own forkee
+# intact (some of them private) - so those rows have neither repo_name nor repo_id, and a check
+# for any repo_id = 0 failed on whichever day its sample of 100,000 happened to include one.
+# What extraction drift looks like is a name without its id, so that is what is asserted.
 assert_query "the entity ids are populated, not silently defaulted" "
-    SELECT countIf(actor_id = 0) = 0 AND countIf(repo_id = 0) = 0
-    FROM (SELECT actor_id, repo_id FROM \`$DB\`.github_events
+    SELECT countIf(actor_id = 0 AND actor_login != '') = 0 AND countIf(repo_id = 0 AND repo_name != '') = 0
+    FROM (SELECT actor_id, actor_login, repo_id, repo_name FROM \`$DB\`.github_events
           WHERE file_time >= now() - INTERVAL 1 DAY LIMIT 100000)"
 
 # A new GitHub verb is mapped to the fallback member rather than failing the insert, which means

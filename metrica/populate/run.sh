@@ -2,7 +2,8 @@
 # runner: inline
 # mode: once
 # timeout: 12h
-# Loads hits_v1, visits_v1 and hits_100m_obfuscated_v1 from datasets.clickhouse.com (server-side).
+# Loads hits_v1, visits_v1, hits_100m_obfuscated_v1 and ClickBench's hits from datasets.clickhouse.com
+# (server-side). With table names as arguments, loads only those: metrica/populate/run.sh metrica_hits_compatible
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 dataset_init
 ensure_prereqs clickhouse python3
@@ -72,6 +73,19 @@ metrica_load() {   # <table> <url>
     log "$t: $(table_rows "$t") rows"
 }
 
-metrica_load metrica_hits       "https://datasets.clickhouse.com/hits/tsv/hits_v1.tsv.xz"
-metrica_load metrica_visits     "https://datasets.clickhouse.com/visits/tsv/visits_v1.tsv.xz"
-metrica_load metrica_hits_100m  "https://datasets.clickhouse.com/hits/tsv/hits_100m_obfuscated_v1.tsv.xz"
+# wanted <table> - true if the table was named on the command line, or none was.
+ONLY=" $* "
+wanted() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
+
+! wanted metrica_hits      || metrica_load metrica_hits       "https://datasets.clickhouse.com/hits/tsv/hits_v1.tsv.xz"
+! wanted metrica_visits    || metrica_load metrica_visits     "https://datasets.clickhouse.com/visits/tsv/visits_v1.tsv.xz"
+! wanted metrica_hits_100m || metrica_load metrica_hits_100m  "https://datasets.clickhouse.com/hits/tsv/hits_100m_obfuscated_v1.tsv.xz"
+
+# ClickBench's own table and files, inserted by position as its clickhouse/load script does. The
+# Parquet files hold the times as Int64 and the date as UInt16, and the insert casts them.
+if wanted metrica_hits_compatible; then
+    full_load metrica_hits_compatible \
+        "SELECT * FROM url('https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_{0..99}.parquet', 'Parquet')" \
+        --max_insert_threads 4
+    log "metrica_hits_compatible: $(table_rows metrica_hits_compatible) rows"
+fi

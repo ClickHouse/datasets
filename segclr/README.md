@@ -15,9 +15,9 @@ look alike have similar vectors, whether they are axon, dendrite, spine or glia.
 
 | Table | Rows | Values | Description |
 |---|---|---|---|
-| `segclr_h01` | ~3.9 B | 64 | human temporal cortex |
-| `segclr_minnie65_v343` | ~4 B | 64 | mouse visual cortex, the version used in the paper |
-| `segclr_minnie65_v943` | ~22 B | 128 | mouse visual cortex, a later segmentation and a wider model |
+| `segclr_h01` | 3.9 B | 64 | human temporal cortex |
+| `segclr_minnie65_v343` | 4.2 B | 64 | mouse visual cortex, the version used in the paper |
+| `segclr_minnie65_v943` | 21.3 B | 128 | mouse visual cortex, a later segmentation and a wider model |
 | `segclr_files` | 16,500 | | the load ledger, one row per group of source archives |
 
 ## Notes

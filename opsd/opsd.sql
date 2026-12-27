@@ -8,8 +8,8 @@
 --     -- What a windy winter week does to German prices.
 --     SELECT toStartOfDay(time) AS d,
 --            avgIf(value, variable = 'price_day_ahead') AS eur_mwh,
---            sumIf(value, variable LIKE 'wind%generation_actual') / 1000 AS wind_gwh
---     FROM datasets.opsd WHERE country = 'DE' AND zone = '' AND time >= '2020-02-01'
+--            sumIf(value, variable = 'wind_generation_actual') / 1000 AS wind_gwh
+--     FROM datasets.opsd WHERE country = 'DE' AND zone = 'LU' AND time >= '2020-02-01'
 --     GROUP BY d ORDER BY d
 --
 -- It stopped in 2020. The last package is 2020-10-06 and the data runs to 2020-09-30T23:00Z. OPSD
@@ -36,7 +36,8 @@ ATTACH TABLE datasets.opsd UUID 'b5967303-a697-5328-8337-71094d365382'
     -- A bidding zone or a TSO control area: '50hertz', 'amprion', 'tennet', 'transnetbw' for the
     -- four German TSOs, 'NORD'/'CSUD'/'SICI' and friends for the Italian zones, '1'..'5' for the
     -- Norwegian and Swedish ones, 'sem' for the all-Ireland market. '' means the whole country,
-    -- which is the row most queries want.
+    -- which is the row most queries want - except for prices, which are set per bidding zone:
+    -- Germany's are under 'LU', the zone it shares with Luxembourg.
     zone LowCardinality(String),
     -- load_actual_entsoe_transparency, load_forecast_entsoe_transparency, price_day_ahead,
     -- solar_generation_actual, wind_generation_actual, wind_onshore_generation_actual,
