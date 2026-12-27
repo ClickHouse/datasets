@@ -12,7 +12,8 @@ output of every generating unit, every price, every bid, every constraint and ev
 
 ## Where to start
 
-There are 280 tables, and most questions need only these:
+There are 280 tables with 160 billion rows, 516 GiB compressed. More than half of the rows are bids
+(`aemo_bidofferperiod`, 88 billion). Most questions need only these:
 
 | Table | One row is |
 |---|---|
@@ -56,6 +57,10 @@ half-hourly run forecast it; `aemo_predispatchprice_d` has the last forecast bef
 
 **"For ever" is 2199-12-31 or 2299-12-31.** AEMO wrote 2199 in older files and writes 2999 in newer ones,
 which `DateTime64` cannot hold, so it is stored as 2299.
+
+**`archive_month` is not the month of the data.** The files overlap: some months repeat days of the month before, and
+until July 2026 many tables were published with their whole history every month. A row is kept once, under the
+last month that had it, so filter by the time of the interval.
 
 **Rows can briefly appear twice.** Registration tables are published whole every month, and the tables are
 `ReplacingMergeTree`, so a repeated row goes away when parts merge. Add `FINAL` when it matters. A row
