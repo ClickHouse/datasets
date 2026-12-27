@@ -64,7 +64,14 @@ FAR_COLUMNS = {('NETWORK_RATING', 'LASTCHANGED')}
 MILLISECONDS = {'NETWORK_EQUIPMENTDETAIL'}
 # Tables in which AEMO's key is not unique: these columns are added to it, as a hash because they are Nullable.
 # In March 2021 an interconnector has two sets of megawatts for the same offer time and period.
-MORE_KEY = {'MNSP_BIDOFFERPERIOD': ['MAXAVAIL', 'FIXEDLOAD'] + [f'BANDAVAIL{i}' for i in range(1, 11)]}
+MORE_KEY = {'MNSP_BIDOFFERPERIOD': ['MAXAVAIL', 'FIXEDLOAD', 'PASAAVAILABILITY'] + [f'BANDAVAIL{i}' for i in range(1, 11)]}
+# The same, for columns that are always there. When AEMO intervenes in the market, a forecast is run twice, and
+# the documented keys do not tell the two apart: up to 40% of a month was lost. Found by tools/key_check.py.
+KEY_TOO = {t: ['INTERVENTION'] for t in '''PREDISPATCHCONSTRAINT PREDISPATCHLOAD PREDISPATCHPRICE PREDISPATCHREGIONSUM
+PREDISPATCHINTERCONNECTORRES PREDISPATCH_FCAS_REQ P5MIN_CONSTRAINTSOLUTION P5MIN_UNITSOLUTION P5MIN_REGIONSOLUTION
+P5MIN_INTERCONNECTORSOLN'''.split()} | {'BILLING_CO2E_PUBLICATION': ['BILLRUNNO']}
+# A table whose key changed is another table, with another place on the disk.
+SECOND = {*KEY_TOO, 'MNSP_BIDOFFERPERIOD', 'PREDISPATCH_FCAS_REQ_D'}
 
 
 def quote(s): return "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
@@ -112,6 +119,7 @@ def main():
             if t.startswith('PREDISPATCH') and model_of(t) == t and not t.endswith('_D') and 'PREDISPATCHSEQNO' in cols \
                     and any(f == 'PREDISP_ALL_DATA' for f, _ in s['names']) and 'PREDISPATCHSEQNO' not in pk:
                 pk.append('PREDISPATCHSEQNO')
+            pk += [c for c in KEY_TOO.get(t, []) if c not in pk]
             is_time = lambda c: cols[c]['type'].startswith(('DATE', 'TIMESTAMP'))
             is_text = lambda c: 'CHAR' in cols[c]['type']
             order = [c['name'] for c in m['columns'] if c['name'] in pk]
@@ -136,7 +144,7 @@ def main():
             w2 = max(len(d[1]) for d in defs)
             body = ',\n'.join(f"    {'`' + n + '`':<{w1}} {ty:<{w2}} CODEC({cd})" + (f' COMMENT {quote(cm)}' if cm else '')
                               for n, ty, cd, cm in defs)
-            u = uuid.uuid5(uuid.NAMESPACE_URL, f'https://github.com/ClickHouse/datasets/{name}')
+            u = uuid.uuid5(uuid.NAMESPACE_URL, f'https://github.com/ClickHouse/datasets/{name}' + ('/2' if t in SECOND else ''))
             head = (f"-- AEMO {t}: {s['files']} files, {min(s['months']).replace('_', '-')} to "
                     f"{max(s['months']).replace('_', '-')}, {s['bytes'] / 1e9:.2f} GB zipped.\n"
                     f"-- Source: https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/\n--\n"

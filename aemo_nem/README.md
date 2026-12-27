@@ -40,7 +40,8 @@ says more about each table.
 for 00:05 is about the five minutes from midnight.
 
 **Add `intervention = 0`** when reading prices or regional sums. When AEMO overrides the market it runs the
-dispatch twice, and the second run has `intervention = 1`.
+dispatch twice, and the second run has `intervention = 1`. The forecasts (`aemo_predispatch*`, `aemo_p5min_*`) have
+both runs too.
 
 **MW are not MWh.** Every value is power. Divide a sum over five-minute intervals by 12.
 
@@ -77,4 +78,7 @@ column stops the file instead of becoming a zero.
 
 The table definitions are generated, by [`tools/generate.py`](tools/generate.py), from AEMO's data model. Two
 things in it are not to be trusted, and the generator corrects them: capacities documented as whole numbers
-that are not (13.55 MW in 2009), and the primary keys of the full pre-dispatch tables, which lack the run.
+that are not (13.55 MW in 2009), and some primary keys. Those of the pre-dispatch tables lack the run, and
+`intervention`, which tells apart the two forecasts AEMO makes when it overrides the market. A key that is too
+short loses rows without an error, so [`tools/key_check.py`](tools/key_check.py) reads files again and compares
+the number of different rows with the number of different keys.
