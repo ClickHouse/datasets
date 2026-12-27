@@ -182,6 +182,7 @@ holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `IL
 | [ncbi_genomes](ncbi_genomes/) | `ncbi_taxonomy`: `name` |
 | [omdb](omdb/) | `omdb_albums`: `title`<br>`omdb_tracks`: `title` |
 | [openalex](openalex/) | `openalex_abstracts`: `inverted_index`<br>`openalex_authors`: `display_name`<br>`openalex_works`: `title` |
+| [openfda](openfda/) | `openfda_device_event_texts`: `text`<br>`openfda_drug_label_sections`: `text` |
 | [overture](overture/) | `overture_buildings`: `name` |
 | [pubchem](pubchem/) | `pubchem_assays`: `name`<br>`pubchem_compounds`: `title`<br>`pubchem_synonyms`: `synonym` |
 | [pubmed](pubmed/) | `pubmed`: `abstract`, `title`, `vernacular_title` |

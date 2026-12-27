@@ -1,0 +1,53 @@
+-- openFDA food/, drug/ and device/enforcement: one row per recalled product in FDA's enforcement reports.
+ATTACH TABLE datasets.openfda_enforcement UUID 'ed982913-71d0-5701-8268-d5785b4467de'
+(
+    product_type LowCardinality(String) COMMENT 'The type of product being recalled',
+    recall_number String COMMENT 'A numerical designation assigned by FDA to a specific recall event used for tracking purposes',
+    status LowCardinality(String),
+    city LowCardinality(String) COMMENT 'The city in which the recalling firm is located',
+    state LowCardinality(String) COMMENT 'The U.S. state in which the recalling firm is located',
+    country LowCardinality(String) COMMENT 'The country in which the recalling firm is located',
+    classification LowCardinality(String) COMMENT 'Numerical designation (I, II, or III) that is assigned by FDA to a particular product recall that indicates the relative degree of health hazard',
+    openfda Tuple(
+        application_number Array(String),
+        brand_name Array(String),
+        generic_name Array(String),
+        manufacturer_name Array(String),
+        product_ndc Array(String),
+        product_type Array(LowCardinality(String)),
+        route Array(LowCardinality(String)),
+        substance_name Array(String),
+        rxcui Array(String),
+        spl_id Array(String),
+        spl_set_id Array(String),
+        package_ndc Array(String),
+        is_original_packager Array(Bool),
+        unii Array(String),
+        original_packager_product_ndc Array(LowCardinality(String)),
+        upc Array(String),
+        nui Array(String),
+        pharm_class_epc Array(LowCardinality(String)),
+        pharm_class_cs Array(LowCardinality(String)),
+        pharm_class_pe Array(LowCardinality(String)),
+        pharm_class_moa Array(LowCardinality(String))),
+    event_id String COMMENT 'A numerical designation assigned by FDA to a specific recall event used for tracking purposes',
+    recalling_firm String COMMENT 'The firm that initiates a recall or, in the case of an FDA requested recall or FDA mandated recall, the firm that has primary responsibility for the manufacture and (or) marketing of the product to be recalled',
+    address_1 String,
+    address_2 LowCardinality(String),
+    postal_code String,
+    voluntary_mandated LowCardinality(String) COMMENT 'Describes who initiated the recall',
+    initial_firm_notification LowCardinality(String) COMMENT 'The method(s) by which the firm initially notified the public or their consignees of a recall',
+    distribution_pattern String COMMENT 'General area of initial distribution such as, “Distributors in 6 states: NY, VA, TX, GA, FL and MA; the Virgin Islands; Canada and Japan”. The term “nationwide” is defined to mean the fifty states or a significant...',
+    product_description String COMMENT 'Brief description of the product being recalled',
+    product_quantity String COMMENT 'The amount of defective product subject to recall',
+    reason_for_recall String COMMENT 'Information describing how the product is defective and violates the FD&C Act or related statutes',
+    recall_initiation_date Nullable(Date32) COMMENT 'Date that the firm first began notifying the public or their consignees of the recall',
+    center_classification_date Nullable(Date32),
+    report_date Nullable(Date32) COMMENT 'Date that the FDA issued the enforcement report for the product recall',
+    code_info String COMMENT 'A list of all lot and/or serial numbers, product numbers, packer or manufacturer numbers, sell or use by dates, etc., which appear on the product or its labeling',
+    more_code_info LowCardinality(String),
+    termination_date Nullable(Date32)
+)
+ENGINE = MergeTree
+ORDER BY (product_type, recall_number)
+SETTINGS disk = 'datasets', refresh_parts_interval = 21600;
