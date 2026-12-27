@@ -2,8 +2,12 @@
 
 # Scripts may run on other machines and connect over the network (password protected).
 listen_host: '::'
-# A single writer: leave headroom for the ETL scripts running on the same machine.
-max_server_memory_usage_to_ram_ratio: 0.7
+# A single writer: leave headroom for the ETL scripts running on the same machine. The server recomputes
+# its limit all the time as (its own memory + what the machine has available) * this ratio, so it goes
+# down when the scripts take more. It was 0.7 until 2026-12-26: the limit was then about 150 GiB with
+# 90-110 GiB of the machine still available, and long mutations kept failing on it. There is no swap: if
+# the kernel kills the server for memory, lower this first. SYSTEM RELOAD CONFIG applies it.
+max_server_memory_usage_to_ram_ratio: 0.9
 # The merge pool was pinned at 8 for a year as a workaround for the plain_rewritable metadata lock -
 # merge slots queued on it and starved the loader's own inserts. ClickHouse#118490 removed that, and
 # it went back to the default 16.
