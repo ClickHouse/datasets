@@ -26,7 +26,11 @@ assert_query "all 31 endpoints are loaded, none twice in one load" "
 assert_query "drug and device events were exported in the last 75 days" "
     SELECT min(export_date) > today() - 75 FROM $FILES WHERE endpoint IN ('drug/event', 'device/event')"
 
-assert_unique openfda_drug_events safety_report_id "one row per drug event report"
+# FDA itself has some 1,800 reports of 2004 to 2012, those with the old kind of number, in two of its releases.
+assert_query "one row per drug event report, except old ones that FDA released twice" "
+    SELECT count() < 3000 AND countIf(id NOT LIKE '%-%' OR n != 2 OR releases != 2) = 0
+    FROM (SELECT safety_report_id AS id, count() AS n, uniqExact(transmission_date) AS releases
+          FROM $D.openfda_drug_events GROUP BY id HAVING n > 1)"
 assert_unique openfda_device_events mdr_report_key "one row per device event report"
 assert_unique openfda_drug_products id "one row per product block"
 assert_unique openfda_drug_labels set_id "one row per drug label"
