@@ -107,7 +107,7 @@ es_load_batch() {
                           --min_insert_block_size_bytes 2000000000)
     {
         for c in "$@"; do
-            clickhouse local --max_threads 8 --max_memory_usage 20000000000 \
+            ch_local --max_threads 8 --max_memory_usage 20000000000 \
                 --query "$(es_query "$what" "$c") FORMAT Native" \
                 || die "$c: the $what extract failed"
         done
