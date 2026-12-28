@@ -357,9 +357,16 @@ ghe_hour_source() {
     fi
 }
 
-# ghe_count <file> - events in one hourly file.
+# ghe_count <file> - events in one hourly file; fails rather than guessing.
+#
+# Through ch_local, in a directory of its own. A bare `clickhouse local` takes the shared
+# ~/.local/share/clickhouse-local and refuses to start while any other one holds it; this used to
+# swallow that refusal as `|| echo 0`, and on 2026-12-28, while eurostat ran a bare clickhouse
+# local every few seconds, every hour came out as "N rows inserted from a file of 0 events" and
+# was undone - and a GH Archive hour that was in fact empty of new events was recorded as a file
+# of 0. A count that cannot be taken is now a failed hour, retried on the next pass.
 ghe_count() {
-    clickhouse local --query "SELECT count() FROM file('$1', JSONEachRow, 'id Nullable(String)')" 2>/dev/null || echo 0
+    ch_local --query "SELECT count() FROM file('$1', JSONEachRow, 'id Nullable(String)')"
 }
 
 # The recent-ids table behind the archive's anti-join (see ghe_archive_insert).
@@ -486,7 +493,11 @@ ghe_load_hour() {
     # itself on durable object storage, so the copy buys little. The small GH Archive files stay
     # mirrored because they always have been and they are cheap.
     [ "$src" = gharchive ] && r2_upload "$gha" "$(r2_raw_prefix "gharchive/$year/$f")"
-    gcount="$(ghe_count "$gha")"
+    if ! gcount="$(ghe_count "$gha")" || [ -z "$gcount" ]; then
+        warn "$f: could not count the events in the file; leaving the hour for the next pass"
+        rm -f "$gha"
+        return 2
+    fi
     rm -f "$gha"
 
     qid="ghe-$(sql_scalar "formatDateTime(toDateTime('$t'), '%Y%m%d%H')")-$(date -u +%s)"
