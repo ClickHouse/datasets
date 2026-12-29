@@ -39,6 +39,9 @@ while :; do
     else n=$(( size - busy - (limit - running) + 1 )); [ "$n" -ge 0 ] || n=0
     fi
     set_free "$n"
+    # A table that could not start a mutation tries again later and later, up to ten minutes apart, and
+    # a changed setting does not wake it. This does; merges are not stopped, so it changes nothing else.
+    [ "$running" -ge "$limit" ] || ch_query "SYSTEM START MERGES \`$db\`.\`$t\`"
     [ $(( SECONDS / 600 )) = "${tick:-}" ] || { tick=$(( SECONDS / 600 ))
         log "$fq: $parts part(s) to do, $running running (limit $limit), pool $busy/$size, free slots required $n"; }
     sleep 20
