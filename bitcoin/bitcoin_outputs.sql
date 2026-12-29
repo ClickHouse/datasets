@@ -8,8 +8,14 @@
 --            AS balance_satoshis
 --
 -- An output is spent when an input names it: bitcoin_inputs.(spent_transaction_hash,
--- spent_output_index) = (txid, output_index) here. `txid` has a bloom filter index, so the outputs of
--- a given set of transactions - the other side of a flow - are found without a full scan.
+-- spent_output_index) = (txid, output_index) here. `txid` has an index (below), so the outputs of a
+-- given set of transactions - the other side of a flow - are found without a full scan.
+--
+-- The projection `by_txid` is an index: the txids in order, each with the position of its row. The
+-- bloom filter lets one granule in a thousand through by mistake, for every txid asked for, so
+-- looking up 500 of them read more than a billion rows. The projection's granules are small (1,024
+-- rows) because it is ignored where it would read more than a million rows of one part
+-- (`max_projection_rows_to_use_projection_index`), which 500 txids at the usual 8,192 would.
 --
 -- `address` is empty where the script has no address form: OP_RETURN data outputs (`nulldata`),
 -- bare multisig, non-standard scripts, and pay-to-pubkey (`pubkey`) - which is how most coins of
@@ -36,8 +42,9 @@ ATTACH TABLE datasets.bitcoin_outputs UUID 'bdd65a98-f697-5465-bcba-eb002c1ea51d
     script_hex String CODEC(ZSTD(3)) COMMENT 'The locking script (scriptPubKey), hex',
     script_asm String CODEC(ZSTD(3)) COMMENT 'The same script disassembled into opcodes',
     last_modified DateTime64(6, 'UTC'),
-    INDEX idx_txid txid TYPE bloom_filter(0.001) GRANULARITY 1
+    INDEX idx_txid txid TYPE bloom_filter(0.001) GRANULARITY 1,
+    PROJECTION by_txid (SELECT _part_offset ORDER BY txid) WITH SETTINGS (index_granularity = 1024)
 )
 ENGINE = ReplacingMergeTree(last_modified)
 ORDER BY (address, block_number, txid, output_index)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600, deduplicate_merge_projection_mode = 'rebuild';
