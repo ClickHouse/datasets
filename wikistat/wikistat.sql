@@ -10,19 +10,18 @@ ATTACH TABLE datasets.wikistat UUID 'df35ed72-5d4e-5c11-b44f-e8dc97a2902a'
     (
         SELECT max(time)
     ),
-    -- Hits of every page by day, by month and over all time, for the questions the main order cannot
-    -- answer without reading the whole table: which pages were the most viewed in a period. The history
-    -- of one page is a lookup by path and does not need them.
+    -- Hits of every page by month and over all time, for the questions the main order cannot answer
+    -- without reading the whole table: which pages were the most viewed. The history of one page is a
+    -- lookup by path and does not need them.
     --
-    -- They are used only when the query is written in the same expressions: `toDate(time) = '2026-12-01'`
-    -- reads by_day, `time >= '2026-12-01' AND time < '2026-12-02'` reads the table.
-    -- A bare today() or yesterday() reads the table too; (SELECT yesterday()) does not.
+    -- They are used only when the query is written in the same expressions: `toStartOfMonth(time) =
+    -- '2026-12-01'` reads by_month, `time >= '2026-12-01' AND time < '2027-01-01'` reads the table.
+    -- A bare today() reads the table too; (SELECT today()) does not.
+    --
+    -- There is no projection by day. It repeats the name of a page for every day it was viewed, and in a
+    -- part of 80 billion rows the names came to 158 GiB, where the source part has them in 5 GiB. An
+    -- object on R2 ends at 10,000 uploads of 16 MiB, 156 GiB, and four parts failed on that after 60 hours.
     -- Built in the parts that were there before them by build-projections.sh.
-    PROJECTION by_day
-    (
-        SELECT toDate(time), project, subproject, path, sum(hits)
-        GROUP BY toDate(time), project, subproject, path
-    ),
     PROJECTION by_month
     (
         SELECT toStartOfMonth(time), project, subproject, path, sum(hits)
