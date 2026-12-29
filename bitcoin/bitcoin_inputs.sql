@@ -16,6 +16,7 @@
 -- All inputs of one transaction share their owner under the usual common-input-ownership
 -- heuristic, which is how addresses are grouped into wallets ("clusters"): group this table by
 -- txid. `txid` and `spent_transaction_hash` have bloom filter indexes for exactly these joins.
+-- `txid` also has the projection `by_txid`, explained in bitcoin_outputs.sql.
 --
 -- A coinbase transaction has no rows here: the source does not list its pseudo-input (its script
 -- is bitcoin_blocks.coinbase_param).
@@ -40,8 +41,9 @@ ATTACH TABLE datasets.bitcoin_inputs UUID '3bb4948b-afca-5794-bee6-26044961c636'
     txinwitness Array(String) CODEC(ZSTD(3)) COMMENT 'Witness stack items, hex (SegWit, from 2017-08-24); empty for a legacy input',
     last_modified DateTime64(6, 'UTC'),
     INDEX idx_txid txid TYPE bloom_filter(0.001) GRANULARITY 1,
-    INDEX idx_spent spent_transaction_hash TYPE bloom_filter(0.001) GRANULARITY 1
+    INDEX idx_spent spent_transaction_hash TYPE bloom_filter(0.001) GRANULARITY 1,
+    PROJECTION by_txid (SELECT _part_offset ORDER BY txid) WITH SETTINGS (index_granularity = 1024)
 )
 ENGINE = ReplacingMergeTree(last_modified)
 ORDER BY (address, block_number, txid, input_index)
-SETTINGS disk = 'datasets', refresh_parts_interval = 3600;
+SETTINGS disk = 'datasets', refresh_parts_interval = 3600, deduplicate_merge_projection_mode = 'rebuild';
