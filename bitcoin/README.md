@@ -46,13 +46,13 @@ SELECT (SELECT sum(value) FROM datasets.bitcoin_outputs WHERE address = '1A1zP1e
        AS satoshis
 ```
 
-This works because the source has already resolved every input to the output it spends: an
-input row carries the **address and value of the coins being spent**, so no join is needed to
-know who paid. Following money from transaction to transaction is a join on `txid`, which has a
-bloom filter index in all three transaction tables (and `spent_transaction_hash` in inputs, for
-"who spent this output"). In inputs and outputs `txid` also has a projection that works as an exact
-index, so a lookup of hundreds of transactions reads only their rows. Grouping the inputs of a transaction gives the common-input-ownership
-clusters chain analysis is built on
+This works because the source has already resolved every input to the output it spends: an input
+row carries the **address and value of the coins being spent**, so no join is needed to know who
+paid. Following money from transaction to transaction is a join on `txid`, which has a bloom
+filter index in all three transaction tables (and `spent_transaction_hash` in inputs, for "who
+spent this output"). In inputs and outputs `txid` also has a projection that works as an exact
+index, so a lookup of hundreds of transactions reads only the granules that hold them. Grouping
+the inputs of a transaction gives the common-input-ownership clusters chain analysis is built on
 ([queries/03](queries/03_follow_the_money.sql) follows the 2010 pizza coins a hop further).
 
 The cost is that a transaction's own row no longer lists its addresses: join to inputs or
