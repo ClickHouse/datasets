@@ -140,4 +140,4 @@ ch_query "DROP TABLE $scan"
 # now is; the view goes on adding new inserts meanwhile, and an id twice in it does no harm.
 ch_query "TRUNCATE TABLE \`$GHE_WORK_DB\`.ids"
 ghe_ensure_ids
-log "done; run lib/publish.sh for readers to see it"
+log "done; readers pick the rewritten parts up on their next refresh (refresh_parts_interval, 60 s)"
