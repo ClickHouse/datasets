@@ -13,8 +13,10 @@
 # ALTER TABLE ... DELETE and not DELETE FROM. The lightweight form only masks the rows: the bytes
 # stay in the parts, and the parts are what the bucket serves to anyone who reads the dataset, so
 # masked is not deleted. The mutation rewrites the parts that hold matching rows. The parts it
-# replaces are removed from the bucket after old_parts_lifetime, and the next lib/publish.sh is
-# what moves readers onto the new ones.
+# replaces are removed from the bucket after old_parts_lifetime. Readers need no publish: their
+# refresh (refresh_parts_interval, 60 s) adds each rewritten part, which covers and so retires the
+# one it replaces - checked 2026-12-29, a reader up 31 hours held none of the parts the writer
+# had merged or mutated away in that time.
 #
 # The scan reads actor_login, member_login and repo_name in full - about six minutes over 1.3
 # billion rows on 2026-12-15. None of them leads the sort key, so the primary index cannot help.
@@ -62,4 +64,4 @@ reset_setting
 
 after="$(count_matching)"
 [ "${after:-1}" = 0 ] || die "$after matching row(s) remain after the delete"
-log "deleted $(printf "%'d" "$before") row(s); none remain. Run lib/publish.sh (no arguments) to move readers onto the rewritten parts"
+log "deleted $(printf "%'d" "$before") row(s); none remain. Readers move onto the rewritten parts on their next refresh."
