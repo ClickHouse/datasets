@@ -153,6 +153,7 @@ holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `IL
 | [chronicling_america](chronicling_america/) | `chronicling_america_pages`: `text` |
 | [cia_readingroom](cia_readingroom/) | `cia_document_text`: `text` |
 | [commons](commons/) | `commons_captions`: `caption`<br>`commons_pages`: `title`<br>`commons_usage`: `title` |
+| [commontraces](commontraces/) | `commontraces_messages`: `content`, `reasoning` |
 | [companies](companies/) | `companies`: `name` |
 | [courtlistener](courtlistener/) | `courtlistener_clusters`: `headmatter`, `summary`<br>`courtlistener_dockets`: `case_name`<br>`courtlistener_opinions`: `text` |
 | [cpp](cpp/) | `cpp`: `content` |
