@@ -15,42 +15,30 @@
 -- here against about 200,000 then - and the space between the clouds has filled in. Detrending
 -- against the local median leaves a single-peaked distribution with a long upper tail and only
 -- a slight dip around four times the neighbourhood median, not two separated populations. The
--- upper cloud is plainly there; the empty band is not, any more.
-WITH 1400 AS w, 800 AS h, 10000 AS top,
+-- upper cloud is plainly there; the empty band is not, any more. It comes back when the b-files
+-- are counted: see [`10`](10_sloanes_gap_with_the_bfiles.sql).
+--
+-- The color is the number of integers in the pixel, on a log scale.
+WITH getSetting('output_format_image_width') AS w, getSetting('output_format_image_height') AS h, 10000 AS topn,
      pts AS
      (
-         SELECT toUInt32(value) AS n, uniqExact(a_number) AS seqs
-         FROM oeis WHERE value BETWEEN 1 AND top GROUP BY n
+         SELECT toUInt32(value) AS n, uniqExact(a_number) AS seqs,
+                log(1 + seqs) / max(log(1 + seqs)) OVER () AS height
+         FROM oeis WHERE value BETWEEN 1 AND topn GROUP BY n
      ),
-     -- The vertical range is taken from the data rather than assumed, so the plot still fills
-     -- the canvas if `top` is changed.
-     (SELECT (min(log10(seqs)), max(log10(seqs))) FROM pts) AS yr,
      dots AS
      (
-         SELECT toInt32(least(w - 1, floor((n - 1) / top * w))) AS x0,
-                toInt32((h - 1) - floor((log10(seqs) - yr.1) / (yr.2 - yr.1) * (h - 4)) - 2) AS y0
+         SELECT toUInt16(least(w - 1, floor((n - 1) / topn * w))) AS x,
+                toUInt16((h - 1) - floor(height * (h - 4)) - 2) AS y,
+                log(count()) AS c
          FROM pts
-     ),
-     -- Collected into one array so the set is built once: a WITH subquery is inlined rather
-     -- than materialised, and reading `dots` twice would scan the table twice.
-     (SELECT groupArray((x0, y0)) FROM dots) AS cells,
-     -- A single pixel per integer is too faint to see against 1.1 million black ones, so each
-     -- dot is a 2x2 block. Where blocks overlap the pixel is brighter, which is what draws the
-     -- dense band apart from the scatter above it.
-     px AS
-     (
-         SELECT toUInt16(least(w - 1, greatest(0, t.1 + d.1))) AS x,
-                toUInt16(least(h - 1, greatest(0, t.2 + d.2))) AS y,
-                count() AS c
-         FROM (SELECT arrayJoin(cells) AS t)
-         ARRAY JOIN [(0, 0), (1, 0), (0, 1), (1, 1)] AS d
          GROUP BY x, y
-     )
+     ),
+     c / max(c) OVER () AS cn
 SELECT x, y,
-       toUInt8(least(255., 90 + 55 * toFloat64(c))) AS r,
-       toUInt8(least(255., 90 + 55 * toFloat64(c))) AS g,
-       toUInt8(least(255., 110 + 50 * toFloat64(c))) AS b
-FROM px
-ORDER BY y, x
+       toUInt8(least(255, 192 + 255 * cn)) AS r,
+       toUInt8(least(255, 96  + 255 * cn)) AS g,
+       toUInt8(least(255, 64  + 255 * cn)) AS b
+FROM dots
 FORMAT PNG
-SETTINGS output_format_image_width = 1400, output_format_image_height = 800;
+SETTINGS output_format_image_width = 1000, output_format_image_height = 500;

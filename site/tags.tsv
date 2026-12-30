@@ -4,6 +4,7 @@ abuse_ch	security,osint
 abc_radio	music,radio,timeseries
 acs_pums	government
 adsb	transport,geo,osint
+aemo_nem	energy
 aflow	science,materials
 ais	transport,geo,osint
 alexandria	science,materials
@@ -64,6 +65,7 @@ dbpedia	science,vector
 dbsnp	science,biology
 debian	software,code
 debian_binary	software,code,security
+deps_dev	software,code
 dino10b	benchmark,images,science,vector
 discogs	music
 dvf	government,finance,geo
@@ -202,6 +204,7 @@ open_prices	finance
 open_targets	science,biology
 openalex	network,science
 openaq	climate,science,timeseries,geo
+openfda	government,science,text
 openfoodfacts	science,text
 openfoodfacts_images	science,images,text
 openintel	network,osint
@@ -316,3 +319,9 @@ flyem	science,biology,neuroscience
 flywire	science,biology,neuroscience
 h01	science,biology,neuroscience
 microns	science,biology,neuroscience
+segclr	science,biology,neuroscience,ml
+gauquelin	quack
+schwurbelarchiv	quack
+twitter_conspiracy_ties	quack
+hackerone_reports	security,text
+commontraces	software,text,ml

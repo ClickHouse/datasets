@@ -149,7 +149,7 @@ publish_incrementally() {
     log "reading what is published"
     # One request for the lot rather than one a file. Trailing newline normalised: the stored
     # object has one and the local file does not.
-    clickhouse local --query "
+    ch_local --query "
         SELECT splitByChar('/', _path)[-1] AS name,
                cityHash64(trim(TRAILING '\n' FROM arrayStringConcat(groupArray(line), '\n'))) AS h
         FROM s3('$(r2_public_url "${DATASETS_DB_PREFIX:-db/}")*/*.sql', NOSIGN, LineAsString)
@@ -157,7 +157,7 @@ publish_incrementally() {
 
     # One query over the whole directory, the same shape as the published side, so the two
     # hashes are computed by identical code and a difference means a real difference.
-    clickhouse local --query "
+    ch_local --query "
         SELECT splitByChar('/', _path)[-1] AS name,
                cityHash64(trim(TRAILING '\n' FROM arrayStringConcat(groupArray(line), '\n'))) AS h
         FROM file('$canon/*.sql', LineAsString)

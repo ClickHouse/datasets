@@ -27,11 +27,11 @@ load-forecasting results are measured against it.
 
 ```sql
 -- Negative prices: hours when there was so much wind and sun that generators paid to keep running.
-SELECT country, toYear(time) AS year, countIf(value < 0) AS negative_hours, round(min(value), 1) AS lowest
+SELECT country, zone, toYear(time) AS year, countIf(value < 0) AS negative_hours, round(min(value), 1) AS lowest
 FROM datasets.opsd
-WHERE variable = 'price_day_ahead' AND zone = ''
-GROUP BY country, year HAVING negative_hours > 0
-ORDER BY negative_hours DESC LIMIT 20;
+WHERE variable = 'price_day_ahead'
+GROUP BY country, zone, year HAVING negative_hours > 0
+ORDER BY negative_hours DESC LIMIT 1000;
 ```
 
 More in [`queries/`](queries/): the merit order measured by bucketing German hours on how much wind
@@ -79,6 +79,18 @@ than trusted.
 Longest-first matters: `wind_onshore_generation_actual` must be tried before
 `wind_generation_actual`, or every onshore column becomes a plain wind column with a zone of
 `onshore`.
+
+## Prices are per bidding zone, and wind has a total beside its parts
+
+**`zone = ''` finds no price for any country but Austria.** The day-ahead price is set for a bidding
+zone, and OPSD files it there: `DE` / `LU` for Germany with Luxembourg (from 2018-09-30, when that
+zone was split from Austria), `GB` / `GBN`, `DK` / `1` and `2`, `IE` / `sem`, and the Italian,
+Norwegian and Swedish zones. Load and generation for `DE` / `LU` are there as well, so one zone
+answers a question about both.
+
+**`wind_generation_actual` is onshore plus offshore**, reported by some countries beside the two.
+Summing `wind%generation_actual` counts that wind twice; sum the two parts instead, which every
+country with wind reports.
 
 ## Four units in one column
 

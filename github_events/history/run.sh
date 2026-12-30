@@ -140,6 +140,16 @@ while [ "$month" \< "$until_month" ] || [ "$month" = "$until_month" ]; do
     # 2011-02 to 2011-04 lost every IssuesEvent and ForkEvent to the old-format bug.
     reload=0
     case " ${GHE_HISTORY_RELOAD:-} " in *" $ym "*) reload=1 ;; esac
+    # The ledger first. Its rows are written only after the month's append, so a month with
+    # history rows there is done, and the ledger is a few hundred thousand rows. Counting
+    # github_events instead is a minute a month on a busy writer: the restart of 2026-12-24 spent
+    # its first twenty minutes getting from 2011-02 to 2011-06. The table is still asked when the
+    # ledger has nothing, for a month whose append landed before its ledger rows were written.
+    if [ "$reload" = 0 ] && [ "$(ch_query "SELECT count() > 0 FROM \`$DB\`.github_events_hours
+                                         WHERE $range AND startsWith(insert_query_id, 'history-')")" = 1 ]; then
+        month="$(date_add "$month" '1 MONTH')"
+        continue
+    fi
     if [ "$reload" = 0 ] && [ "$(ch_query "SELECT count() > 0 FROM \`$DB\`.github_events WHERE source = 'gharchive' AND $range")" = 1 ]; then
         if [ "$(ch_query "SELECT count() = 0 FROM \`$DB\`.github_events_hours WHERE $range")" = 1 ]; then
             log "month $ym is in the table without ledger rows; writing them from the table"

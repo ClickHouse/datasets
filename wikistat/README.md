@@ -15,6 +15,20 @@ rows, one of the largest public time series. Each row is (hour, project, subproj
 |---|---|---|
 | `wikistat` | 500 B | Hourly pageviews; `project` is the language ('en'), `subproject` the site ('m' for mobile, '' for desktop, 'b' wikibooks, ...) |
 
+### Monthly and total counts
+
+The table is sorted by page, so the history of one page is a fast lookup. For questions across pages it
+has two projections with the hits already summed per page. ClickHouse picks one by itself, but only when
+the query uses the same expression over `time`:
+
+| Projection | Used by |
+|---|---|
+| `by_month` | `WHERE toStartOfMonth(time) = '2026-12-01'`, `GROUP BY toStartOfMonth(time)` |
+| `total` | `sum(hits)` by `project`, `subproject` or `path`, with no condition on `time` |
+
+A range over `time` itself, such as `time >= '2026-12-01'`, reads the hourly rows.
+So does a bare `today()` in the condition; put it in a subquery: `toStartOfMonth(time) = (SELECT toStartOfMonth(today()))`.
+
 ## Example queries
 
 See [`queries/`](queries/): top pages, page history, trending pages, per-language daily patterns, a monthly trend chart drawn as a PNG,

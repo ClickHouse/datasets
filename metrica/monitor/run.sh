@@ -16,4 +16,8 @@ assert_query "metrica_visits holds 1,675,070 logical visits" \
 assert_query "metrica_visits is the collapsing table it claims to be" \
     "SELECT countIf(Sign = -1) > 0 AND count() < 1680609 FROM \`$DB\`.metrica_visits"
 assert_query "metrica_hits_100m has 100 M rows" "SELECT count() = 100000000 FROM \`$DB\`.metrica_hits_100m"
+assert_query "metrica_hits_compatible has the 99,997,497 rows of ClickBench" \
+    "SELECT count() = 99997497 FROM \`$DB\`.metrica_hits_compatible"
+assert_query "metrica_hits_compatible covers July 2013" \
+    "SELECT min(EventDate) = '2013-07-02' AND max(EventDate) = '2013-07-31' FROM \`$DB\`.metrica_hits_compatible"
 monitor_finish

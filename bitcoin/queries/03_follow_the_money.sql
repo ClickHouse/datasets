@@ -4,7 +4,7 @@
 -- the transactions that spent from that address, and the addresses those transactions paid.
 --
 -- The first step is a range of bitcoin_inputs (sorted by address); the second finds those
--- transactions' outputs through the bloom filter index on bitcoin_outputs.txid, so neither step
+-- transactions' outputs through the index on bitcoin_outputs.txid, so neither step
 -- scans a table. Change returning to the address itself is left out. All the inputs of one
 -- transaction are presumed to belong to one wallet - the common-input-ownership heuristic chain
 -- analysis groups addresses into clusters with - so the other inputs of these transactions are

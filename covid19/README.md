@@ -19,4 +19,7 @@ Summing over all keys double counts; filter on `length(location_key) = 2` for co
 
 ## Example queries
 
-See [`queries/`](queries/) for window-function examples: moving averages, last value per group, day-over-day change.
+See [`queries/`](queries/) for charts (waves by country and state, deaths per 100 cases, test positivity,
+reporting by weekday) and window functions: moving averages, last value per group, day-over-day change.
+
+The daily counts include corrections: some locations have negative values, and some report a backlog on one day.

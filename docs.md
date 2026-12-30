@@ -153,6 +153,7 @@ holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `IL
 | [chronicling_america](chronicling_america/) | `chronicling_america_pages`: `text` |
 | [cia_readingroom](cia_readingroom/) | `cia_document_text`: `text` |
 | [commons](commons/) | `commons_captions`: `caption`<br>`commons_pages`: `title`<br>`commons_usage`: `title` |
+| [commontraces](commontraces/) | `commontraces_messages`: `content`, `reasoning` |
 | [companies](companies/) | `companies`: `name` |
 | [courtlistener](courtlistener/) | `courtlistener_clusters`: `headmatter`, `summary`<br>`courtlistener_dockets`: `case_name`<br>`courtlistener_opinions`: `text` |
 | [cpp](cpp/) | `cpp`: `content` |
@@ -182,6 +183,7 @@ holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `IL
 | [ncbi_genomes](ncbi_genomes/) | `ncbi_taxonomy`: `name` |
 | [omdb](omdb/) | `omdb_albums`: `title`<br>`omdb_tracks`: `title` |
 | [openalex](openalex/) | `openalex_abstracts`: `inverted_index`<br>`openalex_authors`: `display_name`<br>`openalex_works`: `title` |
+| [openfda](openfda/) | `openfda_device_event_texts`: `text`<br>`openfda_drug_label_sections`: `text` |
 | [overture](overture/) | `overture_buildings`: `name` |
 | [pubchem](pubchem/) | `pubchem_assays`: `name`<br>`pubchem_compounds`: `title`<br>`pubchem_synonyms`: `synonym` |
 | [pubmed](pubmed/) | `pubmed`: `abstract`, `title`, `vernacular_title` |
@@ -368,7 +370,8 @@ no role, but an extract is a **job**, and jobs are created in your project.
    move only a complete unit into the table readers see (`create_staging` and `append_from_staging`).
 6. Run `lib/run.sh <dataset> populate` and `monitor`, then publish with `lib/publish.sh`. If a table has a text
    index, update the list in this file with `lib/list-text-indexes.sh`.
-7. Add the dataset to `site/tags.tsv`, which the website needs to list it. If it has an update script, add it to
+7. Add the dataset to `site/tags.tsv`, which the website needs to list it. Pseudoscience is tagged `quack`, and not
+   `science` or the subject it borrows from. If it has an update script, add it to
    `DATASETS_CRON_DATASETS` in the machine's `config.env` and run `lib/cron.sh install`, but only once it is
    populated: an update of an empty dataset starts a backfill.
 

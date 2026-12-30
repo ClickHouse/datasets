@@ -56,7 +56,8 @@ The **stars** - the ★ column on the list, sortable, and the count beside a dat
 collected on a private ClickHouse Cloud service (`LOGS_CH_*` in `config.env`, table
 `default.stars`, one `uniqCombined` state per dataset). `lib/record-stars.sh` merges the states
 there and appends the counts, daily from cron, to `datasets.dataset_stars`, published on the
-same disk as `table_stats`; the pages read its latest snapshot. Only counts are copied, and only
+same disk as `table_stats`; the pages read its latest snapshot, and every count links to the GitHub
+repository. Only counts are copied, and only
 for names that are datasets of the repository - see
 [`infra/writer/dataset_stars.sql`](../infra/writer/dataset_stars.sql).
 
@@ -105,12 +106,16 @@ GRANT SELECT ON datasets.* TO datasets_site;
 GRANT SELECT ON system.tables TO datasets_site;
 ```
 
-`HOST NONE` means nobody can log in as it. The visitors' own user needs
+`HOST NONE` means nobody can log in as it.
+
+`SITE_QUERY_USER` names the user the visitors' queries run as. On play.clickhouse.com it is `datasets`,
+which is like `play` but reads only this database. It has a workload of its own, so the website and the
+playground get equal shares of the CPU when the server is busy. The visitors' user needs
 `GRANT SELECT ON datasets.*` as well, to run the example queries,
 and `GRANT dictGet ON datasets.*` for those that use a dictionary.
 
 ```
-SITE_USER=default SITE_DEFINER=datasets_site SITE_URL=http://localhost:18123 site/install-handlers.sh
+SITE_USER=default SITE_DEFINER=datasets_site SITE_QUERY_USER=datasets SITE_URL=http://localhost:18123 site/install-handlers.sh
 ```
 
 To attach the database there with a local filesystem cache in front of the bucket, use
@@ -237,9 +242,9 @@ browser on Windows), a
 ready-to-paste `ATTACH` for the dataset and for the whole collection, the example queries, and
 the README rendered as markdown.
 
-- **view** on a table opens its `SELECT * ... LIMIT 100` in an editor and runs it — the same
-  thing an example query is, so it can be edited and re-run rather than being a result with no
-  query behind it.
+- **view** on a table opens its `SELECT *` in an editor and runs it, with `LIMIT 1000`
+  whatever the size of the table — the same thing an example query is, so it can be
+  edited and re-run rather than being a result with no query behind it.
 - **download** opens a format menu — Parquet, JSON lines + zstd and CSV + zstd first, then the
   rest. Each is a plain link to `/<db>/<table>.<format>`; ClickHouse answers with a
   `Content-Disposition`, so the browser saves it. Compression comes from the extension.
@@ -254,6 +259,8 @@ the README rendered as markdown.
   `Content-Disposition`. It carries the reader's sort and filters but not the page, so the file is
   the whole result. The form goes into a hidden frame, so a query that fails is reported in an
   alert instead of replacing the page with the error text.
+- The **external-link icon** beside `run`, on an example and on a table's `view`, opens the query as
+  it is in the editor, edits included, on play.clickhouse.com in a new tab. It does not run it.
 - Every example query is syntax-highlighted, editable in place, and runs against the same server.
 
 Results are requested as `JSONStringsEachRowWithProgress`, the format Play's own result element
@@ -327,6 +334,19 @@ environment of `install-handlers.sh` changes it.
   error. Nothing here can change that: `CREATE HANDLER` has no option for it, and the filters in the
   configuration file ignore the query string. It needs a change in ClickHouse.
 
+## Narrow screens
+
+The end of `style.css` narrows the pages in three steps: tighter cells and no "uncompressed" column
+in the list below 1180 pixels, both tables stacked below 900 (the name on its own line, the figures
+in a row under it, on the same grid as the header, which still sorts), and smaller details below 600.
+Fields are 16 pixels on a touch screen, because iOS zooms in on anything smaller.
+
+The page itself must never scroll sideways: a phone lays the whole page out at the width of its
+widest element and zooms out. Anything wide - a result, a README's table, a code block - scrolls
+inside itself. To check a change, compare `document.documentElement.scrollWidth` with `clientWidth`
+at a width of 360. Both stacked tables address their columns by position (`:nth-child`), so a new
+column needs a look at those rules.
+
 ## The typeface
 
 **Ioskeley Mono**, self-hosted: four faces — regular, italic, bold, bold italic — 408 KB of
@@ -397,7 +417,9 @@ pipes inside code spans and keywords inside strings, which a replace-based versi
 
 ### Re-vendoring Play
 
-`vendor/play.html` is a verbatim copy of the server's `/play`. To move to a newer one:
+`vendor/play.html` is a verbatim copy of the server's `/play`. For now it is ahead of it
+by one change, the progress line on narrow screens, sent to ClickHouse at the same time: before
+taking a newer copy, check that it has `flex-wrap` in the `#progress` rule. To move to a newer one:
 
 ```
 curl -s https://play.clickhouse.com/play > site/vendor/play.html

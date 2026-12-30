@@ -10,6 +10,11 @@
 const CH = location.origin;          // the server that served this page
 const DB = 'datasets';
 
+/* The user the visitor's queries run as, filled in by site/install-handlers.sh (SITE_QUERY_USER).
+   Empty means none is named, and the server's own default for an anonymous request applies. */
+const USER = '__QUERY_USER__';
+const AS_USER = USER ? { user: USER } : {};
+
 /* `/static/<content-hash>` - read off this script's own URL rather than templated in, so there
    is one place the version is decided (the page handler) and nothing to keep in step. README
    images are served from under it. */
@@ -336,6 +341,7 @@ async function downloadResult(runner, format) {
 
   const ext = resultExtension(format);
   const params = new URLSearchParams({
+    ...AS_USER,
     database: DB,
     enable_http_compression: '1',
     /* Read from the query cache - the run that put the result on screen usually left it there -
@@ -535,7 +541,7 @@ class Runner {
     this.ended(false);
     this.setRunning(false);
     if (id) {
-      fetch(CH + '/?' + new URLSearchParams({ param_id: id }),
+      fetch(CH + '/?' + new URLSearchParams({ ...AS_USER, param_id: id }),
             { method: 'POST', body: 'KILL QUERY WHERE query_id = {id:String} ASYNC' })
         .catch(() => {});
     }
@@ -628,6 +634,7 @@ class Runner {
        recognise it. The query cache makes the second visitor's page load free; it cannot be
        combined with a result-row cap, so there is none - pagination keeps responses small. */
     const params = new URLSearchParams({
+      ...AS_USER,
       /* The example queries in each dataset's README name their tables unqualified, the way
          someone would write them after attaching the collection, so the request carries the
          default database rather than the page rewriting the SQL. */
@@ -1102,6 +1109,14 @@ function makeEditor(host, sql) {
   }
   input.addEventListener('input', fit);
   fit();
+  /* A turned phone or a resized window wraps the query differently. Only a change of width
+     counts: a phone also reports a resize each time its address bar slides away. */
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    fit();
+  });
 
   /* ---------- the drag handle ----------
 
@@ -1198,6 +1213,19 @@ function getAnchor() {
   return { anchor: h.slice(0, i), sql };
 }
 
+/* The address of a query on Play. The examples name their tables without the database, so the link
+   carries it. No `run`: as with the links of this site, opening one shows the query, and running
+   it is the reader's call. */
+const PLAY_URL = 'https://play.clickhouse.com/play';
+
+function playUrl(sql) {
+  return PLAY_URL + '?' + new URLSearchParams({ user: 'play', database: DB }) + '#' + toBase64(sql);
+}
+
+const EXTERNAL_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" ' +
+  'stroke="currentColor" stroke-width="1.5" d="M6.5 3H2.75v10.25H13V9.5M9.5 2.75h3.75V6.5M13 3L7 9"/></svg>';
+
 /* A runnable query: Play's editor over Play's result, with a run button and Ctrl/Cmd+Enter.
 
    Both a dataset's example queries and the `view` of a table go through this, so the two are the
@@ -1242,6 +1270,20 @@ function queryBox(host, sql, button, opts) {
        put an empty result element into every card before anything has been run. */
     out._downloadButton = dl;
     dl.addEventListener('click', () => showResultDownload(dl, runnerFor(out)));
+
+    /* A real link, so that it can be copied or opened with the middle button; it follows the text
+       of the editor. Between the two, so that it stays in place when `download` appears. */
+    const play = document.createElement('a');
+    play.className = 'ico open-play';
+    play.target = '_blank';
+    play.rel = 'noopener';
+    play.title = 'Open in ClickHouse Play';
+    play.setAttribute('aria-label', play.title);
+    play.innerHTML = EXTERNAL_ICON;
+    const link = () => { play.href = playUrl(input.value); };
+    link();
+    input.addEventListener('input', link);
+    button.parentNode.insertBefore(play, button);
   }
 
   const run = () => {
@@ -1580,5 +1622,5 @@ window.DS = {
   esc, $, $$, rows, bytes, updated, bar,barScales, md, mdInline, resolveLink, resolveImage, REPO_URL, cadence, initTheme, initStars,
   runInto, runnerFor, Runner, makeEditor, queryBox, highlightCode, getAnchor, openMenu,
   highlight: Play.highlight,
-  CH, DB,
+  CH, DB, USER, AS_USER,
 };

@@ -123,6 +123,9 @@ document.documentElement.setAttribute('data-theme', t ||
     active.clear();
     for (const t of fromHash()) { if (counts[t]) { active.add(t); break; } }
     render();
+    /* On a narrow screen the bar is one line that scrolls, and the tag may be out of sight. */
+    const on = D.$('.tag.on', elTags);
+    if (on) elTags.scrollLeft = on.offsetLeft - elTags.offsetLeft - 16;
   };
   window.addEventListener('hashchange', applyHash);
   elTags.addEventListener('click', e => {
@@ -204,8 +207,10 @@ document.documentElement.setAttribute('data-theme', t ||
   });
 
   /* The count with the emoji beside it, so the column reads as stars at a glance - and nothing
-     at all for a dataset nobody has starred, as on its own page. */
-  const starCell = n => Number(n || 0) ? Number(n) + ' <span class="star">&#11088;</span>' : '';
+     at all for a dataset nobody has starred, as on its own page. It leads to the repository. */
+  const starCell = n => Number(n || 0)
+    ? '<a class="figure" href="' + D.REPO_URL + '">' + Number(n) + ' <span class="star">&#11088;</span></a>'
+    : '';
 
   function render() {
     D.$$('.tag', elTags).forEach(el => el.classList.toggle('on', active.has(el.dataset.t)));
