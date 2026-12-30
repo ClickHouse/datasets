@@ -6,7 +6,7 @@ of the grid operators' control areas separately: **50Hertz, Amprion, TenneT and 
 Austria and Creos in Luxembourg.
 
 - Source: [smard.de](https://www.smard.de/en), by Bundesnetzagentur, the German federal network regulator
-- Coverage: 2015 to the current hour; the day-ahead forecasts reach tomorrow
+- Coverage: 2015 to today; the day-ahead forecasts reach tomorrow
 - Updates: hourly
 - License: [CC BY 4.0](https://www.smard.de/en/datennutzung), attribution `Bundesnetzagentur | SMARD.de`
 
@@ -44,6 +44,14 @@ power. The exception is `price` in the category `balancing_energy`, which is in 
 50Hertz is a part of `DE`, which is a part of `DE-LU`. `scope` says which level a region is: `control_area`,
 `country` or `bidding_zone`. Never sum over more than one of them. `DE-AT-LU` was the bidding zone until
 October 2018, and `DE-LU` has been since.
+
+## How current it is
+
+It depends on the operator. 50Hertz and TransnetBW are usually less than an hour behind. TenneT's wind and
+solar, and Amprion's solar, can be days behind (2.5 and 1.5 days on 2026-12-30), and so is anything
+that is computed from them. A sum over the four areas for the last few days is therefore incomplete.
+
+Times are in UTC. The source's days and years are German ones: use `toYear(time, 'Europe/Berlin')`.
 
 ## Flows
 

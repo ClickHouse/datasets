@@ -1,5 +1,5 @@
 -- Wind and solar as a share of consumption, by year and control area. Above 100 the zone produced more than it used.
-SELECT toYear(time) AS year,
+SELECT toYear(time, 'Europe/Berlin') AS year,
        region,
        round(100 * sumIf(value, category = 'actual_generation')
                  / sumIf(value, category = 'actual_consumption'), 1) AS wind_and_solar_percent

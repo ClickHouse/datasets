@@ -1,6 +1,6 @@
 -- How far off the day-ahead wind forecast is, by control area and year: the mean absolute error as a percentage of the wind that blew.
 SELECT region,
-       toYear(time) AS year,
+       toYear(time, 'Europe/Berlin') AS year,
        round(100 * avg(abs(forecast - actual)) / avg(actual), 1) AS error_percent
 FROM
 (

@@ -1,7 +1,7 @@
 -- SMARD: the electricity market data of the German federal network regulator, 15-minute resolution.
 --
 --     -- How much of the 50Hertz zone's consumption its wind covered, by year.
---     SELECT toYear(time) AS year,
+--     SELECT toYear(time, 'Europe/Berlin') AS year,
 --            round(100 * sumIf(value, category = 'actual_generation' AND series LIKE 'wind%')
 --                      / sumIf(value, category = 'actual_consumption' AND series = 'grid_load'), 1) AS wind_percent
 --     FROM datasets.smard FINAL
@@ -31,7 +31,7 @@ ATTACH TABLE datasets.smard UUID '41e3dad9-7555-5c3e-88d1-49c5e124f9c9'
     -- categories 'export', 'import' (negative) and 'net_export'
     series LowCardinality(String),
     partner LowCardinality(String),             -- the other side of a flow, 'France'; otherwise empty
-    time DateTime CODEC(Delta, ZSTD),           -- start of the interval, UTC
+    time DateTime CODEC(Delta, ZSTD),           -- start of the interval, UTC; the source's years are German ones
     value Float64 CODEC(ZSTD),
     updated_at DateTime DEFAULT now() CODEC(ZSTD)   -- when this value was loaded
 )

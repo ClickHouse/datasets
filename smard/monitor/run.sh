@@ -52,8 +52,15 @@ else
     monitor_fail "could not read SMARD's catalog: $(tail -1 <<<"$new")"
 fi
 
-assert_query "actual generation is fresh in all German control areas" "
+# Load, because it arrives within hours everywhere. Wind and solar are published days late by some
+# operators: on 2026-12-30 TenneT's were 2.5 days behind and Amprion's solar 1.5, at the source too.
+assert_query "consumption is fresh in all German control areas" "
     SELECT count() = 4 AND min(t) >= now() - INTERVAL 12 HOUR
+    FROM (SELECT region, max(time) AS t FROM \`$DB\`.smard
+          WHERE category = 'actual_consumption' AND series = 'grid_load'
+            AND region IN ('50Hertz', 'Amprion', 'TenneT', 'TransnetBW') GROUP BY region)"
+assert_query "solar generation is at most a week behind" "
+    SELECT count() = 4 AND min(t) >= now() - INTERVAL 7 DAY
     FROM (SELECT region, max(time) AS t FROM \`$DB\`.smard
           WHERE category = 'actual_generation' AND series = 'photovoltaics'
             AND region IN ('50Hertz', 'Amprion', 'TenneT', 'TransnetBW') GROUP BY region)"

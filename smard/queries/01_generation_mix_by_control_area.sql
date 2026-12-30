@@ -6,6 +6,6 @@ SELECT region,
 FROM smard FINAL
 WHERE category = 'actual_generation' AND scope = 'control_area'
   AND region IN ('50Hertz', 'Amprion', 'TenneT', 'TransnetBW')
-  AND time >= '2025-01-01' AND time < '2026-01-01'
+  AND toYear(time, 'Europe/Berlin') = 2025
 GROUP BY region, technology
 ORDER BY region, twh DESC;
