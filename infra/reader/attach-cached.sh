@@ -4,7 +4,7 @@
 # play.clickhouse.com. Run it on the server itself, as root or as the user of ClickHouse:
 #
 #   attach-cached.sh             attach, or re-attach if the published definitions have changed
-#   attach-cached.sh --force     re-attach even if they have not
+#   attach-cached.sh --force     re-attach even if they have not, and even if queries keep running
 #   attach-cached.sh --check     report whether they have, and change nothing
 #
 #   ssh -p 222 ubuntu@<host> 'sudo bash -s' < infra/reader/attach-cached.sh
@@ -31,8 +31,8 @@
 # db/ are rewritten by every publish, which is why they are fetched by this script and not cached.
 #
 # New rows need nothing. A publish that adds a table or changes a definition needs this script again.
-# The re-attach waits for the queries that are running on the database, and until they finish other
-# queries fail with UNKNOWN_TABLE.
+# The re-attach waits for a moment with no running query. One that starts just then still holds it up, and
+# until it finishes other queries fail with UNKNOWN_TABLE.
 #
 # Afterwards every table is cold again: prewarm.sh loads them all, so that visitors do not wait for it.
 set -euo pipefail
@@ -115,6 +115,22 @@ retry() {
 }
 
 chmod -R a+rX "$new"
+
+# Wait for a moment with no query running before the DETACH, not after it: from the first DETACH until the
+# last running query ends, everybody else gets UNKNOWN_TABLE. On 2026-12-29 one query of 291 seconds made
+# 260 others fail. Any query counts, because it can reach the database through an alias; only `STREAM`
+# queries, which never end, do not. Without such a moment nothing is changed.
+running="SELECT count() FROM system.processes WHERE is_initial_query AND query_kind = 'Select'
+         AND query_id != queryID() AND NOT match(query, '(?i)\\\\sSTREAM\\\\b')"
+quiet=$((SECONDS + WAIT))
+until [ "$(client --query "$running")" = 0 ]; do
+    if [ $SECONDS -ge $quiet ]; then
+        [ "$mode" = --force ] && break
+        echo "queries kept running for $WAIT seconds; nothing was changed. Run this again, or with --force" >&2; exit 1
+    fi
+    sleep 0.2
+done
+deadline=$((SECONDS + WAIT))
 # DETACH fails while a query is running on any of the tables, and by then it has detached the others:
 # giving up there would leave most of the collection missing. Queries cannot start on a table that is
 # gone, so it succeeds as soon as the running ones end.
