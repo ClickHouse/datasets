@@ -1,0 +1,304 @@
+1001223	smard	actual_generation	lignite		MWh	Actual generation	Lignite	50Hertz,Amprion,DE,DE-AT-LU,DE-LU,TenneT
+1001224	smard	actual_generation	nuclear		MWh	Actual generation	Nuclear	Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+1001225	smard	actual_generation	wind_offshore		MWh	Actual generation	Wind offshore	50Hertz,DE,DE-AT-LU,DE-LU,TenneT
+1001226	smard	actual_generation	hydropower		MWh	Actual generation	Hydropower	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+1001227	smard	actual_generation	other_conventional		MWh	Actual generation	Other conventional	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+1001228	smard	actual_generation	other_renewable		MWh	Actual generation	Other renewable	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+1004066	smard	actual_generation	biomass		MWh	Actual generation	Biomass	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+1004067	smard	actual_generation	wind_onshore		MWh	Actual generation	Wind onshore	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+1004068	smard	actual_generation	photovoltaics		MWh	Actual generation	Photovoltaics	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+1004069	smard	actual_generation	hard_coal		MWh	Actual generation	Hard coal	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+1004070	smard	actual_generation	hydro_pumped_storage		MWh	Actual generation	Hydro pumped storage	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+1004071	smard	actual_generation	fossil_gas		MWh	Actual generation	Fossil gas	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+2000122	smard	forecasted_generation_day_ahead	total		MWh	Forecasted generation Day-Ahead	Total	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+2000123	smard	forecasted_generation_day_ahead	wind_onshore		MWh	Forecasted generation Day-Ahead	Wind onshore	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+2000125	smard	forecasted_generation_day_ahead	photovoltaics		MWh	Forecasted generation Day-Ahead	Photovoltaics	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+2000715	smard	forecasted_generation_day_ahead	other		MWh	Forecasted generation Day-Ahead	Other	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+2003791	smard	forecasted_generation_day_ahead	wind_offshore		MWh	Forecasted generation Day-Ahead	Wind offshore	50Hertz,DE,DE-AT-LU,DE-LU,TenneT
+2005096	smard	forecasted_generation_day_ahead	total		MWh	Forecasted generation Day-Ahead	Total	Creos,LU
+2005097	smard	forecasted_generation_day_ahead	photovoltaics_and_wind		MWh	Forecasted generation Day-Ahead	Photovoltaics and wind	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3000186	smard_capacity	installed_generation_capacity	wind_onshore		MW	Installed generation capacity	Wind onshore	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3000188	smard_capacity	installed_generation_capacity	photovoltaics		MW	Installed generation capacity	Photovoltaics	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3000189	smard_capacity	installed_generation_capacity	biomass		MW	Installed generation capacity	Biomass	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3000194	smard_capacity	installed_generation_capacity	other_renewable		MW	Installed generation capacity	Other renewable	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+3000198	smard_capacity	installed_generation_capacity	fossil_gas		MW	Installed generation capacity	Fossil gas	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3000207	smard_capacity	installed_generation_capacity	other_conventional		MW	Installed generation capacity	Other conventional	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3003792	smard_capacity	installed_generation_capacity	hydropower		MW	Installed generation capacity	Hydropower	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+3004072	smard_capacity	installed_generation_capacity	lignite		MW	Installed generation capacity	Lignite	50Hertz,Amprion,DE,DE-AT-LU,DE-LU,TenneT
+3004073	smard_capacity	installed_generation_capacity	nuclear		MW	Installed generation capacity	Nuclear	Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+3004074	smard_capacity	installed_generation_capacity	hydro_pumped_storage		MW	Installed generation capacity	Hydro pumped storage	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+3004075	smard_capacity	installed_generation_capacity	hard_coal		MW	Installed generation capacity	Hard coal	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+3004076	smard_capacity	installed_generation_capacity	wind_offshore		MW	Installed generation capacity	Wind offshore	50Hertz,DE,DE-AT-LU,DE-LU,TenneT
+5000410	smard	actual_consumption	grid_load		MWh	Actual consumption	grid load	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+5004359	smard	actual_consumption	residual_load		MWh	Actual consumption	Residual load	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+5004387	smard	actual_consumption	hydro_pumped_storage		MWh	Actual consumption	Hydro pumped storage	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+5005140	smard	actual_consumption	grid_load_incl_hydro_pumped_storage		MWh	Actual consumption	Grid load incl. hydro pumped storage	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+6000411	smard	forecasted_consumption	grid_load		MWh	Forecasted consumption	grid load	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+6004362	smard	forecasted_consumption	residual_load		MWh	Forecasted consumption	Residual load	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+15004382	smard	balancing_energy	price		€/MWh	Balancing energy	Price	APG,AT,DE,DE-LU
+15004383	smard	balancing_energy	volume_positive		MWh	Balancing energy	Volume (+)	50Hertz,APG,AT,Amprion,DE,DE-LU,TenneT,TransnetBW
+15004384	smard	balancing_energy	volume_negative		MWh	Balancing energy	Volume (-)	50Hertz,APG,AT,Amprion,DE,DE-LU,TenneT,TransnetBW
+15004390	smard_costs	balancing_energy	balancing_energy_net_income		€	Balancing energy	Net income	50Hertz,APG,AT,Amprion,DE,TenneT,TransnetBW
+16000418	smard_costs	costs_of_tsos_without_costs_of_dsos	network_security		€	Costs of TSOs (without costs of DSOs)	Network security of the TSOs	50Hertz,APG,AT,Amprion,DE,TenneT,TransnetBW
+16000419	smard_costs	costs_of_tsos_without_costs_of_dsos	countertrading		€	Costs of TSOs (without costs of DSOs)	Countertrading	50Hertz,APG,AT,Amprion,DE,TenneT,TransnetBW
+16004391	smard_costs	costs_of_tsos_without_costs_of_dsos	balancing_services		€	Costs of TSOs (without costs of DSOs)	Balancing services	50Hertz,APG,AT,Amprion,DE,TenneT,TransnetBW
+22004392	smard	scheduled_commercial_exchanges	export	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (export)	DE-AT-LU
+22004393	smard	scheduled_commercial_exchanges	export	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (export)	DE-AT-LU
+22004394	smard	scheduled_commercial_exchanges	export	France	MWh	Scheduled commercial exchanges	France (export)	DE-AT-LU
+22004395	smard	scheduled_commercial_exchanges	export	Northern Italy	MWh	Scheduled commercial exchanges	Northern Italy (export)	DE-AT-LU
+22004396	smard	scheduled_commercial_exchanges	export	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (export)	DE-AT-LU
+22004397	smard	scheduled_commercial_exchanges	export	Poland	MWh	Scheduled commercial exchanges	Poland (export)	DE-AT-LU
+22004398	smard	scheduled_commercial_exchanges	export	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (export)	DE-AT-LU
+22004399	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	DE-AT-LU
+22004400	smard	scheduled_commercial_exchanges	export	Slovenia	MWh	Scheduled commercial exchanges	Slovenia (export)	DE-AT-LU
+22004401	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	DE-AT-LU
+22004402	smard	scheduled_commercial_exchanges	export	Hungary	MWh	Scheduled commercial exchanges	Hungary (export)	DE-AT-LU
+22004403	smard	scheduled_commercial_exchanges	export	Denmark	MWh	Scheduled commercial exchanges	Denmark (export)	DE
+22004404	smard	scheduled_commercial_exchanges	export	France	MWh	Scheduled commercial exchanges	France (export)	DE
+22004405	smard	scheduled_commercial_exchanges	export	Luxembourg	MWh	Scheduled commercial exchanges	Luxembourg (export)	DE
+22004406	smard	scheduled_commercial_exchanges	export	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (export)	DE
+22004407	smard	scheduled_commercial_exchanges	export	Austria	MWh	Scheduled commercial exchanges	Austria (export)	DE
+22004408	smard	scheduled_commercial_exchanges	export	Poland	MWh	Scheduled commercial exchanges	Poland (export)	DE
+22004409	smard	scheduled_commercial_exchanges	export	Sweden	MWh	Scheduled commercial exchanges	Sweden (export)	DE
+22004410	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	DE
+22004411	smard	scheduled_commercial_exchanges	export	Slovenia	MWh	Scheduled commercial exchanges	Slovenia (export)	APG,AT
+22004412	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	DE
+22004415	smard	scheduled_commercial_exchanges	export	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (export)	50Hertz
+22004416	smard	scheduled_commercial_exchanges	export	Poland	MWh	Scheduled commercial exchanges	Poland (export)	50Hertz
+22004417	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	50Hertz
+22004418	smard	scheduled_commercial_exchanges	export	France	MWh	Scheduled commercial exchanges	France (export)	Amprion
+22004419	smard	scheduled_commercial_exchanges	export	Luxembourg	MWh	Scheduled commercial exchanges	Luxembourg (export)	Amprion
+22004420	smard	scheduled_commercial_exchanges	export	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (export)	Amprion
+22004421	smard	scheduled_commercial_exchanges	export	Austria	MWh	Scheduled commercial exchanges	Austria (export)	Amprion
+22004422	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	Amprion
+22004423	smard	scheduled_commercial_exchanges	export	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (export)	TenneT
+22004424	smard	scheduled_commercial_exchanges	export	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (export)	TenneT
+22004425	smard	scheduled_commercial_exchanges	export	Austria	MWh	Scheduled commercial exchanges	Austria (export)	TenneT
+22004426	smard	scheduled_commercial_exchanges	export	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (export)	TenneT
+22004427	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	TenneT
+22004428	smard	scheduled_commercial_exchanges	export	France	MWh	Scheduled commercial exchanges	France (export)	TransnetBW
+22004429	smard	scheduled_commercial_exchanges	export	Austria	MWh	Scheduled commercial exchanges	Austria (export)	TransnetBW
+22004430	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	TransnetBW
+22004434	smard	scheduled_commercial_exchanges	export	Italy	MWh	Scheduled commercial exchanges	Italy (export)	APG,AT
+22004435	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	APG,AT
+22004436	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	APG,AT
+22004437	smard	scheduled_commercial_exchanges	export	Hungary	MWh	Scheduled commercial exchanges	Hungary (export)	APG,AT
+22004486	smard	scheduled_commercial_exchanges	export	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (export)	DE-LU
+22004487	smard	scheduled_commercial_exchanges	export	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (export)	DE-LU
+22004488	smard	scheduled_commercial_exchanges	export	France	MWh	Scheduled commercial exchanges	France (export)	DE-LU
+22004489	smard	scheduled_commercial_exchanges	export	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (export)	DE-LU
+22004490	smard	scheduled_commercial_exchanges	export	Poland	MWh	Scheduled commercial exchanges	Poland (export)	DE-LU
+22004491	smard	scheduled_commercial_exchanges	export	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (export)	DE-LU
+22004492	smard	scheduled_commercial_exchanges	export	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (export)	DE-LU
+22004493	smard	scheduled_commercial_exchanges	export	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (export)	DE-LU
+22004494	smard	scheduled_commercial_exchanges	export	Austria	MWh	Scheduled commercial exchanges	Austria (export)	DE-LU
+22004504	smard	scheduled_commercial_exchanges	import	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (import)	DE-LU
+22004505	smard	scheduled_commercial_exchanges	import	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (import)	DE-LU
+22004506	smard	scheduled_commercial_exchanges	import	France	MWh	Scheduled commercial exchanges	France (import)	DE-LU
+22004507	smard	scheduled_commercial_exchanges	import	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (import)	DE-LU
+22004508	smard	scheduled_commercial_exchanges	import	Poland	MWh	Scheduled commercial exchanges	Poland (import)	DE-LU
+22004509	smard	scheduled_commercial_exchanges	import	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (import)	DE-LU
+22004510	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	DE-LU
+22004511	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	DE-LU
+22004512	smard	scheduled_commercial_exchanges	import	Austria	MWh	Scheduled commercial exchanges	Austria (import)	DE-LU
+22004521	smard	scheduled_commercial_exchanges	export	Germany	MWh	Scheduled commercial exchanges	Germany (export)	AT
+22004522	smard	scheduled_commercial_exchanges	export	Germany	MWh	Scheduled commercial exchanges	Germany (export)	LU
+22004523	smard	scheduled_commercial_exchanges	export	Amprion	MWh	Scheduled commercial exchanges	Amprion (export)	Creos
+22004524	smard	scheduled_commercial_exchanges	export	Amprion	MWh	Scheduled commercial exchanges	Amprion (export)	APG
+22004525	smard	scheduled_commercial_exchanges	export	TenneT	MWh	Scheduled commercial exchanges	TenneT (export)	APG
+22004526	smard	scheduled_commercial_exchanges	export	TransnetBW	MWh	Scheduled commercial exchanges	TransnetBW (export)	APG
+22004534	smard	scheduled_commercial_exchanges	import	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (import)	DE-AT-LU
+22004535	smard	scheduled_commercial_exchanges	import	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (import)	DE-AT-LU
+22004536	smard	scheduled_commercial_exchanges	import	France	MWh	Scheduled commercial exchanges	France (import)	DE-AT-LU
+22004537	smard	scheduled_commercial_exchanges	import	Northern Italy	MWh	Scheduled commercial exchanges	Northern Italy (import)	DE-AT-LU
+22004538	smard	scheduled_commercial_exchanges	import	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (import)	DE-AT-LU
+22004539	smard	scheduled_commercial_exchanges	import	Poland	MWh	Scheduled commercial exchanges	Poland (import)	DE-AT-LU
+22004540	smard	scheduled_commercial_exchanges	import	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (import)	DE-AT-LU
+22004541	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	DE-AT-LU
+22004542	smard	scheduled_commercial_exchanges	import	Slovenia	MWh	Scheduled commercial exchanges	Slovenia (import)	DE-AT-LU
+22004543	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	DE-AT-LU
+22004544	smard	scheduled_commercial_exchanges	import	Hungary	MWh	Scheduled commercial exchanges	Hungary (import)	DE-AT-LU
+22004545	smard	scheduled_commercial_exchanges	import	Denmark	MWh	Scheduled commercial exchanges	Denmark (import)	DE
+22004546	smard	scheduled_commercial_exchanges	import	France	MWh	Scheduled commercial exchanges	France (import)	DE
+22004547	smard	scheduled_commercial_exchanges	import	Luxembourg	MWh	Scheduled commercial exchanges	Luxembourg (import)	DE
+22004548	smard	scheduled_commercial_exchanges	import	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (import)	DE
+22004549	smard	scheduled_commercial_exchanges	import	Austria	MWh	Scheduled commercial exchanges	Austria (import)	DE
+22004550	smard	scheduled_commercial_exchanges	import	Poland	MWh	Scheduled commercial exchanges	Poland (import)	DE
+22004551	smard	scheduled_commercial_exchanges	import	Sweden	MWh	Scheduled commercial exchanges	Sweden (import)	DE
+22004552	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	DE
+22004553	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	DE
+22004554	smard	scheduled_commercial_exchanges	import	Denmark 2	MWh	Scheduled commercial exchanges	Denmark 2 (import)	50Hertz
+22004555	smard	scheduled_commercial_exchanges	import	Poland	MWh	Scheduled commercial exchanges	Poland (import)	50Hertz
+22004556	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	50Hertz
+22004557	smard	scheduled_commercial_exchanges	import	France	MWh	Scheduled commercial exchanges	France (import)	Amprion
+22004558	smard	scheduled_commercial_exchanges	import	Luxembourg	MWh	Scheduled commercial exchanges	Luxembourg (import)	Amprion
+22004559	smard	scheduled_commercial_exchanges	import	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (import)	Amprion
+22004560	smard	scheduled_commercial_exchanges	import	Austria	MWh	Scheduled commercial exchanges	Austria (import)	Amprion
+22004561	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	Amprion
+22004562	smard	scheduled_commercial_exchanges	import	Denmark 1	MWh	Scheduled commercial exchanges	Denmark 1 (import)	TenneT
+22004563	smard	scheduled_commercial_exchanges	import	Netherlands	MWh	Scheduled commercial exchanges	Netherlands (import)	TenneT
+22004564	smard	scheduled_commercial_exchanges	import	Austria	MWh	Scheduled commercial exchanges	Austria (import)	TenneT
+22004565	smard	scheduled_commercial_exchanges	import	Sweden 4	MWh	Scheduled commercial exchanges	Sweden 4 (import)	TenneT
+22004566	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	TenneT
+22004567	smard	scheduled_commercial_exchanges	import	France	MWh	Scheduled commercial exchanges	France (import)	TransnetBW
+22004568	smard	scheduled_commercial_exchanges	import	Austria	MWh	Scheduled commercial exchanges	Austria (import)	TransnetBW
+22004569	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	TransnetBW
+22004570	smard	scheduled_commercial_exchanges	import	Italy	MWh	Scheduled commercial exchanges	Italy (import)	APG,AT
+22004571	smard	scheduled_commercial_exchanges	import	Switzerland	MWh	Scheduled commercial exchanges	Switzerland (import)	APG,AT
+22004572	smard	scheduled_commercial_exchanges	import	Slovenia	MWh	Scheduled commercial exchanges	Slovenia (import)	APG,AT
+22004573	smard	scheduled_commercial_exchanges	import	Czech Republic	MWh	Scheduled commercial exchanges	Czech Republic (import)	APG,AT
+22004574	smard	scheduled_commercial_exchanges	import	Hungary	MWh	Scheduled commercial exchanges	Hungary (import)	APG,AT
+22004575	smard	scheduled_commercial_exchanges	import	Germany	MWh	Scheduled commercial exchanges	Germany (import)	AT
+22004576	smard	scheduled_commercial_exchanges	import	Germany	MWh	Scheduled commercial exchanges	Germany (import)	LU
+22004577	smard	scheduled_commercial_exchanges	import	Amprion	MWh	Scheduled commercial exchanges	Amprion (import)	Creos
+22004578	smard	scheduled_commercial_exchanges	import	Amprion	MWh	Scheduled commercial exchanges	Amprion (import)	APG
+22004579	smard	scheduled_commercial_exchanges	import	TenneT	MWh	Scheduled commercial exchanges	TenneT (import)	APG
+22004580	smard	scheduled_commercial_exchanges	import	TransnetBW	MWh	Scheduled commercial exchanges	TransnetBW (import)	APG
+22004624	smard	scheduled_commercial_exchanges	net_export		MWh	Scheduled commercial exchanges	Net export	LU
+22004625	smard	scheduled_commercial_exchanges	net_export		MWh	Scheduled commercial exchanges	Net export	Creos
+22004629	smard	scheduled_commercial_exchanges	net_export		MWh	Scheduled commercial exchanges	Net export	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+22004702	smard	scheduled_commercial_exchanges	export	Belgium	MWh	Scheduled commercial exchanges	Belgium (export)	Amprion
+22004704	smard	scheduled_commercial_exchanges	import	Belgium	MWh	Scheduled commercial exchanges	Belgium (import)	Amprion
+22004706	smard	scheduled_commercial_exchanges	export	Belgium	MWh	Scheduled commercial exchanges	Belgium (export)	DE-LU
+22004708	smard	scheduled_commercial_exchanges	import	Belgium	MWh	Scheduled commercial exchanges	Belgium (import)	DE-LU
+22004712	smard	scheduled_commercial_exchanges	import	Belgium	MWh	Scheduled commercial exchanges	Belgium (import)	DE
+22004714	smard	scheduled_commercial_exchanges	export	Norway	MWh	Scheduled commercial exchanges	Norway (export)	TenneT
+22004716	smard	scheduled_commercial_exchanges	import	Norway	MWh	Scheduled commercial exchanges	Norway (import)	TenneT
+22004718	smard	scheduled_commercial_exchanges	export	Norway 2	MWh	Scheduled commercial exchanges	Norway 2 (export)	DE-LU
+22004720	smard	scheduled_commercial_exchanges	import	Norway 2	MWh	Scheduled commercial exchanges	Norway 2 (import)	DE-LU
+22004722	smard	scheduled_commercial_exchanges	export	Norway	MWh	Scheduled commercial exchanges	Norway (export)	DE
+22004724	smard	scheduled_commercial_exchanges	import	Norway	MWh	Scheduled commercial exchanges	Norway (import)	DE
+22004998	smard	scheduled_commercial_exchanges	export	Belgium	MWh	Scheduled commercial exchanges	Belgium (export)	DE
+31004726	smard	cross_border_physical_flows	export	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (export)	DE-AT-LU
+31004727	smard	cross_border_physical_flows	export	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (export)	DE-AT-LU
+31004728	smard	cross_border_physical_flows	export	France	MWh	Cross-border physical flows	France (export)	DE-AT-LU
+31004729	smard	cross_border_physical_flows	export	Northern Italy	MWh	Cross-border physical flows	Northern Italy (export)	DE-AT-LU
+31004730	smard	cross_border_physical_flows	export	Netherlands	MWh	Cross-border physical flows	Netherlands (export)	DE-AT-LU
+31004731	smard	cross_border_physical_flows	export	Poland	MWh	Cross-border physical flows	Poland (export)	DE-AT-LU
+31004732	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	DE-AT-LU
+31004733	smard	cross_border_physical_flows	export	Slovenia	MWh	Cross-border physical flows	Slovenia (export)	DE-AT-LU
+31004734	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	DE-AT-LU
+31004735	smard	cross_border_physical_flows	export	Hungary	MWh	Cross-border physical flows	Hungary (export)	DE-AT-LU
+31004736	smard	cross_border_physical_flows	export	Denmark	MWh	Cross-border physical flows	Denmark (export)	DE
+31004737	smard	cross_border_physical_flows	export	France	MWh	Cross-border physical flows	France (export)	DE
+31004738	smard	cross_border_physical_flows	export	Luxembourg	MWh	Cross-border physical flows	Luxembourg (export)	DE
+31004739	smard	cross_border_physical_flows	export	Netherlands	MWh	Cross-border physical flows	Netherlands (export)	DE
+31004740	smard	cross_border_physical_flows	export	Austria	MWh	Cross-border physical flows	Austria (export)	DE
+31004741	smard	cross_border_physical_flows	export	Poland	MWh	Cross-border physical flows	Poland (export)	DE
+31004742	smard	cross_border_physical_flows	export	Sweden	MWh	Cross-border physical flows	Sweden (export)	DE
+31004743	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	DE
+31004744	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	DE
+31004746	smard	cross_border_physical_flows	export	Northern Italy	MWh	Cross-border physical flows	Northern Italy (export)	APG,AT
+31004747	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	APG,AT
+31004748	smard	cross_border_physical_flows	export	Slovenia	MWh	Cross-border physical flows	Slovenia (export)	APG,AT
+31004749	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	APG,AT
+31004750	smard	cross_border_physical_flows	export	Hungary	MWh	Cross-border physical flows	Hungary (export)	APG,AT
+31004752	smard	cross_border_physical_flows	export	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (export)	50Hertz
+31004753	smard	cross_border_physical_flows	export	Poland	MWh	Cross-border physical flows	Poland (export)	50Hertz
+31004754	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	50Hertz
+31004755	smard	cross_border_physical_flows	export	France	MWh	Cross-border physical flows	France (export)	Amprion
+31004756	smard	cross_border_physical_flows	export	Luxembourg	MWh	Cross-border physical flows	Luxembourg (export)	Amprion
+31004757	smard	cross_border_physical_flows	export	Netherlands	MWh	Cross-border physical flows	Netherlands (export)	Amprion
+31004758	smard	cross_border_physical_flows	export	Germany	MWh	Cross-border physical flows	Germany (export)	AT
+31004759	smard	cross_border_physical_flows	export	Austria	MWh	Cross-border physical flows	Austria (export)	Amprion
+31004760	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	Amprion
+31004761	smard	cross_border_physical_flows	export	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (export)	TenneT
+31004762	smard	cross_border_physical_flows	export	Netherlands	MWh	Cross-border physical flows	Netherlands (export)	TenneT
+31004763	smard	cross_border_physical_flows	export	Austria	MWh	Cross-border physical flows	Austria (export)	TenneT
+31004764	smard	cross_border_physical_flows	export	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (export)	TenneT
+31004765	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	TenneT
+31004766	smard	cross_border_physical_flows	export	France	MWh	Cross-border physical flows	France (export)	TransnetBW
+31004767	smard	cross_border_physical_flows	export	Austria	MWh	Cross-border physical flows	Austria (export)	TransnetBW
+31004768	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	TransnetBW
+31004784	smard	cross_border_physical_flows	export	Amprion	MWh	Cross-border physical flows	Amprion (export)	APG
+31004785	smard	cross_border_physical_flows	export	TenneT	MWh	Cross-border physical flows	TenneT (export)	APG
+31004821	smard	cross_border_physical_flows	export	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (export)	DE-LU
+31004822	smard	cross_border_physical_flows	export	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (export)	DE-LU
+31004823	smard	cross_border_physical_flows	export	France	MWh	Cross-border physical flows	France (export)	DE-LU
+31004824	smard	cross_border_physical_flows	export	Netherlands	MWh	Cross-border physical flows	Netherlands (export)	DE-LU
+31004825	smard	cross_border_physical_flows	export	Poland	MWh	Cross-border physical flows	Poland (export)	DE-LU
+31004826	smard	cross_border_physical_flows	export	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (export)	DE-LU
+31004827	smard	cross_border_physical_flows	export	Switzerland	MWh	Cross-border physical flows	Switzerland (export)	DE-LU
+31004828	smard	cross_border_physical_flows	export	Czech Republic	MWh	Cross-border physical flows	Czech Republic (export)	DE-LU
+31004829	smard	cross_border_physical_flows	export	Austria	MWh	Cross-border physical flows	Austria (export)	DE-LU
+31004840	smard	cross_border_physical_flows	import	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (import)	DE-LU
+31004841	smard	cross_border_physical_flows	import	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (import)	DE-LU
+31004842	smard	cross_border_physical_flows	import	France	MWh	Cross-border physical flows	France (import)	DE-LU
+31004843	smard	cross_border_physical_flows	import	Netherlands	MWh	Cross-border physical flows	Netherlands (import)	DE-LU
+31004844	smard	cross_border_physical_flows	import	Poland	MWh	Cross-border physical flows	Poland (import)	DE-LU
+31004845	smard	cross_border_physical_flows	import	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (import)	DE-LU
+31004846	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	DE-LU
+31004847	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	DE-LU
+31004848	smard	cross_border_physical_flows	import	Austria	MWh	Cross-border physical flows	Austria (import)	DE-LU
+31004857	smard	cross_border_physical_flows	export	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (export)	DE-AT-LU
+31004859	smard	cross_border_physical_flows	export	Germany	MWh	Cross-border physical flows	Germany (export)	LU
+31004860	smard	cross_border_physical_flows	export	Amprion	MWh	Cross-border physical flows	Amprion (export)	Creos
+31004861	smard	cross_border_physical_flows	export	TransnetBW	MWh	Cross-border physical flows	TransnetBW (export)	APG
+31004869	smard	cross_border_physical_flows	import	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (import)	DE-AT-LU
+31004870	smard	cross_border_physical_flows	import	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (import)	DE-AT-LU
+31004871	smard	cross_border_physical_flows	import	France	MWh	Cross-border physical flows	France (import)	DE-AT-LU
+31004872	smard	cross_border_physical_flows	import	Northern Italy	MWh	Cross-border physical flows	Northern Italy (import)	DE-AT-LU
+31004873	smard	cross_border_physical_flows	import	Netherlands	MWh	Cross-border physical flows	Netherlands (import)	DE-AT-LU
+31004874	smard	cross_border_physical_flows	import	Poland	MWh	Cross-border physical flows	Poland (import)	DE-AT-LU
+31004875	smard	cross_border_physical_flows	import	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (import)	DE-AT-LU
+31004876	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	DE-AT-LU
+31004877	smard	cross_border_physical_flows	import	Slovenia	MWh	Cross-border physical flows	Slovenia (import)	DE-AT-LU
+31004878	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	DE-AT-LU
+31004879	smard	cross_border_physical_flows	import	Hungary	MWh	Cross-border physical flows	Hungary (import)	DE-AT-LU
+31004880	smard	cross_border_physical_flows	import	Denmark	MWh	Cross-border physical flows	Denmark (import)	DE
+31004881	smard	cross_border_physical_flows	import	France	MWh	Cross-border physical flows	France (import)	DE
+31004882	smard	cross_border_physical_flows	import	Luxembourg	MWh	Cross-border physical flows	Luxembourg (import)	DE
+31004883	smard	cross_border_physical_flows	import	Netherlands	MWh	Cross-border physical flows	Netherlands (import)	DE
+31004884	smard	cross_border_physical_flows	import	Austria	MWh	Cross-border physical flows	Austria (import)	DE
+31004885	smard	cross_border_physical_flows	import	Poland	MWh	Cross-border physical flows	Poland (import)	DE
+31004886	smard	cross_border_physical_flows	import	Sweden	MWh	Cross-border physical flows	Sweden (import)	DE
+31004887	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	DE
+31004888	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	DE
+31004889	smard	cross_border_physical_flows	import	Northern Italy	MWh	Cross-border physical flows	Northern Italy (import)	APG,AT
+31004890	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	APG,AT
+31004891	smard	cross_border_physical_flows	import	Slovenia	MWh	Cross-border physical flows	Slovenia (import)	APG,AT
+31004892	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	APG,AT
+31004893	smard	cross_border_physical_flows	import	Hungary	MWh	Cross-border physical flows	Hungary (import)	APG,AT
+31004894	smard	cross_border_physical_flows	import	Denmark 2	MWh	Cross-border physical flows	Denmark 2 (import)	50Hertz
+31004895	smard	cross_border_physical_flows	import	Poland	MWh	Cross-border physical flows	Poland (import)	50Hertz
+31004896	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	50Hertz
+31004897	smard	cross_border_physical_flows	import	France	MWh	Cross-border physical flows	France (import)	Amprion
+31004898	smard	cross_border_physical_flows	import	Luxembourg	MWh	Cross-border physical flows	Luxembourg (import)	Amprion
+31004899	smard	cross_border_physical_flows	import	Netherlands	MWh	Cross-border physical flows	Netherlands (import)	Amprion
+31004900	smard	cross_border_physical_flows	import	Austria	MWh	Cross-border physical flows	Austria (import)	Amprion
+31004901	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	Amprion
+31004902	smard	cross_border_physical_flows	import	Denmark 1	MWh	Cross-border physical flows	Denmark 1 (import)	TenneT
+31004903	smard	cross_border_physical_flows	import	Netherlands	MWh	Cross-border physical flows	Netherlands (import)	TenneT
+31004904	smard	cross_border_physical_flows	import	Austria	MWh	Cross-border physical flows	Austria (import)	TenneT
+31004905	smard	cross_border_physical_flows	import	Sweden 4	MWh	Cross-border physical flows	Sweden 4 (import)	TenneT
+31004906	smard	cross_border_physical_flows	import	Czech Republic	MWh	Cross-border physical flows	Czech Republic (import)	TenneT
+31004907	smard	cross_border_physical_flows	import	France	MWh	Cross-border physical flows	France (import)	TransnetBW
+31004908	smard	cross_border_physical_flows	import	Austria	MWh	Cross-border physical flows	Austria (import)	TransnetBW
+31004909	smard	cross_border_physical_flows	import	Switzerland	MWh	Cross-border physical flows	Switzerland (import)	TransnetBW
+31004910	smard	cross_border_physical_flows	import	Germany	MWh	Cross-border physical flows	Germany (import)	AT
+31004911	smard	cross_border_physical_flows	import	Germany	MWh	Cross-border physical flows	Germany (import)	LU
+31004912	smard	cross_border_physical_flows	import	Amprion	MWh	Cross-border physical flows	Amprion (import)	Creos
+31004913	smard	cross_border_physical_flows	import	Amprion	MWh	Cross-border physical flows	Amprion (import)	APG
+31004914	smard	cross_border_physical_flows	import	TenneT	MWh	Cross-border physical flows	TenneT (import)	APG
+31004915	smard	cross_border_physical_flows	import	TransnetBW	MWh	Cross-border physical flows	TransnetBW (import)	APG
+31004963	smard	cross_border_physical_flows	net_export		MWh	Cross-border physical flows	Net export	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+31004964	smard	cross_border_physical_flows	export	Norway	MWh	Cross-border physical flows	Norway (export)	TenneT
+31004966	smard	cross_border_physical_flows	import	Norway	MWh	Cross-border physical flows	Norway (import)	TenneT
+31004968	smard	cross_border_physical_flows	export	Belgium	MWh	Cross-border physical flows	Belgium (export)	Amprion
+31004970	smard	cross_border_physical_flows	import	Belgium	MWh	Cross-border physical flows	Belgium (import)	Amprion
+31004972	smard	cross_border_physical_flows	export	Belgium	MWh	Cross-border physical flows	Belgium (export)	Creos,LU
+31004974	smard	cross_border_physical_flows	import	Belgium	MWh	Cross-border physical flows	Belgium (import)	Creos,LU
+31004976	smard	cross_border_physical_flows	export	Norway 2	MWh	Cross-border physical flows	Norway 2 (export)	DE-LU
+31004978	smard	cross_border_physical_flows	import	Norway 2	MWh	Cross-border physical flows	Norway 2 (import)	DE-LU
+31004980	smard	cross_border_physical_flows	export	Belgium	MWh	Cross-border physical flows	Belgium (export)	DE-LU
+31004982	smard	cross_border_physical_flows	import	Belgium	MWh	Cross-border physical flows	Belgium (import)	DE-LU
+31004984	smard	cross_border_physical_flows	export	Belgium	MWh	Cross-border physical flows	Belgium (export)	DE-AT-LU
+31004986	smard	cross_border_physical_flows	import	Belgium	MWh	Cross-border physical flows	Belgium (import)	DE-AT-LU
+31004988	smard	cross_border_physical_flows	export	Norway	MWh	Cross-border physical flows	Norway (export)	DE
+31004990	smard	cross_border_physical_flows	import	Norway	MWh	Cross-border physical flows	Norway (import)	DE
+31004992	smard	cross_border_physical_flows	export	Belgium	MWh	Cross-border physical flows	Belgium (export)	DE
+31004994	smard	cross_border_physical_flows	import	Belgium	MWh	Cross-border physical flows	Belgium (import)	DE
+32005126	smard	generation_forecast_intraday	photovoltaics		MWh	Generation Forecast Intraday	Photovoltaics	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW
+32005127	smard	generation_forecast_intraday	wind_onshore		MWh	Generation Forecast Intraday	Wind onshore	50Hertz,APG,AT,Amprion,Creos,DE,DE-AT-LU,DE-LU,LU,TenneT,TransnetBW
+32005128	smard	generation_forecast_intraday	wind_offshore		MWh	Generation Forecast Intraday	Wind offshore	50Hertz,DE,DE-AT-LU,DE-LU,TenneT
+32005129	smard	generation_forecast_intraday	photovoltaics_and_wind		MWh	Generation Forecast Intraday	Photovoltaics and wind	50Hertz,APG,AT,Amprion,DE,DE-AT-LU,DE-LU,TenneT,TransnetBW

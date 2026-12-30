@@ -247,6 +247,7 @@ sec_financials	finance
 senate_lda	government,finance,osint
 sfpd_incidents	government
 small_graphs	science,math
+smard	energy,timeseries
 snowset	benchmark,logs
 soccer	sport
 somafm	music,radio,timeseries
