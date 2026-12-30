@@ -32,4 +32,4 @@ So does a bare `today()` in the condition; put it in a subquery: `toStartOfMonth
 ## Example queries
 
 See [`queries/`](queries/): top pages, page history, trending pages, per-language daily patterns, a monthly trend chart drawn as a PNG,
-and a heatmap of the top 100 topics of the last 12 months by day.
+and heatmaps by day of the top 100 topics of the last 12 months and of the 100 that grew the most over the year before.
