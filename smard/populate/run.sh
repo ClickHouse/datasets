@@ -24,7 +24,7 @@ smard_load_series
 ledger="$WORK_DIR/ledger.txt"; : > "$ledger"
 [ "${SMARD_REDO:-0}" = 1 ] || ch_query "SELECT DISTINCT table, region, period_from FROM \`$DB\`.smard_loaded FORMAT TSV" > "$ledger"
 for region in ${SMARD_REGIONS//,/ }; do
-    # Creos and LU have no costs, DE-LU and DE-AT-LU neither: fetch.py then has nothing to ask for.
+    # Creos, LU, DE-LU and DE-AT-LU have no costs: fetch.py then has nothing to ask for.
     echo "smard_capacity $region 2015-01-01 $(( $(date +%Y) + 1 ))-01-01"
     echo "smard_costs $region 2015-01-01 $(( $(date +%Y) + 1 ))-01-01"
     smard_quarters | while read -r from to; do echo "smard $region $from $to"; done

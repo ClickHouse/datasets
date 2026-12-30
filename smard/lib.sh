@@ -71,8 +71,12 @@ smard_unit() {
     rows="$WORK_DIR/$tag.tsv"; ledger="$WORK_DIR/$tag.ledger"
     python3 "$DATASET_DIR/fetch.py" "$1" "$2" "$3" "$4" "$rows" "$ledger" || return 1
     smard_insert "$1" "$rows" || return 1
-    ch --query "INSERT INTO \`$DB\`.smard_loaded (table, region, category, period_from, period_to, values)
-                FORMAT TSV" < "$ledger" || return 1
+    # Empty when the region has no series in this table - LU has no costs - and ClickHouse calls an
+    # empty insert an error, which stopped the first full load at its first such unit.
+    if [ -s "$ledger" ]; then
+        ch --query "INSERT INTO \`$DB\`.smard_loaded (table, region, category, period_from, period_to, values)
+                    FORMAT TSV" < "$ledger" || return 1
+    fi
     log "$tag: $(wc -l < "$rows") values"
     rm -f "$rows" "$ledger"
 }
