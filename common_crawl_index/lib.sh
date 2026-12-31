@@ -277,13 +277,16 @@ cci_load_crawls() {
 
 # What the files are read as. Types are the ones the files declare; columns that only newer files
 # have are Nullable so that an older file's missing column reads as NULL. fetch_time as
-# DateTime64(9) covers both the INT96 and the millisecond encodings (no time zone in the type: the
-# structure sits inside a quoted string, and the value is an instant either way).
+# DateTime64(3) covers both the INT96 and the millisecond encodings (no time zone in the type: the
+# structure sits inside a quoted string, and the value is an instant either way). Not DateTime64(9):
+# that ends in 2262, and the reader throws on the whole file for one INT96 date past it - the
+# robotstxt files of CC-MAIN-2019-43 have a date in the year 4619 or 0019 in one row or two each,
+# and stopped the load on 2026-12-28.
 CCI_STRUCT='url_surtkey String, url String, url_host_name String, url_host_tld Nullable(String),
     url_host_registry_suffix Nullable(String), url_host_registered_domain Nullable(String),
     url_host_private_suffix Nullable(String), url_host_private_domain Nullable(String),
     url_protocol String, url_port Nullable(Int32), url_path String, url_query Nullable(String),
-    fetch_time DateTime64(9), fetch_status Int16, fetch_redirect Nullable(String),
+    fetch_time DateTime64(3), fetch_status Int16, fetch_redirect Nullable(String),
     content_digest Nullable(String), content_mime_type Nullable(String), content_mime_detected Nullable(String),
     content_charset Nullable(String), content_languages Nullable(String), content_truncated Nullable(String),
     warc_record_id Nullable(String), warc_filename String, warc_record_offset Int32, warc_record_length Int32'
@@ -293,15 +296,20 @@ CCI_STRUCT='url_surtkey String, url String, url_host_name String, url_host_tld N
 # Left out, because each is a function of a column that is kept (README, "What was left out"):
 # url_host_2nd_last_part .. url_host_5th_last_part (splitByChar('.', url_host_name)[-2] ..),
 # url_host_name_reversed, and warc_segment (the directory after /segments/ in warc_filename).
+#
+# Two values the columns cannot hold are stored as "not recorded" rather than refused: a fetch_time
+# outside DateTime's 1970-2106 is 1970-01-01 00:00:00, and a negative fetch_status (one -1 in
+# CC-MAIN-2021-17) is 0, the source's own value for "no valid status code".
 cci_select() {
     cat <<SQL
 SELECT
     ifNull(url_host_registered_domain, '') AS url_host_registered_domain,
     url_surtkey,
-    toDateTime(fetch_time, 'UTC') + throwIf(toUnixTimestamp64Nano(fetch_time) % 1000000000 != 0, 'fetch_time with a fraction of a second') AS fetch_time,
+    toDateTime(if(toUnixTimestamp64Milli(fetch_time) BETWEEN 0 AND 4294967295000, intDiv(toUnixTimestamp64Milli(fetch_time), 1000), 0), 'UTC')
+        + throwIf(toUnixTimestamp64Milli(fetch_time) % 1000 != 0, 'fetch_time with a fraction of a second') AS fetch_time,
     url, url_host_name, url_host_tld, url_host_registry_suffix, url_host_private_suffix, url_host_private_domain,
     url_protocol, url_port, url_path, url_query,
-    toUInt16(fetch_status) + throwIf(fetch_status < 0 OR fetch_status > 999, 'fetch_status out of range') AS fetch_status,
+    toUInt16(greatest(fetch_status, 0)) AS fetch_status,
     fetch_redirect, content_digest, content_mime_type, content_mime_detected,
     content_charset, content_languages, content_truncated,
     warc_filename,
@@ -327,7 +335,7 @@ cci_stage_name() { echo "common_crawl_index_stage_$(printf '%s' "$1" | md5sum | 
 
 # cci_load_unit <unit file: crawl TAB subset TAB key per line> - run by the workers
 cci_load_unit() {
-    local unit="$1" run="${CCI_RUN_DIR:?}" crawl subset key first s dl rows written qid rc staged expected=0 ok=1 fails
+    local unit="$1" run="${CCI_RUN_DIR:?}" crawl subset key first s dl rows written qid rc staged expected=0 ok=1 fails bad_data=0
     local ledger
     [ ! -e "$run/blocked" ] && [ ! -e "$run/stop" ] || return 0
     first="$(head -n1 "$unit" | cut -f3)"
@@ -350,9 +358,14 @@ cci_load_unit() {
         qid="cci-$(printf '%s' "$key" | md5sum | cut -c1-16)-$(date -u +%s)"
         local INSERT_QUERY_ID="$qid"
         local CH_INSERT_ARGS=(--max_insert_threads 2 --min_insert_block_size_rows 0 --min_insert_block_size_bytes 536870912)
-        if ! ch_insert_local "$s" "$(cci_select "$dl/file.parquet" "$crawl" "$subset")" --max_threads 4; then
+        if ! ch_insert_local "$s" "$(cci_select "$dl/file.parquet" "$crawl" "$subset")" --max_threads 4 2> "$dl/insert.err"; then
+            cat "$dl/insert.err" >&2
+            # 321 is a value the Parquet reader cannot represent, 395 a throwIf in cci_select: the
+            # file's contents, not the source refusing us or the writer being in trouble.
+            if grep -qE '^Code: (321|395)\.' "$dl/insert.err"; then bad_data=1; fi
             warn "$key: insert failed"; ok=0; break
         fi
+        cat "$dl/insert.err" >&2
         written="$(inserted_rows "$qid")"
         if [ "$written" != "$rows" ]; then
             warn "$key: the footer says $rows rows and the insert wrote $written"
@@ -372,10 +385,19 @@ cci_load_unit() {
     if [ "$ok" != 1 ]; then
         ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$s\` $DROP_LIMITS" || true
         rm -rf "$dl" "$ledger"
+        cat "$unit" >> "$run/failed.tsv"
+        # A unit with a value the transform refuses fails the same way every time, and stopping for
+        # it kept every older crawl from loading (24 runs, 2026-12-27/28). It is left in failed.tsv,
+        # which fails the run at the end, and the queue goes on - up to 50 of them, because that
+        # many is a change of format and not a few bad rows.
+        if [ "$bad_data" = 1 ]; then
+            echo x >> "$run/bad-data"; fails="$(wc -l < "$run/bad-data")"
+            if [ "$fails" -ge 50 ]; then touch "$run/stop"; warn "$fails units with unreadable values; stopping"; fi
+            return 0
+        fi
         # Consecutive failed units across all workers; a success truncates it. A source that has
         # started refusing turns into a run of failures, and the rest of the queue must not be burned.
         echo x >> "$run/failures"; fails="$(wc -l < "$run/failures")"
-        cat "$unit" >> "$run/failed.tsv"
         if [ "$fails" -ge 3 ]; then touch "$run/stop"; warn "$fails units failed in a row; stopping"; fi
         return 0
     fi
@@ -454,7 +476,7 @@ cci_run_index() {
     CCI_TRANSPORT_RESOLVED="$(cci_transport)"; export CCI_TRANSPORT_RESOLVED
     log "downloading over $CCI_TRANSPORT_RESOLVED, $CCI_JOBS at a time"
     # Not the blocked marker: cci_run_all clears it once, because the ranks run beside this.
-    rm -f "$WORK_DIR/stop" "$WORK_DIR/failures" "$WORK_DIR/failed.tsv"
+    rm -f "$WORK_DIR/stop" "$WORK_DIR/failures" "$WORK_DIR/bad-data" "$WORK_DIR/failed.tsv"
     rm -rf "$WORK_DIR/download"
     cci_collinfo "$info"
     cci_listing "$info" "$listing"
@@ -557,8 +579,8 @@ cci_ranks_select() {
     cat <<SQL
 SELECT f[5] AS $rev, '$1' AS release,
        arrayStringConcat(arrayReverse(splitByChar('.', f[5])), '.') AS $name,
-       toUInt32(trimBoth(f[1])) AS harmonicc_pos, toFloat64(trimBoth(f[2])) AS harmonicc_val,
-       toUInt32(trimBoth(f[3])) AS pr_pos, toFloat64(trimBoth(f[4])) AS pr_val
+       toUInt64(trimBoth(f[1])) AS harmonicc_pos, toFloat64(trimBoth(f[2])) AS harmonicc_val,
+       toUInt64(trimBoth(f[3])) AS pr_pos, toFloat64(trimBoth(f[4])) AS pr_val
        $extra
 FROM (SELECT splitByChar('\t', line) AS f FROM table WHERE NOT startsWith(line, '#'))
 WHERE throwIf(length(f) NOT IN ($fields), 'unexpected number of fields') = 0
@@ -585,6 +607,15 @@ cci_load_ranks() {
     local r="$1" level="$2" u="$3" t s rows header bytes qid ledger rc attempt streamed=0
     local probe="$WORK_DIR/ranks-probe"
     t="common_crawl_${level}_ranks"
+    # 5,111,322,247 hosts, and the rank columns are UInt32: every rank past 4,294,967,295 wraps
+    # around. The check of the ranks below refuses it, but only after streaming 74 GB, and it used
+    # to end the run before the releases after it. Loads once the columns are UInt64.
+    if [ "$r $level" = "cc-main-2017-aug-sep-oct host" ] \
+        && [ "$(ch_query "SELECT count() FROM system.columns WHERE database = '$DB' AND table = '$t'
+                          AND name IN ('harmonicc_pos', 'pr_pos') AND type = 'UInt64'")" != 2 ]; then
+        warn "$r $level: 5.1 billion ranks do not fit the UInt32 columns of $t; not loaded"
+        return 1
+    fi
     s="common_crawl_ranks_stage_${level}_$(printf '%s' "$r" | md5sum | cut -c1-12)"
     # Every request through cci_get, so a 503 is waited out and a 403 stops everything - the
     # first writer run (2026-12-01) took a 503 on the header read for an empty header and died.
