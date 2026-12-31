@@ -32,6 +32,7 @@ caida	network
 celestrak	astronomy,osint
 cell_towers	geo,osint
 census2012	security
+certificate_transparency	security,network,web
 chembl	science,biology
 chronicling_america	text,news
 cia_readingroom	government,text,osint
