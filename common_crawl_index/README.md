@@ -94,8 +94,11 @@ in 2013 a few hundred rows per file differ from what ClickHouse's `path()` and `
 
 Types: `fetch_time` is `DateTime` because every value in the source is a whole second (the old
 files store INT96 nanoseconds, the new ones milliseconds; the loader refuses a fraction).
-`fetch_status` is `UInt16` (Int16 in the source; the loader refuses anything outside 0-999).
-0 is the source's own value for a response without a valid status code. Values under 100 are
+A few source dates are wrong, mostly in `robotstxt` (years off, stored as recorded); one that
+does not fit `DateTime` at all - the year 4619 or 0019, in one or two rows of some CC-MAIN-2019-43
+files - is stored as `1970-01-01 00:00:00`, not recorded.
+`fetch_status` is `UInt16` (Int16 in the source; a negative one, a single -1 seen in
+CC-MAIN-2021-17, is stored as 0). 0 is the source's own value for a response without a valid status code. Values under 100 are
 real too: servers that answered with a malformed status line, recorded as sent - a 26 from
 `m.luanchuan.cc/error.aspx?code=26` (CC-MAIN-2026-39) and a 3 from `sensfigure.com/robots.txt`
 (CC-MAIN-2026-43), one row in over a million each. Filter on `fetch_status BETWEEN 100 AND 599`
@@ -107,8 +110,9 @@ for well-formed HTTP.
 
 Common Crawl builds a [host- and a domain-level hyperlink graph](https://commoncrawl.org/web-graphs)
 from three consecutive crawls, about every month since 2024 and every quarter before, and
-publishes each node's harmonic centrality and PageRank with its rank by each. All 56 releases since
-February 2017 are loaded (55 at domain level: the first release was host-only). Hosts and domains
+publishes each node's harmonic centrality and PageRank with its rank by each. The releases go back
+to February 2017 (the first was host-only). One file is not loaded: the host ranks of
+cc-main-2017-aug-sep-oct, whose 5.1 billion ranks do not fit the `UInt32` rank columns. Hosts and domains
 are published with their labels reversed (`com.example.www`), which is what the tables sort on;
 `host` and `domain` are the same names the right way round. `common_crawl_ranks_files.last_month`
 dates each release from its name - the way to find the newest.
