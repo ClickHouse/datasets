@@ -40,18 +40,27 @@ billion entries of more than a hundred logs, from April 2024 on, and about 20 mi
 - **`cert_san` holds DNS names only.** Where it is empty (1.3% of the entries of one hour of November 2026) the
   certificate is for an IP address, which can be read out of `leaf_input`: see `queries/09`.
 
-## Verifying the entries
+## The bytes, and verifying them
 
-`leaf_input` is the `MerkleTreeLeaf` of RFC 6962, unchanged, so the leaf hash that a log signs is
-`SHA256('\0' || leaf_input)`. With all entries of a log from 0 to `tree_size` the root hash in
-`certificate_transparency_logs` can be computed again. `extra_data` is the certificate chain; for the
-static logs, which refer to issuers by hash, the crawler has put the certificates in.
+`leaf_input` is what the log serves, and there are two forms of it:
+
+| Kind of log | `leaf_input` | `extra_data` |
+|---|---|---|
+| `rfc6962` | the `MerkleTreeLeaf` of RFC 6962 | the chain, with the precertificate |
+| `static`, `static-sth` | the entry of a data tile of [static-ct-api](https://c2sp.org/static-ct-api): the leaf without its first two bytes, then the precertificate and the SHA-256 of each issuer | empty |
+
+The issuers a static log refers to are in `certificate_transparency_issuers`. The parsed columns, `chain_*` included,
+are filled for both.
+
+`queries/10` computes the hash that the log's Merkle tree has for an entry. On 2026-12-31 the root hashes of the ten
+complete static logs of under 3,000 entries, computed from these leaf hashes, were the ones the logs had
+signed, and a DigiCert log asked for the proof of such a hash answered with the right index.
 
 ## How it is loaded
 
 The crawler's table is 56 TiB ordered by log and index. Here the entries are ordered by the hour, the
 issuer and the serial number, which puts the copies of one certificate from different logs side by
-side: 185 bytes per entry instead of 779, for the same content.
+side: an hour of November 2026 takes 137 bytes per entry, where the crawler's table averages about 800.
 
 - `history/` copies what had been fetched before the first run, newest hours first, and is what `populate/` starts.
   It has its own lock, and the hourly `update/` runs beside it: the two are divided by `timestamp_fetched`.

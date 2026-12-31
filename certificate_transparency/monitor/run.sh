@@ -13,8 +13,8 @@ assert_query "the update windows follow each other without a gap" "
     FROM (SELECT from, lagInFrame(to, 1, toDateTime(0, 'UTC')) OVER (ORDER BY from ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS prev
           FROM $L FINAL WHERE kind = 'update')"
 # 14 to 21 million entries an hour in the autumn of 2026.
-assert_query "over 100 million entries fetched in the newest 24 hours of windows" \
-    "SELECT sum(entries) > 100000000 FROM $L FINAL WHERE kind = 'update' AND from > (SELECT max(to) FROM $L WHERE kind = 'update') - INTERVAL 1 DAY"
+assert_query "over 4 million entries an hour in the newest 24 hours of windows" \
+    "SELECT sum(entries) / sum(to - from) * 3600 > 4000000 FROM $L FINAL WHERE kind = 'update' AND from > (SELECT max(to) FROM $L WHERE kind = 'update') - INTERVAL 1 DAY"
 assert_query "the table holds at least the entries of the ledger" \
     "SELECT (SELECT count() FROM $T) >= (SELECT sum(entries) FROM $L FINAL) * 0.999"
 assert_query "at least 60 logs, with tree heads read in the last three hours" \
@@ -29,12 +29,12 @@ assert_query "no log has a hole of over 1% in its entries of a week ago" "
         SELECT provider, uniq(log_id) AS have, quantileExact(0.999)(log_id) - quantileExact(0.001)(log_id) AS span
         FROM $T WHERE timestamp >= toStartOfHour(now() - INTERVAL 7 DAY) AND timestamp < toStartOfHour(now() - INTERVAL 7 DAY) + INTERVAL 1 HOUR
         GROUP BY provider HAVING count() > 100000)"
-assert_query "the certificates of clickhouse.com are found by name" "
-    SELECT count() > 100 FROM \`$DB\`.certificate_transparency_domains
-    WHERE domain_reversed = 'com.clickhouse' OR startsWith(domain_reversed, 'com.clickhouse.')"
-
 if [ -n "$(state_get populated)" ]; then
-    assert_min_rows certificate_transparency 74000000000
+    # The source had 75.7 billion rows on 2026-12-31, entries read twice included.
+    assert_min_rows certificate_transparency 65000000000
     assert_query "the history begins in April 2024" "SELECT min(from) < '2024-05-01' FROM $L WHERE kind = 'history'"
+    assert_query "the certificates of clickhouse.com are found by name" "
+        SELECT count() > 100 FROM \`$DB\`.certificate_transparency_domains
+        WHERE domain_reversed = 'com.clickhouse' OR startsWith(domain_reversed, 'com.clickhouse.')"
 fi
 monitor_finish
