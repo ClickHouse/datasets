@@ -34,12 +34,21 @@ StartLimitIntervalSec=0
 User=$USER
 WorkingDirectory=$SRC
 EnvironmentFile=$OUT/env
-# MPS lets the speech and OCR processes run on the GPU together; without it they take turns.
-ExecStartPre=-/usr/bin/nvidia-cuda-mps-control -d
+# MPS lets the speech and OCR processes run on the GPU together; without it they take turns. Its server
+# hangs when a client is killed, and every later process then waits for it for ever, so it lives and
+# dies with this service: a leftover is killed first, and the new one is in this unit's control group.
+ExecStartPre=-/usr/bin/pkill -9 -f nvidia-cuda-mps
+ExecStartPre=/bin/sleep 2
+ExecStartPre=/usr/bin/nvidia-cuda-mps-control -d
 ExecStartPre=-/usr/bin/find $FAST/media -type f -delete
 ExecStart=$FAST/venv/bin/python $SRC/worker.py $SRC/jobs.jsonl $OUT
 Restart=on-failure
-RestartSec=900
+RestartSec=300
+TimeoutStopSec=20
+# All done: stop the machine in an hour, so that it does not go on costing money. The results are on the
+# root disk, which a stop keeps. "sudo shutdown -c" calls it off. Not OnSuccess=, which a plain
+# "systemctl stop" triggers as well.
+ExecStopPost=+/bin/sh -c 'if [ "\$\$EXIT_CODE" = exited ] && [ "\$\$EXIT_STATUS" = 0 ]; then shutdown -h +60; fi'
 [Install]
 WantedBy=multi-user.target
 U

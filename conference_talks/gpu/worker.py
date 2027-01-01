@@ -8,6 +8,7 @@ UA = 'talk-transcripts/1.0'
 SLIDE_PROCS = int(os.environ.get('SLIDE_PROCS', 2))
 SPEECH_PROCS = int(os.environ.get('SPEECH_PROCS', 2))
 DOWNLOADS = int(os.environ.get('DOWNLOADS', 4))
+STALL = int(os.environ.get('STALL', 2700))        # seconds
 AHEAD = int(os.environ.get('AHEAD', 30))          # talks on disk at once
 
 
@@ -65,6 +66,16 @@ def main():
     print(f'{len(jobs)} jobs, {len(todo)} to do', flush=True)
     room, lock, st = threading.Semaphore(AHEAD), threading.Lock(), dict(ok=0, bad=0, row=0, hours=0.0, t=time.time())
     ctx = mp.get_context('spawn')
+    def watchdog():                                # a hung GPU or a dead pool: let systemd start over
+        seen, since = -1, time.time()
+        while True:
+            time.sleep(30)
+            if st['ok'] != seen:
+                seen, since = st['ok'], time.time()
+            elif time.time() - since > STALL:
+                print(f'no talk finished in {STALL} s, exiting', flush=True)
+                os._exit(4)
+    threading.Thread(target=watchdog, daemon=True).start()
     with cf.ProcessPoolExecutor(SLIDE_PROCS, ctx) as cpu, cf.ProcessPoolExecutor(SPEECH_PROCS, ctx, speech_init) as gpu, \
             cf.ProcessPoolExecutor(3, ctx) as dec, \
             cf.ThreadPoolExecutor(DOWNLOADS) as net, cf.ThreadPoolExecutor(AHEAD) as wait:
@@ -126,6 +137,8 @@ def main():
             net.submit(get, j)
         net.shutdown(wait=True); wait.shutdown(wait=True)
     print('FINISHED', st['ok'], 'ok', st['bad'], 'failed', flush=True)
+    if st['bad'] and st['ok']:                     # another pass over the failures, for as long as one gains something
+        sys.exit(5)
 
 
 if __name__ == '__main__':
