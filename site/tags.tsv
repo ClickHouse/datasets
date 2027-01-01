@@ -49,6 +49,7 @@ common_crawl_index	web,network,osint
 commons	images,web
 companies	finance,osint
 companies_house	government,finance,osint
+conference_talks	text,software,media
 courtlistener	government,text
 covid19	government
 cpan	software,code
