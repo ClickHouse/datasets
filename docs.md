@@ -155,6 +155,7 @@ holds 5.77 billion of its 8.88 billion rows in a single part. Search it with `IL
 | [commons](commons/) | `commons_captions`: `caption`<br>`commons_pages`: `title`<br>`commons_usage`: `title` |
 | [commontraces](commontraces/) | `commontraces_messages`: `content`, `reasoning` |
 | [companies](companies/) | `companies`: `name` |
+| [conference_talks](conference_talks/) | `conference_talks_slides`: `text`<br>`conference_talks_speech`: `text`<br>`conference_talks_subtitles`: `text` |
 | [courtlistener](courtlistener/) | `courtlistener_clusters`: `headmatter`, `summary`<br>`courtlistener_dockets`: `case_name`<br>`courtlistener_opinions`: `text` |
 | [cpp](cpp/) | `cpp`: `content` |
 | [crossref](crossref/) | `crossref_references`: `article_title`<br>`crossref_works`: `abstract`, `title` |
