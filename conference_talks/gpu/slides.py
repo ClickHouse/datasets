@@ -1,7 +1,7 @@
 """On-screen text of one video: keyframes, a change filter, OCR, and grouping into slides.
 
 Only keyframes are decoded (one every 5 to 10 seconds in these archives), by dropping the other
-packets before the decoder: -skip_frame nokey is ignored for VP9. OCR runs on a keyframe only when
+packets before the decoder: -skip_frame nokey is ignored for VP9. AVI has no timestamps, hence genpts. OCR runs on a keyframe only when
 the picture changed somewhere other than in regions that move all the time, such as the speaker."""
 import difflib, os, re, subprocess, sys, tempfile, time
 import cv2
@@ -31,7 +31,7 @@ def engine():
 def keyframes(path):
     """Yields (seconds, BGR image fitted into 1920x1080)."""
     with tempfile.TemporaryFile() as err:
-        a = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-map', '0:v:0', '-c', 'copy', '-copyts',
+        a = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-fflags', '+genpts', '-i', path, '-map', '0:v:0', '-c', 'copy', '-copyts',
                               '-bsf:v', "noise=drop='not(key)'", '-f', 'nut', '-'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         b = subprocess.Popen(['ffmpeg', '-hide_banner', '-nostdin', '-threads', '1', '-copyts', '-f', 'nut', '-i', '-', '-vf',
                               f'scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,showinfo',

@@ -110,6 +110,7 @@ def ccc(events, d):
             for x in r if x['mime_type'] in ('application/x-subrip', 'text/vtt')])
         if video or only:
             job['video'] = (only or video)[0]['recording_url']
+        job['other_videos'] = [x['recording_url'] for x in (only + video)[1:4]]
         if only and (audio or video) or not video:
             job['audio'] = (audio or video)[0]['recording_url']
         yield job, dict(talk_id='ccc/' + g, source='ccc', conference=e['conference_title'], title=e['title'] or '',
@@ -159,7 +160,7 @@ def fosdem(files, d):
             title=name.split('/')[-1], subtitle='', track='', date='', url=FOSDEM + v[0], speakers=[], description='')
         i = ('fosdem-' + name.replace('/', '~')).encode()
         i = (i if len(i) < 200 else i[:180]).decode('utf8', 'ignore')
-        job = dict(id=i, language='eng', video=FOSDEM + v[0], subtitles=[
+        job = dict(id=i, language='eng', video=FOSDEM + v[0], other_videos=[FOSDEM + p for p in v[1:4]], subtitles=[
             dict(url=FOSDEM + k + '.vtt', language='eng', format='text/vtt', state='')] if k + '.vtt' in files else [])
         conf = f'FOSDEM {year}' if year.isdigit() else k.split('/')[0]
         yield job, m | dict(talk_id='fosdem/' + name, source='fosdem', conference=conf, tags=[], views=0, stated_language='eng',

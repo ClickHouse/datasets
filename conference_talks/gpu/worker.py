@@ -17,7 +17,7 @@ def quoted(url):
 
 
 def fetch(url, dest):
-    subprocess.run(['curl', '-sSfL', '-A', UA, '--retry', '4', '--retry-delay', '5', '--connect-timeout', '20',
+    subprocess.run(['curl', '-sSfL', '-A', UA, '--retry', '4', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '20',
                     '--speed-limit', '20000', '--speed-time', '60', '-o', dest, '--', quoted(url)], check=True, capture_output=True, text=True)
 
 
@@ -90,7 +90,15 @@ def main():
                     except Exception as e:
                         subs.append(s | dict(error=repr(e)))
                 if j.get('video'):
-                    fetch(j['video'], base + '.v')
+                    for u in [j['video'], *j.get('other_videos', [])]:   # some listed files are gone
+                        try:
+                            fetch(u, base + '.v')
+                            break
+                        except subprocess.CalledProcessError as e:
+                            first = e if u == j['video'] else first
+                    else:
+                        raise first
+                    j['video'] = u
                 if j.get('audio') and j['audio'] != j.get('video'):
                     fetch(j['audio'], base + '.a')
                 wait.submit(finish, j, base, subs)

@@ -76,6 +76,7 @@ def main():
         said = [] if withheld else [s for s in speech.get('sentences', [])]
         seen = [] if withheld else screen.get('slides', [])
         v = r['media']['video'] or {}
+        t['video_url'] = r['job'].get('video') or t['video_url']
         t |= {k: ' '.join(t[k].split()) for k in ('title', 'subtitle', 'conference', 'track')}
         put('talks', t | dict(duration=round(r['media']['duration']), width=v.get('width', 0), height=v.get('height', 0),
                               language=speech.get('language', '') if speech.get('sentences') else '',
