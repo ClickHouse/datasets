@@ -3,7 +3,7 @@
 Each talk is downloaded, read for speech (GPU) and on-screen text (CPU) at the same time, and written
 as <work dir>/out/<id>.json.gz in one rename, so the output files are the ledger: kill it and rerun it
 at any point. Failures go to err/<id>.json and are retried by the next run."""
-import concurrent.futures as cf, gzip, json, multiprocessing as mp, os, subprocess, sys, threading, time, urllib.request
+import concurrent.futures as cf, gzip, json, multiprocessing as mp, os, subprocess, sys, threading, time, urllib.parse, urllib.request
 UA = 'talk-transcripts/1.0'
 SLIDE_PROCS = int(os.environ.get('SLIDE_PROCS', 2))
 SPEECH_PROCS = int(os.environ.get('SPEECH_PROCS', 2))
@@ -11,9 +11,13 @@ DOWNLOADS = int(os.environ.get('DOWNLOADS', 4))
 AHEAD = int(os.environ.get('AHEAD', 30))          # talks on disk at once
 
 
+def quoted(url):
+    return urllib.parse.quote(url, safe="%/:?&=+,;@~!$'()*#")     # old files have spaces and umlauts in their names
+
+
 def fetch(url, dest):
     subprocess.run(['curl', '-sSfL', '-A', UA, '--retry', '4', '--retry-delay', '5', '--connect-timeout', '20',
-                    '--speed-limit', '20000', '--speed-time', '60', '-o', dest, '--', url], check=True, capture_output=True, text=True)
+                    '--speed-limit', '20000', '--speed-time', '60', '-o', dest, '--', quoted(url)], check=True, capture_output=True, text=True)
 
 
 def probe(path):
@@ -70,7 +74,7 @@ def main():
                 subs = []
                 for s in j.get('subtitles', []):
                     try:
-                        q = urllib.request.Request(s['url'], headers={'User-Agent': UA})
+                        q = urllib.request.Request(quoted(s['url']), headers={'User-Agent': UA})
                         subs.append(s | dict(body=urllib.request.urlopen(q, timeout=60).read().decode('utf8', 'replace')))
                     except Exception as e:
                         subs.append(s | dict(error=repr(e)))

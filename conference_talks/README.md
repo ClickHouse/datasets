@@ -63,8 +63,9 @@ Speech: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with large-v
 voice activity detection. Its segments of up to 30 seconds are cut at the ends of sentences and at pauses.
 
 Slides: only keyframes are decoded. One is read when the picture changed outside of the regions that move
-all the time, such as the speaker, or after a minute. On two test talks this found 389 of the 390 words of four
-letters or more that reading every keyframe found at least twice. The OCR is PP-OCRv6 small in
+all the time, such as the speaker, or after a minute. On seven
+minutes each of four test talks this found 558 of the 568 words of four letters or more that reading every
+keyframe found at least twice, and most of the other ten were misread forms of words it had. The OCR is PP-OCRv6 small in
 [RapidOCR](https://github.com/RapidAI/RapidOCR). Consecutive readings that are 90% alike are one slide.
 
 ## License and attribution

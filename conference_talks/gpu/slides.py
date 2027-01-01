@@ -76,7 +76,7 @@ def ocr(img):
             [[int(b[:, 0].min()), int(b[:, 1].min()), int(b[:, 0].max()), int(b[:, 1].max())] for _, _, b in keep])
 
 
-def slides(path, need=8, gap=60):
+def slides(path, need=4, gap=60):
     """List of {start, end, lines, confidence, boxes}; end is the last keyframe that still showed it."""
     out, prev, ref, busy, last, stats = [], None, None, np.zeros(480), -1e9, [0, 0]
     for t, img in keyframes(path):
