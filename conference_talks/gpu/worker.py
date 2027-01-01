@@ -62,7 +62,12 @@ def main():
     for d in ('out', 'err', 'media'):
         os.makedirs(f'{root}/{d}', exist_ok=True)
     done = {f[:-8] for f in os.listdir(f'{root}/out') if f.endswith('.json.gz')}
-    todo = [j for j in jobs if j['id'] not in done]
+    # Talks that were in work when a worker process died: last, and after five times not at all, so that one
+    # that crashes ffmpeg or the GPU cannot stop the others.
+    crash_file = f'{root}/crashes.json'
+    crashes = json.load(open(crash_file)) if os.path.exists(crash_file) else {}
+    todo = sorted((j for j in jobs if j['id'] not in done and crashes.get(j['id'], 0) < 5), key=lambda j: crashes.get(j['id'], 0))
+    active = set()
     print(f'{len(jobs)} jobs, {len(todo)} to do', flush=True)
     room, lock, st = threading.Semaphore(AHEAD), threading.Lock(), dict(ok=0, bad=0, row=0, hours=0.0, t=time.time())
     ctx = mp.get_context('spawn')
@@ -106,6 +111,7 @@ def main():
                 end(j, base, e)
         def finish(j, base, subs):
             try:
+                active.add(j['id'])
                 v = base + '.v' if os.path.exists(base + '.v') else None
                 a = base + '.a' if os.path.exists(base + '.a') else v
                 info = probe(v or a)
@@ -122,6 +128,14 @@ def main():
             except Exception as e:
                 end(j, base, e)
         def end(j, base, e, dur=0):
+            if isinstance(e, cf.BrokenExecutor):     # every later job would fail as well: start over
+                with lock:
+                    for i in active:
+                        crashes[i] = crashes.get(i, 0) + 1
+                    json.dump(crashes, open(crash_file, 'w'))
+                    print('a worker process died, restarting; in work:', *sorted(active), flush=True)
+                    os._exit(6)
+            active.discard(j['id'])
             for x in ('.v', '.a', '.pcm'):
                 if os.path.exists(base + x):
                     os.unlink(base + x)

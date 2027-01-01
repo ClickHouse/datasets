@@ -52,6 +52,8 @@ ExecStopPost=+/bin/sh -c 'if [ "\$\$EXIT_CODE" = exited ] && [ "\$\$EXIT_STATUS"
 [Install]
 WantedBy=multi-user.target
 U
+# Without this, logind deletes the semaphores of the workers when the last SSH session of the user ends (RemoveIPC).
+sudo loginctl enable-linger "$USER"
 sudo systemctl daemon-reload
 sudo systemctl enable --now talks.service
 systemctl --no-pager status talks.service | head -5
