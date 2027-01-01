@@ -39,6 +39,7 @@ cia_readingroom	government,text,osint
 cisco_umbrella	network
 clickgems	software,web
 clickhouse_binary	software,code
+clickhouse_ci	software,code
 clickhouse_git	software,code
 clickhouse_github	software,text
 clickpy	software,web
