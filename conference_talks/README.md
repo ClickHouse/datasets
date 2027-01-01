@@ -55,7 +55,7 @@ They join on `talk_id`. `text` has a full-text index in all three text tables: u
    the best picture for media.ccc.de, and a video of the slides alone where there is one.
 2. [`gpu/`](gpu/) runs on a machine with an NVIDIA GPU. [`setup.sh`](gpu/setup.sh) installs it as the service
    `talks`, and `worker.py` downloads each video, transcribes it, deletes it and writes one JSON file. An L4
-   does about 80 hours of talks in an hour. It can be stopped at any time and goes on where it was.
+   does about 60 hours of talks in an hour. It can be stopped at any time and goes on where it was.
 3. [`populate/run.sh`](populate/run.sh) collects these files (`TALKS_GPU=ubuntu@<address>`), rebuilds the tables
    from all of them, and keeps a copy in the bucket under `raw/conference_talks/out/`.
 

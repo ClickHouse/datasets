@@ -5,7 +5,7 @@ as <work dir>/out/<id>.json.gz in one rename, so the output files are the ledger
 at any point. Failures go to err/<id>.json and are retried by the next run."""
 import concurrent.futures as cf, gzip, json, multiprocessing as mp, os, subprocess, sys, threading, time, urllib.parse, urllib.request
 UA = 'talk-transcripts/1.0'
-SLIDE_PROCS = int(os.environ.get('SLIDE_PROCS', 2))
+SLIDE_PROCS = int(os.environ.get('SLIDE_PROCS', 3))
 SPEECH_PROCS = int(os.environ.get('SPEECH_PROCS', 2))
 DOWNLOADS = int(os.environ.get('DOWNLOADS', 4))
 STALL = int(os.environ.get('STALL', 2700))        # seconds
