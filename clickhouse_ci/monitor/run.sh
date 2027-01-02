@@ -21,6 +21,7 @@ assert_query "master was tested in the last two days" "
 if [ -n "$(state_get populated)" ]; then
     assert_min_rows clickhouse_ci_checks 40700000000
     assert_query "every month since November 2021" "
-        SELECT uniqExact(toYYYYMM(check_start_time)) >= 62 FROM $T WHERE check_start_time >= '2021-11-01'"
+        SELECT uniqExact(partition_id) = dateDiff('month', toDate('2021-11-01'), today()) + 1 FROM system.parts
+        WHERE database = '$DB' AND table = 'clickhouse_ci_checks' AND active AND partition_id >= '202111'"
 fi
 monitor_finish
