@@ -61,9 +61,10 @@ Counts as of 2026-11-28, measured on the source files. About 226 million rows in
 | `sec_edgar_units` | one per table per zip | the data-set load ledger: lines in each file and rows loaded |
 
 Every table joins on `accession_number`, and every CIK column — `cik`, `issuer_cik`,
-`owner_cik` — joins `sec_edgar_companies.cik`. The data-set tables keep the SEC's column names,
-lower-cased and with underscores where the SEC ran words together, and every one has a `unit`
-column naming the zip its rows came from.
+`owner_cik` — joins `sec_edgar_companies.cik`. CIK 0 is the SEC's own placeholder filers
+(9999999990, short-sale reports, and 9999999996), whose ids do not fit the column. The
+data-set tables keep the SEC's column names, lower-cased and with underscores where the SEC ran
+words together, and every one has a `unit` column naming the zip its rows came from.
 
 ## The filing index and the filing details
 

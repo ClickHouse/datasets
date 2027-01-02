@@ -321,6 +321,14 @@ sec_index_run() {
             fi
         fi
         sec_curl "$url" "$f.part" || die "${y}Q$q: download failed (HTTP $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'))"
+        if [ -n "$md5" ] && [ "$(md5sum < "$f.part" | cut -d' ' -f1)" != "$md5" ]; then
+            # The SEC was replacing the file between the HEAD and the GET (2007Q2 on 12-17, 1997Q4
+            # on 01-02). Ask for both again, once.
+            sleep 60
+            fp="$(sec_head_retry "$url")" || die "${y}Q$q: no answer for $url"
+            md5="$(sec_md5_of "$fp")"
+            sec_curl "$url" "$f.part" || die "${y}Q$q: download failed"
+        fi
         [ -z "$md5" ] || [ "$(md5sum < "$f.part" | cut -d' ' -f1)" = "$md5" ] || die "${y}Q$q: the body does not match its ETag"
         gzip -t "$f.part" 2>/dev/null || die "${y}Q$q: the download is not a complete gzip file"
         mv "$f.part" "$f"
@@ -513,7 +521,7 @@ $(if [ "$1" = recent ]; then cat <<IN
 IN
 else cat <<IN
     SELECT
-        toUInt32(extract(_file, '^CIK([0-9]{10})-submissions-')) AS cik,
+        toUInt32OrZero(extract(_file, '^CIK([0-9]{10})-submissions-')) AS cik,
         JSONExtract(json, '$SEC_JSON_FILINGS') AS f,
         length(f.accessionNumber) AS n
     FROM file('$1 :: CIK??????????-submissions-*.json', JSONAsString)
@@ -1164,6 +1172,16 @@ sec_start_run() { rm -f "$STATE_DIR/sec-blocked"; }
 # is that sum. Not exactly, though: on 2026-11-28 the arrays held 27,464,693 filings and the
 # declared counts summed to 27,464,691 - an overflow file's filingCount is a little stale here
 # and there. A whole overflow file missing would be hundreds or thousands; the bound is 0.01%.
+#
+# Held filer by filer and in one direction. In December 2026 some forty filers, a block of ids
+# around 2075600 among them, had overflow files of up to 38,525 filings that their CIK file did
+# not count, 209 thousand in all. They are in the zip, so they are loaded; comparing the two
+# sums refused the whole table from 12-12 on. What a broken read does is lose filings or take
+# them twice, and those are the two things checked.
+#
+# CIK 0 is the SEC's own placeholder filers, 9999999990 ("SHO Aggregrated Reports") and 9999999996
+# ("FORM ID ENTITY"): their ids do not fit UInt32, and toUInt32OrZero makes both 0. So the
+# register has two rows with cik 0, and is summed by cik before it is compared.
 sec_companies_run() {
     local force="${1:-0}" url="$SEC_WWW/Archives/edgar/daily-index/bulkdata/submissions.zip"
     local zip="$WORK_DIR/submissions.zip" etag staging qid staged rows docs now
@@ -1214,8 +1232,16 @@ sec_companies_run() {
     [ "$rows" = "$staged" ] || die "filing details: $staged inserted, $rows staged"
     local declared
     declared="$(ch_query "SELECT sum(filings) FROM \`$DB\`.sec_edgar_companies")"
-    [ "$(( (rows > declared ? rows - declared : declared - rows) * 10000 ))" -le "$declared" ] \
-        || die "filing details: $rows staged, the filers' own files declare $declared"
+    local short twice
+    read -r short twice < <(ch_query "
+        SELECT sum(if(c.filings > d.n, c.filings - d.n, 0)), sum(d.n - d.u)
+        FROM (SELECT cik, sum(filings) AS filings FROM \`$DB\`.sec_edgar_companies GROUP BY cik) AS c
+        LEFT JOIN (SELECT cik, count() AS n, uniqExact(accession_number) AS u
+                   FROM \`$DB\`.\`$staging\` GROUP BY cik) AS d ON c.cik = d.cik")
+    [[ "$short" =~ ^[0-9]+$ && "$twice" =~ ^[0-9]+$ ]] || die "filing details: could not compare them with the register"
+    [ "$((short * 10000))" -le "$declared" ] \
+        || die "filing details: $short of the $declared filings the filers' own files declare are missing"
+    [ "$((twice * 10000))" -le "$declared" ] || die "filing details: $twice filings are staged twice"
     [ "$rows" = "$declared" ] || log "filing details: $rows staged, the filers' own files declare $declared (within bounds)"
     # 27,464,699 on 2026-11-28; it only grows.
     [ "$rows" -ge "${SEC_DETAILS_MIN_ROWS:-27000000}" ] || die "only $rows filing details staged; refusing to replace the table"
