@@ -1,6 +1,8 @@
 # Loads the historic (2006 .. last year) and the current-year datasets from NYC Open Data (Socrata).
-HISTORIC="https://data.cityofnewyork.us/api/views/qgea-i56i/rows.csv?accessType=DOWNLOAD"
-CURRENT="https://data.cityofnewyork.us/api/views/5uac-w243/rows.csv?accessType=DOWNLOAD"
+# export.csv, not the old /api/views/<id>/rows.csv: Socrata retired that on 2026-12-22 and it answers
+# 410 "feature_deprecated". The header and the values are the same.
+HISTORIC="https://data.cityofnewyork.us/api/v3/views/qgea-i56i/export.csv"
+CURRENT="https://data.cityofnewyork.us/api/v3/views/5uac-w243/export.csv"
 
 nypd_load() {
     cd "$WORK_DIR"

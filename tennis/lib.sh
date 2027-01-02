@@ -116,7 +116,14 @@ tml_load_matches() {
         local tour="${spec%%:*}" rest="${spec#*:}"
         local pattern="${rest%:*}" live="${rest##*:}"
         urls="$(tml_urls "$pattern")"
-        [ -n "$urls" ] || { warn "no files match $pattern"; continue; }
+        if [ -z "$urls" ]; then
+            # A finished season does not stop existing because its file did. The amateur era
+            # (1877 on) left the listing in December 2026; what the table holds is carried over.
+            [ "$live" = 0 ] || { log "no files match $pattern"; continue; }
+            warn "no files match $pattern; keeping the matches already loaded"
+            ch_query "INSERT INTO \`$DB\`.\`$s\` SELECT * FROM \`$DB\`.\`$t\` WHERE tour = '$tour' AND live = 0"
+            continue
+        fi
         # Thirteen rows of the amateur file carry an extra empty field for each player, which shifts
         # everything after the name. They are skipped rather than read crooked.
         ch_query "INSERT INTO \`$DB\`.\`$s\` $(tml_match_select "$tour" "$urls" "$live")" \

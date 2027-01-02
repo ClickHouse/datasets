@@ -1,7 +1,9 @@
 # San Francisco police incident reports, from the city's open data portal (Socrata).
 # The dataset was replaced in 2018 with a new schema, and both halves are still published.
-SFPD_CURRENT="https://data.sfgov.org/api/views/wg3w-h783/rows.csv?accessType=DOWNLOAD"    # 2018-05 onwards
-SFPD_HISTORICAL="https://data.sfgov.org/api/views/tmnf-yvry/rows.csv?accessType=DOWNLOAD" # 2003 to 2018-05
+# export.csv, not the old /api/views/<id>/rows.csv: Socrata retired that on 2026-12-22 and it answers
+# 410 "feature_deprecated". The header and the values are the same.
+SFPD_CURRENT="https://data.sfgov.org/api/v3/views/wg3w-h783/export.csv"    # 2018-05 onwards
+SFPD_HISTORICAL="https://data.sfgov.org/api/v3/views/tmnf-yvry/export.csv" # 2003 to 2018-05
 
 # Socrata's CSV export is not typed, so ClickHouse infers - and infers differently as the data changes:
 # an id column of digits becomes Float64, a date column becomes Date, and then the casts below fail.

@@ -36,6 +36,9 @@ _spec.loader.exec_module(package_lines)
 
 UA = os.environ.get("CPAN_UA", "ClickHouse public datasets (datasets@clickhouse.com)")
 MIRROR = os.environ.get("CPAN_MIRROR", "https://cpan.metacpan.org")
+# Asked when the first refuses a file. cpan.metacpan.org answered 403, then 503, for
+# Text-Tabs+Wrap-2024.001.tar.gz and nothing else, and that one file failed the whole update.
+FALLBACK = os.environ.get("CPAN_FALLBACK_MIRROR", "https://www.cpan.org")
 MAX_BYTES = int(os.environ.get("CPAN_MAX_FILE_BYTES", str(1 << 20)))
 package_lines.FLUSH_BYTES = int(os.environ.get("CPAN_FLUSH_BYTES", str(8 << 20)))
 
@@ -53,6 +56,8 @@ def open_url(url, attempts=4):
         except Exception as e:                   # noqa: BLE001
             last = e
         time.sleep(2 ** i)
+    if url.startswith(MIRROR + "/") and FALLBACK and FALLBACK != MIRROR:
+        return open_url(FALLBACK + url[len(MIRROR):], attempts)
     raise RuntimeError("%s: %s" % (url, last))
 
 

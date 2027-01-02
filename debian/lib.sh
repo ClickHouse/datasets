@@ -97,14 +97,28 @@ for line in open(sys.argv[1], encoding='utf-8'):
     s_packages="$(create_staging debian_packages)"
 
     stage_have "$s_lines" "$s_files" "$have"
+    # By version, not by name alone as stage_have does it: 1,319 of sid's 42,882 source packages are
+    # in the index in two or more versions, and with one of them staged the others were never
+    # fetched. On 2027-01-01 a resumed load came out 1,104 archives short that way.
+    local half="SELECT package, version FROM (SELECT DISTINCT package, version FROM \`$DB\`.\`$s_lines\`) AS l
+                LEFT ANTI JOIN (SELECT DISTINCT package, version FROM \`$DB\`.\`$s_files\`) AS f USING (package, version)"
+    n="$(ch_query "SELECT count() FROM ($half)")" || die "$s_lines: could not look for half-staged versions"
+    if [ "$n" != 0 ]; then
+        warn "$s_lines: $n package version(s) staged without their file rows; clearing them"
+        ch_query "ALTER TABLE \`$DB\`.\`$s_lines\` MODIFY SETTING number_of_free_entries_in_pool_to_execute_mutation = 2" || true
+        ch_query "DELETE FROM \`$DB\`.\`$s_lines\` WHERE (package, version) IN ($half) SETTINGS mutations_sync = 2" \
+            || die "$s_lines: could not clear the half-staged versions"
+    fi
+    ch_query "SELECT DISTINCT package, version FROM \`$DB\`.\`$s_files\`" > "$have" || die "$s_files: could not list what is staged"
     if [ -s "$have" ]; then
-        log "resuming: $(grep -c . "$have") package(s) already staged"
+        log "resuming: $(grep -c . "$have") package version(s) already staged"
         python3 -c "
 import json, sys
-have = set(l.strip() for l in open(sys.argv[1], encoding='utf-8') if l.strip())
+have = set(l.rstrip('\n') for l in open(sys.argv[1], encoding='utf-8') if l.strip())
 out = open(sys.argv[3], 'w', encoding='utf-8')
 for line in open(sys.argv[2], encoding='utf-8'):
-    if json.loads(line)['package'] not in have:
+    d = json.loads(line)
+    if d['package'] + '\t' + d['version'] not in have:
         out.write(line)
 " "$have" "$man" "$todo"
     else
