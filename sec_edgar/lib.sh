@@ -1186,7 +1186,10 @@ sec_companies_run() {
     local force="${1:-0}" url="$SEC_WWW/Archives/edgar/daily-index/bulkdata/submissions.zip"
     local zip="$WORK_DIR/submissions.zip" etag staging qid staged rows docs now
     etag="$(sec_head_retry "$url")" || die "submissions.zip: no answer to HEAD (last HTTP status $(cat "$WORK_DIR/last-http-code" 2>/dev/null || echo '?'))"
-    if [ -s "$zip" ] && [ "$(cat "$zip.etag" 2>/dev/null)" = "$etag" ] && [ "$force" != 1 ] \
+    # zip.loaded is written once both tables are in. zip.etag only says what was downloaded: going
+    # by it, a run that swapped in the register and then refused the filing details was never
+    # finished, and the details stayed at 2026-12-04 for a month.
+    if [ "$(cat "$zip.loaded" 2>/dev/null)" = "$etag" ] && [ "$force" != 1 ] \
        && [ "$(ch_query "SELECT count() FROM \`$DB\`.sec_edgar_companies")" != 0 ]; then
         log "submissions.zip: unchanged"
         return 0
@@ -1247,4 +1250,5 @@ sec_companies_run() {
     [ "$rows" -ge "${SEC_DETAILS_MIN_ROWS:-27000000}" ] || die "only $rows filing details staged; refusing to replace the table"
     replace_from_staging sec_edgar_filing_details "$staging"
     log "filing details: $(printf "%'d" "$rows") filings"
+    echo "$etag" > "$zip.loaded"
 }
