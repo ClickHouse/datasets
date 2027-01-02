@@ -39,10 +39,44 @@ load_traces() {
     ch_insert_local "$s" "$(traces_select "$glob" "$src" "$comp")" --engine_file_skip_empty_files 1 --input_format_allow_errors_ratio 0.01 --input_format_allow_errors_num 100000 --max_threads "$(nproc)"
     local n; n="$(table_rows "$s")"
     [ "$n" -gt 0 ] || { warn "$label: no rows parsed"; ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 1; }
+    # Topping up a day the table holds part of (topup/run.sh): keep only the rows it lacks.
+    if [ -n "${ADSB_TOPUP_DAY:-}" ]; then
+        s="$(adsb_only_missing "$s" "$ADSB_TOPUP_DAY" "$n")" || return 1
+        n="$(table_rows "$s")"
+        [ "$n" -gt 0 ] || { log "$label: nothing was missing"; ch_query "DROP TABLE \`$DB\`.\`$s\`"; return 0; }
+    fi
     ch_query "INSERT INTO \`$DB\`.planes_sample10 SELECT * FROM \`$DB\`.\`$s\` WHERE rand() % 10 = 0"
     ch_query "INSERT INTO \`$DB\`.planes_sample100 SELECT * FROM \`$DB\`.\`$s\` WHERE rand() % 100 = 0"
     append_from_staging planes "$s"
     log "$label: $n rows loaded"
+}
+
+# adsb_only_missing <staging table> <YYYY-MM-DD> <its rows> -> a second staging table with the rows of
+# that day whose (icao, time) is not in adsb_topup_have, which topup/run.sh fills from `planes`.
+#
+# The check before it returns is the one that matters. If the rows already in the table did not come
+# from the archive now being read, nothing would match and the whole day would be stored twice, so
+# at least 98% of them have to be found in it.
+adsb_only_missing() {
+    local s="$1" d="$2" got="$3" have missing out
+    out="$(create_staging planes planes_topup_staging)"
+    ch_query "INSERT INTO \`$DB\`.\`$out\`
+              SELECT s.* FROM \`$DB\`.\`$s\` AS s
+              LEFT ANY JOIN (SELECT icao, time, 1 AS here FROM \`$DB\`.adsb_topup_have WHERE date = '$d') AS h
+              ON s.icao = h.icao AND s.time = h.time
+              WHERE s.date = '$d' AND h.here = 0
+              SETTINGS join_algorithm = 'full_sorting_merge', max_threads = 8,
+                       max_bytes_before_external_sort = 4000000000" || return 1
+    have="$(ch_query "SELECT count() FROM \`$DB\`.adsb_topup_have WHERE date = '$d'")"
+    missing="$(table_rows "$out")"
+    ch_query "DROP TABLE \`$DB\`.\`$s\`"
+    log "adsb.lol $d: the archive has $got rows, the table $have; $missing are missing" >&2
+    if [ "$(( (got - missing) * 100 ))" -lt "$(( have * 98 ))" ]; then
+        warn "adsb.lol $d: only $(( got - missing )) of the $have rows in the table are in the archive; not adding anything"
+        ch_query "DROP TABLE \`$DB\`.\`$out\`"
+        return 1
+    fi
+    echo "$out"
 }
 
 # drop_corrupt_traces <directory>

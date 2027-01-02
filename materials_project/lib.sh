@@ -2,7 +2,7 @@
 # https://materialsproject.org - from its public AWS Open Data bucket, s3://materialsproject-build
 # (us-east-1, anonymous), which holds the builds behind the MP API as Delta Lake tables:
 #
-#   current-build/collections/<collection>/   _delta_log/*.json + part-*.parquet
+#   collections/<collection>/   _delta_log/*.json + part-*.parquet
 #
 # Five collections are loaded, each into its own table, each replaced whole when its live files
 # change: summary (280 k materials), thermo (489 k: one per material per functional scheme),
@@ -29,7 +29,9 @@
 # each, skips the count check and writes no ledger row. MP_FORCE=1 reloads unchanged collections.
 
 MP_BUCKET_URL="${MP_BUCKET_URL:-https://materialsproject-build.s3.amazonaws.com}"
-MP_PREFIX="${MP_PREFIX:-current-build/collections}"
+# current-build/collections until December 2026, when it was emptied; collections/<name> is now one
+# Delta table over all releases and delta_files.py picks the newest.
+MP_PREFIX="${MP_PREFIX:-collections}"
 MP_ALL_COLLECTIONS="summary thermo elasticity insertion-electrodes robocrys"
 
 # SQL: the numeric value of an MP id, both forms. mp-aaaaaaft -> 149 (a=0 ... z=25), mp-149 -> 149.
@@ -52,7 +54,7 @@ mp_decomp() { echo "CAST(arrayMap(d -> (ifNull(d.material_id, ''), ifNull(d.form
 # Replaces <table> with the collection's live files when they have changed since the last load.
 mp_load() {
     local coll="$1" table="$2" select="$3" key="${4:-}"
-    local url="$MP_BUCKET_URL/$MP_PREFIX/$coll" listing fp src_rows bytes files_sql src last s n dup=0 tail=""
+    local url="$MP_BUCKET_URL/$MP_PREFIX/$coll" paths listing fp src_rows bytes files_sql src last s n dup=0 tail=""
     listing="$(python3 -I "$DATASET_DIR/delta_files.py" "$url")" || die "$coll: could not read the Delta log at $url"
     [ -n "$listing" ] || die "$coll: the Delta log names no live files"
     fp="$(cut -f1,2 <<<"$listing" | md5sum | cut -c1-32)"
@@ -60,11 +62,13 @@ mp_load() {
     bytes="$(awk -F'\t' '{s += $2} END {print s + 0}' <<<"$listing")"
     [ "$src_rows" -gt 0 ] || die "$coll: the log says the table is empty"
     files_sql="$(cut -f1 <<<"$listing" | sed "s/.*/'&'/" | paste -sd, -)"
+    # A key can hold a literal %2B (thermo_type=GGA_GGA%2BU), which in a URL is %252B.
+    paths="$(cut -f1 <<<"$listing" | sed 's/%/%25/g' | paste -sd, -)"
     # One file is the URL itself: a {a} with no comma is not a glob, it is sent as literal braces.
     if [ "$(wc -l <<<"$listing")" = 1 ]; then
-        src="s3('$url/$(cut -f1 <<<"$listing")', NOSIGN, 'Parquet')"
+        src="s3('$url/$paths', NOSIGN, 'Parquet')"
     else
-        src="s3('$url/{$(cut -f1 <<<"$listing" | paste -sd, -)}', NOSIGN, 'Parquet')"
+        src="s3('$url/{$paths}', NOSIGN, 'Parquet')"
     fi
 
     last="$(ch_query "SELECT fingerprint FROM \`$DB\`.materials_project_builds WHERE collection = '$coll' ORDER BY loaded_at DESC LIMIT 1")"
@@ -77,7 +81,7 @@ mp_load() {
     [ -z "$key" ] || tail="ORDER BY last_updated DESC LIMIT 1 BY $key"
     [ -z "${MP_LIMIT:-}" ] || tail="$tail LIMIT ${MP_LIMIT}"
     s="$(create_staging "$table")"
-    ch_insert_local "$s" "SELECT $select FROM $src $tail" || die "$coll: the load failed"
+    ch_insert_local "$s" "SELECT $select FROM $src AS s $tail" || die "$coll: the load failed"
     n="$(table_rows "$s")"
     if [ -n "${MP_LIMIT:-}" ]; then
         replace_from_staging "$table" "$s"
@@ -154,7 +158,8 @@ mp_select_thermo() {
     cat <<SQL
         $(mp_str material_id) AS material_id,
         $(mp_legacy_sql "ifNull(material_id, '')") AS legacy_material_id,
-        $(mp_str thermo_type) AS thermo_type,
+        -- A partition of the path now, not a column of the file, hence encoded: GGA_GGA%2BU.
+        decodeURLComponent(toString(ifNull(s.thermo_type, ''))) AS thermo_type,
         $(mp_str formula_pretty) AS formula_pretty,
         $(mp_str chemsys) AS chemsys,
         $(mp_strs elements) AS elements,
