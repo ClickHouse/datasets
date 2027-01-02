@@ -31,6 +31,9 @@ if [ "$(ch_query "SELECT count() FROM \`$DB\`.adsb_loads FINAL")" = 0 ] && [ "$(
 fi
 
 GIVE_UP="${ADSB_GIVE_UP_DAYS:-7}"
+# Only status 2 means "not there". Any other failure is ours, and calling that `absent` after a
+# week hides it for good: 29 days of adsb.lol that were published were written off that way.
+failed=0
 LOL_FROM="${ADSBLOL_FROM:-2024-04-21}"    # the first day adsb.lol appears in the imported data
 EXCH_FROM="${ADSBEXCHANGE_FROM:-2024-04-01}"
 
@@ -55,6 +58,9 @@ while [ "$d" \< "$today" ]; do
     rc=0; adsblol_load_day "$d" || rc=$?
     if [ "$rc" = 0 ]; then
         ledger_put 'adsb.lol' "$d" loaded "$(( $(table_rows planes) - before ))"
+    elif [ "$rc" != 2 ]; then
+        warn "adsb.lol $d: published, but the load failed; will retry"
+        failed=$((failed + 1))
     elif too_old "$d"; then
         ledger_put 'adsb.lol' "$d" absent 0 'not published upstream'
         warn "adsb.lol $d: giving up, recorded absent"
@@ -73,6 +79,9 @@ while [ "$m" \< "$this_month" ]; do
     rc=0; adsbexchange_load_month "$m" || rc=$?
     if [ "$rc" = 0 ]; then
         ledger_put 'adsbexchange' "$m" loaded "$(( $(table_rows planes) - before ))"
+    elif [ "$rc" != 2 ]; then
+        warn "adsbexchange $m: published, but the load failed; will retry"
+        failed=$((failed + 1))
     elif too_old "$m"; then
         ledger_put 'adsbexchange' "$m" absent 0 'not published upstream'
         warn "adsbexchange $m: giving up, recorded absent"
@@ -83,3 +92,4 @@ while [ "$m" \< "$this_month" ]; do
 done
 
 log "done: $(printf "%'d" "$(table_rows planes)") rows, $(ch_query "SELECT count() FROM \`$DB\`.adsb_loads FINAL WHERE status = 'absent'") unit(s) recorded absent"
+[ "$failed" = 0 ] || die "$failed unit(s) are published upstream but did not load"
