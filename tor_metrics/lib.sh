@@ -320,7 +320,8 @@ tor_expand_kw() {
 #
 # TorDNSEL's exit lists: an hourly snapshot of every exit relay and the address its traffic was
 # seen leaving from. The snapshot time is the file name; the "Downloaded" header line it repeats
-# was dropped from the format in 2016. Every ExitNode has at least one ExitAddress (measured:
+# was dropped from the format in 2016. One file of 2026-07 is named "...-19-10-06-exit-list", hence
+# the optional suffix; unmatched, it stopped every later month from loading. Every ExitNode has at least one ExitAddress (measured:
 # 3.18 M entries, none without), and about 0.6% have more than one.
 tor_exit_lists_select() {
     cat <<SQL
@@ -336,7 +337,7 @@ SELECT
 FROM
 (
     SELECT
-        parseDateTime(extract(path, '([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2})\$'), '%Y-%m-%d-%H-%i-%s') AS list_time,
+        parseDateTime(extract(path, '([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2})(?:-exit-list)?\$'), '%Y-%m-%d-%H-%i-%s') AS list_time,
         parseDateTimeOrNull(replaceRegexpOne(extract(raw_blob, '\nDownloaded ([^\n]+)'), '[.][0-9]+\$', ''), '%Y-%m-%d %H:%i:%s') AS downloaded,
         arrayJoin(arraySlice(splitByString('\nExitNode ', raw_blob), 2)) AS e,
         splitByChar('\n', e) AS lines,

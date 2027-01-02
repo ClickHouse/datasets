@@ -20,6 +20,11 @@ assert_query "the record starts at the turn of 2013" "
 assert_query "there are no gaps between the first month and the last" "
     SELECT uniqExact(toYYYYMM(started_at)) = dateDiff('month', min(started_at), max(started_at)) + 1
     FROM \`$DB\`.lichess_games"
+# The one check that looks at the calendar. Everything else here follows the data, so a table that
+# stopped growing passes all of it: November 2026 was missing for a month with every check green.
+assert_query "last month is loaded by the 14th" "
+    SELECT max(started_at) >= toStartOfMonth(today() - 13) - INTERVAL 1 DAY
+    FROM \`$DB\`.lichess_games"
 # On (started_at, game_id), not on game_id alone, and the difference is whether this runs at
 # all. assert_unique groups by the key given, and 8.3 billion distinct game ids is 8.3 billion
 # groups - the query died with "Query memory limit exceeded: would use 7.45 GiB" and the spill

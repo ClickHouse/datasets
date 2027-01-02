@@ -35,24 +35,55 @@ discogs_latest() {
     return 1
 }
 
+# discogs_fetch <dump date> <part> <file> - downloads one file and checks it against the SHA-256
+# the dump publishes.
+#
+# The download used to be piped straight into the converter. Cloudflare resets long transfers
+# ("HTTP/2 stream 1 was not closed cleanly"), and curl's retry then starts again from byte zero
+# into a pipe that already holds the first half, so the converter met garbage in the middle of
+# releases.xml. The dumps of 2026-11 and 2026-12 both failed that way. On disk it can resume.
+discogs_fetch() {
+    local date="$1" part="$2" file="$3" url want attempt
+    local name="discogs_${date}_${part}.xml.gz"
+    url="$(discogs_url "$date" "$part")"
+    want="$(curl -fsSL --max-time 300 --retry 5 --retry-delay 60 --retry-all-errors \
+        "https://data.discogs.com/?download=data%2F${date:0:4}%2Fdiscogs_${date}_CHECKSUM.txt" \
+        | awk -v n="$name" '$2 == n || $2 == "*" n {print $1}')"
+    [[ "$want" =~ ^[0-9a-f]{64}$ ]] || die "$name: no checksum published for it"
+    # A file left complete by an earlier run would answer 416 to the resume below.
+    if [ -s "$file" ] && [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$want" ]; then return 0; fi
+    for attempt in $(seq 1 30); do
+        if curl -fsSL --http1.1 --connect-timeout 30 --speed-limit 10000 --speed-time 120 \
+                --max-time 21600 --continue-at - --output "$file" "$url"; then
+            [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$want" ] && return 0
+            warn "$name: the checksum does not match; starting over"
+            rm -f "$file"
+        else
+            warn "$name: attempt $attempt stopped at $(stat -c %s "$file" 2>/dev/null || echo 0) bytes; resuming"
+        fi
+        sleep 60
+    done
+    die "$name: could not be downloaded"
+}
+
 # discogs_load_part <dump date> <part> <target table> [extra converter arguments]
-# Streams the gzip straight through the converter into the writer: releases.xml is over 100 GB
-# uncompressed and never lands on disk.
+# The gzip is on disk; the XML inside it (over 100 GB for releases) never is.
 discogs_load_part() {
     local date="$1" part="$2" target="$3"; shift 3
-    local url; url="$(discogs_url "$date" "$part")"
+    local file="$WORK_DIR/discogs_${date}_${part}.xml.gz"
+    log "downloading $part"
+    discogs_fetch "$date" "$part" "$file"
     local s; s="$(create_staging "$target")"
     log "converting and loading $part"
     # The converter writes each nested list as a JSON array rather than an object, which is half the
     # bytes over 100 GB of releases; hence input_format_json_named_tuples_as_objects = 0 below.
-    # data.discogs.com sits behind Cloudflare and answers 429 to a burst, so retries are generous.
-    curl -fsSL --max-time 21600 --retry 5 --retry-delay 60 --retry-all-errors "$url" \
-        | gzip -dc \
+    gzip -dc "$file" \
         | python3 "$DATASET_DIR/populate/discogs_xml.py" "$part" "$@" \
         | ch --query "INSERT INTO \`$DB\`.\`$s\` FORMAT JSONEachRow" \
              --input_format_skip_unknown_fields 1 --input_format_defaults_for_omitted_fields 1 \
              --input_format_json_named_tuples_as_objects 0
     replace_from_staging "$target" "$s"
+    rm -f "$file"
     log "$target: $(table_rows "$target") rows"
 }
 
