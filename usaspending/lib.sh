@@ -83,53 +83,70 @@ usaspending_award_types() {
 }
 usaspending_current_fy() { date -u +'%Y %m' | awk '{print $1 + ($2 >= 10)}'; }
 
-# usaspending_listing -> "<key>\t<size>" for every object in the archive. Dies on an empty or
-# short listing: a blocked listing would otherwise look like an archive with nothing new in it.
+# usaspending_listing -> "<file>\t<size>" for the newest full file of every fiscal year and kind.
+#
+# From the API behind USAspending's own download page. The bucket used to answer a plain listing
+# at $USASPENDING_LISTING; since 2026-12-07 that is a 403 and only the files themselves are served,
+# each with its size on a HEAD. Dies if any request fails: a listing that came back short would
+# otherwise look like an archive with nothing new in it.
 usaspending_listing() {
-    local marker="" page="$WORK_DIR/listing.xml" n=0
-    : > "$WORK_DIR/listing.tsv"
-    while :; do
-        curl -fsS --retry 5 --retry-delay 10 --max-time 300 -A "$USASPENDING_UA" -o "$page" \
-            "$USASPENDING_LISTING?marker=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$marker")" \
-            || die "could not list $USASPENDING_LISTING"
-        marker="$(python3 -I - "$page" "$WORK_DIR/listing.tsv" <<'PY'
-import sys, xml.etree.ElementTree as ET
-ns = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
-root = ET.parse(sys.argv[1]).getroot()
-keys = [(c.find("s:Key", ns).text, c.find("s:Size", ns).text) for c in root.findall("s:Contents", ns)]
-with open(sys.argv[2], "a") as out:
-    for k, s in keys:
-        out.write("%s\t%s\n" % (k, s))
-if root.find("s:IsTruncated", ns).text == "true" and keys:
-    print(keys[-1][0])
+    python3 -I - "$USASPENDING_API/bulk_download/list_monthly_files/" "$USASPENDING_LISTING" "$USASPENDING_UA" \
+        "$USASPENDING_ARCHIVE_FIRST_FY" "$(usaspending_current_fy)" > "$WORK_DIR/listing.tsv.new" <<'PY' \
+        || die "could not list the archive through the USAspending API"
+import json, re, sys, time, urllib.request
+api, files, ua, first, cur = sys.argv[1:4] + [int(x) for x in sys.argv[4:6]]
+
+def ask(req):
+    for i in range(6):
+        try:
+            return urllib.request.urlopen(req, timeout=120)
+        except Exception as e:
+            if i == 5:
+                raise
+            print("%s: %s; trying again" % (req.full_url, e), file=sys.stderr)
+            time.sleep(10 * 2 ** i)
+
+for year in range(first, cur + 1):
+    for kind in ("contracts", "assistance"):
+        body = json.dumps({"agency": "all", "fiscal_year": year, "type": kind}).encode()
+        req = urllib.request.Request(api, body, {"Content-Type": "application/json", "User-Agent": ua})
+        # The answer also carries a "FY(All)_..._Delta_" file, which is not a year.
+        names = sorted(f["file_name"] for f in json.load(ask(req))["monthly_files"]
+                       if re.fullmatch(r"FY%d_All_%s_Full_\d{8}\.zip" % (year, kind.capitalize()), f["file_name"]))
+        if not names:
+            continue
+        head = ask(urllib.request.Request(files + names[-1], method="HEAD", headers={"User-Agent": ua}))
+        print("%s\t%d" % (names[-1], int(head.headers["Content-Length"])))
 PY
-)" || die "the archive listing is not an S3 ListBucketResult"
-        n=$((n + 1))
-        [ -n "$marker" ] || break
-        [ "$n" -lt 100 ] || die "the archive listing did not end after 100 pages"
-    done
-    [ "$(wc -l < "$WORK_DIR/listing.tsv")" -ge 1000 ] \
-        || die "the archive listing has only $(wc -l < "$WORK_DIR/listing.tsv") objects"
+    mv "$WORK_DIR/listing.tsv.new" "$WORK_DIR/listing.tsv"
     cat "$WORK_DIR/listing.tsv"
 }
 
 # usaspending_generation <listing> -> "<YYYYMMDD>" when every closed fiscal year of both kinds is
-# there in one generation, empty while USAspending is part way through publishing a new one. The
+# there from one generation, empty while USAspending is part way through publishing a new one. The
 # fiscal year in progress is loaded when the generation has it and not required: the first
 # generation after 1 October may not have the new year yet.
+#
+# A generation was one date on every file until 2026-11; the December one was written over five
+# days, FY2007 dated 20261215 and FY2026 20261219. So it is files within ten days of each other -
+# generations are a month apart - and it is named after the newest.
 usaspending_generation() {
     local cur; cur="$(usaspending_current_fy)"
     python3 -I - "$1" "$USASPENDING_ARCHIVE_FIRST_FY" "$cur" <<'PY'
-import collections, re, sys
+import datetime, re, sys
 first, cur = int(sys.argv[2]), int(sys.argv[3])
-have = collections.defaultdict(set)
+have = {}
 for line in open(sys.argv[1]):
     m = re.fullmatch(r"FY(\d{4})_All_(Contracts|Assistance)_Full_(\d{8})\.zip", line.split("\t")[0])
     if m:
-        have[m.group(3)].add((int(m.group(1)), m.group(2)))
+        have[(int(m.group(1)), m.group(2))] = m.group(3)
 want = {(y, k) for y in range(first, cur) for k in ("Contracts", "Assistance")}
-complete = sorted(g for g, s in have.items() if want <= s)
-print(complete[-1] if complete else "")
+day = lambda s: datetime.datetime.strptime(s, "%Y%m%d")
+if want <= set(have):
+    closed = [have[w] for w in want]
+    if (day(max(closed)) - day(min(closed))).days <= 10:
+        now = [g for g in have.values() if (day(g) - day(min(closed))).days <= 10]
+        print(max(now))
 PY
 }
 
@@ -492,14 +509,14 @@ usaspending_build_kind() {
             done < <(awk -F'\t' '{ n[$3 "\t" $4] += $2 } END { for (k in n) print k "\t" n[k] }' <<<"$pieces")
             [ "$i" = 1 ] || log "FY$fy $kind: $i pieces, $(printf "%'d" "$rows") rows"
         else
-            file="FY${fy}_All_${tag}_Full_$gen.zip"
-            size="$(awk -F'\t' -v k="$file" '$1 == k {print $2}' "$WORK_DIR/listing.tsv")"
+            file="$(cut -f1 "$WORK_DIR/listing.tsv" | grep -E "^FY${fy}_All_${tag}_Full_[0-9]{8}\.zip$" | tail -1 || true)"
+            size="$([ -z "$file" ] || awk -F'\t' -v k="$file" '$1 == k {print $2}' "$WORK_DIR/listing.tsv")"
             if [ -z "$size" ] && [ "$fy" = "$cur" ]; then
                 log "FY$fy $kind: not in generation $gen yet"
                 ch_query "DROP TABLE IF EXISTS \`$DB\`.\`$stage\`"
                 continue
             fi
-            [ -n "$size" ] || die "$file is not in the listing"
+            [ -n "$size" ] || die "FY$fy $kind: no file in the listing"
             zip="$WORK_DIR/$file"
             log "FY$fy $kind: downloading $file ($(numfmt --to=iec "$size"))"
             usaspending_download "$USASPENDING_LISTING$file" "$zip" "$size"

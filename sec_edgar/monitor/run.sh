@@ -47,7 +47,9 @@ assert_query "the big forms are all there" "
 
 # 994,712 filer files on 2026-11-28. The loader holds the build to the zip's own file count.
 assert_min_rows sec_edgar_companies 950000
-assert_unique sec_edgar_companies cik
+# CIK 0 is two placeholder filers of the SEC's own whose ten-digit ids do not fit UInt32.
+assert_query "sec_edgar_companies: cik is unique" "
+    SELECT max(c) = 1 FROM (SELECT count() AS c FROM \`$DB\`.sec_edgar_companies WHERE cik != 0 GROUP BY cik)"
 assert_query "Apple is Apple Inc., formerly Apple Computer" "
     SELECT name = 'Apple Inc.' AND has(tickers, 'AAPL')
        AND arrayExists(x -> x.name = 'APPLE COMPUTER INC', former_names)
