@@ -76,11 +76,12 @@ ci_sync() {
         only="AND ($CI_JOB) IN (SELECT $CI_JOB FROM short)"
     fi
     ch_query "CREATE TABLE $s AS $CI_T ENGINE = MergeTree ORDER BY ($CI_KEY) SETTINGS disk = 'default'" || return 1
+    # A quarter of the range may well have no rows: the hours of today that are still to come, or 1970.
     for (( i = 0; i < 4; i++ )); do
         lo=$(( a + (b - a) * i / 4 )); hi=$(( a + (b - a) * (i + 1) / 4 ))
         ( set -o pipefail
           ci_cloud --query "SELECT $CI_COLUMNS FROM $CI_SRC WHERE $(ci_range "$lo" "$hi") AND $CI_PUBLIC $only FORMAT Native" "${ext[@]}" \
-              | ch --max_insert_threads 1 --min_insert_block_size_rows 4000000 --materialize_skip_indexes_on_insert 0 \
+              | ch --max_insert_threads 1 --min_insert_block_size_rows 4000000 --materialize_skip_indexes_on_insert 0 --throw_if_no_data_to_insert 0 \
                    --query "INSERT INTO $s ($CI_COLUMNS) FORMAT Native" ) &
         pids+=($!)
     done
