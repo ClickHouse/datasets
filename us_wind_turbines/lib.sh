@@ -15,7 +15,7 @@
 # absent. They are read as strings and converted to NULL rather than 0, because a turbine of
 # unknown size is not a turbine of no size and would drag every average down.
 
-USWTDB_URL="${USWTDB_URL:-https://eerscmap.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip}"
+USWTDB_URL="${USWTDB_URL:-https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip}"
 
 # The header this loader was written against, as a prefix. USWTDB adds columns between major
 # versions; a rename or removal would silently empty a column, since CSVWithNames matches by

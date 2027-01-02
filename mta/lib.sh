@@ -401,10 +401,18 @@ for f in sorted(best):
 
 mta_turnstile_plan() {
     local out="$1" files
-    files="$(mta_turnstile_files)"
-    [ "$(wc -l <<<"$files")" -ge 700 ] || die "the Wayback Machine lists only $(wc -l <<<"$files") turnstile files"
     ch_query "SELECT formatDateTime(month, '%y%m%d') FROM \`$DB\`.mta_units FINAL WHERE table_name = 'mta_subway_turnstiles'" \
         | sort > "$WORK_DIR/turnstiles.loaded"
+    files="$(mta_turnstile_files)" || files=
+    if [ "$(grep -c . <<<"$files")" -lt 700 ]; then
+        # The series ended in 2024, so once it is loaded the Archive has nothing new to say, and
+        # its being down must not stop the live tables - which it did from 2026-12-30.
+        [ "$(wc -l < "$WORK_DIR/turnstiles.loaded")" -ge 700 ] \
+            || die "the Wayback Machine lists only $(grep -c . <<<"$files") turnstile files"
+        warn "the Wayback Machine did not list the turnstile files; they are loaded already, going on"
+        : > "$out"
+        return 0
+    fi
     awk -v led="$WORK_DIR/turnstiles.loaded" 'FILENAME == led {done[$1] = 1; next} !($1 in done) {print "turnstile", $1, $2, $3}' \
         "$WORK_DIR/turnstiles.loaded" <(printf '%s\n' "$files") > "$out"
 }

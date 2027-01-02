@@ -65,10 +65,18 @@ ooni_fail() {
 ################################################################################
 
 ooni_load_daily_counts() {
-    local f="$WORK_DIR/aggregation.json" s n
-    curl -sS --fail --retry 5 --retry-delay 30 --max-time 900 -o "$f" \
-        "$OONI_API/aggregation?since=2012-01-01&until=$(date_add "$(today_utc)" '1 DAY')&axis_x=measurement_start_day" \
-        || die "could not fetch $OONI_API/aggregation"
+    local dir="$WORK_DIR/aggregation" f s n from to end
+    # Half a year at a time. The whole history in one request worked until 2026-12-30; since then
+    # anything over about a year answers 400 {"detail":"Database query error"}.
+    rm -rf "$dir"; mkdir -p "$dir"
+    f="$dir/*.json"; from=2012-01-01; end="$(date_add "$(today_utc)" '1 DAY')"
+    while [ "$from" \< "$end" ]; do
+        to="$(date_add "$from" '6 MONTH')"; [ "$to" \< "$end" ] || to="$end"
+        curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors --max-time 900 -o "$dir/$from.json" \
+            "$OONI_API/aggregation?since=$from&until=$to&axis_x=measurement_start_day" \
+            || die "could not fetch $OONI_API/aggregation for $from..$to"
+        from="$to"
+    done
     s="$(create_staging ooni_daily_counts)"
     ch_insert_local "$s" "
         SELECT toDate(substring(JSONExtractString(r, 'measurement_start_day'), 1, 10)) AS day,

@@ -8,6 +8,7 @@ dataset_init
 source "$DATASET_DIR/lib.sh"
 ensure_prereqs clickhouse curl python3
 create_tables
+rm -f "$WORK_DIR/files.json"    # the listing is cached for one run, not for ever
 tml_load_matches tennis_matches
 tml_load_players tennis_players
 tml_load_rankings tennis_rankings
