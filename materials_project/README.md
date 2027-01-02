@@ -9,7 +9,7 @@ materials in build 2026.09.28, of which 49,305 match an experimentally reported 
 rest are predictions — 116,948 of them from Google DeepMind's GNoME.
 
 - Source: the public AWS Open Data bucket [`s3://materialsproject-build`](https://materialsproject-build.s3.amazonaws.com/index.html)
-  (us-east-1, anonymous), `current-build/collections/<collection>/`, which holds the builds behind
+  (us-east-1, anonymous), `collections/<collection>/`, which holds the builds behind
   the MP API as Delta Lake tables ([MP docs](https://docs.materialsproject.org/downloading-data/aws-opendata))
 - License: **two of them** — CC BY 4.0 for MP's own data, **CC BY-NC 4.0 (non-commercial)** for the
   GNoME materials; every table that holds both says which in its `license` column. See
